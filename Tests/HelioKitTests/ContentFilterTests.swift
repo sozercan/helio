@@ -17,6 +17,9 @@ struct ContentFilterTests {
     #expect(filter.hides(post(title: "New APPLE event")))
     #expect(!filter.hides(post(title: "Pineapple pizza")))
     #expect(filter.hides(post(title: "Learning C++ today")))
+    #expect(filter.hides(post(title: "C++")))
+    #expect(!filter.hides(post(title: "C++Builder release notes")))
+    #expect(filter.hides(post(title: "Café apple, crème")))
   }
 
   @Test func matchesUsersFlairsAndDomains() {

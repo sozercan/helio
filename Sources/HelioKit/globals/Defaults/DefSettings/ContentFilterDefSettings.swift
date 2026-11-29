@@ -113,8 +113,6 @@ struct ContentFilter: Sendable {
     let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     let escaped = NSRegularExpression.escapedPattern(for: trimmed)
-    let leading = trimmed.first.map { $0.isLetter || $0.isNumber } ?? false ? "\\b" : ""
-    let trailing = trimmed.last.map { $0.isLetter || $0.isNumber } ?? false ? "\\b" : ""
-    return try? NSRegularExpression(pattern: "\(leading)\(escaped)\(trailing)", options: [.caseInsensitive])
+    return try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_])\(escaped)(?![\\p{L}\\p{N}_])", options: [.caseInsensitive])
   }
 }
