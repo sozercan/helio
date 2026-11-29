@@ -11,16 +11,16 @@ extension Message {
   func toggleRead() async -> Bool {
     if let fullname = data?.name {
       let old = data?.new ?? false
-      let authorization = await MainActor.run { RedditCredentialsManager.shared.selectedCredential?.authorizationID }
+      let credential = await MainActor.run { RedditCredentialsManager.shared.selectedCredential }
       await MainActor.run {
         withAnimation {
           data?.new = !old
         }
       }
-      let result = await old ? ((RedditAPI.shared.readMessage(fullname)) ?? false) : ((RedditAPI.shared.unreadMessage(fullname)) ?? false)
+      let result = await old ? ((RedditAPI.shared.readMessage(fullname, altCredential: credential)) ?? false) : ((RedditAPI.shared.unreadMessage(fullname, altCredential: credential)) ?? false)
       await MainActor.run {
         if result {
-          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: authorization)
+          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: credential?.authorizationID)
         } else {
           withAnimation {
             data?.new = old

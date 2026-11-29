@@ -151,8 +151,15 @@ struct InboxTests {
       await Task.yield()
     }
     profile.adjustUnread(by: 1, for: credential.authorizationID)
-    resume?.resume(returning: first)
+    let afterRead = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":0}"#.utf8))
+    resume?.resume(returning: afterRead)
     await load?.value
     #expect(profile.unreadCount == 1)
+  }
+
+  @Test func reconcilesChangesMadeDuringALoadWithTheServerCount() {
+    #expect(SelectedAccountProfile.reconcile(serverCount: 5, with: [.delta(1)]) == 6)
+    #expect(SelectedAccountProfile.reconcile(serverCount: 5, with: [.readAll, .delta(1)]) == 1)
+    #expect(SelectedAccountProfile.reconcile(serverCount: 0, with: [.delta(-1)]) == 0)
   }
 }

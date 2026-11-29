@@ -30,29 +30,48 @@ final class SelectedAccountProfile {
     max(user?.data?.inbox_count ?? 0, 0)
   }
 
-  private struct LocalInboxCount {
-    let count: Int
+  enum InboxChange: Equatable, Sendable {
+    case readAll
+    case delta(Int)
+
+    nonisolated func applied(to count: Int) -> Int {
+      switch self {
+      case .readAll: 0
+      case let .delta(delta): max(0, count + delta)
+      }
+    }
+  }
+
+  private struct TimedInboxChange {
+    let change: InboxChange
     let at: Date
   }
 
-  @ObservationIgnored private var localInboxCounts: [RedditCredential.AuthorizationID: LocalInboxCount] = [:]
+  @ObservationIgnored private var inboxChanges: [RedditCredential.AuthorizationID: [TimedInboxChange]] = [:]
+
+  nonisolated static func reconcile(serverCount: Int, with changes: [InboxChange]) -> Int {
+    changes.reduce(serverCount) { $1.applied(to: $0) }
+  }
+
+  private func record(_ change: InboxChange, for authorization: RedditCredential.AuthorizationID, at now: Date) {
+    var changes = inboxChanges[authorization, default: []].filter { now.timeIntervalSince($0.at) < 600 }
+    changes.append(TimedInboxChange(change: change, at: now))
+    inboxChanges[authorization] = changes
+    guard authorization == authorizationID, let count = user?.data?.inbox_count else { return }
+    let updated = change.applied(to: count)
+    if updated != count {
+      user?.data?.inbox_count = updated
+    }
+  }
 
   func markInboxRead(for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
     guard let authorization else { return }
-    localInboxCounts[authorization] = LocalInboxCount(count: 0, at: now)
-    guard authorization == authorizationID, let count = user?.data?.inbox_count, count != 0 else { return }
-    user?.data?.inbox_count = 0
+    record(.readAll, for: authorization, at: now)
   }
 
   func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
     guard let authorization else { return }
-    let base = authorization == authorizationID ? user?.data?.inbox_count : nil
-    guard let current = base ?? localInboxCounts[authorization]?.count else { return }
-    let updated = max(0, current + delta)
-    localInboxCounts[authorization] = LocalInboxCount(count: updated, at: now)
-    if authorization == authorizationID, user != nil {
-      user?.data?.inbox_count = updated
-    }
+    record(.delta(delta), for: authorization, at: now)
   }
 
   func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
@@ -108,8 +127,9 @@ final class SelectedAccountProfile {
       if let name = data?.name {
         self.persistUserName(name, authorization)
       }
-      if let local = self.localInboxCounts[authorization], local.at >= started {
-        data?.inbox_count = local.count
+      let pending = self.inboxChanges[authorization, default: []].filter { $0.at >= started }.map(\.change)
+      if let serverCount = data?.inbox_count, !pending.isEmpty {
+        data?.inbox_count = Self.reconcile(serverCount: serverCount, with: pending)
       }
       self.user = data.map { User(data: $0) }
       self.loadedAt = data == nil ? self.loadedAt : Date()
