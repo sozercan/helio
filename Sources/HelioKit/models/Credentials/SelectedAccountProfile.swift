@@ -30,12 +30,20 @@ final class SelectedAccountProfile {
     max(user?.data?.inbox_count ?? 0, 0)
   }
 
-  func markInboxRead(for authorization: RedditCredential.AuthorizationID?) {
+  @ObservationIgnored private var inboxReadAt: [RedditCredential.AuthorizationID: Date] = [:]
+
+  func markInboxRead(for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
+    guard let authorization else { return }
+    inboxReadAt[authorization] = now
     guard authorization == authorizationID, let count = user?.data?.inbox_count, count != 0 else { return }
     user?.data?.inbox_count = 0
   }
 
   func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
+    if state == .error {
+      reload()
+      return
+    }
     guard let loadedAt, now.timeIntervalSince(loadedAt) >= interval else { return }
     reload()
   }
@@ -77,11 +85,15 @@ final class SelectedAccountProfile {
         }
       }
       guard self.requestID == id, !Task.isCancelled else { return }
-      let data = await self.fetch(account)
+      let started = Date()
+      var data = await self.fetch(account)
       guard self.requestID == id, !Task.isCancelled,
             self.currentAccount()?.authorizationID == authorization else { return }
       if let name = data?.name {
         self.persistUserName(name, authorization)
+      }
+      if let readAt = self.inboxReadAt[authorization], readAt >= started {
+        data?.inbox_count = 0
       }
       self.user = data.map { User(data: $0) }
       self.loadedAt = data == nil ? self.loadedAt : Date()

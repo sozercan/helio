@@ -96,6 +96,7 @@ struct ComposeMessageSheet: View {
       }
       .interactiveDismissDisabled(sending || !text.isEmpty)
     }
+    .commandTarget(CommandTargets.Target(kind: .modal))
     .onAppear {
       if case let .new(initial) = mode, recipient.isEmpty {
         recipient = initial
@@ -119,12 +120,16 @@ struct ComposeMessageSheet: View {
         error = String(localized: "Couldn't send your message. Try again.")
       }
     case let .reply(message):
-      guard let fullname = message.data?.name, await RedditAPI.shared.newReply(text, fullname) == true else {
+      guard let fullname = message.data?.name else { return }
+      switch await RedditAPI.shared.replyToMessage(fullname, text: text) {
+      case .sent:
+        sent()
+        dismiss()
+      case let .rejected(message):
+        error = message
+      case .failed:
         error = String(localized: "Couldn't send your reply. Try again.")
-        return
       }
-      sent()
-      dismiss()
     }
   }
 }

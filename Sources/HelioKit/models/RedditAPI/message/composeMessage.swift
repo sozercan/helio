@@ -21,6 +21,19 @@ extension RedditAPI {
     }
   }
 
+  func replyToMessage(_ fullname: String, text: String, altCredential: RedditCredential? = nil) async -> ComposeResult {
+    let params = NewReplyPayload(text: text, thing_id: fullname)
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/comment", method: .post, params: params, decodable: RedditJSONResponse.self, altCredential: altCredential) {
+    case let .success(response):
+      if let message = response.errorMessage {
+        return .rejected(message)
+      }
+      return .sent
+    case .failure:
+      return .failed
+    }
+  }
+
   struct ComposePayload: Codable {
     var api_type = "json"
     let to: String

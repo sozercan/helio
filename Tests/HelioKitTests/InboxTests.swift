@@ -82,4 +82,37 @@ struct InboxTests {
     profile.markInboxRead(for: credential.authorizationID)
     #expect(profile.unreadCount == 0)
   }
+
+  @MainActor
+  @Test func aReadDuringAProfileLoadKeepsTheBadgeCleared() async throws {
+    let credential = credential
+    let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":4}"#.utf8))
+    var resume: CheckedContinuation<UserData?, Never>?
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
+      await withCheckedContinuation { resume = $0 }
+    }, persistUserName: { _, _ in })
+    let load = profile.reload()
+    while resume == nil {
+      await Task.yield()
+    }
+    profile.markInboxRead(for: credential.authorizationID)
+    resume?.resume(returning: data)
+    await load?.value
+    #expect(profile.unreadCount == 0)
+  }
+
+  @MainActor
+  @Test func retriesAFailedProfileLoadOnForeground() async {
+    let credential = credential
+    var calls = 0
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
+      calls += 1
+      return nil
+    }, persistUserName: { _, _ in })
+    await profile.refresh()
+    #expect(calls == 1)
+    profile.reloadIfStale()
+    await profile.refresh()
+    #expect(calls == 2)
+  }
 }

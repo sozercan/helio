@@ -6,7 +6,7 @@ struct MessageLink: View {
   @Environment(\.composeMessage) private var composeMessage
 
   private var isOwn: Bool {
-    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name else { return false }
+    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName, !me.isEmpty else { return false }
     return author.caseInsensitiveCompare(me) == .orderedSame
   }
 
