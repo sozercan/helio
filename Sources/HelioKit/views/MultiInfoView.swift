@@ -40,10 +40,11 @@ struct MultiInfoView: View {
       Section {
         Button("Delete Multireddit", systemImage: "trash", role: .destructive) {
           Task {
+            guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
             working = true
             defer { working = false }
-            if await RedditAPI.shared.deleteMulti(path: path) {
-              await resync()
+            if await RedditAPI.shared.deleteMulti(path: path, altCredential: credential) {
+              await resync(credential)
               dismiss()
             } else {
               error = String(localized: "Couldn't delete the multireddit. Try again.")
@@ -73,34 +74,35 @@ struct MultiInfoView: View {
 
   private func add(_ name: String) async {
     let cleaned = UserCollectionsStore.cleanedSubredditName(name)
-    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
+    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }), let credential = RedditCredentialsManager.shared.selectedCredential else { return }
     working = true
     defer { working = false }
-    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path) {
+    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path, altCredential: credential) {
       error = nil
       names.append(cleaned)
-      await resync()
+      await resync(credential)
     } else {
       error = String(localized: "Couldn't add r/\(cleaned). Check the name and try again.")
     }
   }
 
   private func remove(_ removed: [String]) async {
+    guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
     working = true
     defer { working = false }
     error = nil
     for name in removed {
-      if await RedditAPI.shared.removeSubreddit(name, fromMulti: path) {
+      if await RedditAPI.shared.removeSubreddit(name, fromMulti: path, altCredential: credential) {
         names.removeAll { $0 == name }
       } else {
         error = String(localized: "Couldn't remove r/\(name). Try again.")
       }
     }
-    await resync()
+    await resync(credential)
   }
 
-  private func resync() async {
-    if await !RedditAPI.shared.fetchMyMultis(), error == nil {
+  private func resync(_ credential: RedditCredential) async {
+    if await !RedditAPI.shared.fetchMyMultis(account: credential), error == nil {
       error = String(localized: "Saved on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to update it.")
     }
   }
@@ -132,12 +134,12 @@ struct NewMultiButton: View {
       Button("Create") {
         let display = name
         Task {
-          guard let owner = RedditCredentialsManager.shared.selectedCredential?.userName, await RedditAPI.shared.createMulti(named: display, owner: owner) else {
+          guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName, await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential) else {
             failed = true
             return
           }
           name = ""
-          if await !RedditAPI.shared.fetchMyMultis() {
+          if await !RedditAPI.shared.fetchMyMultis(account: credential) {
             refreshFailed = true
           }
         }
