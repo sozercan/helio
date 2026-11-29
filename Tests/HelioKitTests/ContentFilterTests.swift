@@ -38,6 +38,14 @@ struct ContentFilterTests {
     #expect(ContentFilter(ContentFilterDefSettings(hideSpoilers: true)).hides(post(spoiler: true)))
   }
 
+  @Test func hidesCrosspostsOfNSFWOrSpoilerPosts() {
+    var crosspost = post()
+    crosspost.crosspost_parent_list = [post(nsfw: true, spoiler: true)]
+    #expect(ContentFilter(ContentFilterDefSettings(hideNSFW: true)).hides(crosspost))
+    #expect(ContentFilter(ContentFilterDefSettings(hideSpoilers: true)).hides(crosspost))
+    #expect(!ContentFilter(ContentFilterDefSettings()).hides(crosspost))
+  }
+
   @Test func decodesSettingsWithMissingFields() throws {
     let settings = try JSONDecoder().decode(ContentFilterDefSettings.self, from: Data(#"{"keywords":["x"]}"#.utf8))
     #expect(settings.keywords == ["x"])

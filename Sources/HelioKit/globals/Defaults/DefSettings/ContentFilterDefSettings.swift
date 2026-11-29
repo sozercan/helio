@@ -61,10 +61,11 @@ struct ContentFilter: Sendable {
   }
 
   func hides(_ post: PostData) -> Bool {
-    if hideNSFW, post.over_18 ?? false {
+    let parent = post.crosspost_parent_list?.first
+    if hideNSFW, (post.over_18 ?? false) || (parent?.over_18 ?? false) {
       return true
     }
-    if hideSpoilers, post.spoiler ?? false {
+    if hideSpoilers, (post.spoiler ?? false) || (parent?.spoiler ?? false) {
       return true
     }
     if !users.isEmpty, users.contains(post.author.lowercased()) {
