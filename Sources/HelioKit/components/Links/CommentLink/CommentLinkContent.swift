@@ -369,6 +369,12 @@ struct CommentLinkActions: View {
         ShareUtils.shareItem(item: "https://reddit.com\(permalink.escape.urlEncoded)")
       } label: { Label("Share", systemImage: "square.and.arrow.up") }
     }
+
+    if let author = data.author, PostModerationMenu.canBlock(author: author) {
+      Button("Tag u/\(author)…", systemImage: "tag") {
+        Nav.present(.userTag(author))
+      }
+    }
   }
 }
 

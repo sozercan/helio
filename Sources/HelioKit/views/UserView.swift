@@ -143,6 +143,27 @@ struct UserView: View {
             }
 
             if !isCurrentUser {
+              let name = data.name
+              HStack(spacing: 8) {
+                Button {
+                  Nav.present(.userTag(name))
+                } label: {
+                  if let tag = UserTags.shared.tag(for: name) {
+                    UserTagChip(tag: tag, fontSize: 15)
+                  } else {
+                    Label("Add Tag", systemImage: "tag")
+                  }
+                }
+                Button("Message", systemImage: "envelope") {
+                  Nav.present(.composeMessage(name))
+                }
+              }
+              .fontSize(14, .medium)
+              .buttonStyle(.bordered)
+              .controlSize(.small)
+            }
+
+            if !isCurrentUser {
               if refreshingUser {
                 ProgressView()
                   .controlSize(.small)
