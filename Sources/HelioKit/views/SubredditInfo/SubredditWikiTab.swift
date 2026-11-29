@@ -51,8 +51,16 @@ struct SubredditWikiTab: View {
       guard groups[1].isEmpty else { return nil }
       return "[\(groups[2])](\(absoluteWikiURL(groups[3], subreddit: subreddit))\(groups[4]))"
     }
-    return rewriting(inline, pattern: #"(?m)^( {0,3}\[[^\]]+\]:[ \t]*)(\S+)"#) { groups in
-      groups[1] + absoluteWikiURL(groups[2], subreddit: subreddit)
+    var definitions: [String: String] = [:]
+    let withoutDefinitions = rewriting(inline, pattern: #"(?m)^ {0,3}\[([^\]]+)\]:[ \t]*(\S+)[^\n]*\n?"#) { groups in
+      definitions[groups[1].lowercased()] = absoluteWikiURL(groups[2], subreddit: subreddit)
+      return ""
+    }
+    guard !definitions.isEmpty else { return withoutDefinitions }
+    return rewriting(withoutDefinitions, pattern: #"(!?)\[([^\]]+)\]\[([^\]]*)\]"#) { groups in
+      let label = (groups[3].isEmpty ? groups[2] : groups[3]).lowercased()
+      guard let url = definitions[label] else { return nil }
+      return "\(groups[1])[\(groups[2])](\(url))"
     }
   }
 

@@ -67,7 +67,10 @@ struct PolishTests {
     """
     let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
     #expect(result.contains(#"[FAQ](https://www.reddit.com/r/swift/wiki/faq "Questions")"#))
-    #expect(result.contains("[more]: https://www.reddit.com/r/swift/wiki/rules"))
+    #expect(result.contains("[More](https://www.reddit.com/r/swift/wiki/rules)"))
+    #expect(!result.contains("[more]:"))
+    let rendered = MarkdownUtil.formatForMarkdown(result)
+    #expect(rendered.contains("[More](helioapp://www.reddit.com/r/swift/wiki/rules)"))
     #expect(result.contains("![gif](giphy|PlaceholderGIF)"))
     #expect(result.contains("![pic](banner.png)"))
   }
