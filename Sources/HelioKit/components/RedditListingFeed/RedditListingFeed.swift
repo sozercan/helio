@@ -15,7 +15,6 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   var forceRefresh: Binding<Bool>?
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.GeneralDefSettings) private var generalDefSettings
-  @Default(.ContentFilterDefSettings) private var contentFilterSettings
 
   private var selectedAuthorization: RedditCredential.AuthorizationID? {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
@@ -307,12 +306,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
           Task { await refetch(clearItems: true) }
         }
         .onChange(of: subredditFeedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
-        .onChange(of: UserCollectionsStore.shared.filteredSubredditKeys) {
-          Task { await itemsManager.dropFilteredPosts() }
-        }
-        .onChange(of: contentFilterSettings) {
-          Task { await itemsManager.dropFilteredPosts() }
-        }
+        .modifier(DropsFilteredPosts(manager: itemsManager))
         .onChange(of: forceRefresh?.wrappedValue) { newValue in
           if newValue == true {
             Task {
@@ -518,5 +512,24 @@ private extension View {
     #else
       self
     #endif
+  }
+}
+
+private struct DropsFilteredPosts<S: Sorting>: ViewModifier {
+  let manager: FeedItemsManager<S>
+  @Default(.ContentFilterDefSettings) private var contentFilterSettings
+
+  private struct Snapshot: Equatable {
+    let subreddits: Set<String>
+    let content: ContentFilterDefSettings
+    let hiddenPosts: Set<String>
+    let blockedAuthors: Set<String>
+  }
+
+  func body(content: Content) -> some View {
+    let snapshot = Snapshot(subreddits: UserCollectionsStore.shared.filteredSubredditKeys, content: contentFilterSettings, hiddenPosts: HiddenContent.shared.postIDs, blockedAuthors: HiddenContent.shared.authors)
+    content.onChange(of: snapshot) {
+      Task { await manager.dropFilteredPosts() }
+    }
   }
 }

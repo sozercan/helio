@@ -51,6 +51,8 @@ class Nav: Identifiable, Equatable {
     case editingTheme(HelioTheme)
     case selectText(String)
     case translateText(String)
+    case report(Post)
+    case crosspost(Post)
 
     var id: String {
       var newID = ""
@@ -61,6 +63,8 @@ class Nav: Identifiable, Equatable {
       case let .editingTheme(theme): newID = theme.id
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
+      case let .report(post): newID = "report-\(post.id)"
+      case let .crosspost(post): newID = "crosspost-\(post.id)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }

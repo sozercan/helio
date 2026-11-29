@@ -18,6 +18,8 @@ struct GlobalDestinationsProvider<C: View>: View {
             case let .redditSignIn(cred): NavigationStack { RedditWebLoginView(credential: cred ?? RedditCredential(), showsCancel: true) }
             case let .selectText(text): SelectableTextSheet(markdown: text)
             case let .translateText(text): TranslationSheet(sourceText: text)
+            case let .report(post): ReportPostSheet(post: post)
+            case let .crosspost(post): CrosspostSheet(post: post)
             }
           }
           .environment(\.sheetHeight, geo.size.height)
