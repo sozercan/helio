@@ -79,11 +79,13 @@ struct ComposeMessageSheet: View {
           }
         }
       }
+      .disabled(sending)
       .navigationTitle(isReply ? "Reply" : "New Message")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
+            .disabled(sending)
         }
         ToolbarItem(placement: .confirmationAction) {
           if sending {

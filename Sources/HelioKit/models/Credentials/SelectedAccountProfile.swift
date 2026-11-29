@@ -39,6 +39,11 @@ final class SelectedAccountProfile {
     user?.data?.inbox_count = 0
   }
 
+  func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?) {
+    guard let authorization, authorization == authorizationID, let count = user?.data?.inbox_count else { return }
+    user?.data?.inbox_count = max(0, count + delta)
+  }
+
   func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
     if state == .error {
       reload()

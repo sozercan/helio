@@ -115,4 +115,19 @@ struct InboxTests {
     await profile.refresh()
     #expect(calls == 2)
   }
+
+  @MainActor
+  @Test func adjustsTheUnreadCountForTheLoadedAccountOnly() async throws {
+    let credential = credential
+    let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":1}"#.utf8))
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    await profile.refresh()
+    profile.adjustUnread(by: -1, for: credential.authorizationID)
+    profile.adjustUnread(by: -1, for: credential.authorizationID)
+    #expect(profile.unreadCount == 0)
+    profile.adjustUnread(by: 1, for: credential.authorizationID)
+    #expect(profile.unreadCount == 1)
+    profile.adjustUnread(by: 5, for: nil)
+    #expect(profile.unreadCount == 1)
+  }
 }

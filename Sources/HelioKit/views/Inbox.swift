@@ -5,6 +5,7 @@ struct Inbox: View {
   @State var router: Router
   @State private var folder = InboxFolder.all
   @State private var composing: ComposeMessageSheet.Mode?
+  @State private var refreshFeed = false
 
   @Environment(\.useTheme) private var selectedTheme
 
@@ -32,7 +33,7 @@ struct Inbox: View {
 
   var body: some View {
     NavigationStack(path: $router.fullPath) {
-      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, extraActions: actions)
+      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
         .id(folder)
         .environment(\.composeMessage) { composing = $0 }
         .readableWidth()
@@ -40,7 +41,11 @@ struct Inbox: View {
         .attachViewControllerToRouter(tabID: .inbox)
     }
     .sheet(item: Binding(get: { composing.map(ComposeSheetItem.init) }, set: { composing = $0?.mode })) { item in
-      ComposeMessageSheet(mode: item.mode)
+      ComposeMessageSheet(mode: item.mode) {
+        if folder == .sent || folder == .messages {
+          refreshFeed = true
+        }
+      }
     }
   }
 }
