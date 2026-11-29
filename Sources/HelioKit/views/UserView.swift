@@ -319,7 +319,7 @@ struct UserView: View {
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
       .transition(.opacity)
-    }, disableSearch: true, forceRefresh: $forceRefresh, stateOwner: user)
+    }, disableSearch: true, forceRefresh: $forceRefresh, moderationApplies: { [lease] in lease.model.selectedSection != .hidden }, stateOwner: user)
       .navigationBarTitleDisplayMode(.inline)
       .onAppear {
         lease.adopt(in: screenStateScope)

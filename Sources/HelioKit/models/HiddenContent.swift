@@ -5,27 +5,42 @@ import Foundation
 final class HiddenContent {
   static let shared = HiddenContent()
 
-  private(set) var postIDs: Set<String> = []
-  private(set) var authors: Set<String> = []
-
-  func isHidden(_ fullname: String) -> Bool {
-    postIDs.contains(fullname)
+  struct AccountState: Equatable {
+    var overrides: [String: Bool] = [:]
+    var authors: Set<String> = []
   }
 
-  func setHidden(_ hidden: Bool, fullname: String) {
-    if hidden {
-      postIDs.insert(fullname)
-    } else {
-      postIDs.remove(fullname)
-    }
+  struct Snapshot: Equatable {
+    var postIDs: Set<String> = []
+    var authors: Set<String> = []
   }
 
-  func blocked(_ author: String) {
-    authors.insert(author.lowercased())
+  private(set) var states: [RedditCredential.AuthorizationID: AccountState] = [:]
+  private let currentAuthorization: @MainActor () -> RedditCredential.AuthorizationID?
+
+  init(currentAuthorization: @escaping @MainActor () -> RedditCredential.AuthorizationID? = { RedditCredentialsManager.shared.selectedCredential?.authorizationID }) {
+    self.currentAuthorization = currentAuthorization
   }
 
-  var snapshot: (postIDs: Set<String>, authors: Set<String>) {
-    (postIDs, authors)
+  private var current: AccountState {
+    currentAuthorization().flatMap { states[$0] } ?? AccountState()
+  }
+
+  func override(for fullname: String) -> Bool? {
+    current.overrides[fullname]
+  }
+
+  func setHidden(_ hidden: Bool, fullname: String, for authorization: RedditCredential.AuthorizationID) {
+    states[authorization, default: AccountState()].overrides[fullname] = hidden
+  }
+
+  func blocked(_ author: String, for authorization: RedditCredential.AuthorizationID) {
+    states[authorization, default: AccountState()].authors.insert(author.lowercased())
+  }
+
+  var snapshot: Snapshot {
+    let state = current
+    return Snapshot(postIDs: Set(state.overrides.filter(\.value).keys), authors: state.authors)
   }
 }
 
@@ -33,17 +48,14 @@ final class HiddenContent {
 extension Post {
   var isHiddenByUser: Bool {
     guard let data else { return false }
-    return HiddenContent.shared.isHidden(data.name) || data.hidden
+    return HiddenContent.shared.override(for: data.name) ?? data.hidden
   }
 
   func toggleHidden() async -> Bool {
-    guard let fullname = data?.name else { return false }
+    guard let fullname = data?.name, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return false }
     let hide = !isHiddenByUser
-    HiddenContent.shared.setHidden(hide, fullname: fullname)
-    let succeeded = await RedditAPI.shared.setHidden(hide, fullname: fullname)
-    if !succeeded {
-      HiddenContent.shared.setHidden(!hide, fullname: fullname)
-    }
-    return succeeded
+    guard await RedditAPI.shared.setHidden(hide, fullname: fullname, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return false }
+    HiddenContent.shared.setHidden(hide, fullname: fullname, for: authorization)
+    return true
   }
 }

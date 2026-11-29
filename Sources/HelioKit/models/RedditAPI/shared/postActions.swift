@@ -39,8 +39,8 @@ extension RedditAPI {
   }
 
   func blockUser(_ name: String, altCredential: RedditCredential? = nil) async -> Bool {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/block_user", method: .post, params: BlockPayload(name: name), altCredential: altCredential) {
-    case .success: true
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/block_user", method: .post, params: BlockPayload(name: name), decodable: RedditJSONResponse.self, altCredential: altCredential) {
+    case let .success(response): response.errorMessage == nil
     case .failure: false
     }
   }

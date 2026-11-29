@@ -102,4 +102,28 @@ struct PostActionsTests {
     #expect(visibility.hides(PostData.fixture(id: "b", author: "Spammer")))
     #expect(!visibility.hides(PostData.fixture(id: "c")))
   }
+
+  @Test func reportsBlockRejections() async {
+    let api = api(body: #"{"json":{"errors":[["USER_DOESNT_EXIST","that user doesn't exist","name"]]}}"#)
+    #expect(await !api.blockUser("nobody", altCredential: credential))
+  }
+
+  @MainActor
+  @Test func keepsHiddenStatePerAccountAndHonorsUnhide() throws {
+    let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
+    let second = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
+    var selected = first
+    let hidden = HiddenContent(currentAuthorization: { selected.authorizationID })
+    let firstAuth = try #require(first.authorizationID)
+    hidden.setHidden(true, fullname: "t3_a", for: firstAuth)
+    hidden.blocked("Spammer", for: firstAuth)
+    #expect(hidden.snapshot.postIDs == ["t3_a"])
+    #expect(hidden.snapshot.authors == ["spammer"])
+    selected = second
+    #expect(hidden.snapshot == HiddenContent.Snapshot())
+    selected = first
+    hidden.setHidden(false, fullname: "t3_a", for: firstAuth)
+    #expect(hidden.override(for: "t3_a") == false)
+    #expect(hidden.snapshot.postIDs.isEmpty)
+  }
 }

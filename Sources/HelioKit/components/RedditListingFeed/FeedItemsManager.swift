@@ -63,7 +63,8 @@ class FeedItemsManager<S> {
   private let filteredSubreddits: @MainActor () -> Set<String>
   private let hideFilteredContent: Bool
   private let contentFilter: @MainActor () -> ContentFilter
-  private let hiddenContent: @MainActor () -> (postIDs: Set<String>, authors: Set<String>)
+  private let hiddenContent: @MainActor () -> HiddenContent.Snapshot
+  private let moderationApplies: @MainActor () -> Bool
   private let maxHiddenPagesInARow = 5
 
   init(
@@ -73,7 +74,8 @@ class FeedItemsManager<S> {
     filteredSubreddits: @escaping @MainActor () -> Set<String> = { UserCollectionsStore.shared.filteredSubredditKeys },
     hideFilteredContent: Bool = false,
     contentFilter: @escaping @MainActor () -> ContentFilter = { ContentFilter(CachedDefaults[.ContentFilterDefSettings]) },
-    hiddenContent: @escaping @MainActor () -> (postIDs: Set<String>, authors: Set<String>) = { HiddenContent.shared.snapshot },
+    hiddenContent: @escaping @MainActor () -> HiddenContent.Snapshot = { HiddenContent.shared.snapshot },
+    moderationApplies: @escaping @MainActor () -> Bool = { true },
     contentWidth: Double = .screenW,
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     rateLimitedUntil: @escaping @MainActor (RedditCredential) -> Date? = { credential in
@@ -93,6 +95,7 @@ class FeedItemsManager<S> {
     self.hideFilteredContent = hideFilteredContent
     self.contentFilter = contentFilter
     self.hiddenContent = hiddenContent
+    self.moderationApplies = moderationApplies
     self.contentWidth = contentWidth
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
@@ -309,7 +312,7 @@ class FeedItemsManager<S> {
   }
 
   private func currentVisibility() -> PostVisibility {
-    let hidden = hideFilteredContent ? hiddenContent() : (postIDs: [], authors: [])
+    let hidden = moderationApplies() ? hiddenContent() : HiddenContent.Snapshot()
     return PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [], content: hideFilteredContent ? contentFilter() : .none, hiddenPostIDs: hidden.postIDs, blockedAuthors: hidden.authors)
   }
 
@@ -327,7 +330,6 @@ class FeedItemsManager<S> {
   }
 
   func dropFilteredPosts() async {
-    guard hideFilteredSubreddits || hideFilteredContent else { return }
     let remaining = withoutHiddenPosts(entities, includingRead: false)
     guard remaining.count != entities.count else { return }
     withAnimation { entities = remaining }

@@ -9,9 +9,8 @@ enum PostModerationMenu {
 
   @MainActor
   static func block(_ author: String) async {
-    if await RedditAPI.shared.blockUser(author) {
-      HiddenContent.shared.blocked(author)
-    }
+    guard let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID, await RedditAPI.shared.blockUser(author, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
+    HiddenContent.shared.blocked(author, for: authorization)
   }
 }
 
@@ -71,6 +70,7 @@ struct ReportPostSheet: View {
         }
       }
       .disabled(sending)
+      .interactiveDismissDisabled(sending)
       .navigationTitle("Report Post")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -91,7 +91,7 @@ struct ReportPostSheet: View {
     .commandTarget(CommandTargets.Target(kind: .modal))
     .task {
       guard let subreddit = post.data?.subreddit, let rules = await RedditAPI.shared.fetchSubRules(subreddit) else { return }
-      subredditRules = rules.rules?.compactMap { $0.violation_reason ?? $0.short_name } ?? []
+      subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
       if let site = rules.site_rules, !site.isEmpty {
         siteRules = site
       }
@@ -164,6 +164,7 @@ struct CrosspostSheet: View {
         }
       }
       .disabled(sending)
+      .interactiveDismissDisabled(sending)
       .navigationTitle("Crosspost")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -202,6 +203,8 @@ struct CrosspostSheet: View {
       if let id {
         Nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
       }
+    case .processing:
+      dismiss()
     case let .rejected(message):
       error = message
     case .failed:
