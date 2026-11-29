@@ -92,6 +92,34 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
     let lower = min(max(selection.lowerBound, 0), characters.count)
     let upper = min(max(selection.upperBound, lower), characters.count)
 
+    if let wrapper, self != .codeBlock, characters[lower ..< upper].contains(where: \.isNewline) {
+      var wrapped = ""
+      var line = ""
+      func flush() {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty {
+          wrapped += line
+        } else {
+          let leading = line.prefix { $0.isWhitespace }
+          let trailing = String(line.reversed().prefix { $0.isWhitespace }.reversed())
+          let lineWrapper = self == .code ? Self.codeWrapper(for: trimmed, block: false, placeholder: wrapper.placeholder) : wrapper
+          wrapped += leading + lineWrapper.prefix + trimmed + lineWrapper.suffix + trailing
+        }
+        line = ""
+      }
+      for character in characters[lower ..< upper] {
+        if character.isNewline {
+          flush()
+          wrapped.append(character)
+        } else {
+          line.append(character)
+        }
+      }
+      flush()
+      let replaced = String(characters[..<lower]) + wrapped + String(characters[upper...])
+      return (replaced, lower ..< lower + wrapped.count)
+    }
+
     if var wrapper {
       let isBlock = self == .codeBlock
       var core = characters[lower ..< upper]

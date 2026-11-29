@@ -64,4 +64,11 @@ struct MarkdownFormattingTests {
     #expect(result.text == "first\r\n1. second")
     #expect(MarkdownFormat.quote.apply(to: text, selection: 0 ..< 12).text == "> first\r\n> second")
   }
+
+  @Test func wrapsEachParagraphSeparately() {
+    let result = MarkdownFormat.bold.apply(to: "first\n\nsecond", selection: 0 ..< 13)
+    #expect(result.text == "**first**\n\n**second**")
+    #expect(result.selection == 0 ..< 21)
+    #expect(MarkdownFormat.italic.apply(to: " a\nb ", selection: 0 ..< 5).text == " *a*\n*b* ")
+  }
 }
