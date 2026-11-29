@@ -34,17 +34,30 @@ struct PolishTests {
   @Test func runsMultisFetchesForAnAccountOneAtATimeInOrder() async {
     let account = UUID()
     let order = Mutex<[Int]>([])
-    async let first = RedditAPI.runMultisFetchSerially(for: account) {
-      try? await Task.sleep(for: .milliseconds(100))
-      order.withLock { $0.append(1) }
-      return false
+    let (started, startedSignal) = AsyncStream<Void>.makeStream()
+    let (gate, gateSignal) = AsyncStream<Void>.makeStream()
+    let first = Task {
+      await RedditAPI.runMultisFetchSerially(for: account) {
+        startedSignal.yield()
+        for await _ in gate {
+          break
+        }
+        order.withLock { $0.append(1) }
+        return false
+      }
     }
-    try? await Task.sleep(for: .milliseconds(10))
-    async let second = RedditAPI.runMultisFetchSerially(for: account) {
-      order.withLock { $0.append(2) }
-      return true
+    for await _ in started {
+      break
     }
-    let results = await (first, second)
+    let second = Task {
+      await RedditAPI.runMultisFetchSerially(for: account) {
+        order.withLock { $0.append(2) }
+        return true
+      }
+    }
+    #expect(order.withLock { $0 }.isEmpty)
+    gateSignal.yield()
+    let results = await (first.value, second.value)
     #expect(results.0 == false)
     #expect(results.1 == true)
     #expect(order.withLock { $0 } == [1, 2])
