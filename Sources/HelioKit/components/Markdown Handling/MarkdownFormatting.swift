@@ -111,23 +111,38 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
       if self == .code || isBlock {
         wrapper = Self.codeWrapper(for: inner, block: isBlock, placeholder: wrapper.placeholder)
       }
-      let leading = isBlock && lower > 0 && characters[lower - 1] != "\n" ? "\n" : ""
-      let trailing = isBlock && upper < characters.count && characters[upper] != "\n" ? "\n" : ""
+      let leading = isBlock && lower > 0 && !characters[lower - 1].isNewline ? "\n" : ""
+      let trailing = isBlock && upper < characters.count && !characters[upper].isNewline ? "\n" : ""
       let replaced = String(characters[..<lower]) + leading + leadingSpace + wrapper.prefix + inner + wrapper.suffix + trailingSpace + trailing + String(characters[upper...])
       let start = lower + leading.count + leadingSpace.count + wrapper.prefix.count
       return (replaced, start ..< start + inner.count)
     }
 
     var lineStart = lower
-    while lineStart > 0, characters[lineStart - 1] != "\n" {
+    while lineStart > 0, !characters[lineStart - 1].isNewline {
       lineStart -= 1
     }
-    var lineEnd = upper > lower && characters[upper - 1] == "\n" ? upper - 1 : upper
-    while lineEnd < characters.count, characters[lineEnd] != "\n" {
+    var lineEnd = upper > lower && characters[upper - 1].isNewline ? upper - 1 : upper
+    while lineEnd < characters.count, !characters[lineEnd].isNewline {
       lineEnd += 1
     }
-    let lines = String(characters[lineStart ..< lineEnd]).split(separator: "\n", omittingEmptySubsequences: false)
-    let prefixed = lines.enumerated().map { linePrefix($0.offset) + $0.element }.joined(separator: "\n")
+    var prefixed = ""
+    var lineIndex = 0
+    var atLineStart = true
+    for character in characters[lineStart ..< lineEnd] {
+      if atLineStart {
+        prefixed += linePrefix(lineIndex)
+        lineIndex += 1
+        atLineStart = false
+      }
+      prefixed.append(character)
+      if character.isNewline {
+        atLineStart = true
+      }
+    }
+    if atLineStart {
+      prefixed += linePrefix(lineIndex)
+    }
     let replaced = String(characters[..<lineStart]) + prefixed + String(characters[lineEnd...])
     let end = lineStart + prefixed.count
     return (replaced, end ..< end)

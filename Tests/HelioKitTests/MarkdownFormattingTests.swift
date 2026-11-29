@@ -57,4 +57,11 @@ struct MarkdownFormattingTests {
     #expect(MarkdownFormat.code.apply(to: "`a`", selection: 0 ..< 3).text == "`` `a` ``")
     #expect(MarkdownFormat.codeBlock.apply(to: "```", selection: 0 ..< 3).text == "````\n```\n````")
   }
+
+  @Test func handlesWindowsLineEndings() {
+    let text = "first\r\nsecond"
+    let result = MarkdownFormat.numberedList.apply(to: text, selection: 6 ..< 12)
+    #expect(result.text == "first\r\n1. second")
+    #expect(MarkdownFormat.quote.apply(to: text, selection: 0 ..< 12).text == "> first\r\n> second")
+  }
 }
