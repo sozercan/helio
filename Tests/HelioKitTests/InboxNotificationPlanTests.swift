@@ -71,4 +71,11 @@ struct InboxNotificationPlanTests {
     }
     #expect(history.count == 400)
   }
+
+  @Test func keepsHistoryForAccountsThatFailedToLoad() {
+    let old = (0 ..< 400).map { key(account, "t1_m\($0)") }
+    let remembered = InboxNotificationPlan.remembering([], in: old, keeping: [], unknownAccounts: [account])
+    #expect(remembered.count == 400)
+    #expect(InboxNotificationPlan.remembering([], in: old).count == InboxNotificationPlan.rememberedLimit)
+  }
 }

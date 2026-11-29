@@ -75,13 +75,17 @@ struct InboxNotificationPlan: Equatable {
     return InboxNotificationPlan(items: items, silentKeys: silent, baselinedAccounts: baselined)
   }
 
-  static func remembering(_ keys: [String], in history: [String], keeping current: Set<String> = []) -> [String] {
+  static func remembering(_ keys: [String], in history: [String], keeping current: Set<String> = [], unknownAccounts: Set<UUID> = []) -> [String] {
     var updated = history
     for key in keys where !updated.contains(key) {
       updated.append(key)
     }
-    let older = Set(updated.filter { !current.contains($0) }.suffix(rememberedLimit))
-    return updated.filter { current.contains($0) || older.contains($0) }
+    let unknownPrefixes = unknownAccounts.map { "\($0.uuidString):" }
+    func pinned(_ key: String) -> Bool {
+      current.contains(key) || unknownPrefixes.contains { key.hasPrefix($0) }
+    }
+    let older = Set(updated.filter { !pinned($0) }.suffix(rememberedLimit))
+    return updated.filter { pinned($0) || older.contains($0) }
   }
 
   static func title(for message: MessageData) -> String {
@@ -188,11 +192,28 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
 
   private func handle(_ task: BGAppRefreshTask) {
     scheduleRefresh()
+    var completed = false
+    let complete: @MainActor (Bool) -> Void = { success in
+      guard !completed else { return }
+      completed = true
+      task.setTaskCompleted(success: success)
+    }
     let work = Task { @MainActor in
       await check(announce: true)
-      task.setTaskCompleted(success: !Task.isCancelled)
+      complete(!Task.isCancelled)
     }
-    task.expirationHandler = { work.cancel() }
+    task.expirationHandler = {
+      Task { @MainActor in
+        work.cancel()
+        InboxNotifier.shared.cancelChecks()
+        complete(false)
+      }
+    }
+  }
+
+  func cancelChecks() {
+    runningCheck?.cancel()
+    queuedAnnounce = nil
   }
 
   private func isCurrent(_ generation: Int) -> Bool {
@@ -245,10 +266,12 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     var loadedAccounts: [RedditCredential] = []
     var total = 0
     var everyAccountLoaded = true
+    var unknownAccounts: Set<UUID> = []
     for account in RedditCredentialsManager.shared.validCredentials {
       guard isCurrent(generation) else { return }
       guard let messages = await fetchUnread(account, generation: generation), isSignedIn(account) else {
         everyAccountLoaded = false
+        unknownAccounts.insert(account.id)
         continue
       }
       let fresh = messages.filter { $0.new ?? false }
@@ -260,7 +283,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     let current = Set(unread.flatMap { account in account.messages.compactMap { $0.name.map { InboxNotificationPlan.key(accountID: account.accountID, fullname: $0) } } })
     let settings = Defaults[.InboxNotificationDefSettings]
     let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, announce: announce)
-    Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs, keeping: current)
+    Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs, keeping: current, unknownAccounts: unknownAccounts)
     Defaults[.InboxNotificationDefSettings].baselinedAccounts = plan.baselinedAccounts
     for item in plan.items {
       guard isCurrent(generation), loadedAccounts.contains(where: { $0.id == item.accountID && isSignedIn($0) }) else { continue }
@@ -273,7 +296,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       do {
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: item.key, content: content, trigger: nil))
         let history = Defaults[.InboxNotificationDefSettings].notifiedIDs
-        Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history, keeping: current)
+        Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history, keeping: current, unknownAccounts: unknownAccounts)
       } catch {
         Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
       }
@@ -288,6 +311,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       if let account, RedditCredentialsManager.shared.credentials.contains(where: { $0.id == account }) {
         Defaults[.GeneralDefSettings].redditCredentialSelectedID = account
       }
+      Nav.shared[.inbox].fullPath = []
       Nav.shared.activeTab = .inbox
     }
   }
