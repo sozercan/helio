@@ -129,6 +129,7 @@ struct UserData: GenericRedditEntityDataType {
   var has_external_account: Bool?
   var is_sponsor: Bool?
   var has_mail: Bool?
+  var inbox_count: Int?
   var has_mod_mail: Bool?
   var is_gold: Bool?
   var is_mod: Bool?

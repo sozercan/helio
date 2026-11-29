@@ -24,6 +24,22 @@ final class SelectedAccountProfile {
     self.persistUserName = persistUserName
   }
 
+  @ObservationIgnored private var loadedAt: Date?
+
+  var unreadCount: Int {
+    max(user?.data?.inbox_count ?? 0, 0)
+  }
+
+  func markInboxRead(for authorization: RedditCredential.AuthorizationID?) {
+    guard authorization == authorizationID, let count = user?.data?.inbox_count, count != 0 else { return }
+    user?.data?.inbox_count = 0
+  }
+
+  func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
+    guard let loadedAt, now.timeIntervalSince(loadedAt) >= interval else { return }
+    reload()
+  }
+
   @MainActor
   func refresh() async {
     guard !Task.isCancelled else { return }
@@ -68,6 +84,7 @@ final class SelectedAccountProfile {
         self.persistUserName(name, authorization)
       }
       self.user = data.map { User(data: $0) }
+      self.loadedAt = data == nil ? self.loadedAt : Date()
       self.state = data == nil ? .error : .ready
     }
     self.task = task

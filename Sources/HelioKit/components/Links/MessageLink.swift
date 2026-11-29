@@ -3,6 +3,17 @@ import SwiftUI
 
 struct MessageLink: View {
   var message: Message
+  @Environment(\.composeMessage) private var composeMessage
+
+  private var isOwn: Bool {
+    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name else { return false }
+    return author.caseInsensitiveCompare(me) == .orderedSame
+  }
+
+  private var reply: (() -> Void)? {
+    guard let composeMessage, message.data?.commentDestination == nil, message.data?.name?.hasPrefix("t4_") == true, !isOwn else { return nil }
+    return { composeMessage(.reply(message)) }
+  }
 
   var body: some View {
     if let data = message.data {
@@ -16,7 +27,9 @@ struct MessageLink: View {
             Text("**u/\(data.author ?? "[deleted]")** \(action(data)) in **r/\(subreddit)**")
           } else {
             Text(data.subject ?? "Message").fontWeight(.semibold)
-            if let sender = sender(data) {
+            if isOwn, let dest = data.dest {
+              Text("to **\(dest.hasPrefix("#") ? dest : "u/\(dest)")**").fontSize(14).opacity(0.75)
+            } else if let sender = sender(data) {
               Text("from **\(sender)**").fontSize(14).opacity(0.75)
             }
           }
@@ -32,7 +45,7 @@ struct MessageLink: View {
       .opacity(!(data.new ?? false) ? 0.65 : 1)
       .contentShape(Rectangle())
       .swipyUI(
-        onTap: destination.map { dest in { Nav.to(dest) } },
+        onTap: destination.map { dest in { Nav.to(dest) } } ?? reply,
         actionsSet: SwipeActionsSet(
           id: "message-link-actions",
           leftFirst: AnySwipeAction(NoneAction()),
@@ -43,6 +56,9 @@ struct MessageLink: View {
         entity: message,
       )
       .contextMenu {
+        if let reply {
+          Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
+        }
         Button(readToggleTitle(data), systemImage: (data.new ?? false) ? "envelope.open" : "envelope.badge") {
           Task { _ = await message.toggleRead() }
         }

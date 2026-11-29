@@ -1,0 +1,85 @@
+import Alamofire
+import Foundation
+import Synchronization
+import Testing
+@testable import HelioKit
+
+private class InboxRequestProtocol: URLProtocol, @unchecked Sendable {
+  static let requests = Mutex<[URLRequest]>([])
+  static let body = Mutex(#"{"kind":"Listing","data":{"children":[],"after":null}}"#)
+
+  override class func canInit(with request: URLRequest) -> Bool {
+    true
+  }
+
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    Self.requests.withLock { $0.append(request) }
+    let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: Data(Self.body.withLock { $0 }.utf8))
+    client?.urlProtocolDidFinishLoading(self)
+  }
+
+  override func stopLoading() {}
+}
+
+@Suite(.serialized)
+struct InboxTests {
+  private let credential = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-access-token", refreshToken: "placeholder-grant", expiration: 3600, lastRefresh: Date(), userName: "placeholder")
+
+  private func api(body: String) -> RedditAPI {
+    InboxRequestProtocol.requests.withLock { $0 = [] }
+    InboxRequestProtocol.body.withLock { $0 = body }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [InboxRequestProtocol.self]
+    let credential = credential
+    return RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+  }
+
+  @Test(arguments: InboxFolder.allCases)
+  func requestsEachFolder(_ folder: InboxFolder) async throws {
+    let api = api(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#)
+    _ = await api.fetchInbox(folder: folder, limit: 10, altCredential: credential)
+    let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
+    let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+    #expect(request.url?.path == "/message/\(folder.rawValue).json")
+    #expect(query.first { $0.name == "mark" }?.value == (folder == .all || folder == .unread ? "true" : "false"))
+  }
+
+  @Test func reportsRedditsComposeError() async {
+    let api = api(body: #"{"json":{"errors":[["USER_DOESNT_EXIST","that user doesn't exist","to"]]}}"#)
+    let result = await api.composeMessage(to: "nobody", subject: "Hi", text: "Hello", altCredential: credential)
+    #expect(result == .rejected("that user doesn't exist"))
+  }
+
+  @Test func sendsAComposedMessage() async throws {
+    let api = api(body: #"{"json":{"errors":[]}}"#)
+    let result = await api.composeMessage(to: "someone", subject: "Hi", text: "Hello", altCredential: credential)
+    #expect(result == .sent)
+    let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
+    #expect(request.url?.path == "/api/compose")
+    #expect(request.httpMethod == "POST")
+  }
+
+  @Test func cleansRecipientNames() {
+    #expect(ComposeMessageSheet.cleanedRecipient(" u/Someone ") == "Someone")
+    #expect(ComposeMessageSheet.cleanedRecipient("/u/other") == "other")
+  }
+
+  @MainActor
+  @Test func clearsTheUnreadCountAfterReadingTheInbox() async throws {
+    let credential = credential
+    let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":4}"#.utf8))
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    await profile.refresh()
+    #expect(profile.unreadCount == 4)
+    profile.markInboxRead(for: nil)
+    #expect(profile.unreadCount == 4)
+    profile.markInboxRead(for: credential.authorizationID)
+    #expect(profile.unreadCount == 0)
+  }
+}
