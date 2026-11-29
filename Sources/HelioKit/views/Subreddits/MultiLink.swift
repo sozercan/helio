@@ -3,7 +3,12 @@ import SwiftUI
 struct MultiLink: View {
   var multi: Multi
   var selected = false
-  @State private var subs: [Subreddit] = []
+
+  private var subs: [Subreddit] {
+    multi.data?.subreddits?.compactMap { sub in
+      sub.data.map { Subreddit(data: $0) }
+    } ?? []
+  }
 
   var body: some View {
     Menu {
@@ -42,15 +47,5 @@ struct MultiLink: View {
       Nav.selectFeed(.reddit(.multiFeed(multi)))
     }
     .accessibilityAddTraits(selected ? .isSelected : [])
-    .onAppear {
-      if subs.isEmpty {
-        subs = multi.data?.subreddits?.compactMap { sub in
-          if let data = sub.data {
-            return Subreddit(data: data)
-          }
-          return nil
-        } ?? []
-      }
-    }
   }
 }

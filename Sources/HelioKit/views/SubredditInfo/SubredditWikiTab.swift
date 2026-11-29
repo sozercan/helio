@@ -9,6 +9,7 @@ struct SubredditWikiTab: View {
   }
 
   @State private var state = LoadState.loading
+  @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   var body: some View {
     Group {
@@ -22,7 +23,7 @@ struct SubredditWikiTab: View {
           .frame(maxWidth: .infinity, minHeight: 200)
       case let .loaded(markdown):
         Markdown(markdown, baseURL: Self.baseURL(for: subreddit.rawSubredditName))
-          .markdownTheme(.helioMarkdown(fontSize: 16, textSelection: true))
+          .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
           .markdownImageProvider(.helio)
           .opensLinksInItsColumn()
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,6 +56,7 @@ struct SubredditWikiTab: View {
     state = .loading
     let name = subreddit.rawSubredditName
     let result = await RedditAPI.shared.fetchWikiPage(name)
+    guard !Task.isCancelled, name == subreddit.rawSubredditName else { return }
     withAnimation {
       switch result {
       case let .page(markdown): state = .loaded(markdown)
