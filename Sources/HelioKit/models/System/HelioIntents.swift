@@ -21,7 +21,7 @@ public struct OpenSubredditIntent: AppIntent {
   public func perform() async throws -> some IntentResult {
     let subreddit = UserCollectionsStore.cleanedSubredditName(name)
     guard !subreddit.isEmpty else { return .result() }
-    Nav.fullTo(.posts, .reddit(.subFeed(Subreddit(id: subreddit))), true)
+    Nav.fullTo(.posts, .reddit(.subFeed(Subreddit.named(subreddit))), true)
     return .result()
   }
 }
@@ -52,5 +52,11 @@ public struct SearchRedditIntent: AppIntent {
   public func perform() async throws -> some IntentResult {
     QuickAction.search.perform()
     return .result()
+  }
+}
+
+extension Subreddit {
+  static func named(_ name: String) -> Subreddit {
+    Subreddit(id: feedsAndSuch.contains(name.lowercased()) ? "/r/\(name)/" : name)
   }
 }

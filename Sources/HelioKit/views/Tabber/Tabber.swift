@@ -121,11 +121,12 @@ struct Tabber: View {
       Text(ModerationFeedback.shared.message ?? "")
     }
     .onChange(of: SpotlightOwnerKey(account: generalDefSettings.redditCredentialSelectedID, accounts: redditCredentialsManager.validCredentials.map(\.id), enabled: indexInSpotlight), initial: true) {
+      SpotlightSync.shared.observeSubscriptionChanges()
       SpotlightSync.shared.refreshFromStore()
     }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
-      Nav.fullTo(.posts, .reddit(.subFeed(Subreddit(id: name))), true)
+      Nav.fullTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true)
     }
     .onChange(of: scenePhase) { _, phase in
       switch phase {

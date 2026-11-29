@@ -50,6 +50,34 @@ final class SpotlightSync {
 
   private var generation = 0
   private var tail: Task<Void, Never>?
+  private var saveObserver: NSObjectProtocol?
+  private var pendingRefresh: Task<Void, Never>?
+
+  static func touchesSubscriptions(_ note: Notification) -> Bool {
+    let keys = [NSInsertedObjectsKey, NSUpdatedObjectsKey, NSDeletedObjectsKey]
+    return keys.contains { key in
+      (note.userInfo?[key] as? Set<NSManagedObject>)?.contains { $0 is CachedSub } ?? false
+    }
+  }
+
+  func observeSubscriptionChanges() {
+    guard saveObserver == nil else { return }
+    saveObserver = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: .main) { note in
+      guard Self.touchesSubscriptions(note) else { return }
+      MainActor.assumeIsolated {
+        SpotlightSync.shared.scheduleRefresh()
+      }
+    }
+  }
+
+  func scheduleRefresh() {
+    pendingRefresh?.cancel()
+    pendingRefresh = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(1))
+      guard let self, !Task.isCancelled else { return }
+      self.refreshFromStore()
+    }
+  }
 
   func update(_ subreddits: [String]?) {
     generation += 1

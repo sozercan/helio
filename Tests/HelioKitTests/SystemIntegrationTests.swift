@@ -1,3 +1,4 @@
+import CoreData
 import CoreSpotlight
 import Testing
 @testable import HelioKit
@@ -16,5 +17,22 @@ struct SystemIntegrationTests {
     #expect(items.map(\.uniqueIdentifier) == ["subreddit:apple", "subreddit:swift"])
     #expect(items.first?.attributeSet.title == "r/apple")
     #expect(items.allSatisfy { $0.domainIdentifier == SpotlightIndex.domain })
+  }
+
+  @Test func opensSubredditsNamedLikeBuiltInFeedsAsSubreddits() {
+    #expect(!Subreddit.named("home").isFeed)
+    #expect(Subreddit.named("home").rawSubredditName == "home")
+    #expect(Subreddit.named("swift").id == "swift")
+  }
+
+  @MainActor
+  @Test func notesSavesThatTouchSubscriptions() {
+    let context = PersistenceController.shared.container.viewContext
+    let sub = CachedSub(context: context)
+    defer { context.delete(sub) }
+    let touching = Notification(name: .NSManagedObjectContextDidSave, userInfo: [NSInsertedObjectsKey: Set<NSManagedObject>([sub])])
+    let other = Notification(name: .NSManagedObjectContextDidSave, userInfo: [NSInsertedObjectsKey: Set<NSManagedObject>()])
+    #expect(SpotlightSync.touchesSubscriptions(touching))
+    #expect(!SpotlightSync.touchesSubscriptions(other))
   }
 }
