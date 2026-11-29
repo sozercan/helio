@@ -1,0 +1,34 @@
+import Testing
+@testable import HelioKit
+
+struct MarkdownFormattingTests {
+  @Test func wrapsTheSelection() {
+    let result = MarkdownFormat.bold.apply(to: "make this bold", selection: 10 ..< 14)
+    #expect(result.text == "make this **bold**")
+    #expect(result.selection == 12 ..< 16)
+  }
+
+  @Test func insertsAPlaceholderWithoutASelection() {
+    let result = MarkdownFormat.spoiler.apply(to: "Ending: ", selection: 8 ..< 8)
+    #expect(result.text == "Ending: >!spoiler!<")
+    #expect(result.selection == 10 ..< 17)
+  }
+
+  @Test func wrapsLinksAndSuperscript() {
+    #expect(MarkdownFormat.link.apply(to: "docs", selection: 0 ..< 4).text == "[docs](https://)")
+    #expect(MarkdownFormat.superscript.apply(to: "x2", selection: 1 ..< 2).text == "x^(2)")
+  }
+
+  @Test func prefixesEverySelectedLine() {
+    let text = "intro\nfirst\nsecond\noutro"
+    let result = MarkdownFormat.numberedList.apply(to: text, selection: 8 ..< 14)
+    #expect(result.text == "intro\n1. first\n2. second\noutro")
+    #expect(result.selection == 24 ..< 24)
+    #expect(MarkdownFormat.quote.apply(to: "hello", selection: 2 ..< 2).text == "> hello")
+  }
+
+  @Test func clampsOutOfRangeSelections() {
+    let result = MarkdownFormat.italic.apply(to: "hi", selection: 5 ..< 9)
+    #expect(result.text == "hi*italic text*")
+  }
+}
