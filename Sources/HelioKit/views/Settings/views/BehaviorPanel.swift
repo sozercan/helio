@@ -73,9 +73,7 @@ struct BehaviorPanel: View {
         Section {
           Toggle("Show subscriptions in Spotlight", isOn: Binding(get: { Defaults[.indexSubredditsInSpotlight] }, set: { enabled in
             Defaults[.indexSubredditsInSpotlight] = enabled
-            if !enabled {
-              Task { await SpotlightIndex.clear() }
-            }
+            SpotlightSync.shared.refreshFromStore()
           }))
         } footer: {
           Text("Lets you find your subscribed subreddits from Spotlight search. The index stays on this device.")

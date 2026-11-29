@@ -50,7 +50,7 @@ public struct SearchRedditIntent: AppIntent {
 
   @MainActor
   public func perform() async throws -> some IntentResult {
-    CommandTargets.shared.find()
+    QuickAction.search.perform()
     return .result()
   }
 }

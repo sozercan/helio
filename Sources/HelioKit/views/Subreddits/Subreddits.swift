@@ -222,8 +222,8 @@ struct Subreddits: View, Equatable {
     .listSectionIndexVisibility(.hidden)
     #endif
     .refreshable { await refresh() }
-    .task(id: SpotlightKey(names: subscribedNames, enabled: indexInSpotlight)) {
-      await SpotlightIndex.replace(with: subscribedNames)
+    .onChange(of: SpotlightKey(names: subscribedNames, enabled: indexInSpotlight), initial: true) { _, key in
+      SpotlightSync.shared.update(key.names)
     }
     .navigationTitle("Subreddits")
   }

@@ -1,3 +1,4 @@
+import CoreData
 import CoreSpotlight
 import Defaults
 import Foundation
@@ -31,18 +32,44 @@ enum SpotlightIndex {
     }
   }
 
-  static func replace(with subreddits: [String]) async {
+  static func apply(_ subreddits: [String]?) async {
     let index = CSSearchableIndex.default()
     do {
       try await index.deleteSearchableItems(withDomainIdentifiers: [domain])
-      guard Defaults[.indexSubredditsInSpotlight] else { return }
+      guard let subreddits, Defaults[.indexSubredditsInSpotlight], !Task.isCancelled else { return }
       try await index.indexSearchableItems(items(for: subreddits))
     } catch {
       logger.error("Spotlight indexing failed: \(error.localizedDescription)")
     }
   }
+}
 
-  static func clear() async {
-    try? await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain])
+@MainActor
+final class SpotlightSync {
+  static let shared = SpotlightSync()
+
+  private var generation = 0
+  private var tail: Task<Void, Never>?
+
+  func update(_ subreddits: [String]?) {
+    generation += 1
+    let current = generation
+    let previous = tail
+    tail = Task { @MainActor [weak self] in
+      await previous?.value
+      guard let self, current == self.generation else { return }
+      await SpotlightIndex.apply(Defaults[.indexSubredditsInSpotlight] ? subreddits : nil)
+    }
+  }
+
+  func refreshFromStore(manager: RedditCredentialsManager = .shared, context: NSManagedObjectContext = PersistenceController.shared.container.viewContext) {
+    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.validationStatus == .authorized else {
+      update(nil)
+      return
+    }
+    let request = CachedSub.fetchRequest()
+    request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_is_subscriber == YES", credential.id as CVarArg)
+    let names = ((try? context.fetch(request)) ?? []).compactMap(\.display_name)
+    update(names)
   }
 }

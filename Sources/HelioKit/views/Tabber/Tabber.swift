@@ -9,6 +9,8 @@ struct Tabber: View {
 
   @Environment(\.useTheme) private var currentTheme
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
+  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Default(.indexSubredditsInSpotlight) private var indexInSpotlight
   #if targetEnvironment(macCatalyst)
     @State private var macTabToolbar = MacTabToolbar()
   #endif
@@ -118,6 +120,9 @@ struct Tabber: View {
     } message: {
       Text(ModerationFeedback.shared.message ?? "")
     }
+    .onChange(of: SpotlightOwnerKey(account: generalDefSettings.redditCredentialSelectedID, accounts: redditCredentialsManager.validCredentials.map(\.id), enabled: indexInSpotlight), initial: true) {
+      SpotlightSync.shared.refreshFromStore()
+    }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
       Nav.fullTo(.posts, .reddit(.subFeed(Subreddit(id: name))), true)
@@ -153,4 +158,10 @@ private extension View {
       self
     #endif
   }
+}
+
+private struct SpotlightOwnerKey: Equatable {
+  let account: UUID?
+  let accounts: [UUID]
+  let enabled: Bool
 }
