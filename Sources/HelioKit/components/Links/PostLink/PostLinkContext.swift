@@ -39,6 +39,14 @@ struct PostLinkContext: View {
       } label: { Label("Translate", systemImage: "translate") }
     }
 
+    if let data = post.data, data.can_mod_post == true {
+      Menu {
+        ModerationMenuItems(target: .post(post))
+      } label: {
+        Label("Moderate", systemImage: "shield.lefthalf.filled")
+      }
+    }
+
     if let data = post.data {
       Section {
         Button("Crosspost…", systemImage: "arrow.triangle.branch") {

@@ -345,6 +345,9 @@ struct CommentData: GenericRedditEntityDataType {
   var score: Int?
   var author_fullname: String?
   var approved_by: String?
+  var can_mod_post: Bool?
+  var distinguished: String?
+  var stickied: Bool?
   var mod_note: String?
   var collapsed: Bool?
   var body: String?

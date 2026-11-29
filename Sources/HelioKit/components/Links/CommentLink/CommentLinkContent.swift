@@ -371,6 +371,14 @@ struct CommentLinkActions: View {
       } label: { Label("Share", systemImage: "square.and.arrow.up") }
     }
 
+    if data.can_mod_post == true {
+      Menu {
+        ModerationMenuItems(target: .comment(comment))
+      } label: {
+        Label("Moderate", systemImage: "shield.lefthalf.filled")
+      }
+    }
+
     if let author = data.author, PostModerationMenu.canBlock(author: author) {
       Button("Tag u/\(author)…", systemImage: "tag") {
         Nav.present(.userTag(author))

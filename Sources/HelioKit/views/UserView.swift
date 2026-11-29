@@ -262,6 +262,32 @@ struct UserView: View {
             .transition(.opacity)
           }
 
+          if isCurrentUser, user.data?.is_mod == true {
+            Button {
+              Nav.to(.reddit(.modQueue), from: navColumn)
+            } label: {
+              HStack(spacing: 12) {
+                Image(systemName: "shield.lefthalf.filled")
+                  .fontSize(18, .semibold)
+                  .foregroundStyle(selectedTheme.general.accentColor())
+                Text("Mod Queue")
+                  .fontSize(16, .semibold)
+                  .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+              }
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              .themedListRowLikeBG()
+              .mask(RR(16, Color.black))
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 8)
+          }
+
           if isCurrentUser {
             Button {
               Nav.to(.reddit(.friends), from: navColumn)
