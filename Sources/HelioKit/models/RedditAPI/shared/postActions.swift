@@ -59,7 +59,7 @@ extension RedditAPI {
 
   func crosspost(_ fullname: String, to subreddit: String, title: String, nsfw: Bool, spoiler: Bool, altCredential: RedditCredential? = nil) async -> SubmitResult {
     let payload = CrosspostPayload(sr: subreddit, title: title.trimmingCharacters(in: .whitespacesAndNewlines), crosspost_fullname: fullname, nsfw: nsfw, spoiler: spoiler)
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: payload, decodable: SubmitResponse.self, altCredential: altCredential) {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: payload, decodable: SubmitResponse.self, altCredential: altCredential, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)

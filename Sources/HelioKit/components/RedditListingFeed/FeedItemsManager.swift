@@ -64,7 +64,7 @@ class FeedItemsManager<S> {
   private let hideFilteredContent: Bool
   private let contentFilter: @MainActor () -> ContentFilter
   private let hiddenContent: @MainActor () -> HiddenContent.Snapshot
-  private let moderationApplies: @MainActor () -> Bool
+  @ObservationIgnored private var moderationApplies: @MainActor () -> Bool
   private let maxHiddenPagesInARow = 5
 
   init(
@@ -364,8 +364,11 @@ class FeedItemsManager<S> {
   @ObservationIgnored private(set) var scrollAnchorID: String?
   var revealRequest: FeedRevealRequest?
 
-  func replaceFetch(_ fetchFn: @escaping ItemsFetchFn) {
+  func replaceFetch(_ fetchFn: @escaping ItemsFetchFn, moderationApplies: (@MainActor () -> Bool)? = nil) {
     self.fetchFn = fetchFn
+    if let moderationApplies {
+      self.moderationApplies = moderationApplies
+    }
   }
 
   func rowShown(_ id: String) {

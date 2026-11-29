@@ -11,6 +11,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var subreddit: Subreddit?
   private var disableSearch: Bool
   private var extraActions: [ScreenAction]
+  private let moderationApplies: @MainActor () -> Bool
   private let fetch: FeedItemsManager<S>.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
@@ -22,6 +23,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
     self.extraActions = extraActions
+    self.moderationApplies = moderationApplies
     self.showSubInPosts = showSubInPosts
     self.title = title
     self.theme = theme
@@ -323,7 +325,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         .onAppear {
           lease.adopt(in: screenStateScope)
           if lease.takeHandedOver() {
-            itemsManager.replaceFetch(fetch)
+            itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies)
             if let anchor = itemsManager.scrollAnchorID {
               if canvas {
                 let rowID: String?? = canvasGrid(geo).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)

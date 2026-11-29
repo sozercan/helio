@@ -682,6 +682,28 @@
         }
       }
     },
+    "Couldn't confirm the crosspost. Check your profile before trying again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Crosspost konnte nicht bestätigt werden. Prüfen Sie Ihr Profil, bevor Sie es erneut versuchen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer le crosspost. Vérifiez votre profil avant de réessayer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile confermare il crosspost. Controlla il tuo profilo prima di riprovare."
+          }
+        }
+      }
+    },
     "Couldn't confirm the post. Check your profile before trying again." : {
       "localizations" : {
         "de" : {
@@ -700,28 +722,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile confermare il post. Controlla il tuo profilo prima di riprovare."
-          }
-        }
-      }
-    },
-    "Couldn't crosspost. Try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crossposten fehlgeschlagen. Versuchen Sie es erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de crossposter. Réessayez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile fare il crosspost. Riprova."
           }
         }
       }

@@ -16,6 +16,16 @@ final class HiddenContent {
   }
 
   private(set) var states: [RedditCredential.AuthorizationID: AccountState] = [:]
+  private var pending: Set<String> = []
+
+  func begin(_ fullname: String, for authorization: RedditCredential.AuthorizationID) -> Bool {
+    pending.insert("\(authorization.credentialID.uuidString):\(authorization.grantID.base64EncodedString()):\(fullname)").inserted
+  }
+
+  func end(_ fullname: String, for authorization: RedditCredential.AuthorizationID) {
+    pending.remove("\(authorization.credentialID.uuidString):\(authorization.grantID.base64EncodedString()):\(fullname)")
+  }
+
   private let currentAuthorization: @MainActor () -> RedditCredential.AuthorizationID?
 
   init(currentAuthorization: @escaping @MainActor () -> RedditCredential.AuthorizationID? = { RedditCredentialsManager.shared.selectedCredential?.authorizationID }) {
@@ -54,6 +64,8 @@ extension Post {
   func toggleHidden() async -> Bool {
     guard let fullname = data?.name, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return false }
     let hide = !isHiddenByUser
+    guard HiddenContent.shared.begin(fullname, for: authorization) else { return false }
+    defer { HiddenContent.shared.end(fullname, for: authorization) }
     guard await RedditAPI.shared.setHidden(hide, fullname: fullname, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return false }
     HiddenContent.shared.setHidden(hide, fullname: fullname, for: authorization)
     return true

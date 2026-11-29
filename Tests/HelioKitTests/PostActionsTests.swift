@@ -7,6 +7,7 @@ import Testing
 private class PostActionsProtocol: URLProtocol, @unchecked Sendable {
   static let requests = Mutex<[URLRequest]>([])
   static let body = Mutex(#"{"json":{"errors":[]}}"#)
+  static let status = Mutex(200)
 
   override class func canInit(with request: URLRequest) -> Bool {
     true
@@ -31,7 +32,7 @@ private class PostActionsProtocol: URLProtocol, @unchecked Sendable {
       recorded.httpBody = data
     }
     Self.requests.withLock { $0.append(recorded) }
-    let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+    let response = HTTPURLResponse(url: request.url!, statusCode: Self.status.withLock { $0 }, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     client?.urlProtocol(self, didLoad: Data(Self.body.withLock { $0 }.utf8))
     client?.urlProtocolDidFinishLoading(self)
@@ -47,6 +48,7 @@ struct PostActionsTests {
   private func api(body: String = #"{"json":{"errors":[]}}"#) -> RedditAPI {
     PostActionsProtocol.requests.withLock { $0 = [] }
     PostActionsProtocol.body.withLock { $0 = body }
+    PostActionsProtocol.status.withLock { $0 = 200 }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [PostActionsProtocol.self]
     let credential = credential
@@ -125,5 +127,25 @@ struct PostActionsTests {
     hidden.setHidden(false, fullname: "t3_a", for: firstAuth)
     #expect(hidden.override(for: "t3_a") == false)
     #expect(hidden.snapshot.postIDs.isEmpty)
+  }
+
+  @Test func sendsResourceCreatingRequestsOnlyOnce() async {
+    let api = api()
+    PostActionsProtocol.status.withLock { $0 = 503 }
+    _ = await api.crosspost("t3_abc", to: "swift", title: "Look", nsfw: false, spoiler: false, altCredential: credential)
+    #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
+    PostActionsProtocol.requests.withLock { $0 = [] }
+    _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), altCredential: credential)
+    #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
+  }
+
+  @MainActor
+  @Test func ignoresAHideWhileOneIsPending() throws {
+    let hidden = HiddenContent(currentAuthorization: { nil })
+    let auth = try #require(credential.authorizationID)
+    #expect(hidden.begin("t3_a", for: auth))
+    #expect(!hidden.begin("t3_a", for: auth))
+    hidden.end("t3_a", for: auth)
+    #expect(hidden.begin("t3_a", for: auth))
   }
 }

@@ -208,7 +208,7 @@ struct CrosspostSheet: View {
     case let .rejected(message):
       error = message
     case .failed:
-      error = String(localized: "Couldn't crosspost. Try again.")
+      error = String(localized: "Couldn't confirm the crosspost. Check your profile before trying again.")
     }
   }
 }
