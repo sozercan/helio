@@ -64,6 +64,9 @@ struct PostView: View, Equatable {
 
   @State private var showReplyModal = false
   @State private var awaitsHighlight = false
+  @State private var findingInComments = false
+  @State private var findQuery = ""
+  @State private var findFocusID: String?
 
   init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: String? = nil) {
     self.post = post
@@ -193,15 +196,20 @@ struct PostView: View, Equatable {
         .refreshable {
           await asyncFetch()
         }
+        .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
         .safeAreaBar(edge: .bottom) {
           if !isPreview {
-            bottomBar(proxy: proxy)
+            if findingInComments {
+              findBar(proxy: proxy)
+            } else {
+              bottomBar(proxy: proxy)
+            }
           }
         }
         .navigationTitle(navTitle)
         .navigationSubtitle(navSubtitle)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn) }
+        .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding) }
         .onChange(of: sort) { _ in
           updatePost()
         }
@@ -254,7 +262,7 @@ struct PostView: View, Equatable {
             await subreddit.loadIfNeeded()
           }
         }
-        .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
+        .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
         .sheet(isPresented: $showReplyModal) {
           ReplyModalPost(post: post, updateComments: {
             ignoreSpecificComment = true
@@ -278,10 +286,50 @@ struct PostView: View, Equatable {
         Defaults[.PostPageDefSettings].postSorts[post.id] = opt
       })
     }
+    if !hideElements {
+      actions.append(.findInComments(startFinding))
+    }
     if subreddit.data != nil, !feedsAndSuch.contains(subreddit.id) {
       actions.append(.subredditInfo(subreddit, column: navColumn))
     }
     return actions
+  }
+
+  private func startFinding() {
+    withAnimation { findingInComments = true }
+  }
+
+  private func findBar(proxy: ScrollViewProxy) -> some View {
+    let matches = CommentSearch.matches(roots: comments, query: findQuery)
+    return CommentSearchBar(
+      query: $findQuery,
+      position: findFocusID.flatMap { matches.firstIndex(of: $0) },
+      matchCount: matches.count,
+      step: { direction in stepFind(matches: matches, direction: direction, proxy: proxy) },
+      done: {
+        withAnimation {
+          findingInComments = false
+          findFocusID = nil
+          findQuery = ""
+        }
+      },
+    )
+    .padding(.horizontal, 12)
+    .padding(.bottom, 8)
+    .onChange(of: findQuery) {
+      findFocusID = nil
+    }
+  }
+
+  private func stepFind(matches: [String], direction: Int, proxy: ScrollViewProxy) {
+    guard let next = CommentJumpNavigator.step(targets: matches, orderedIDs: matches, currentID: findFocusID, direction: direction) else { return }
+    for ancestor in CommentSearch.collapsedAncestors(of: next, roots: comments) {
+      ancestor.toggleCollapsed(false, optimistic: true)
+    }
+    findFocusID = next
+    doThisAfter(0.05) {
+      withAnimation(spring) { proxy.scrollTo(next, anchor: .center) }
+    }
   }
 
   @ViewBuilder
@@ -428,6 +476,7 @@ private struct Toolbar: ToolbarContent {
   var post: Post
   @Binding var sort: CommentSortOption
   var column: Router.Column?
+  var findInComments: () -> Void
 
   var body: some ToolbarContent {
     if ScreenAction.showsInNavigationBar {
@@ -448,6 +497,9 @@ private struct Toolbar: ToolbarContent {
               Label(opt.rawVal.value.capitalized, systemImage: opt.rawVal.icon)
                 .tag(opt)
             }
+          }
+          Section {
+            Button("Find in Comments", systemImage: "text.magnifyingglass", action: findInComments)
           }
         }
       } label: {

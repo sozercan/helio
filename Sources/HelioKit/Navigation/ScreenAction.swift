@@ -49,7 +49,7 @@ struct ScreenAction: Identifiable, Equatable {
   }
 
   enum ID: String {
-    case sortPosts, feedOptions, sortComments, subredditInfo, switchAccount, openInBrowser
+    case sortPosts, feedOptions, sortComments, findInComments, subredditInfo, switchAccount, openInBrowser
   }
 
   var id: ID
@@ -121,6 +121,10 @@ extension ScreenAction {
     ScreenAction(id: .sortComments, title: "Sort Comments", systemImage: sort?.rawVal.icon ?? "arrow.up.arrow.down", content: .menu(CommentSortOption.allCases.map { opt in
       .choice(opt.rawVal.value.capitalized, systemImage: opt.rawVal.icon, isOn: sort == opt) { set(opt) }
     }))
+  }
+
+  static func findInComments(_ start: @escaping () -> Void) -> ScreenAction {
+    ScreenAction(id: .findInComments, title: "Find in Comments", systemImage: "text.magnifyingglass", content: .button(start))
   }
 
   static func subredditInfo(_ sub: Subreddit, column: Router.Column?) -> ScreenAction {
