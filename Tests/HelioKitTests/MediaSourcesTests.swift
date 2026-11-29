@@ -42,4 +42,25 @@ struct MediaSourcesTests {
     #expect(video.url.absoluteString == "https://media.redgifs.com/Abc.mp4")
     #expect(video.size == CGSize(width: 720, height: 1280))
   }
+
+  @Test func expandsEachBareGifLinkOnALineSeparately() {
+    let formatted = MarkdownUtil.formatForMarkdown("https://i.imgur.com/a.gif and https://i.imgur.com/b.gif")
+    #expect(formatted.contains("](https://i.imgur.com/a.gif)"))
+    #expect(formatted.contains("](https://i.imgur.com/b.gif)"))
+    #expect(!formatted.contains("a.gif and"))
+  }
+
+  @MainActor
+  @Test func prefersRedgifsAndGifvOverStillImages() {
+    let redgifsImage = PostData.fixture(id: "r", url: "https://i.redgifs.com/i/abcdef.jpg")
+    if case let .streamable(extracted) = mediaExtractor(compact: false, redgifsImage) {
+      #expect(extracted.provider == .redgifs)
+    } else {
+      Issue.record("Expected a Redgifs video")
+    }
+    let gifv = PostData.fixture(id: "g", url: "https://i.imgur.com/AbC123.gifv")
+    if case .video = mediaExtractor(compact: false, gifv) {} else {
+      Issue.record("Expected a gifv video")
+    }
+  }
 }

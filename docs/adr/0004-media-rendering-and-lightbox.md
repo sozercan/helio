@@ -32,8 +32,9 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
 
 - **Third-party video hosts**:
   - Imgur `.gifv` links play as the `.mp4` file at the same path on `i.imgur.com`.
-  - Redgifs links (`/watch/`, `/ifr/`, `i.redgifs.com/i/`) resolve through the same deferred path as Streamable (`StreamableExtracted.Provider.redgifs`, `RedgifsResolver`). Helio gets a temporary anonymous token from `api.redgifs.com/v2/auth/temporary`, then fetches `/v2/gifs/{id}`; no account data is sent. Both lookups run only when the post's media is shown, and a `reddit_video_preview` from Reddit is preferred whenever one exists.
-- **GIFs in comments**: Reddit's `![gif](giphy|ID)` syntax expands to `i.giphy.com` images, and bare `.gif` links are shown inline like other image links. The expansion happens after links are rewritten to `helioapp://`, so the image URL stays loadable.
+  - Redgifs links (`/watch/`, `/ifr/`, `i.redgifs.com/i/`) resolve through the same deferred path as Streamable (`StreamableExtracted.Provider.redgifs`, `RedgifsResolver`). Helio gets a temporary anonymous token from `api.redgifs.com/v2/auth/temporary`, then fetches `/v2/gifs/{id}`; no account data is sent. The Redgifs lookup always waits until the post's media is on screen (`deferredMedia`), even in feeds that fetch Streamable eagerly, and only one token request runs at a time. A `reddit_video_preview` from Reddit is preferred whenever one exists. Both checks run before the generic image branches, so a Redgifs or `.gifv` link with a still preview still plays. A failed lookup shows a link card instead of a spinner.
+- **GIFs in comments**: Reddit's `![gif](giphy|ID)` syntax expands to `i.giphy.com` images, and bare `.gif` links are shown inline like other image links. The expansion happens after links are rewritten to `helioapp://`, so the image URL stays loadable. `HelioMarkdownImageProvider` animates block-level GIFs with `GIFImage`. A GIF inside a line of text is drawn as SwiftUI `Text`, which can only show the first frame.
+- **Save All** writes each image's original data as a Photos resource in one change, keeping GIF animation and PNG transparency, and reports success only if every image was saved.
 
 ### 2. Link Previews and Open Graph Caching
 

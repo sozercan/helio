@@ -184,6 +184,14 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .yt(newExtracted)
   }
 
+  if let mp4 = imgurGifvVideoURL(data.url) {
+    return .video(SharedVideo.get(url: mp4, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
+  }
+
+  if let redgifsID = StreamableExtracted.redgifsID(from: data.url) {
+    return .streamable(StreamableExtracted(redgifsID: redgifsID))
+  }
+
   if let url = directImageURL(data) {
     var actualWidth = 0
     var actualHeight = 0
@@ -202,14 +210,6 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, compactThumbnailsGIFs: true)
     let imgExtracted = ImgExtracted(url: imgURL, size: CGSize(width: width, height: height), request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
     return .imgs([imgExtracted])
-  }
-
-  if let mp4 = imgurGifvVideoURL(data.url) {
-    return .video(SharedVideo.get(url: mp4, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
-  }
-
-  if let redgifsID = StreamableExtracted.redgifsID(from: data.url) {
-    return .streamable(StreamableExtracted(redgifsID: redgifsID))
   }
 
   if VIDEOS_FORMATS.contains(where: { data.url.hasSuffix($0) }), let url = URL(string: data.url) {

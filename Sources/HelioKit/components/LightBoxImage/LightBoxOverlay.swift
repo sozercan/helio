@@ -71,9 +71,13 @@ struct LightBoxOverlay: View {
               }
               let urls = gallery.map(\.url)
               Task {
-                _ = await saveImages(urls)
+                let saved = await saveImages(urls)
                 withAnimation(spring) {
-                  done = true
+                  if saved == urls.count {
+                    done = true
+                  } else {
+                    loading = false
+                  }
                 }
               }
             }

@@ -25,6 +25,7 @@ actor RedgifsResolver {
 
   private let session: Session
   private var token: (value: String, expires: Date)?
+  private var tokenTask: Task<String?, Never>?
 
   init(session: Session = AF) {
     self.session = session
@@ -34,9 +35,20 @@ actor RedgifsResolver {
     if let token, token.expires > Date() {
       return token.value
     }
-    guard let response = try? await session.request("https://api.redgifs.com/v2/auth/temporary").validate().serializingDecodable(TokenResponse.self).value else { return nil }
-    token = (response.token, Date().addingTimeInterval(20 * 60 * 60))
-    return response.token
+    if let tokenTask {
+      return await tokenTask.value
+    }
+    let session = session
+    let task = Task<String?, Never> {
+      try? await session.request("https://api.redgifs.com/v2/auth/temporary").validate().serializingDecodable(TokenResponse.self).value.token
+    }
+    tokenTask = task
+    let value = await task.value
+    tokenTask = nil
+    if let value {
+      token = (value, Date().addingTimeInterval(20 * 60 * 60))
+    }
+    return value
   }
 
   static func video(from response: GifResponse) -> (url: URL, size: CGSize)? {
@@ -49,7 +61,9 @@ actor RedgifsResolver {
       guard let token = await validToken() else { return nil }
       let response = await session.request("https://api.redgifs.com/v2/gifs/\(id)", headers: ["Authorization": "Bearer \(token)"]).validate().serializingDecodable(GifResponse.self).response
       if response.response?.statusCode == 401, attempt == 0 {
-        self.token = nil
+        if self.token?.value == token {
+          self.token = nil
+        }
         continue
       }
       guard let value = response.value, let video = Self.video(from: value) else { return nil }
