@@ -29,4 +29,13 @@ struct PolishTests {
     #expect(!RedditAPI.canEditMulti(path: "/user/other/m/tech", userName: "someone"))
     #expect(!RedditAPI.canEditMulti(path: "/user/someone/m/tech", userName: nil))
   }
+
+  @Test func makesWikiLinksAbsolute() {
+    let markdown = "[FAQ](faq) and [rules](/r/swift/about/rules) and [site](https://swift.org) and [top](#top)"
+    let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
+    #expect(result.contains("[FAQ](https://www.reddit.com/r/swift/wiki/faq)"))
+    #expect(result.contains("[rules](https://www.reddit.com/r/swift/about/rules)"))
+    #expect(result.contains("[site](https://swift.org)"))
+    #expect(result.contains("[top](#top)"))
+  }
 }

@@ -6,6 +6,7 @@ struct MultiInfoView: View {
   @Environment(\.useTheme) private var theme
   @Environment(\.dismiss) private var dismiss
   @State private var names: [String] = []
+  @State private var loadedNames = false
   @State private var adding = false
   @State private var newName = ""
   @State private var working = false
@@ -63,7 +64,8 @@ struct MultiInfoView: View {
       Button("Cancel", role: .cancel) {}
     }
     .onAppear {
-      if names.isEmpty {
+      if !loadedNames {
+        loadedNames = true
         names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
@@ -86,6 +88,7 @@ struct MultiInfoView: View {
   private func remove(_ removed: [String]) async {
     working = true
     defer { working = false }
+    error = nil
     for name in removed {
       if await RedditAPI.shared.removeSubreddit(name, fromMulti: path) {
         names.removeAll { $0 == name }
