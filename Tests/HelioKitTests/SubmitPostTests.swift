@@ -70,4 +70,12 @@ struct SubmitPostTests {
     #expect(RedditAPI.postedResult(id: "", url: nil) == .failed)
     #expect(RedditAPI.postedResult(id: "abc", url: nil) == .posted(id: "abc", url: nil))
   }
+
+  @Test func offersNewPostOnlyInRealSubreddits() {
+    #expect(SubredditPosts.acceptsPosts(Subreddit(id: "swift")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "all")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "/r/all/")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "/r/Popular/")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "home")))
+  }
 }

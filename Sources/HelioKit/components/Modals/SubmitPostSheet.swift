@@ -233,8 +233,8 @@ struct SubmitPostSheet: View {
       mediaURL = uploaded
     }
     switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL, altCredential: credential) {
-    case let .posted(id, _):
-      finish(postID: id)
+    case let .posted(id, url):
+      finish(postID: id ?? url.flatMap { getPostId(from: $0.absoluteString) })
     case let .processing(socket):
       switch await RedditAPI.shared.waitForMediaPost(socket) {
       case let .posted(url):
