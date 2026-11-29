@@ -9,7 +9,6 @@ extension RedditAPI {
       url += "/r/\(subName)"
     }
     url += "/search.json"
-    print(advanced)
     switch await self.doRequest(
       url,
       method: .get,

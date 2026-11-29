@@ -1,3 +1,4 @@
+import Defaults
 import SwiftUI
 
 struct SubredditMyPostsTab: View {
@@ -8,6 +9,21 @@ struct SubredditMyPostsTab: View {
   }
 
   @State private var state = LoadState.loading
+  @Default(.GeneralDefSettings) private var generalDefSettings
+
+  private struct LoadKey: Hashable {
+    let subredditID: String
+    let authorization: RedditCredential.AuthorizationID?
+    let userName: String?
+  }
+
+  private var credential: RedditCredential? {
+    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
+  }
+
+  private var loadKey: LoadKey {
+    LoadKey(subredditID: subreddit.id, authorization: credential?.authorizationID, userName: credential?.userName)
+  }
 
   var body: some View {
     Group {
@@ -41,24 +57,27 @@ struct SubredditMyPostsTab: View {
     }
     .listRowBackground(Color.clear)
     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-    .task(id: subreddit.id) { await load() }
+    .task(id: loadKey) { await load() }
   }
 
   private func load() async {
-    guard let userName = RedditCredentialsManager.shared.selectedCredential?.userName, !userName.isEmpty else {
+    let key = loadKey
+    guard let credential, let userName = key.userName, !userName.isEmpty else {
       state = .signedOut
       return
     }
     let name = subreddit.data?.display_name ?? subreddit.id
     state = .loading
     let search = RedditAPI.AdvancedPostsSearch(subreddit: name, flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
-    guard let (children, _) = await RedditAPI.shared.searchInSubreddit(name, search), let children else {
+    let result = await RedditAPI.shared.searchInSubreddit(name, search, altCredential: credential)
+    guard !Task.isCancelled, key == loadKey else { return }
+    guard let (children, _) = result, let children else {
       withAnimation { state = .failed }
       return
     }
     let posts = children.compactMap { child -> Post? in
       guard case let .first(data) = child.data else { return nil }
-      return Post(data: data, sub: subreddit)
+      return Post(data: data, sub: subreddit, fetchLinkMetadata: false)
     }
     withAnimation { state = .loaded(posts) }
   }
