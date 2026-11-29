@@ -44,14 +44,8 @@ extension RedditAPI {
       self.restrictSr = restrictSr
       self.limit = "\(limit)"
 
-      switch sortOption {
-      case .best, .hot, .new, .controversial:
-        self.sort = sortOption.meta.apiValue
-        self.time = ""
-      case let .top(topOption):
-        self.sort = sortOption.meta.apiValue
-        self.time = topOption.meta.apiValue
-      }
+      self.sort = sortOption.searchSort
+      self.time = sortOption.timeRange?.rawValue ?? ""
     }
 
     enum CodingKeys: String, CodingKey {
