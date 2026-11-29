@@ -133,13 +133,16 @@ struct Subreddits: View, Equatable {
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
 
-        if !multis.isEmpty {
+        if RedditCredentialsManager.shared.selectedCredential?.userName != nil || !multis.isEmpty {
           Section("Multis") {
             ScrollView(.horizontal) {
               HStack(spacing: 16) {
                 ForEach(multis) { multi in
                   let multi = Multi(data: MultiData(entity: multi))
                   MultiLink(multi: multi, selected: firstDestination == .reddit(.multiFeed(multi)))
+                }
+                if RedditCredentialsManager.shared.selectedCredential?.userName != nil {
+                  NewMultiButton()
                 }
               }
               .padding(.horizontal, 16)

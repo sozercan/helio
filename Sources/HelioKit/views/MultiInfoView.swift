@@ -1,0 +1,132 @@
+import SwiftUI
+
+struct MultiInfoView: View {
+  var multi: Multi
+
+  @Environment(\.useTheme) private var theme
+  @Environment(\.dismiss) private var dismiss
+  @State private var names: [String] = []
+  @State private var adding = false
+  @State private var newName = ""
+  @State private var working = false
+  @State private var error: String?
+
+  private var path: String {
+    multi.data?.path ?? ""
+  }
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(names, id: \.self) { name in
+          Text("r/\(name)")
+        }
+        .onDelete { offsets in
+          let removed = offsets.map { names[$0] }
+          Task { await remove(removed) }
+        }
+        Button("Add Subreddit", systemImage: "plus") {
+          newName = ""
+          adding = true
+        }
+      } footer: {
+        if let error {
+          Text(error).foregroundStyle(.red)
+        }
+      }
+      .themedListSection()
+
+      Section {
+        Button("Delete Multireddit", systemImage: "trash", role: .destructive) {
+          Task {
+            if await RedditAPI.shared.deleteMulti(path: path) {
+              _ = await RedditAPI.shared.fetchMyMultis()
+              dismiss()
+            } else {
+              error = String(localized: "Couldn't delete the multireddit. Try again.")
+            }
+          }
+        }
+      }
+      .themedListSection()
+    }
+    .themedListBG(theme.lists.bg)
+    .disabled(working)
+    .navigationTitle(multi.data?.display_name ?? String(localized: "Multireddit"))
+    .alert("Add a subreddit", isPresented: $adding) {
+      TextField("Subreddit", text: $newName)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+      Button("Add") { Task { await add(newName) } }
+      Button("Cancel", role: .cancel) {}
+    }
+    .onAppear {
+      if names.isEmpty {
+        names = multi.data?.subreddits?.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
+      }
+    }
+  }
+
+  private func add(_ name: String) async {
+    let cleaned = UserCollectionsStore.cleanedSubredditName(name)
+    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }) else { return }
+    working = true
+    defer { working = false }
+    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path) {
+      error = nil
+      names.append(cleaned)
+      _ = await RedditAPI.shared.fetchMyMultis()
+    } else {
+      error = String(localized: "Couldn't add r/\(cleaned). Check the name and try again.")
+    }
+  }
+
+  private func remove(_ removed: [String]) async {
+    working = true
+    defer { working = false }
+    for name in removed {
+      if await RedditAPI.shared.removeSubreddit(name, fromMulti: path) {
+        names.removeAll { $0 == name }
+      } else {
+        error = String(localized: "Couldn't remove r/\(name). Try again.")
+      }
+    }
+    _ = await RedditAPI.shared.fetchMyMultis()
+  }
+}
+
+struct NewMultiButton: View {
+  @State private var naming = false
+  @State private var name = ""
+
+  var body: some View {
+    Button {
+      name = ""
+      naming = true
+    } label: {
+      VStack(spacing: 10) {
+        Image(systemName: "plus")
+          .font(.title2.weight(.semibold))
+          .frame(width: 72, height: 72)
+          .background(Color.secondary.opacity(0.15), in: Circle())
+        Text("New")
+          .fontSize(15, .medium)
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("New Multireddit")
+    .alert("New multireddit", isPresented: $naming) {
+      TextField("Name", text: $name)
+      Button("Create") {
+        let display = name
+        Task {
+          guard let owner = RedditCredentialsManager.shared.selectedCredential?.userName else { return }
+          if await RedditAPI.shared.createMulti(named: display, owner: owner) {
+            _ = await RedditAPI.shared.fetchMyMultis()
+          }
+        }
+      }
+      Button("Cancel", role: .cancel) {}
+    }
+  }
+}

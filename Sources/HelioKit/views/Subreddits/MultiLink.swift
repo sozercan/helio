@@ -12,6 +12,13 @@ struct MultiLink: View {
           SubItemButton(data: data, action: { Nav.selectFeed(.reddit(.subFeed(sub))) })
         }
       }
+      if multi.data?.can_edit == true {
+        Section {
+          Button("Edit Multireddit", systemImage: "pencil") {
+            Nav.to(.reddit(.multiInfo(multi)))
+          }
+        }
+      }
     } label: {
       VStack(spacing: 10) {
         if let imgLink = multi.data?.icon_url, let imgURL = URL(string: imgLink) {
