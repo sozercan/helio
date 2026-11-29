@@ -4,6 +4,7 @@ import Testing
 
 struct InboxNotificationPlanTests {
   private let account = UUID()
+  private let other = UUID()
 
   private func message(_ name: String, type: String = "comment_reply", new: Bool = true, author: String = "someone", subject: String? = nil, body: String = "hello") throws -> MessageData {
     var json: [String: Any] = ["id": name, "name": name, "type": type, "new": new, "author": author, "body": body]
@@ -11,35 +12,47 @@ struct InboxNotificationPlanTests {
     return try JSONDecoder().decode(MessageData.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
-  @Test func announcesOnlyNewUnseenMessages() throws {
-    let plan = try InboxNotificationPlan.make(
-      unread: [(account, [message("t1_a"), message("t1_b", new: false), message("t1_c")])],
-      alreadyNotified: ["t1_c"],
-      announce: true,
-    )
-    #expect(plan.items.map(\.id) == ["t1_a"])
-    #expect(plan.items.first?.title == "u/someone replied to your comment")
-    #expect(plan.notifiedIDs == ["t1_c", "t1_a"])
+  private func key(_ account: UUID, _ name: String) -> String {
+    InboxNotificationPlan.key(accountID: account, fullname: name)
   }
 
-  @Test func remembersWithoutAnnouncingWhenTurnedOn() throws {
-    let plan = try InboxNotificationPlan.make(unread: [(account, [message("t4_x", type: "unknown", subject: "Hi")])], alreadyNotified: [], announce: false)
+  @Test func announcesOnlyNewUnseenMessagesForBaselinedAccounts() throws {
+    let plan = try InboxNotificationPlan.make(
+      unread: [(account, [message("t1_a"), message("t1_b", new: false), message("t1_c")])],
+      alreadyNotified: [key(account, "t1_c")],
+      baselinedAccounts: [account.uuidString],
+      announce: true,
+    )
+    #expect(plan.items.map(\.key) == [key(account, "t1_a")])
+    #expect(plan.items.first?.title == "u/someone replied to your comment")
+    #expect(plan.silentKeys.isEmpty)
+  }
+
+  @Test func firstSuccessfulCheckForAnAccountIsSilent() throws {
+    let plan = try InboxNotificationPlan.make(unread: [(account, [message("t4_x", type: "unknown", subject: "Hi")])], alreadyNotified: [], baselinedAccounts: [], announce: true)
     #expect(plan.items.isEmpty)
-    #expect(plan.notifiedIDs == ["t4_x"])
+    #expect(plan.silentKeys == [key(account, "t4_x")])
+    #expect(plan.baselinedAccounts == [account.uuidString])
+  }
+
+  @Test func notifiesEachAccountForTheSameComment() throws {
+    let shared = try message("t1_shared", type: "username_mention")
+    let plan = InboxNotificationPlan.make(unread: [(account, [shared]), (other, [shared])], alreadyNotified: [key(account, "t1_shared")], baselinedAccounts: [account.uuidString, other.uuidString], announce: true)
+    #expect(plan.items.map(\.key) == [key(other, "t1_shared")])
   }
 
   @Test func titlesPrivateMessagesWithTheirSubjectAndTrimsLongBodies() throws {
     let long = String(repeating: "a", count: 300)
-    let plan = try InboxNotificationPlan.make(unread: [(account, [message("t4_y", type: "unknown", subject: "Lunch?", body: long)])], alreadyNotified: [], announce: true)
+    let plan = try InboxNotificationPlan.make(unread: [(account, [message("t4_y", type: "unknown", subject: "Lunch?", body: long)])], alreadyNotified: [], baselinedAccounts: [account.uuidString], announce: true)
     #expect(plan.items.first?.title == "u/someone: Lunch?")
     #expect(plan.items.first?.body.count == 241)
   }
 
-  @Test func capsWhatItRemembers() throws {
-    let old = (0 ..< InboxNotificationPlan.rememberedLimit).map { "t1_old\($0)" }
-    let plan = try InboxNotificationPlan.make(unread: [(account, [message("t1_new")])], alreadyNotified: old, announce: true)
-    #expect(plan.notifiedIDs.count == InboxNotificationPlan.rememberedLimit)
-    #expect(plan.notifiedIDs.last == "t1_new")
-    #expect(plan.notifiedIDs.first == "t1_old1")
+  @Test func capsWhatItRemembers() {
+    let old = (0 ..< InboxNotificationPlan.rememberedLimit).map { "old\($0)" }
+    let remembered = InboxNotificationPlan.remembering(["new", "old5"], in: old)
+    #expect(remembered.count == InboxNotificationPlan.rememberedLimit)
+    #expect(remembered.last == "new")
+    #expect(remembered.first == "old1")
   }
 }

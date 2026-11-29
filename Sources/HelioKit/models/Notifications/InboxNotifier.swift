@@ -8,20 +8,23 @@ import UserNotifications
 struct InboxNotificationDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var enabled = false
   var notifiedIDs: [String] = []
+  var baselinedAccounts: [String] = []
 
   enum CodingKeys: String, CodingKey {
-    case enabled, notifiedIDs
+    case enabled, notifiedIDs, baselinedAccounts
   }
 
-  init(enabled: Bool = false, notifiedIDs: [String] = []) {
+  init(enabled: Bool = false, notifiedIDs: [String] = [], baselinedAccounts: [String] = []) {
     self.enabled = enabled
     self.notifiedIDs = notifiedIDs
+    self.baselinedAccounts = baselinedAccounts
   }
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
     notifiedIDs = try container.decodeIfPresent([String].self, forKey: .notifiedIDs) ?? []
+    baselinedAccounts = try container.decodeIfPresent([String].self, forKey: .baselinedAccounts) ?? []
   }
 }
 
@@ -31,31 +34,53 @@ extension Defaults.Keys {
 
 struct InboxNotificationPlan: Equatable {
   struct Item: Equatable {
-    let id: String
+    let key: String
     let accountID: UUID
     let title: String
     let body: String
   }
 
   var items: [Item]
-  var notifiedIDs: [String]
+  var silentKeys: [String]
+  var baselinedAccounts: [String]
 
   static let rememberedLimit = 300
 
-  static func make(unread: [(accountID: UUID, messages: [MessageData])], alreadyNotified: [String], announce: Bool) -> InboxNotificationPlan {
+  static func key(accountID: UUID, fullname: String) -> String {
+    "\(accountID.uuidString):\(fullname)"
+  }
+
+  static func make(unread: [(accountID: UUID, messages: [MessageData])], alreadyNotified: [String], baselinedAccounts: [String], announce: Bool) -> InboxNotificationPlan {
     let seen = Set(alreadyNotified)
+    var baselined = baselinedAccounts
     var items: [Item] = []
-    var remembered = alreadyNotified
+    var silent: [String] = []
+    var planned = Set<String>()
     for (accountID, messages) in unread {
+      let isBaselined = baselined.contains(accountID.uuidString)
       for message in messages where message.new ?? false {
-        guard let id = message.name, !seen.contains(id), !remembered.contains(id) else { continue }
-        remembered.append(id)
-        if announce {
-          items.append(Item(id: id, accountID: accountID, title: title(for: message), body: body(for: message)))
+        guard let fullname = message.name else { continue }
+        let key = key(accountID: accountID, fullname: fullname)
+        guard !seen.contains(key), planned.insert(key).inserted else { continue }
+        if announce, isBaselined {
+          items.append(Item(key: key, accountID: accountID, title: title(for: message), body: body(for: message)))
+        } else {
+          silent.append(key)
         }
       }
+      if !isBaselined {
+        baselined.append(accountID.uuidString)
+      }
     }
-    return InboxNotificationPlan(items: items, notifiedIDs: Array(remembered.suffix(rememberedLimit)))
+    return InboxNotificationPlan(items: items, silentKeys: silent, baselinedAccounts: baselined)
+  }
+
+  static func remembering(_ keys: [String], in history: [String]) -> [String] {
+    var updated = history
+    for key in keys where !updated.contains(key) {
+      updated.append(key)
+    }
+    return Array(updated.suffix(rememberedLimit))
   }
 
   static func title(for message: MessageData) -> String {
@@ -85,6 +110,9 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
 
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "InboxNotifier")
   private var pollTask: Task<Void, Never>?
+  private var generation = 0
+  static let pageLimit = 100
+  static let maxPages = 5
 
   static var taskIdentifier: String {
     "\(Bundle.main.bundleIdentifier ?? "com.sertacozercan.helio").inbox-refresh"
@@ -110,8 +138,10 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   }
 
   func setEnabled(_ enabled: Bool) async -> Bool {
+    generation += 1
     guard enabled else {
       Defaults[.InboxNotificationDefSettings].enabled = false
+      Defaults[.InboxNotificationDefSettings].baselinedAccounts = []
       pollTask?.cancel()
       pollTask = nil
       BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
@@ -120,6 +150,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
     let granted = await (try? UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
     guard granted else { return false }
+    Defaults[.InboxNotificationDefSettings].baselinedAccounts = []
     Defaults[.InboxNotificationDefSettings].enabled = true
     await check(announce: false)
     scheduleRefresh()
@@ -163,30 +194,60 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     task.expirationHandler = { work.cancel() }
   }
 
+  private func isCurrent(_ generation: Int) -> Bool {
+    generation == self.generation && isEnabled && !Task.isCancelled
+  }
+
+  private func fetchUnread(_ account: RedditCredential) async -> [MessageData]? {
+    var messages: [MessageData] = []
+    var after = ""
+    for _ in 0 ..< Self.maxPages {
+      guard let (page, next) = await RedditAPI.shared.fetchInbox(folder: .unread, after: after, limit: Self.pageLimit, markRead: false, altCredential: account), let page else { return nil }
+      messages += page
+      guard let next, !next.isEmpty, !page.isEmpty else { break }
+      after = next
+    }
+    return messages
+  }
+
   func check(announce: Bool) async {
-    guard isEnabled else { return }
-    let accounts = RedditCredentialsManager.shared.validCredentials
+    let generation = generation
+    guard isCurrent(generation) else { return }
     var unread: [(accountID: UUID, messages: [MessageData])] = []
     var total = 0
-    for account in accounts {
-      guard !Task.isCancelled else { return }
-      guard let (messages, _) = await RedditAPI.shared.fetchInbox(folder: .unread, limit: 25, markRead: false, altCredential: account), let messages else { continue }
+    var everyAccountLoaded = true
+    for account in RedditCredentialsManager.shared.validCredentials {
+      guard isCurrent(generation) else { return }
+      guard let messages = await fetchUnread(account) else {
+        everyAccountLoaded = false
+        continue
+      }
       let fresh = messages.filter { $0.new ?? false }
       total += fresh.count
       unread.append((account.id, fresh))
     }
-    let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: Defaults[.InboxNotificationDefSettings].notifiedIDs, announce: announce)
-    Defaults[.InboxNotificationDefSettings].notifiedIDs = plan.notifiedIDs
+    guard isCurrent(generation) else { return }
+    let settings = Defaults[.InboxNotificationDefSettings]
+    let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, announce: announce)
+    Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs)
+    Defaults[.InboxNotificationDefSettings].baselinedAccounts = plan.baselinedAccounts
     for item in plan.items {
+      guard isCurrent(generation) else { return }
       let content = UNMutableNotificationContent()
       content.title = item.title
       content.body = item.body
       content.sound = .default
       content.threadIdentifier = item.accountID.uuidString
       content.userInfo = [Self.accountKey: item.accountID.uuidString]
-      let request = UNNotificationRequest(identifier: item.id, content: content, trigger: nil)
-      try? await UNUserNotificationCenter.current().add(request)
+      do {
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: item.key, content: content, trigger: nil))
+        let history = Defaults[.InboxNotificationDefSettings].notifiedIDs
+        Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history)
+      } catch {
+        Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
+      }
     }
+    guard everyAccountLoaded, isCurrent(generation) else { return }
     try? await UNUserNotificationCenter.current().setBadgeCount(total)
   }
 
