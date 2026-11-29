@@ -1,26 +1,43 @@
 import Foundation
 
 enum CommentSearch {
-  static func matches(roots: [Comment], query: String) -> [String] {
-    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !needle.isEmpty else { return [] }
-    var out: [String] = []
+  struct Entry: Sendable {
+    let id: String
+    let body: String
+    let author: String
+  }
+
+  static func snapshot(roots: [Comment]) -> [Entry] {
+    var out: [Entry] = []
     for root in roots {
-      appendMatches(root, needle: needle, into: &out)
+      appendEntries(root, into: &out)
     }
     return out
   }
 
-  private static func appendMatches(_ comment: Comment, needle: String, into out: inout [String]) {
+  private static func appendEntries(_ comment: Comment, into out: inout [Entry]) {
     guard let data = comment.data, comment.kind != "more" else { return }
-    let inBody = data.body?.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-    let byAuthor = data.author?.caseInsensitiveCompare(needle) == .orderedSame
-    if inBody || byAuthor {
-      out.append(comment.id)
-    }
+    out.append(Entry(id: comment.id, body: data.body ?? "", author: data.author ?? ""))
     for child in comment.childrenHelio {
-      appendMatches(child, needle: needle, into: &out)
+      appendEntries(child, into: &out)
     }
+  }
+
+  static func matches(in entries: [Entry], query: String) -> [String] {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !needle.isEmpty else { return [] }
+    return entries.filter { entry in
+      entry.body.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        || entry.author.caseInsensitiveCompare(needle) == .orderedSame
+    }.map(\.id)
+  }
+
+  static func matches(roots: [Comment], query: String) -> [String] {
+    matches(in: snapshot(roots: roots), query: query)
+  }
+
+  static func contentVersion(roots: [Comment]) -> Int {
+    roots.count + CommentTree.replyCount(roots)
   }
 
   static func collapsedComments(revealing id: String, roots: [Comment]) -> [Comment] {

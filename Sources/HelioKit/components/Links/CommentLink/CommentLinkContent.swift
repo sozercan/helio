@@ -223,7 +223,7 @@ struct CommentLinkContent: View {
         .mask(Color.black)
         .onAppear {
           if !commentViewLoaded, sectionDefSettings.collapseAutoModerator {
-            if data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
+            if searchFocusID == nil, data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
               comment.toggleCollapsed(optimistic: true)
             }
           } else {
