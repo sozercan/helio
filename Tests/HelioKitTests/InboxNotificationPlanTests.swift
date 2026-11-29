@@ -55,4 +55,20 @@ struct InboxNotificationPlanTests {
     #expect(remembered.last == "new")
     #expect(remembered.first == "old1")
   }
+
+  @Test func keepsSuppressingABacklogLargerThanTheHistory() throws {
+    let backlog = try (0 ..< 400).map { try message("t1_m\($0)") }
+    var history: [String] = []
+    var baselined: [String] = []
+    for round in 0 ..< 3 {
+      let plan = InboxNotificationPlan.make(unread: [(account, backlog)], alreadyNotified: history, baselinedAccounts: baselined, announce: true)
+      if round > 0 {
+        #expect(plan.items.isEmpty)
+      }
+      let current = Set(backlog.map { key(account, $0.name ?? "") })
+      history = InboxNotificationPlan.remembering(plan.silentKeys + plan.items.map(\.key), in: history, keeping: current)
+      baselined = plan.baselinedAccounts
+    }
+    #expect(history.count == 400)
+  }
 }

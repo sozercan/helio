@@ -75,12 +75,13 @@ struct InboxNotificationPlan: Equatable {
     return InboxNotificationPlan(items: items, silentKeys: silent, baselinedAccounts: baselined)
   }
 
-  static func remembering(_ keys: [String], in history: [String]) -> [String] {
+  static func remembering(_ keys: [String], in history: [String], keeping current: Set<String> = []) -> [String] {
     var updated = history
     for key in keys where !updated.contains(key) {
       updated.append(key)
     }
-    return Array(updated.suffix(rememberedLimit))
+    let older = Set(updated.filter { !current.contains($0) }.suffix(rememberedLimit))
+    return updated.filter { current.contains($0) || older.contains($0) }
   }
 
   static func title(for message: MessageData) -> String {
@@ -198,41 +199,71 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     generation == self.generation && isEnabled && !Task.isCancelled
   }
 
-  private func fetchUnread(_ account: RedditCredential) async -> [MessageData]? {
+  private func fetchUnread(_ account: RedditCredential, generation: Int) async -> [MessageData]? {
     var messages: [MessageData] = []
     var after = ""
     for _ in 0 ..< Self.maxPages {
-      guard let (page, next) = await RedditAPI.shared.fetchInbox(folder: .unread, after: after, limit: Self.pageLimit, markRead: false, altCredential: account), let page else { return nil }
-      messages += page
-      guard let next, !next.isEmpty, !page.isEmpty else { break }
+      guard isCurrent(generation), isSignedIn(account), let page = await RedditAPI.shared.fetchUnreadPage(after: after, limit: Self.pageLimit, altCredential: account), page.skipped == 0 else { return nil }
+      messages += page.messages
+      guard let next = page.after, !next.isEmpty, !page.messages.isEmpty else { break }
       after = next
     }
     return messages
   }
 
+  private func isSignedIn(_ account: RedditCredential) -> Bool {
+    guard let authorization = account.authorizationID else { return false }
+    return RedditCredentialsManager.shared.containsAuthorization(authorization)
+  }
+
+  private var runningCheck: Task<Void, Never>?
+  private var queuedAnnounce: Bool?
+
   func check(announce: Bool) async {
+    if let runningCheck {
+      queuedAnnounce = (queuedAnnounce ?? false) || announce
+      await runningCheck.value
+      return
+    }
+    let task = Task { @MainActor in
+      var next: Bool? = announce
+      while let announce = next {
+        queuedAnnounce = nil
+        await performCheck(announce: announce)
+        next = queuedAnnounce
+      }
+    }
+    runningCheck = task
+    await task.value
+    runningCheck = nil
+  }
+
+  private func performCheck(announce: Bool) async {
     let generation = generation
     guard isCurrent(generation) else { return }
     var unread: [(accountID: UUID, messages: [MessageData])] = []
+    var loadedAccounts: [RedditCredential] = []
     var total = 0
     var everyAccountLoaded = true
     for account in RedditCredentialsManager.shared.validCredentials {
       guard isCurrent(generation) else { return }
-      guard let messages = await fetchUnread(account) else {
+      guard let messages = await fetchUnread(account, generation: generation), isSignedIn(account) else {
         everyAccountLoaded = false
         continue
       }
       let fresh = messages.filter { $0.new ?? false }
       total += fresh.count
       unread.append((account.id, fresh))
+      loadedAccounts.append(account)
     }
     guard isCurrent(generation) else { return }
+    let current = Set(unread.flatMap { account in account.messages.compactMap { $0.name.map { InboxNotificationPlan.key(accountID: account.accountID, fullname: $0) } } })
     let settings = Defaults[.InboxNotificationDefSettings]
     let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, announce: announce)
-    Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs)
+    Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs, keeping: current)
     Defaults[.InboxNotificationDefSettings].baselinedAccounts = plan.baselinedAccounts
     for item in plan.items {
-      guard isCurrent(generation) else { return }
+      guard isCurrent(generation), loadedAccounts.contains(where: { $0.id == item.accountID && isSignedIn($0) }) else { continue }
       let content = UNMutableNotificationContent()
       content.title = item.title
       content.body = item.body
@@ -242,12 +273,12 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       do {
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: item.key, content: content, trigger: nil))
         let history = Defaults[.InboxNotificationDefSettings].notifiedIDs
-        Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history)
+        Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history, keeping: current)
       } catch {
         Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
       }
     }
-    guard everyAccountLoaded, isCurrent(generation) else { return }
+    guard everyAccountLoaded, isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) else { return }
     try? await UNUserNotificationCenter.current().setBadgeCount(total)
   }
 
@@ -262,6 +293,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-    [.banner, .list, .sound]
+    let active = await MainActor.run { UIApplication.shared.applicationState == .active }
+    return active ? [.list] : [.banner, .list, .sound]
   }
 }

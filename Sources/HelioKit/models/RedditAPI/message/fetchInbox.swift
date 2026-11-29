@@ -58,6 +58,23 @@ extension RedditAPI {
     }
   }
 
+  struct InboxPage {
+    let messages: [MessageData]
+    let after: String?
+    let skipped: Int
+  }
+
+  func fetchUnreadPage(after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> InboxPage? {
+    let params = FetchInboxPayload(mark: "false", after: after, limit: limit)
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/unread.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
+    case let .success(data):
+      return InboxPage(messages: data.data?.children?.compactMap(\.data) ?? [], after: data.data?.after, skipped: data.data?.skippedChildren ?? 0)
+    case let .failure(error):
+      inboxLogger.error("Unread fetch failed: \(error.localizedDescription)")
+      return nil
+    }
+  }
+
   struct FetchInboxPayload: Codable {
     var mark = "true"
     var count = 0
