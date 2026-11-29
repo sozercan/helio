@@ -47,14 +47,28 @@ extension Defaults.Keys {
 @MainActor
 @Observable
 final class UserTags {
-  static let shared = UserTags()
+  static let shared = UserTags(observesDefaults: true)
 
   private(set) var tags: [String: UserTag]
   private let store: (([String: UserTag]) -> Void)?
+  @ObservationIgnored private var observation: Task<Void, Never>?
 
-  init(tags: [String: UserTag] = Defaults[.userTags], store: (([String: UserTag]) -> Void)? = { Defaults[.userTags] = $0 }) {
+  init(tags: [String: UserTag] = Defaults[.userTags], store: (([String: UserTag]) -> Void)? = { Defaults[.userTags] = $0 }, observesDefaults: Bool = false) {
     self.tags = tags
     self.store = store
+    guard observesDefaults else { return }
+    observation = Task { @MainActor [weak self] in
+      for await updated in Defaults.updates(.userTags, initial: false) {
+        guard let self else { return }
+        self.refresh(from: updated)
+      }
+    }
+  }
+
+  func refresh(from stored: [String: UserTag]) {
+    if stored != tags {
+      tags = stored
+    }
   }
 
   static func key(_ username: String) -> String {
@@ -85,7 +99,7 @@ struct UserTagChip: View {
 
   var body: some View {
     Text(tag.text)
-      .font(.system(size: max(fontSize - 2, 10), weight: .semibold))
+      .contentFont(max(fontSize - 2, 10), .semibold, relativeTo: .meta)
       .lineLimit(1)
       .padding(.horizontal, 6)
       .padding(.vertical, 1)

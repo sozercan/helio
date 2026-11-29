@@ -26,4 +26,11 @@ struct UserTagsTests {
     tags.setTag(UserTag(text: String(repeating: "a", count: 60), tint: .gray), for: "someone")
     #expect(tags.tag(for: "someone")?.text.count == UserTag.maxLength)
   }
+
+  @Test func picksUpTagsChangedOutsideTheStore() {
+    let tags = UserTags(tags: ["someone": UserTag(text: "Old", tint: .red)], store: nil)
+    tags.refresh(from: ["other": UserTag(text: "Imported", tint: .blue)])
+    #expect(tags.tag(for: "someone") == nil)
+    #expect(tags.tag(for: "other")?.text == "Imported")
+  }
 }

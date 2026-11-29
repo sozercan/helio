@@ -422,6 +422,10 @@ struct CommentHeaderLine: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isOP ? "u/\(author), OP" : "u/\(author)")
+
+        if let tag = UserTags.shared.tag(for: author) {
+          UserTagChip(tag: tag, fontSize: badge.authorText.size)
+        }
       }
 
       if unseen {
