@@ -34,41 +34,65 @@ struct ModerationMenuItems: View {
   }
 
   private func run(_ action: RedditAPI.ModAction) {
-    guard let fullname else { return }
+    guard let fullname, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return }
     let target = target
+    let moderator = RedditCredentialsManager.profile.user?.data?.name ?? credential.userName
     Task { @MainActor in
-      guard await RedditAPI.shared.moderate(action, fullname: fullname) == .sent else { return }
-      Self.apply(action, to: target)
+      let result = await RedditAPI.shared.moderate(action, fullname: fullname, altCredential: credential)
+      guard RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
+      switch result {
+      case .sent:
+        Self.apply(action, to: target, moderator: moderator)
+      case let .rejected(message):
+        ModerationFeedback.shared.message = message
+      case .failed:
+        ModerationFeedback.shared.message = String(localized: "Reddit didn't confirm the moderation action. Check the item and try again.")
+      }
     }
   }
 
   @MainActor
-  static func apply(_ action: RedditAPI.ModAction, to target: Target) {
+  static func apply(_ action: RedditAPI.ModAction, to target: Target, moderator: String? = nil) {
     switch target {
     case let .post(post):
       switch action {
       case .approve:
-        let approver = RedditCredentialsManager.profile.user?.data?.name ?? post.data?.approved_by ?? ""
-        post.data?.approved_by = approver
+        post.data?.approved_by = moderator ?? ""
         post.data?.removed_by_category = nil
       case .remove:
         post.data?.removed_by_category = "moderator"
+        post.data?.approved_by = nil
       case let .lock(on): post.data?.locked = on
       case let .sticky(on): post.data?.stickied = on
       case let .distinguish(on): post.data?.distinguished = on ? "moderator" : nil
-      case let .nsfw(on): post.data?.over_18 = on
-      case let .spoiler(on): post.data?.spoiler = on
+      case let .nsfw(on):
+        post.data?.over_18 = on
+        post.rebuildTitle(theme: InMemoryTheme.shared.currentTheme)
+      case let .spoiler(on):
+        post.data?.spoiler = on
+        post.rebuildTitle(theme: InMemoryTheme.shared.currentTheme)
       }
     case let .comment(comment):
       switch action {
       case .approve:
-        let approver = RedditCredentialsManager.profile.user?.data?.name ?? comment.data?.approved_by ?? ""
-        comment.data?.approved_by = approver
+        comment.data?.approved_by = moderator ?? ""
+        comment.data?.removed = false
+      case .remove:
+        comment.data?.removed = true
+        comment.data?.approved_by = nil
       case let .distinguish(on): comment.data?.distinguished = on ? "moderator" : nil
-      case .remove, .lock, .sticky, .nsfw, .spoiler: break
+      case .lock, .sticky, .nsfw, .spoiler: break
       }
     }
   }
+}
+
+@MainActor
+@Observable
+final class ModerationFeedback {
+  static let shared = ModerationFeedback()
+
+  var message: String?
 }
 
 struct ModQueueView: View {
@@ -86,6 +110,6 @@ struct ModQueueView: View {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: "mod-queue", showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true)
+    RedditListingFeed(feedId: "mod-queue", showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, moderationApplies: { false })
   }
 }

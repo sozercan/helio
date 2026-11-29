@@ -108,6 +108,15 @@ struct Tabber: View {
       removeDefaultThemeFromThemes()
     }
     .accentColor(currentTheme.general.accentColor())
+    .alert("Moderation", isPresented: Binding(get: { ModerationFeedback.shared.message != nil }, set: {
+      if !$0 {
+        ModerationFeedback.shared.message = nil
+      }
+    })) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(ModerationFeedback.shared.message ?? "")
+    }
     .onChange(of: scenePhase) { _, phase in
       switch phase {
       case .active:

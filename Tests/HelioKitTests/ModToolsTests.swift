@@ -28,13 +28,28 @@ struct ModToolsTests {
     #expect(post.data?.distinguished == "moderator")
     #expect(post.data?.over_18 == true)
     #expect(post.data?.removed_by_category == "moderator")
-    ModerationMenuItems.apply(.approve, to: .post(post))
+    ModerationMenuItems.apply(.approve, to: .post(post), moderator: "placeholder")
     #expect(post.data?.removed_by_category == nil)
+    #expect(post.data?.approved_by == "placeholder")
+    ModerationMenuItems.apply(.remove(spam: false), to: .post(post))
+    #expect(post.data?.approved_by == nil)
   }
 
   @Test func decodesCommentModerationFields() throws {
     let data = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"c","can_mod_post":true,"distinguished":"moderator","stickied":false}"#.utf8))
     #expect(data.can_mod_post == true)
     #expect(data.distinguished == "moderator")
+  }
+
+  @Test func tracksCommentRemovalAndApproval() {
+    var data = CommentData(id: "c")
+    data.approved_by = "someone"
+    let comment = HelioKit.Comment(data: data)
+    ModerationMenuItems.apply(.remove(spam: false), to: .comment(comment))
+    #expect(comment.data?.removed == true)
+    #expect(comment.data?.approved_by == nil)
+    ModerationMenuItems.apply(.approve, to: .comment(comment), moderator: "placeholder")
+    #expect(comment.data?.removed == false)
+    #expect(comment.data?.approved_by == "placeholder")
   }
 }

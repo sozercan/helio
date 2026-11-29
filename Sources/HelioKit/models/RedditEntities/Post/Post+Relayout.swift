@@ -25,6 +25,15 @@ extension MediaExtractedType {
 }
 
 extension Post {
+  func rebuildTitle(theme: HelioTheme) {
+    guard let helioData, let data else { return }
+    let titleText = theme.postLinks.theme.titleText
+    let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
+    helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleStyle.flair, dynamicTypeSize: textSize)
+    guard helioData.layoutWidth > 0 else { return }
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, subId: helioData.subreddit?.settingsKey, dynamicTypeSize: textSize)
+  }
+
   static func keepingResolvedStream(_ fresh: MediaExtractedType?, previous: MediaExtractedType?, contentWidth: Double, theme: HelioTheme) -> MediaExtractedType? {
     guard case .streamable = fresh, let previous else { return fresh }
     if case .streamable = previous {

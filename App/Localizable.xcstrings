@@ -1980,6 +1980,28 @@
         }
       }
     },
+    "Moderation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modération"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moderazione"
+          }
+        }
+      }
+    },
     "New Message" : {
       "localizations" : {
         "de" : {
@@ -2504,6 +2526,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reddit non ha potuto elaborare la foto, quindi non è stato pubblicato nulla. Riprova."
+          }
+        }
+      }
+    },
+    "Reddit didn't confirm the moderation action. Check the item and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit hat die Moderationsaktion nicht bestätigt. Prüfen Sie den Eintrag und versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit n’a pas confirmé l’action de modération. Vérifiez l’élément et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit non ha confermato l’azione di moderazione. Controlla l’elemento e riprova."
           }
         }
       }
