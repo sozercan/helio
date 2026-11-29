@@ -68,6 +68,8 @@ struct BehaviorPanel: View {
           WSNavigationLink(.setting(.filteredSubreddits), "Filters")
         }
 
+        InboxNotificationsSection()
+
         Section {
           LabeledSlider(label: "Loading limit", value: Binding(get: { CGFloat(subredditFeedDefSettings.chunkLoadSize) }, set: { val in subredditFeedDefSettings.chunkLoadSize = Int(val) }), range: 15 ... 100, disablePadding: true)
         } footer: {

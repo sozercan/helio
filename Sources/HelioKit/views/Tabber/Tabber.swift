@@ -109,8 +109,16 @@ struct Tabber: View {
     }
     .accentColor(currentTheme.general.accentColor())
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active {
+      switch phase {
+      case .active:
         RedditCredentialsManager.profile.reloadIfStale()
+        if InboxNotifier.shared.isEnabled {
+          Task { await InboxNotifier.shared.check(announce: false) }
+        }
+      case .background:
+        InboxNotifier.shared.scheduleRefresh()
+      default:
+        break
       }
     }
     #if targetEnvironment(macCatalyst)
