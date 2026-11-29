@@ -40,7 +40,7 @@ class MarkdownUtil {
     )
 
     processedText = processedText.replacingOccurrences(
-      of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:\?[^\s()\[\]<>]*)?)(?!\])\b"#,
+      of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:\?[^\s()\[\]<>]*)?)(?!\])\b"#,
       with: "[![$0]($0)](helioapp://$2)",
       options: .regularExpression,
     )

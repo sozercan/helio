@@ -76,4 +76,10 @@ struct MediaSourcesTests {
       Issue.record("Expected a pending stream to stay pending")
     }
   }
+
+  @Test func leavesPagesWithImageNamesInTheQueryAsLinks() {
+    let formatted = MarkdownUtil.formatForMarkdown("see https://example.com/view?file=clip.gif now")
+    #expect(!formatted.contains("![https://example.com/view?file=clip.gif]"))
+    #expect(MarkdownUtil.formatForMarkdown("https://i.imgur.com/a.gif?w=200").contains("](https://i.imgur.com/a.gif?w=200)"))
+  }
 }
