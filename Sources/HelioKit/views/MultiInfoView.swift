@@ -43,7 +43,7 @@ struct MultiInfoView: View {
             working = true
             defer { working = false }
             if await RedditAPI.shared.deleteMulti(path: path) {
-              _ = await RedditAPI.shared.fetchMyMultis()
+              await resync()
               dismiss()
             } else {
               error = String(localized: "Couldn't delete the multireddit. Try again.")
@@ -79,7 +79,7 @@ struct MultiInfoView: View {
     if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path) {
       error = nil
       names.append(cleaned)
-      _ = await RedditAPI.shared.fetchMyMultis()
+      await resync()
     } else {
       error = String(localized: "Couldn't add r/\(cleaned). Check the name and try again.")
     }
@@ -96,7 +96,13 @@ struct MultiInfoView: View {
         error = String(localized: "Couldn't remove r/\(name). Try again.")
       }
     }
-    _ = await RedditAPI.shared.fetchMyMultis()
+    await resync()
+  }
+
+  private func resync() async {
+    if await !RedditAPI.shared.fetchMyMultis(), error == nil {
+      error = String(localized: "Saved on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to update it.")
+    }
   }
 }
 
@@ -104,6 +110,7 @@ struct NewMultiButton: View {
   @State private var naming = false
   @State private var name = ""
   @State private var failed = false
+  @State private var refreshFailed = false
 
   var body: some View {
     Button {
@@ -130,10 +137,17 @@ struct NewMultiButton: View {
             return
           }
           name = ""
-          _ = await RedditAPI.shared.fetchMyMultis()
+          if await !RedditAPI.shared.fetchMyMultis() {
+            refreshFailed = true
+          }
         }
       }
       Button("Cancel", role: .cancel) {}
+    }
+    .alert("Multireddit created", isPresented: $refreshFailed) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text("It was created on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to see it.")
     }
     .alert("Couldn't create the multireddit", isPresented: $failed) {
       Button("Try Again") { naming = true }

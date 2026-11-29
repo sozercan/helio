@@ -2084,6 +2084,28 @@
         }
       }
     },
+    "It was created on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to see it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde auf Reddit erstellt, aber die Liste hier konnte nicht aktualisiert werden. Ziehen Sie die Subreddit-Liste nach unten, um es zu sehen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il a été créé sur Reddit, mais la liste ici n’a pas pu être actualisée. Tirez la liste des subreddits vers le bas pour le voir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È stato creato su Reddit, ma l’elenco qui non si è aggiornato. Trascina verso il basso l’elenco dei subreddit per vederlo."
+          }
+        }
+      }
+    },
     "Italic" : {
       "localizations" : {
         "de" : {
@@ -2454,6 +2476,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Multireddit"
+          }
+        }
+      }
+    },
+    "Multireddit created" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multireddit erstellt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multireddit créé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multireddit creato"
           }
         }
       }
@@ -3422,6 +3466,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salva tutte le %lld immagini"
+          }
+        }
+      }
+    },
+    "Saved on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to update it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Reddit gespeichert, aber die Liste hier konnte nicht aktualisiert werden. Ziehen Sie die Subreddit-Liste nach unten, um sie zu aktualisieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré sur Reddit, mais la liste ici n’a pas pu être actualisée. Tirez la liste des subreddits vers le bas pour l’actualiser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato su Reddit, ma l’elenco qui non si è aggiornato. Trascina verso il basso l’elenco dei subreddit per aggiornarlo."
           }
         }
       }

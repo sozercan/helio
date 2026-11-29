@@ -38,4 +38,13 @@ struct PolishTests {
     #expect(result.contains("[site](https://swift.org)"))
     #expect(result.contains("[top](#top)"))
   }
+
+  @Test func onlyTheLatestMultisFetchWrites() {
+    let account = UUID()
+    let older = RedditAPI.beginMultisFetch(for: account)
+    let newer = RedditAPI.beginMultisFetch(for: account)
+    #expect(!RedditAPI.isLatestMultisFetch(older, for: account))
+    #expect(RedditAPI.isLatestMultisFetch(newer, for: account))
+    #expect(RedditAPI.isLatestMultisFetch(RedditAPI.beginMultisFetch(for: UUID()), for: account) == false)
+  }
 }
