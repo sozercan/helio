@@ -27,9 +27,10 @@ struct SystemIntegrationTests {
 
   @MainActor
   @Test func notesSavesThatTouchSubscriptions() {
-    let context = PersistenceController.shared.container.viewContext
-    let sub = CachedSub(context: context)
-    defer { context.delete(sub) }
+    let entity = NSEntityDescription()
+    entity.name = "CachedSub"
+    entity.managedObjectClassName = NSStringFromClass(CachedSub.self)
+    let sub = CachedSub(entity: entity, insertInto: nil)
     let touching = Notification(name: .NSManagedObjectContextDidSave, userInfo: [NSInsertedObjectsKey: Set<NSManagedObject>([sub])])
     let other = Notification(name: .NSManagedObjectContextDidSave, userInfo: [NSInsertedObjectsKey: Set<NSManagedObject>()])
     #expect(SpotlightSync.touchesSubscriptions(touching))
