@@ -93,4 +93,45 @@ struct FeedFilteredSubredditTests {
     #expect(manager.entities.isEmpty)
     #expect(manager.displayMode == .empty)
   }
+
+  @Test func passesTheFilterToFetchersAndKeepsPagingPastPagesTheyHid() async {
+    var requested: [String?] = []
+    let manager = FeedItemsManager<SubListingSortOption>(
+      sorting: nil,
+      hideFilteredSubreddits: true,
+      filteredSubreddits: { ["pics"] },
+      currentCredential: { Self.testCredential },
+      fetchFn: { after, _, _, _, context in
+        requested.append(after)
+        let page: [PostData] = after == nil ? [PostData.fixture(id: "a", subreddit: "pics")] : [PostData.fixture(id: "b", subreddit: "swift")]
+        let shown = context.visibility.visible(page).map { data -> RedditEntityType in
+          let post = Post(id: data.id)
+          post.data = data
+          return .post(post)
+        }
+        return (shown, after == nil ? "p2" : nil)
+      },
+    )
+    await manager.reload()
+
+    #expect(requested == [nil, "p2"])
+    #expect(ids(manager.entities) == ["b"])
+    #expect(manager.displayMode == .endOfFeed)
+  }
+
+  @Test func feedsWithoutFilteringPassAnEmptyFilter() async {
+    var visibility: PostVisibility?
+    let manager = FeedItemsManager<SubListingSortOption>(
+      sorting: nil,
+      filteredSubreddits: { ["pics"] },
+      currentCredential: { Self.testCredential },
+      fetchFn: { _, _, _, _, context in
+        visibility = context.visibility
+        return ([], nil)
+      },
+    )
+    await manager.reload()
+
+    #expect(visibility?.isEmpty == true)
+  }
 }

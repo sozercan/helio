@@ -9,6 +9,7 @@ class FeedItemsManager<S> {
     let limit: Int
     let credential: RedditCredential
     let contentWidth: Double
+    var visibility = PostVisibility()
   }
 
   typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: S?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
@@ -213,7 +214,8 @@ class FeedItemsManager<S> {
       withAnimation { displayMode = .error }
       return
     }
-    let result = await fetchFn(lastElementId, request.sorting, request.searchQuery, request.flair, FetchContext(limit: request.chunkSize, credential: credential, contentWidth: contentWidth))
+    let visibility = currentVisibility()
+    let result = await fetchFn(lastElementId, request.sorting, request.searchQuery, request.flair, FetchContext(limit: request.chunkSize, credential: credential, contentWidth: contentWidth, visibility: visibility))
     guard currentRequestID == requestID, !Task.isCancelled, currentCredential()?.authorizationID == request.authorization else { return }
     guard let (fetchedEntities, after) = result, let fetchedEntities else {
       failedLoadingMore = loadingMore
@@ -221,7 +223,8 @@ class FeedItemsManager<S> {
       return
     }
 
-    let reachedEnd = after == nil || fetchedEntities.isEmpty
+    let hiddenBeforeInit = visibility.tally.count
+    let reachedEnd = after == nil || (fetchedEntities.isEmpty && hiddenBeforeInit == 0)
     let shownEntities = withoutHiddenPosts(fetchedEntities)
     let currentWidth = contentWidth
     if currentWidth > 0 {
@@ -230,7 +233,7 @@ class FeedItemsManager<S> {
         post.relayout(contentWidth: currentWidth, theme: currentTheme)
       }
     }
-    let onlyHiddenPosts = shownEntities.isEmpty && !fetchedEntities.isEmpty && !reachedEnd
+    let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || hiddenBeforeInit > 0) && !reachedEnd
     let skipPage = onlyHiddenPosts && hiddenPagesInARow < maxHiddenPagesInARow
     let gaveUp = onlyHiddenPosts && !skipPage
 
@@ -296,16 +299,20 @@ class FeedItemsManager<S> {
     }
   }
 
+  private func currentVisibility() -> PostVisibility {
+    PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [])
+  }
+
   private func withoutHiddenPosts(_ entities: [RedditEntityType], includingRead: Bool = true) -> [RedditEntityType] {
     let hidesRead = includingRead && hideReadPosts && CachedDefaults[.PostLinkDefSettings].hideOnRead
-    let filtered = hideFilteredSubreddits ? filteredSubreddits() : []
-    guard hidesRead || !filtered.isEmpty else { return entities }
+    let visibility = currentVisibility()
+    guard hidesRead || !visibility.isEmpty else { return entities }
     return entities.filter { entity in
       guard case let .post(post) = entity, let data = post.data else { return true }
       if hidesRead, data.helioSeen ?? false {
         return false
       }
-      return !filtered.contains(data.subreddit.lowercased())
+      return !visibility.hides(data)
     }
   }
 

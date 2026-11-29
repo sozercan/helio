@@ -219,7 +219,7 @@ extension Subreddit {
     }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil) async -> ([RedditEntityType]?, String?)? {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
     let response = flair == nil && searchText == nil
       ? await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, altCredential: altCredential)
       : await RedditAPI.shared.searchInSubreddit(data?.url ?? (id == "home" ? nil : id), RedditAPI.AdvancedPostsSearch(after: after, subreddit: data?.url ?? (id == "home" ? "" : id), flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
@@ -233,21 +233,28 @@ extension Subreddit {
       }
       var entities = [RedditEntityType]()
       if isMixed {
+        let hidden = datas.filter {
+          if case let .first(postData) = $0 {
+            return visibility.hides(postData)
+          }
+          return false
+        }.count
+        visibility.tally.add(hidden)
         entities = datas.compactMap {
           switch $0 {
           case let .first(postData):
-            .post(.init(data: postData, contentWidth: contentWidth))
+            visibility.hides(postData) ? nil : .post(.init(data: postData, contentWidth: contentWidth))
           case let .second(commentData):
             .comment(.init(data: commentData))
           }
         }
       } else {
-        entities = Post.initMultiple(datas: data.compactMap {
+        entities = Post.initMultiple(datas: visibility.visible(data.compactMap {
           if case let .first(postData) = $0.data {
             return postData
           }
           return nil
-        }, sub: self, contentWidth: contentWidth).map { .post($0) }
+        }), sub: self, contentWidth: contentWidth).map { .post($0) }
       }
 
       Task(priority: .utility) { [entities] in await cacheFlairsFromPosts(entities) }
