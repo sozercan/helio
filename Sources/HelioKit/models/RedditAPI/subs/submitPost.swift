@@ -43,6 +43,7 @@ extension RedditAPI {
 
   enum SubmitResult: Equatable {
     case posted(id: String?, url: URL?)
+    case processing(URL)
     case rejected(String)
     case failed
   }
@@ -98,6 +99,7 @@ extension RedditAPI {
       struct Data: Decodable {
         let id: String?
         let url: String?
+        let websocket_url: String?
       }
 
       let errors: [[String?]]?
@@ -117,9 +119,65 @@ extension RedditAPI {
       if let message = response.errorMessage {
         return .rejected(message)
       }
+      if response.json?.data?.id == nil, let socket = response.json?.data?.websocket_url.flatMap(URL.init(string:)), Self.isRedditMediaSocket(socket) {
+        return .processing(socket)
+      }
       return .posted(id: response.json?.data?.id, url: response.json?.data?.url.flatMap(URL.init(string:)))
     case .failure:
       return .failed
+    }
+  }
+
+  enum MediaPostOutcome: Equatable {
+    case posted(URL?)
+    case failed
+    case timedOut
+  }
+
+  static func isRedditMediaSocket(_ url: URL) -> Bool {
+    guard url.scheme == "wss", let host = url.host()?.lowercased() else { return false }
+    return host == "redditmedia.com" || host.hasSuffix(".redditmedia.com")
+  }
+
+  static func mediaPostOutcome(from message: String) -> MediaPostOutcome? {
+    struct Event: Decodable {
+      struct Payload: Decodable {
+        let redirect: String?
+      }
+
+      let type: String
+      let payload: Payload?
+    }
+    guard let event = try? JSONDecoder().decode(Event.self, from: Data(message.utf8)) else { return nil }
+    switch event.type {
+    case "success": return .posted(event.payload?.redirect.flatMap(URL.init(string:)))
+    case "failed": return .failed
+    default: return nil
+    }
+  }
+
+  func waitForMediaPost(_ socket: URL, timeout: Duration = .seconds(30)) async -> MediaPostOutcome {
+    guard Self.isRedditMediaSocket(socket) else { return .failed }
+    let task = URLSession.shared.webSocketTask(with: socket)
+    task.resume()
+    defer { task.cancel(with: .goingAway, reason: nil) }
+    return await withTaskGroup(of: MediaPostOutcome.self) { group in
+      group.addTask {
+        while !Task.isCancelled {
+          guard let message = try? await task.receive() else { return .failed }
+          if case let .string(text) = message, let outcome = Self.mediaPostOutcome(from: text) {
+            return outcome
+          }
+        }
+        return .timedOut
+      }
+      group.addTask {
+        try? await Task.sleep(for: timeout)
+        return .timedOut
+      }
+      let outcome = await group.next() ?? .timedOut
+      group.cancelAll()
+      return outcome
     }
   }
 

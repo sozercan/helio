@@ -49,4 +49,19 @@ struct SubmitPostTests {
     let response = try JSONDecoder().decode(RedditAPI.SubmitResponse.self, from: Data(json.utf8))
     #expect(response.errorMessage == "you aren't allowed to post there.")
   }
+
+  @Test func readsImagePostProcessingEvents() throws {
+    #expect(RedditAPI.mediaPostOutcome(from: #"{"type":"success","payload":{"redirect":"https://www.reddit.com/r/swift/comments/abc/title/"}}"#) == .posted(URL(string: "https://www.reddit.com/r/swift/comments/abc/title/")))
+    #expect(RedditAPI.mediaPostOutcome(from: #"{"type":"failed","payload":{}}"#) == .failed)
+    #expect(RedditAPI.mediaPostOutcome(from: #"{"type":"progress"}"#) == nil)
+    #expect(try RedditAPI.isRedditMediaSocket(#require(URL(string: "wss://ws-0123.wss.redditmedia.com/rte_images/abc?m=x"))))
+    #expect(try !RedditAPI.isRedditMediaSocket(#require(URL(string: "wss://example.com/socket"))))
+  }
+
+  @Test func treatsAnImageSubmitWithASocketAsProcessing() throws {
+    let json = #"{"json":{"errors":[],"data":{"user_submitted_page":"https://www.reddit.com/user/x/submitted/","websocket_url":"wss://ws-1.wss.redditmedia.com/rte_images/abc"}}}"#
+    let response = try JSONDecoder().decode(RedditAPI.SubmitResponse.self, from: Data(json.utf8))
+    #expect(response.json?.data?.id == nil)
+    #expect(response.json?.data?.websocket_url == "wss://ws-1.wss.redditmedia.com/rte_images/abc")
+  }
 }

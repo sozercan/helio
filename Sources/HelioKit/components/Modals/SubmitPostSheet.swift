@@ -134,9 +134,12 @@ struct SubmitPostSheet: View {
       }
     }
     .task(id: photo) {
+      imageData = nil
       guard let photo else { return }
       let data = try? await photo.loadTransferable(type: Data.self)
-      imageData = data.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.9) }
+      let jpeg = data.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.9) }
+      guard !Task.isCancelled else { return }
+      imageData = jpeg
     }
     .task(id: submission) {
       try? await Task.sleep(for: .milliseconds(500))
@@ -146,6 +149,16 @@ struct SubmitPostSheet: View {
     .onDisappear {
       guard !posted else { return }
       saveDraft()
+    }
+  }
+
+  private func finish(postID id: String?) {
+    posted = true
+    deleteDraft()
+    dismiss()
+    if let id {
+      let postID = id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id
+      Nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
     }
   }
 
@@ -203,25 +216,29 @@ struct SubmitPostSheet: View {
   }
 
   private func post() async {
+    guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
     posting = true
     error = nil
     defer { posting = false }
     var mediaURL: String?
     if submission.kind == .image {
-      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData) else {
+      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData, altCredential: credential) else {
         error = String(localized: "Couldn't upload the photo. Try again.")
         return
       }
       mediaURL = uploaded
     }
-    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL) {
+    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL, altCredential: credential) {
     case let .posted(id, _):
-      posted = true
-      deleteDraft()
-      dismiss()
-      if let id {
-        let postID = id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id
-        Nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
+      finish(postID: id)
+    case let .processing(socket):
+      switch await RedditAPI.shared.waitForMediaPost(socket) {
+      case let .posted(url):
+        finish(postID: url.flatMap { getPostId(from: $0.absoluteString) })
+      case .failed:
+        error = String(localized: "Reddit couldn't process the photo, so nothing was posted. Try again.")
+      case .timedOut:
+        error = String(localized: "Reddit is still processing the photo. Check your profile in a minute before posting again.")
       }
     case let .rejected(message):
       error = message

@@ -80,6 +80,7 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 - **Image posts** (`Sources/HelioKit/models/RedditAPI/subs/submitPost.swift`) follow Reddit's own flow. `POST /api/media/asset.json` returns an upload lease for Reddit's media bucket on Amazon S3 (`reddit-uploaded-media.*.amazonaws.com`). The image goes there as a multipart form, and `/api/submit` (`kind=image`) points at the uploaded key.
 - That bucket is the one non-`reddit.com` host Helio contacts on the user's behalf. Helio uploads only to an `https` lease whose host matches it (`RedditAPI.isRedditUploadHost`), and the upload carries only the lease's own fields, with no Reddit token or cookie.
 - Images are decoded and re-encoded as JPEG before upload, which removes EXIF metadata such as GPS location.
+- `/api/submit` answers an image post with a `websocket_url` on `*.redditmedia.com` instead of a post ID. Helio opens that socket (`wss` to that host only) and waits up to 30 s for a `success` message carrying the new post's URL or a `failed` one. The draft is kept until one arrives.
 
 ## Consequences
 
