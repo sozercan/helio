@@ -323,7 +323,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       }
       Nav.shared[.inbox].fullPath = []
       Nav.shared.activeTab = .inbox
-      InboxRefreshSignal.shared.request()
+      InboxRefreshSignal.shared.request(showing: .all)
     }
   }
 
@@ -339,8 +339,10 @@ final class InboxRefreshSignal {
   static let shared = InboxRefreshSignal()
 
   private(set) var generation = 0
+  private(set) var folder: InboxFolder?
 
-  func request() {
+  func request(showing folder: InboxFolder? = nil) {
+    self.folder = folder
     generation += 1
   }
 }

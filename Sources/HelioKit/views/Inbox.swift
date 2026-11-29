@@ -36,7 +36,11 @@ struct Inbox: View {
       RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
         .id(folder)
         .onChange(of: InboxRefreshSignal.shared.generation) {
-          refreshFeed = true
+          if let requested = InboxRefreshSignal.shared.folder, requested != folder {
+            folder = requested
+          } else {
+            refreshFeed = true
+          }
         }
         .environment(\.composeMessage) { composing = $0 }
         .readableWidth()
