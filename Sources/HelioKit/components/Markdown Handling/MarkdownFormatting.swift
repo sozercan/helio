@@ -79,8 +79,11 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
     if let wrapper {
       let selected = String(characters[lower ..< upper])
       let inner = selected.isEmpty ? wrapper.placeholder : selected
-      let replaced = String(characters[..<lower]) + wrapper.prefix + inner + wrapper.suffix + String(characters[upper...])
-      let start = lower + wrapper.prefix.count
+      let isBlock = self == .codeBlock
+      let leading = isBlock && lower > 0 && characters[lower - 1] != "\n" ? "\n" : ""
+      let trailing = isBlock && upper < characters.count && characters[upper] != "\n" ? "\n" : ""
+      let replaced = String(characters[..<lower]) + leading + wrapper.prefix + inner + wrapper.suffix + trailing + String(characters[upper...])
+      let start = lower + leading.count + wrapper.prefix.count
       return (replaced, start ..< start + inner.count)
     }
 
@@ -88,7 +91,7 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
     while lineStart > 0, characters[lineStart - 1] != "\n" {
       lineStart -= 1
     }
-    var lineEnd = upper
+    var lineEnd = upper > lower && characters[upper - 1] == "\n" ? upper - 1 : upper
     while lineEnd < characters.count, characters[lineEnd] != "\n" {
       lineEnd += 1
     }
