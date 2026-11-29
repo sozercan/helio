@@ -698,6 +698,28 @@
         }
       }
     },
+    "Add Account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konto hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi account"
+          }
+        }
+      }
+    },
     "Add Subreddit" : {
       "localizations" : {
         "de" : {
@@ -738,6 +760,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aggiungi etichetta"
+          }
+        }
+      }
+    },
+    "Already have an API key?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie haben schon einen API-Schlüssel?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà une clé d’API ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai già una chiave API?"
           }
         }
       }
@@ -1996,6 +2040,50 @@
         }
       }
     },
+    "I already have an API key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe bereits einen API-Schlüssel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’ai déjà une clé d’API"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ho già una chiave API"
+          }
+        }
+      }
+    },
+    "If you made one on Reddit's site before, you can still use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Sie früher einen auf der Reddit-Website erstellt haben, können Sie ihn weiter verwenden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous en avez créé une sur le site de Reddit, vous pouvez toujours l’utiliser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ne hai creata una sul sito di Reddit, puoi ancora usarla."
+          }
+        }
+      }
+    },
     "Image" : {
       "localizations" : {
         "de" : {
@@ -2920,6 +3008,28 @@
         }
       }
     },
+    "Or use an API key you already have" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder einen vorhandenen API-Schlüssel verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou utilisez une clé d’API que vous avez déjà"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppure usa una chiave API che hai già"
+          }
+        }
+      }
+    },
     "Orange" : {
       "localizations" : {
         "de" : {
@@ -3712,6 +3822,50 @@
         }
       }
     },
+    "Sign in with Reddit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Reddit anmelden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec Reddit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi con Reddit"
+          }
+        }
+      }
+    },
+    "Sign in with your Reddit account. An API key you already have works too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melden Sie sich mit Ihrem Reddit-Konto an. Ein vorhandener API-Schlüssel funktioniert auch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec votre compte Reddit. Une clé d’API existante fonctionne aussi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi con il tuo account Reddit. Funziona anche una chiave API che hai già."
+          }
+        }
+      }
+    },
     "Spam" : {
       "localizations" : {
         "de" : {
@@ -4346,6 +4500,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non letti"
+          }
+        }
+      }
+    },
+    "Use an Existing API Key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorhandenen API-Schlüssel verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser une clé d’API existante"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa una chiave API esistente"
           }
         }
       }

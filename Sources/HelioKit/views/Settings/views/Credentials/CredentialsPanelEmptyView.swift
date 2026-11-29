@@ -21,7 +21,7 @@ struct CredentialsPanelEmptyView: View {
         }
         .buttonStyle(.action)
 
-        Button("Use your own API key", systemImage: "key.fill") {
+        Button("I already have an API key", systemImage: "key.fill") {
           Nav.present(.editingCredential(.init()))
         }
         .buttonStyle(.actionOutlined)

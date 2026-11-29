@@ -18,7 +18,7 @@ struct CredentialEditView: View {
     VStack(spacing: creating ? 16 : 14) {
       BigCredBtn(nav: $navPath, img: { AppMark(size: 52) }, title: draftCredential.isWebSession ? "Sign in again" : "Sign in with Reddit", description: "Sign in on Reddit's website. No API key needed.", page: .webLogin, recommended: true)
 
-      Text("Or use your own API key")
+      Text("Or use an API key you already have")
         .fontSize(15, .semibold)
         .opacity(0.6)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,7 +42,7 @@ struct CredentialEditView: View {
 
             VStack(spacing: 4) {
               Text("Create Credential").fontSize(32, .bold)
-              Text("Sign in with your Reddit account, or bring your own API key.")
+              Text("Sign in with your Reddit account. An API key you already have works too.")
             }
           }
 

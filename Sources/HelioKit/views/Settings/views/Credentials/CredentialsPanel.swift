@@ -16,10 +16,17 @@ struct CredentialsPanel: View {
     .navigationTitle("Credentials")
     .toolbar {
       ToolbarItem {
-        Button {
-          Nav.present(.editingCredential(.init()))
+        Menu {
+          Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
+            Nav.present(.redditSignIn(nil))
+          }
+          Button("Use an Existing API Key", systemImage: "key.fill") {
+            Nav.present(.editingCredential(.init()))
+          }
         } label: {
-          Image(systemName: "plus")
+          Label("Add Account", systemImage: "plus")
+        } primaryAction: {
+          Nav.present(.redditSignIn(nil))
         }
       }
     }
