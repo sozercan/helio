@@ -30,18 +30,29 @@ final class SelectedAccountProfile {
     max(user?.data?.inbox_count ?? 0, 0)
   }
 
-  @ObservationIgnored private var inboxReadAt: [RedditCredential.AuthorizationID: Date] = [:]
+  private struct LocalInboxCount {
+    let count: Int
+    let at: Date
+  }
+
+  @ObservationIgnored private var localInboxCounts: [RedditCredential.AuthorizationID: LocalInboxCount] = [:]
 
   func markInboxRead(for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
     guard let authorization else { return }
-    inboxReadAt[authorization] = now
+    localInboxCounts[authorization] = LocalInboxCount(count: 0, at: now)
     guard authorization == authorizationID, let count = user?.data?.inbox_count, count != 0 else { return }
     user?.data?.inbox_count = 0
   }
 
-  func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?) {
-    guard let authorization, authorization == authorizationID, let count = user?.data?.inbox_count else { return }
-    user?.data?.inbox_count = max(0, count + delta)
+  func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
+    guard let authorization else { return }
+    let base = authorization == authorizationID ? user?.data?.inbox_count : nil
+    guard let current = base ?? localInboxCounts[authorization]?.count else { return }
+    let updated = max(0, current + delta)
+    localInboxCounts[authorization] = LocalInboxCount(count: updated, at: now)
+    if authorization == authorizationID, user != nil {
+      user?.data?.inbox_count = updated
+    }
   }
 
   func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
@@ -97,8 +108,8 @@ final class SelectedAccountProfile {
       if let name = data?.name {
         self.persistUserName(name, authorization)
       }
-      if let readAt = self.inboxReadAt[authorization], readAt >= started {
-        data?.inbox_count = 0
+      if let local = self.localInboxCounts[authorization], local.at >= started {
+        data?.inbox_count = local.count
       }
       self.user = data.map { User(data: $0) }
       self.loadedAt = data == nil ? self.loadedAt : Date()

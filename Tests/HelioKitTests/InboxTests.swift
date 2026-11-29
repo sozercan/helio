@@ -130,4 +130,29 @@ struct InboxTests {
     profile.adjustUnread(by: 5, for: nil)
     #expect(profile.unreadCount == 1)
   }
+
+  @MainActor
+  @Test func aToggleDuringAProfileLoadKeepsItsCount() async throws {
+    let credential = credential
+    let first = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":3}"#.utf8))
+    var resume: CheckedContinuation<UserData?, Never>?
+    var calls = 0
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
+      calls += 1
+      if calls == 1 {
+        return first
+      }
+      return await withCheckedContinuation { resume = $0 }
+    }, persistUserName: { _, _ in })
+    await profile.refresh()
+    profile.markInboxRead(for: credential.authorizationID)
+    let load = profile.reload()
+    while resume == nil {
+      await Task.yield()
+    }
+    profile.adjustUnread(by: 1, for: credential.authorizationID)
+    resume?.resume(returning: first)
+    await load?.value
+    #expect(profile.unreadCount == 1)
+  }
 }
