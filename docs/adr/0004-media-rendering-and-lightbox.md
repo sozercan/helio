@@ -30,6 +30,11 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
 - **Post-page media size isolation**: `MediaPresenter` receives `pageMediaSize` from the post page's own layout rather than reading the shared post cache, preventing two open pages of the same post in different columns from overwriting each other's layout dimensions.
 - **Observable invalidation hygiene**: `FetchImageOpt.reset()` guards state mutations so unchanged values are not republished, avoiding redundant `@Observable` view invalidations.
 
+- **Third-party video hosts**:
+  - Imgur `.gifv` links play as the `.mp4` file at the same path on `i.imgur.com`.
+  - Redgifs links (`/watch/`, `/ifr/`, `i.redgifs.com/i/`) resolve through the same deferred path as Streamable (`StreamableExtracted.Provider.redgifs`, `RedgifsResolver`). Helio gets a temporary anonymous token from `api.redgifs.com/v2/auth/temporary`, then fetches `/v2/gifs/{id}`; no account data is sent. Both lookups run only when the post's media is shown, and a `reddit_video_preview` from Reddit is preferred whenever one exists.
+- **GIFs in comments**: Reddit's `![gif](giphy|ID)` syntax expands to `i.giphy.com` images, and bare `.gif` links are shown inline like other image links. The expansion happens after links are rewritten to `helioapp://`, so the image URL stays loadable.
+
 ### 2. Link Previews and Open Graph Caching
 
 Implemented in `Sources/HelioKit/components/Media/PreviewLink/PreviewModel.swift` and `Sources/HelioKit/components/Media/PreviewLink/PreviewLinkContent.swift`.

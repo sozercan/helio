@@ -2486,6 +2486,28 @@
         }
       }
     },
+    "Save All %lld Images" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Bilder sichern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les %lld images"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva tutte le %lld immagini"
+          }
+        }
+      }
+    },
     "Self-harm or suicide" : {
       "localizations" : {
         "de" : {

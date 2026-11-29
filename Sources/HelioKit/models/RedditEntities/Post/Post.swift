@@ -96,7 +96,7 @@ extension Post {
 
       switch extractedMedia {
       case let .streamable(streamable):
-        if let streamableCached = Caches.streamable.get(key: streamable.shortCode) {
+        if let streamableCached = Caches.streamable.get(key: streamable.cacheKey) {
           let sharedVideo = SharedVideo.get(url: streamableCached.url, size: streamableCached.size)
 
           extractedMedia = .video(sharedVideo)
@@ -219,7 +219,7 @@ extension Post {
   private func resolveStreamable(_ streamable: StreamableExtracted, contentWidth: Double, secondary: Bool, theme: HelioTheme, sub: Subreddit?) {
     Task(priority: .utility) {
       if let video = await self.loadStreamableMedia(streamable: streamable) {
-        Caches.streamable.set(key: streamable.shortCode, value: StreamableCached(url: video.url, size: video.size), expiresAt: Date().dateByAdding(1, .day).date)
+        Caches.streamable.set(key: streamable.cacheKey, value: StreamableCached(url: video.url, size: video.size), expiresAt: Date().dateByAdding(1, .day).date)
 
         await MainActor.run {
           withAnimation {
@@ -237,6 +237,9 @@ extension Post {
   }
 
   func loadStreamableMedia(streamable: StreamableExtracted) async -> SharedVideo? {
+    if streamable.provider == .redgifs {
+      return await RedgifsResolver.shared.video(id: streamable.shortCode)
+    }
     let response = await AF.request(
       "https://api.streamable.com/videos/\(streamable.shortCode)",
     ).serializingDecodable(StreamableAPIResponse.self).response

@@ -157,7 +157,8 @@ struct LightBoxImage: View {
   private func infoOverlay(opacity: CGFloat) -> some View {
     if pages.indices.contains(activeIndex), let postTitle = pages[activeIndex].post.title, let badgeKit = pages[activeIndex].post.badgeKit {
       let page = pages[activeIndex]
-      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, opacity: opacity, safeArea: sideInsets, img: page.media.image, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done)
+      let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
+      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, opacity: opacity, safeArea: sideInsets, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done)
     }
   }
 

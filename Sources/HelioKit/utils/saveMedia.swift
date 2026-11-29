@@ -44,3 +44,23 @@ func downloadAndSaveImage(url: URL) async throws -> Data? {
 
   return nil
 }
+
+func saveImages(_ urls: [URL]) async -> Int {
+  var images: [UIImage] = []
+  for url in urls {
+    if let data = try? await downloadAndSaveImage(url: url), let image = UIImage(data: data) {
+      images.append(image)
+    }
+  }
+  guard !images.isEmpty else { return 0 }
+  do {
+    try await PHPhotoLibrary.shared().performChanges {
+      for image in images {
+        PHAssetChangeRequest.creationRequestForAsset(from: image)
+      }
+    }
+    return images.count
+  } catch {
+    return 0
+  }
+}
