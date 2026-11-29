@@ -303,7 +303,6 @@ struct PostView: View, Equatable {
   private struct FindKey: Equatable {
     let query: String
     let version: Int
-    let roots: [String]
   }
 
   private func findBar(proxy: ScrollViewProxy) -> some View {
@@ -326,8 +325,9 @@ struct PostView: View, Equatable {
     .padding(.bottom, 8)
     .onChange(of: findQuery) {
       findFocusID = nil
+      findMatches = []
     }
-    .task(id: FindKey(query: findQuery, version: CommentSearch.contentVersion(roots: comments), roots: comments.map(\.id))) {
+    .task(id: FindKey(query: findQuery, version: CommentSearch.contentVersion(roots: comments))) {
       let query = findQuery
       guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         findMatches = []

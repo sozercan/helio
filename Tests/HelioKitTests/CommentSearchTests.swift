@@ -33,4 +33,15 @@ struct CommentSearchTests {
     #expect(CommentSearch.collapsedComments(revealing: root.id, roots: [other, root]).map(\.id) == [root.id])
     #expect(CommentSearch.collapsedComments(revealing: other.id, roots: [other, root]).isEmpty)
   }
+
+  @Test func contentVersionChangesWhenRepliesLoadOrBodiesChange() {
+    let reply = comment("c2", body: "first")
+    let root = comment("c1", body: "root", children: [reply])
+    let before = CommentSearch.contentVersion(roots: [root])
+    reply.childrenHelio = [comment("c3", body: "loaded later")]
+    let afterLoad = CommentSearch.contentVersion(roots: [root])
+    #expect(afterLoad != before)
+    reply.data?.body = "edited"
+    #expect(CommentSearch.contentVersion(roots: [root]) != afterLoad)
+  }
 }

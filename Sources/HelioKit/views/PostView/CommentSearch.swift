@@ -37,7 +37,20 @@ enum CommentSearch {
   }
 
   static func contentVersion(roots: [Comment]) -> Int {
-    roots.count + CommentTree.replyCount(roots)
+    var hasher = Hasher()
+    for root in roots {
+      combineContent(root, into: &hasher)
+    }
+    return hasher.finalize()
+  }
+
+  private static func combineContent(_ comment: Comment, into hasher: inout Hasher) {
+    hasher.combine(comment.id)
+    hasher.combine(comment.kind)
+    hasher.combine(comment.data?.body?.utf8.count)
+    for child in comment.childrenHelio {
+      combineContent(child, into: &hasher)
+    }
   }
 
   static func collapsedComments(revealing id: String, roots: [Comment]) -> [Comment] {
