@@ -14,4 +14,19 @@ struct PolishTests {
     let response = try JSONDecoder().decode(RedditAPI.WikiPageResponse.self, from: Data(##"{"kind":"wikipage","data":{"content_md":"# Welcome"}}"##.utf8))
     #expect(response.data?.content_md == "# Welcome")
   }
+
+  @Test func tellsAMissingWikiFromALoadFailure() {
+    #expect(RedditAPI.wikiResult(content: "# Hi", statusCode: nil) == .page("# Hi"))
+    #expect(RedditAPI.wikiResult(content: "  ", statusCode: nil) == .unavailable)
+    #expect(RedditAPI.wikiResult(content: nil, statusCode: 404) == .unavailable)
+    #expect(RedditAPI.wikiResult(content: nil, statusCode: 403) == .unavailable)
+    #expect(RedditAPI.wikiResult(content: nil, statusCode: 500) == .failed)
+    #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
+  }
+
+  @Test func letsYouEditOnlyYourOwnMultis() {
+    #expect(RedditAPI.canEditMulti(path: "/user/Someone/m/tech", userName: "someone"))
+    #expect(!RedditAPI.canEditMulti(path: "/user/other/m/tech", userName: "someone"))
+    #expect(!RedditAPI.canEditMulti(path: "/user/someone/m/tech", userName: nil))
+  }
 }

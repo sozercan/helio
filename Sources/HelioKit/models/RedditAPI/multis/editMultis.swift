@@ -61,10 +61,31 @@ extension RedditAPI {
     let data: Page?
   }
 
-  func fetchWikiPage(_ subreddit: String, page: String = "index", altCredential: RedditCredential? = nil) async -> String? {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, altCredential: altCredential) {
-    case let .success(response): response.data?.content_md
-    case .failure: nil
+  enum WikiResult: Equatable {
+    case page(String)
+    case unavailable
+    case failed
+  }
+
+  static func wikiResult(content: String?, statusCode: Int?) -> WikiResult {
+    if let content {
+      return content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .unavailable : .page(content)
     }
+    if let statusCode, [403, 404].contains(statusCode) {
+      return .unavailable
+    }
+    return .failed
+  }
+
+  func fetchWikiPage(_ subreddit: String, page: String = "index", altCredential: RedditCredential? = nil) async -> WikiResult {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, altCredential: altCredential) {
+    case let .success(response): Self.wikiResult(content: response.data?.content_md ?? "", statusCode: nil)
+    case let .failure(error): Self.wikiResult(content: nil, statusCode: error.responseCode)
+    }
+  }
+
+  static func canEditMulti(path: String?, userName: String?) -> Bool {
+    guard let path, let userName, !userName.isEmpty else { return false }
+    return path.lowercased().hasPrefix("/user/\(userName.lowercased())/m/")
   }
 }

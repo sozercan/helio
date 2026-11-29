@@ -1072,6 +1072,28 @@
         }
       }
     },
+    "Couldn't create the multireddit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Multireddit konnte nicht erstellt werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de créer le multireddit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile creare il multireddit"
+          }
+        }
+      }
+    },
     "Couldn't delete the multireddit. Try again." : {
       "localizations" : {
         "de" : {
@@ -1090,6 +1112,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile eliminare il multireddit. Riprova."
+          }
+        }
+      }
+    },
+    "Couldn't load the wiki" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wiki konnte nicht geladen werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger le wiki"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare il wiki"
           }
         }
       }
@@ -4042,6 +4086,28 @@
         }
       }
     },
+    "Try Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova"
+          }
+        }
+      }
+    },
     "Type" : {
       "localizations" : {
         "de" : {
@@ -4192,6 +4258,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non letti"
+          }
+        }
+      }
+    },
+    "Use letters, numbers or underscores in the name, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden Sie im Namen Buchstaben, Ziffern oder Unterstriche und versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez des lettres, des chiffres ou des tirets bas dans le nom, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa lettere, numeri o trattini bassi nel nome, poi riprova."
           }
         }
       }

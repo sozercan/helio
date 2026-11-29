@@ -12,7 +12,7 @@ struct MultiLink: View {
           SubItemButton(data: data, action: { Nav.selectFeed(.reddit(.subFeed(sub))) })
         }
       }
-      if multi.data?.can_edit == true {
+      if multi.data?.can_edit == true || RedditAPI.canEditMulti(path: multi.data?.path, userName: RedditCredentialsManager.shared.selectedCredential?.userName) {
         Section {
           Button("Edit Multireddit", systemImage: "pencil") {
             Nav.to(.reddit(.multiInfo(multi)))

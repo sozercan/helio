@@ -5,7 +5,7 @@ struct SubredditWikiTab: View {
   var subreddit: Subreddit
 
   private enum LoadState {
-    case loading, loaded(String), unavailable
+    case loading, loaded(String), unavailable, failed
   }
 
   @State private var state = LoadState.loading
@@ -30,6 +30,16 @@ struct SubredditWikiTab: View {
         Text("This subreddit doesn't have a public wiki")
           .foregroundStyle(Color.secondaryText)
           .frame(maxWidth: .infinity, minHeight: 200)
+      case .failed:
+        VStack(spacing: 12) {
+          Text("Couldn't load the wiki")
+            .foregroundStyle(Color.secondaryText)
+          Button("Try again", systemImage: "arrow.clockwise") {
+            Task { await load() }
+          }
+          .buttonStyle(.actionSecondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 200)
       }
     }
     .listRowBackground(Color.clear)
@@ -39,10 +49,13 @@ struct SubredditWikiTab: View {
   private func load() async {
     state = .loading
     let name = subreddit.rawSubredditName
-    guard let markdown = await RedditAPI.shared.fetchWikiPage(name), !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-      withAnimation { state = .unavailable }
-      return
+    let result = await RedditAPI.shared.fetchWikiPage(name)
+    withAnimation {
+      switch result {
+      case let .page(markdown): state = .loaded(markdown)
+      case .unavailable: state = .unavailable
+      case .failed: state = .failed
+      }
     }
-    withAnimation { state = .loaded(markdown) }
   }
 }

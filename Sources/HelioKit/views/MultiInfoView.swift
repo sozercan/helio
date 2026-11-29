@@ -39,6 +39,8 @@ struct MultiInfoView: View {
       Section {
         Button("Delete Multireddit", systemImage: "trash", role: .destructive) {
           Task {
+            working = true
+            defer { working = false }
             if await RedditAPI.shared.deleteMulti(path: path) {
               _ = await RedditAPI.shared.fetchMyMultis()
               dismiss()
@@ -62,7 +64,7 @@ struct MultiInfoView: View {
     }
     .onAppear {
       if names.isEmpty {
-        names = multi.data?.subreddits?.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
+        names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
   }
@@ -98,10 +100,10 @@ struct MultiInfoView: View {
 struct NewMultiButton: View {
   @State private var naming = false
   @State private var name = ""
+  @State private var failed = false
 
   var body: some View {
     Button {
-      name = ""
       naming = true
     } label: {
       VStack(spacing: 10) {
@@ -120,13 +122,21 @@ struct NewMultiButton: View {
       Button("Create") {
         let display = name
         Task {
-          guard let owner = RedditCredentialsManager.shared.selectedCredential?.userName else { return }
-          if await RedditAPI.shared.createMulti(named: display, owner: owner) {
-            _ = await RedditAPI.shared.fetchMyMultis()
+          guard let owner = RedditCredentialsManager.shared.selectedCredential?.userName, await RedditAPI.shared.createMulti(named: display, owner: owner) else {
+            failed = true
+            return
           }
+          name = ""
+          _ = await RedditAPI.shared.fetchMyMultis()
         }
       }
       Button("Cancel", role: .cancel) {}
+    }
+    .alert("Couldn't create the multireddit", isPresented: $failed) {
+      Button("Try Again") { naming = true }
+      Button("Cancel", role: .cancel) { name = "" }
+    } message: {
+      Text("Use letters, numbers or underscores in the name, then try again.")
     }
   }
 }
