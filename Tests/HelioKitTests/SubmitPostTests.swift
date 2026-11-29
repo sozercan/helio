@@ -64,4 +64,10 @@ struct SubmitPostTests {
     #expect(response.json?.data?.id == nil)
     #expect(response.json?.data?.websocket_url == "wss://ws-1.wss.redditmedia.com/rte_images/abc")
   }
+
+  @Test func treatsASubmitWithoutAPostAsUnconfirmed() {
+    #expect(RedditAPI.postedResult(id: nil, url: nil) == .failed)
+    #expect(RedditAPI.postedResult(id: "", url: nil) == .failed)
+    #expect(RedditAPI.postedResult(id: "abc", url: nil) == .posted(id: "abc", url: nil))
+  }
 }

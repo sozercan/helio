@@ -162,11 +162,15 @@ struct SubmitPostSheet: View {
     }
   }
 
-  private func loadDraft() {
+  private func storedDraft() -> PostDraft? {
     let request = PostDraft.fetchRequest()
     request.predicate = NSPredicate(format: "subredditName ==[c] %@", subreddit)
     request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
-    guard let saved = try? viewContext.fetch(request).first else { return }
+    return try? viewContext.fetch(request).first
+  }
+
+  private func loadDraft() {
+    guard let saved = storedDraft() else { return }
     draft = saved
     submission.title = saved.title ?? ""
     submission.text = saved.text ?? ""
@@ -189,7 +193,7 @@ struct SubmitPostSheet: View {
       deleteDraft()
       return
     }
-    let target = draft ?? PostDraft(context: viewContext)
+    let target = draft.flatMap { $0.isDeleted ? nil : $0 } ?? storedDraft() ?? PostDraft(context: viewContext)
     target.uuid = target.uuid ?? UUID()
     target.subredditName = subreddit
     target.title = submission.title

@@ -122,10 +122,17 @@ extension RedditAPI {
       if response.json?.data?.id == nil, let socket = response.json?.data?.websocket_url.flatMap(URL.init(string:)), Self.isRedditMediaSocket(socket) {
         return .processing(socket)
       }
-      return .posted(id: response.json?.data?.id, url: response.json?.data?.url.flatMap(URL.init(string:)))
+      return Self.postedResult(id: response.json?.data?.id, url: response.json?.data?.url)
     case .failure:
       return .failed
     }
+  }
+
+  static func postedResult(id: String?, url: String?) -> SubmitResult {
+    let id = id.flatMap { $0.isEmpty ? nil : $0 }
+    let url = url.flatMap(URL.init(string:))
+    guard id != nil || url != nil else { return .failed }
+    return .posted(id: id, url: url)
   }
 
   enum MediaPostOutcome: Equatable {
