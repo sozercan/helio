@@ -13,6 +13,7 @@ final class HiddenContent {
   struct Snapshot: Equatable {
     var postIDs: Set<String> = []
     var authors: Set<String> = []
+    var unhiddenIDs: Set<String> = []
   }
 
   private(set) var states: [RedditCredential.AuthorizationID: AccountState] = [:]
@@ -50,7 +51,7 @@ final class HiddenContent {
 
   var snapshot: Snapshot {
     let state = current
-    return Snapshot(postIDs: Set(state.overrides.filter(\.value).keys), authors: state.authors)
+    return Snapshot(postIDs: Set(state.overrides.filter(\.value).keys), authors: state.authors, unhiddenIDs: Set(state.overrides.filter { !$0.value }.keys))
   }
 }
 

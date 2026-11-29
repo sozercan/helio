@@ -199,9 +199,9 @@ struct CrosspostSheet: View {
     error = nil
     defer { sending = false }
     switch await RedditAPI.shared.crosspost(fullname, to: target, title: title, nsfw: nsfw, spoiler: spoiler) {
-    case let .posted(id, _):
+    case let .posted(id, url):
       dismiss()
-      if let id {
+      if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {
         Nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
       }
     case .processing:

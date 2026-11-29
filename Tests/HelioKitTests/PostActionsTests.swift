@@ -153,4 +153,27 @@ struct PostActionsTests {
     let api = api(body: #"{"json":{"errors":[]}}"#)
     #expect(await api.crosspost("t3_abc", to: "swift", title: "Look", nsfw: false, spoiler: false, altCredential: credential) == .failed)
   }
+
+  @MainActor
+  @Test func theHiddenTabDropsPostsUnhiddenThere() async throws {
+    let auth = try #require(credential.authorizationID)
+    let hidden = HiddenContent(currentAuthorization: { auth })
+    hidden.setHidden(false, fullname: "t3_a", for: auth)
+    let credential = credential
+    func entity(_ id: String) -> RedditEntityType {
+      let post = Post(id: id)
+      post.data = PostData.fixture(id: id)
+      return .post(post)
+    }
+    let manager = FeedItemsManager<SubListingSortOption>(
+      sorting: nil,
+      hiddenContent: { hidden.snapshot },
+      moderationApplies: { false },
+      hidesUnhidden: { true },
+      currentCredential: { credential },
+      fetchFn: { _, _, _, _, _ in ([entity("a"), entity("b")], nil) },
+    )
+    await manager.reload()
+    #expect(manager.entities.count == 1)
+  }
 }
