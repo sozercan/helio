@@ -660,6 +660,28 @@
         }
       }
     },
+    "Couldn't confirm the post. Check your profile before trying again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Beitrag konnte nicht bestätigt werden. Prüfen Sie Ihr Profil, bevor Sie es erneut versuchen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer la publication. Vérifiez votre profil avant de réessayer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile confermare il post. Controlla il tuo profilo prima di riprovare."
+          }
+        }
+      }
+    },
     "Couldn't load your posts" : {
       "localizations" : {
         "de" : {
@@ -678,28 +700,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile caricare i tuoi post"
-          }
-        }
-      }
-    },
-    "Couldn't post. Check your connection and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posten fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de publier. Vérifiez votre connexion et réessayez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile pubblicare. Controlla la connessione e riprova."
           }
         }
       }
@@ -1822,6 +1822,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Citazione"
+          }
+        }
+      }
+    },
+    "Reddit couldn't process the photo, so nothing was posted. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit konnte das Foto nicht verarbeiten, daher wurde nichts gepostet. Versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit n’a pas pu traiter la photo, rien n’a été publié. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit non ha potuto elaborare la foto, quindi non è stato pubblicato nulla. Riprova."
+          }
+        }
+      }
+    },
+    "Reddit is still processing the photo. Check your profile in a minute before posting again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit verarbeitet das Foto noch. Prüfen Sie in einer Minute Ihr Profil, bevor Sie erneut posten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit traite encore la photo. Vérifiez votre profil dans une minute avant de republier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit sta ancora elaborando la foto. Controlla il tuo profilo tra un minuto prima di pubblicare di nuovo."
           }
         }
       }

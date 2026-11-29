@@ -237,13 +237,13 @@ struct SubmitPostSheet: View {
         finish(postID: url.flatMap { getPostId(from: $0.absoluteString) })
       case .failed:
         error = String(localized: "Reddit couldn't process the photo, so nothing was posted. Try again.")
-      case .timedOut:
+      case .timedOut, .connectionLost:
         error = String(localized: "Reddit is still processing the photo. Check your profile in a minute before posting again.")
       }
     case let .rejected(message):
       error = message
     case .failed:
-      error = String(localized: "Couldn't post. Check your connection and try again.")
+      error = String(localized: "Couldn't confirm the post. Check your profile before trying again.")
     }
   }
 }

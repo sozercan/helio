@@ -324,6 +324,7 @@ class RedditAPI {
   }
 
   static let maxRetries = 2
+  static let withoutTransientRetries = maxRetries
 
   static func isTransient(_ error: AFError) -> Bool {
     if let code = error.responseCode {

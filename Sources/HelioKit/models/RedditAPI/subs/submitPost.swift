@@ -114,7 +114,7 @@ extension RedditAPI {
   }
 
   func submit(_ submission: Submission, mediaURL: String? = nil, altCredential: RedditCredential? = nil) async -> SubmitResult {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: SubmitPayload(submission, mediaURL: mediaURL), decodable: SubmitResponse.self, altCredential: altCredential) {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: SubmitPayload(submission, mediaURL: mediaURL), decodable: SubmitResponse.self, altCredential: altCredential, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)
@@ -131,6 +131,7 @@ extension RedditAPI {
   enum MediaPostOutcome: Equatable {
     case posted(URL?)
     case failed
+    case connectionLost
     case timedOut
   }
 
@@ -164,7 +165,7 @@ extension RedditAPI {
     return await withTaskGroup(of: MediaPostOutcome.self) { group in
       group.addTask {
         while !Task.isCancelled {
-          guard let message = try? await task.receive() else { return .failed }
+          guard let message = try? await task.receive() else { return .connectionLost }
           if case let .string(text) = message, let outcome = Self.mediaPostOutcome(from: text) {
             return outcome
           }
@@ -173,9 +174,11 @@ extension RedditAPI {
       }
       group.addTask {
         try? await Task.sleep(for: timeout)
+        task.cancel(with: .goingAway, reason: nil)
         return .timedOut
       }
       let outcome = await group.next() ?? .timedOut
+      task.cancel(with: .goingAway, reason: nil)
       group.cancelAll()
       return outcome
     }
