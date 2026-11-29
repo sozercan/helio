@@ -123,6 +123,7 @@ struct PostData: GenericRedditEntityDataType {
     subreddit: String = "Apple",
     title: String = "Helio won as the best app in the universe",
     author: String = "Helio",
+    domain: String = "",
     helioSeen: Bool? = false,
   ) -> PostData {
     PostData(
@@ -145,7 +146,7 @@ struct PostData: GenericRedditEntityDataType {
       total_awards_received: 0,
       is_self: false,
       created: Date().timeIntervalSince1970 - 115_200,
-      domain: "",
+      domain: domain,
       allow_live_comments: false,
       id: id,
       is_robot_indexable: false,

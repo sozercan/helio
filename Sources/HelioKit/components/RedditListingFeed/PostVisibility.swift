@@ -15,14 +15,15 @@ struct PostVisibility: Sendable {
   }
 
   var filteredSubreddits: Set<String> = []
+  var content = ContentFilter.none
   let tally = Tally()
 
   var isEmpty: Bool {
-    filteredSubreddits.isEmpty
+    filteredSubreddits.isEmpty && content.isEmpty
   }
 
   func hides(_ data: PostData) -> Bool {
-    filteredSubreddits.contains(data.subreddit.lowercased())
+    filteredSubreddits.contains(data.subreddit.lowercased()) || content.hides(data)
   }
 
   func visible(_ datas: [PostData]) -> [PostData] {

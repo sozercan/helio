@@ -85,11 +85,11 @@ struct FeedFilteredSubredditTests {
     #expect(ids(manager.entities) == ["a", "b"])
 
     filtered = ["pics"]
-    await manager.dropFilteredSubreddits()
+    await manager.dropFilteredPosts()
     #expect(ids(manager.entities) == ["b"])
 
     filtered = ["pics", "swift"]
-    await manager.dropFilteredSubreddits()
+    await manager.dropFilteredPosts()
     #expect(manager.entities.isEmpty)
     #expect(manager.displayMode == .empty)
   }

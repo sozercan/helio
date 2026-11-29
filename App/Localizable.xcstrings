@@ -330,6 +330,28 @@
         }
       }
     },
+    "Add" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi"
+          }
+        }
+      }
+    },
     "Couldn't load your posts" : {
       "localizations" : {
         "de" : {
@@ -348,6 +370,336 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile caricare i tuoi post"
+          }
+        }
+      }
+    },
+    "Domains" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domains"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domaines"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domini"
+          }
+        }
+      }
+    },
+    "Enter a domain" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie eine Domain ein"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez un domaine"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un dominio"
+          }
+        }
+      }
+    },
+    "Enter a flair" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie ein Flair ein"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez un flair"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un flair"
+          }
+        }
+      }
+    },
+    "Enter a username" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie einen Benutzernamen ein"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez un nom d’utilisateur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un nome utente"
+          }
+        }
+      }
+    },
+    "Enter a word or phrase" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie ein Wort oder eine Phrase ein"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez un mot ou une expression"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci una parola o una frase"
+          }
+        }
+      }
+    },
+    "Filters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtres"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtri"
+          }
+        }
+      }
+    },
+    "Filters apply to every feed except Saved. Subreddit filters don't apply when you open that subreddit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter gelten für alle Feeds außer Gespeichert. Subreddit-Filter gelten nicht, wenn Sie diesen Subreddit öffnen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les filtres s’appliquent à tous les flux sauf Enregistrés. Les filtres de subreddit ne s’appliquent pas quand vous ouvrez ce subreddit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I filtri si applicano a tutti i feed tranne Salvati. I filtri dei subreddit non si applicano quando apri quel subreddit."
+          }
+        }
+      }
+    },
+    "Flairs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flairs"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flairs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flair"
+          }
+        }
+      }
+    },
+    "Hide NSFW posts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NSFW-Beiträge ausblenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les publications NSFW"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi i post NSFW"
+          }
+        }
+      }
+    },
+    "Hide spoilers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spoiler ausblenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les spoilers"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi gli spoiler"
+          }
+        }
+      }
+    },
+    "Hides links to these sites, including their subdomains." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet Links zu diesen Websites einschließlich ihrer Subdomains aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masque les liens vers ces sites, y compris leurs sous-domaines."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasconde i link a questi siti, inclusi i loro sottodomini."
+          }
+        }
+      }
+    },
+    "Hides posts by these users." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet Beiträge dieser Benutzer aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masque les publications de ces utilisateurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasconde i post di questi utenti."
+          }
+        }
+      }
+    },
+    "Hides posts whose title contains one of these words or phrases, ignoring case." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet Beiträge aus, deren Titel eines dieser Wörter oder Phrasen enthält, unabhängig von Groß- und Kleinschreibung."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masque les publications dont le titre contient l’un de ces mots ou expressions, sans tenir compte de la casse."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasconde i post il cui titolo contiene una di queste parole o frasi, senza distinzione tra maiuscole e minuscole."
+          }
+        }
+      }
+    },
+    "Hides posts with one of these flairs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blendet Beiträge mit einem dieser Flairs aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masque les publications ayant l’un de ces flairs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasconde i post con uno di questi flair."
+          }
+        }
+      }
+    },
+    "Keywords" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselwörter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots-clés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parole chiave"
           }
         }
       }
@@ -374,24 +726,24 @@
         }
       }
     },
-    "Posts from this subreddit won't appear in Home, Popular, All or your multireddits." : {
+    "Posts from these subreddits won't appear in Home, Popular, All or your multireddits." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beiträge aus diesem Subreddit werden in Home, Popular, All und Ihren Multireddits nicht angezeigt."
+            "value" : "Beiträge aus diesen Subreddits werden in Home, Popular, All und Ihren Multireddits nicht angezeigt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les publications de ce subreddit n’apparaîtront pas dans Home, Popular, All ni dans vos multireddits."
+            "value" : "Les publications de ces subreddits n’apparaîtront pas dans Home, Popular, All ni dans vos multireddits."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I post di questo subreddit non appariranno in Home, Popular, All o nei tuoi multireddit."
+            "value" : "I post di questi subreddit non appariranno in Home, Popular, All o nei tuoi multireddit."
           }
         }
       }
@@ -436,6 +788,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprova"
+          }
+        }
+      }
+    },
+    "Users" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benutzer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisateurs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utenti"
           }
         }
       }
@@ -1435,28 +1809,6 @@
         }
       }
     },
-    "Filtered Subreddits" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gefilterte Subreddits"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subreddits filtrés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subreddits Filtrati"
-          }
-        }
-      }
-    },
     "First, I need an API key" : {
       "localizations" : {
         "de" : {
@@ -2311,28 +2663,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medio"
-          }
-        }
-      }
-    },
-    "Meow" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miau"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miaou"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miao"
           }
         }
       }

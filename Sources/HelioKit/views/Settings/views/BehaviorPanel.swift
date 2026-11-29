@@ -65,7 +65,7 @@ struct BehaviorPanel: View {
               }
             }
 
-          WSNavigationLink(.setting(.filteredSubreddits), "Filtered Subreddits")
+          WSNavigationLink(.setting(.filteredSubreddits), "Filters")
         }
 
         Section {

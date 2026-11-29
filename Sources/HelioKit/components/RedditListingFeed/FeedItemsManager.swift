@@ -61,6 +61,8 @@ class FeedItemsManager<S> {
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
   private let filteredSubreddits: @MainActor () -> Set<String>
+  private let hideFilteredContent: Bool
+  private let contentFilter: @MainActor () -> ContentFilter
   private let maxHiddenPagesInARow = 5
 
   init(
@@ -68,6 +70,8 @@ class FeedItemsManager<S> {
     hideReadPosts: Bool = false,
     hideFilteredSubreddits: Bool = false,
     filteredSubreddits: @escaping @MainActor () -> Set<String> = { UserCollectionsStore.shared.filteredSubredditKeys },
+    hideFilteredContent: Bool = false,
+    contentFilter: @escaping @MainActor () -> ContentFilter = { ContentFilter(CachedDefaults[.ContentFilterDefSettings]) },
     contentWidth: Double = .screenW,
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     rateLimitedUntil: @escaping @MainActor (RedditCredential) -> Date? = { credential in
@@ -84,6 +88,8 @@ class FeedItemsManager<S> {
     self.hideReadPosts = hideReadPosts
     self.hideFilteredSubreddits = hideFilteredSubreddits
     self.filteredSubreddits = filteredSubreddits
+    self.hideFilteredContent = hideFilteredContent
+    self.contentFilter = contentFilter
     self.contentWidth = contentWidth
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
@@ -300,7 +306,7 @@ class FeedItemsManager<S> {
   }
 
   private func currentVisibility() -> PostVisibility {
-    PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [])
+    PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [], content: hideFilteredContent ? contentFilter() : .none)
   }
 
   private func withoutHiddenPosts(_ entities: [RedditEntityType], includingRead: Bool = true) -> [RedditEntityType] {
@@ -316,8 +322,8 @@ class FeedItemsManager<S> {
     }
   }
 
-  func dropFilteredSubreddits() async {
-    guard hideFilteredSubreddits else { return }
+  func dropFilteredPosts() async {
+    guard hideFilteredSubreddits || hideFilteredContent else { return }
     let remaining = withoutHiddenPosts(entities, includingRead: false)
     guard remaining.count != entities.count else { return }
     withAnimation { entities = remaining }
