@@ -75,6 +75,12 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
   - `ListingData.skippedChildren` records skipped items; callers treating a listing as complete must check it. `fetchSubs.swift` fails the entire fetch (returning `nil`) if `skippedChildren > 0` or any page fails, preventing Core Data sync from deleting subscriptions that were skipped or on failed pages.
 - **Endpoint quirks** (`Sources/HelioKit/models/RedditAPI/multis/fetchMultiPosts.swift`): Multireddits do not support a `/best` sort endpoint (Best exists only for the front page and subreddits), so `.best` requests the multireddit's bare `.json` default listing.
 
+### 5. Post Submission and Image Uploads
+
+- **Image posts** (`Sources/HelioKit/models/RedditAPI/subs/submitPost.swift`) follow Reddit's own flow. `POST /api/media/asset.json` returns an upload lease for Reddit's media bucket on Amazon S3 (`reddit-uploaded-media.*.amazonaws.com`). The image goes there as a multipart form, and `/api/submit` (`kind=image`) points at the uploaded key.
+- That bucket is the one non-`reddit.com` host Helio contacts on the user's behalf. Helio uploads only to an `https` lease whose host matches it (`RedditAPI.isRedditUploadHost`), and the upload carries only the lease's own fields, with no Reddit token or cookie.
+- Images are decoded and re-encoded as JPEG before upload, which removes EXIF metadata such as GPS location.
+
 ## Consequences
 
 - **Strong privacy and account isolation**: Session cookies never enter the shared cookie store, caches and requests are strictly scoped to captured accounts, and `AuthorizationID` avoids retaining raw secrets.

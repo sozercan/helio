@@ -16,7 +16,7 @@ class RedditAPI {
   static let appRedirectURI: String = "https://sozercan.github.io/helio/auth-success"
 
   private let currentAccount: @Sendable () async -> RedditCredential?
-  private let session: Session
+  let session: Session
   private let routeHealth: WebSessionRouteHealth
 
   init(

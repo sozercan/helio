@@ -1,0 +1,212 @@
+import CoreData
+import PhotosUI
+import SwiftUI
+
+struct SubmitPostSheet: View {
+  var subreddit: String
+
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.managedObjectContext) private var viewContext
+  @State private var submission: RedditAPI.Submission
+  @State private var flairs: [RedditAPI.LinkFlair] = []
+  @State private var photo: PhotosPickerItem?
+  @State private var imageData: Data?
+  @State private var posting = false
+  @State private var error: String?
+  @State private var draft: PostDraft?
+
+  static let titleLimit = 300
+
+  init(subreddit: String) {
+    self.subreddit = subreddit
+    _submission = State(initialValue: RedditAPI.Submission(subreddit: subreddit, kind: .text, title: ""))
+  }
+
+  static func canPost(_ submission: RedditAPI.Submission, hasImage: Bool) -> Bool {
+    let title = submission.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty, title.count <= titleLimit else { return false }
+    switch submission.kind {
+    case .text: return true
+    case .link:
+      let url = URL(string: submission.url.trimmingCharacters(in: .whitespacesAndNewlines))
+      return url?.scheme == "https" || url?.scheme == "http"
+    case .image: return hasImage
+    }
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          Picker("Type", selection: $submission.kind) {
+            ForEach(RedditAPI.SubmitKind.allCases) { kind in
+              Label(kind.title, systemImage: kind.systemImage).tag(kind)
+            }
+          }
+          .pickerStyle(.segmented)
+          TextField("Title", text: $submission.title, axis: .vertical)
+          if submission.title.count > Self.titleLimit {
+            Text("Titles can be up to \(Self.titleLimit) characters.")
+              .font(.footnote)
+              .foregroundStyle(.red)
+          }
+        }
+
+        switch submission.kind {
+        case .text:
+          Section {
+            MDEditor(text: $submission.text)
+          }
+        case .link:
+          Section {
+            TextField("https://", text: $submission.url)
+              .keyboardType(.URL)
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+          }
+        case .image:
+          Section {
+            PhotosPicker(selection: $photo, matching: .images) {
+              if let imageData, let image = UIImage(data: imageData) {
+                Image(uiImage: image)
+                  .resizable()
+                  .scaledToFit()
+                  .frame(maxHeight: 240)
+                  .clipShape(RoundedRectangle(cornerRadius: 12))
+              } else {
+                Label("Choose a Photo", systemImage: "photo.badge.plus")
+              }
+            }
+          } footer: {
+            Text("The photo is re-encoded before upload, which removes its location and other metadata.")
+          }
+        }
+
+        Section {
+          if !flairs.isEmpty {
+            Picker("Flair", selection: Binding(get: { submission.flairID }, set: { id in
+              submission.flairID = id
+              submission.flairText = flairs.first { $0.id == id }?.text
+            })) {
+              Text("None").tag(String?.none)
+              ForEach(flairs) { flair in
+                Text(flair.text ?? flair.id).tag(String?.some(flair.id))
+              }
+            }
+          }
+          Toggle("NSFW", isOn: $submission.nsfw)
+          Toggle("Spoiler", isOn: $submission.spoiler)
+          Toggle("Send replies to my inbox", isOn: $submission.sendReplies)
+        }
+
+        if let error {
+          Section {
+            Text(error).foregroundStyle(.red)
+          }
+        }
+      }
+      .navigationTitle("Post to r/\(subreddit)")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          if posting {
+            ProgressView()
+          } else {
+            Button("Post") { Task { await post() } }
+              .disabled(!Self.canPost(submission, hasImage: imageData != nil))
+          }
+        }
+      }
+      .interactiveDismissDisabled(posting)
+    }
+    .commandTarget(CommandTargets.Target(kind: .modal))
+    .task {
+      loadDraft()
+      if let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit) {
+        flairs = loaded
+      }
+    }
+    .task(id: photo) {
+      guard let photo else { return }
+      let data = try? await photo.loadTransferable(type: Data.self)
+      imageData = data.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.9) }
+    }
+    .task(id: submission) {
+      try? await Task.sleep(for: .milliseconds(500))
+      guard !Task.isCancelled else { return }
+      saveDraft()
+    }
+  }
+
+  private func loadDraft() {
+    let request = PostDraft.fetchRequest()
+    request.predicate = NSPredicate(format: "subredditName ==[c] %@", subreddit)
+    request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
+    guard let saved = try? viewContext.fetch(request).first else { return }
+    draft = saved
+    submission.title = saved.title ?? ""
+    submission.text = saved.text ?? ""
+    submission.url = saved.url ?? ""
+    submission.flairID = saved.flairID
+    submission.flairText = saved.flairText
+    if !(saved.url ?? "").isEmpty, (saved.text ?? "").isEmpty {
+      submission.kind = .link
+    }
+  }
+
+  private func saveDraft() {
+    let isEmpty = submission.title.isEmpty && submission.text.isEmpty && submission.url.isEmpty
+    if isEmpty {
+      deleteDraft()
+      return
+    }
+    let target = draft ?? PostDraft(context: viewContext)
+    target.uuid = target.uuid ?? UUID()
+    target.subredditName = subreddit
+    target.title = submission.title
+    target.text = submission.text
+    target.url = submission.url
+    target.flairID = submission.flairID
+    target.flairText = submission.flairText
+    target.timestamp = Date()
+    draft = target
+    try? viewContext.save()
+  }
+
+  private func deleteDraft() {
+    guard let draft else { return }
+    viewContext.delete(draft)
+    self.draft = nil
+    try? viewContext.save()
+  }
+
+  private func post() async {
+    posting = true
+    error = nil
+    defer { posting = false }
+    var mediaURL: String?
+    if submission.kind == .image {
+      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData) else {
+        error = String(localized: "Couldn't upload the photo. Try again.")
+        return
+      }
+      mediaURL = uploaded
+    }
+    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL) {
+    case let .posted(id, _):
+      deleteDraft()
+      dismiss()
+      if let id {
+        let postID = id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id
+        Nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
+      }
+    case let .rejected(message):
+      error = message
+    case .failed:
+      error = String(localized: "Couldn't post. Check your connection and try again.")
+    }
+  }
+}
