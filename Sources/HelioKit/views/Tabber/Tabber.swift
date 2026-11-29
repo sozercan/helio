@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Defaults
 import SpriteKit
 import SwiftUI
@@ -116,6 +117,10 @@ struct Tabber: View {
       Button("OK", role: .cancel) {}
     } message: {
       Text(ModerationFeedback.shared.message ?? "")
+    }
+    .onContinueUserActivity(CSSearchableItemActionType) { activity in
+      guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
+      Nav.fullTo(.posts, .reddit(.subFeed(Subreddit(id: name))), true)
     }
     .onChange(of: scenePhase) { _, phase in
       switch phase {

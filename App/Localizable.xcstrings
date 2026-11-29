@@ -1738,6 +1738,28 @@
         }
       }
     },
+    "Lets you find your subscribed subreddits from Spotlight search. The index stays on this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit finden Sie Ihre abonnierten Subreddits über die Spotlight-Suche. Der Index bleibt auf diesem Gerät."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permet de trouver vos subreddits abonnés depuis Spotlight. L’index reste sur cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti permette di trovare i subreddit a cui sei iscritto dalla ricerca Spotlight. L’indice resta su questo dispositivo."
+          }
+        }
+      }
+    },
     "Link" : {
       "localizations" : {
         "de" : {
@@ -2196,6 +2218,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finora solo post già letti o filtrati"
+          }
+        }
+      }
+    },
+    "Open Inbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posteingang öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la boîte de réception"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri posta in arrivo"
+          }
+        }
+      }
+    },
+    "Open Subreddit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subreddit öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir un subreddit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri subreddit"
+          }
+        }
+      }
+    },
+    "Opens a subreddit in Helio." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet einen Subreddit in Helio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre un subreddit dans Helio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre un subreddit in Helio."
+          }
+        }
+      }
+    },
+    "Opens search in Helio." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Suche in Helio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la recherche dans Helio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la ricerca in Helio."
+          }
+        }
+      }
+    },
+    "Opens your Reddit inbox in Helio." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Ihren Reddit-Posteingang in Helio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre votre boîte de réception Reddit dans Helio."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la tua posta in arrivo di Reddit in Helio."
           }
         }
       }
@@ -2772,6 +2904,28 @@
         }
       }
     },
+    "Search Reddit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit durchsuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher sur Reddit"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca su Reddit"
+          }
+        }
+      }
+    },
     "Self-harm or suicide" : {
       "localizations" : {
         "de" : {
@@ -2900,6 +3054,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostra"
+          }
+        }
+      }
+    },
+    "Show subscriptions in Spotlight" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abos in Spotlight anzeigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les abonnements dans Spotlight"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra le iscrizioni in Spotlight"
           }
         }
       }

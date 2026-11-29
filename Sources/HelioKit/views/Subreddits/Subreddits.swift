@@ -35,6 +35,17 @@ struct Subreddits: View, Equatable {
   @FocusState private var searchFocused: Bool
 
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
+  @Default(.indexSubredditsInSpotlight) private var indexInSpotlight
+
+  private struct SpotlightKey: Equatable {
+    let names: [String]
+    let enabled: Bool
+  }
+
+  private var subscribedNames: [String] {
+    subreddits.filter(\.user_is_subscriber).compactMap(\.display_name)
+  }
+
   @Environment(\.useTheme) private var selectedTheme
 
   var sections: [String: [CachedSub]] {
@@ -211,6 +222,9 @@ struct Subreddits: View, Equatable {
     .listSectionIndexVisibility(.hidden)
     #endif
     .refreshable { await refresh() }
+    .task(id: SpotlightKey(names: subscribedNames, enabled: indexInSpotlight)) {
+      await SpotlightIndex.replace(with: subscribedNames)
+    }
     .navigationTitle("Subreddits")
   }
 

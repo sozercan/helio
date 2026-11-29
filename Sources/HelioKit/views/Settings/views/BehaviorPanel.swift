@@ -71,6 +71,17 @@ struct BehaviorPanel: View {
         InboxNotificationsSection()
 
         Section {
+          Toggle("Show subscriptions in Spotlight", isOn: Binding(get: { Defaults[.indexSubredditsInSpotlight] }, set: { enabled in
+            Defaults[.indexSubredditsInSpotlight] = enabled
+            if !enabled {
+              Task { await SpotlightIndex.clear() }
+            }
+          }))
+        } footer: {
+          Text("Lets you find your subscribed subreddits from Spotlight search. The index stays on this device.")
+        }
+
+        Section {
           LabeledSlider(label: "Loading limit", value: Binding(get: { CGFloat(subredditFeedDefSettings.chunkLoadSize) }, set: { val in subredditFeedDefSettings.chunkLoadSize = Int(val) }), range: 15 ... 100, disablePadding: true)
         } footer: {
           Text("Sets how many posts to load per chunk (loads more on scroll)")
