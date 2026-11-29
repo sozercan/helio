@@ -1,4 +1,5 @@
 import CoreData
+import Defaults
 import PhotosUI
 import SwiftUI
 
@@ -14,6 +15,7 @@ struct SubmitPostSheet: View {
   @State private var posting = false
   @State private var error: String?
   @State private var draft: PostDraft?
+  @State private var posted = false
 
   static let titleLimit = 300
 
@@ -105,11 +107,13 @@ struct SubmitPostSheet: View {
           }
         }
       }
+      .disabled(posting)
       .navigationTitle("Post to r/\(subreddit)")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("Cancel") { dismiss() }
+            .disabled(posting)
         }
         ToolbarItem(placement: .confirmationAction) {
           if posting {
@@ -136,7 +140,11 @@ struct SubmitPostSheet: View {
     }
     .task(id: submission) {
       try? await Task.sleep(for: .milliseconds(500))
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled, !posted else { return }
+      saveDraft()
+    }
+    .onDisappear {
+      guard !posted else { return }
       saveDraft()
     }
   }
@@ -152,7 +160,12 @@ struct SubmitPostSheet: View {
     submission.url = saved.url ?? ""
     submission.flairID = saved.flairID
     submission.flairText = saved.flairText
-    if !(saved.url ?? "").isEmpty, (saved.text ?? "").isEmpty {
+    if let id = saved.uuid?.uuidString, let options = Defaults[.postDraftOptions][id] {
+      submission.kind = RedditAPI.SubmitKind(rawValue: options.kind) ?? .text
+      submission.nsfw = options.nsfw
+      submission.spoiler = options.spoiler
+      submission.sendReplies = options.sendReplies
+    } else if !(saved.url ?? "").isEmpty, (saved.text ?? "").isEmpty {
       submission.kind = .link
     }
   }
@@ -172,12 +185,18 @@ struct SubmitPostSheet: View {
     target.flairID = submission.flairID
     target.flairText = submission.flairText
     target.timestamp = Date()
+    if let id = target.uuid?.uuidString {
+      Defaults[.postDraftOptions][id] = PostDraftOptions(kind: submission.kind.rawValue, nsfw: submission.nsfw, spoiler: submission.spoiler, sendReplies: submission.sendReplies)
+    }
     draft = target
     try? viewContext.save()
   }
 
   private func deleteDraft() {
     guard let draft else { return }
+    if let id = draft.uuid?.uuidString {
+      Defaults[.postDraftOptions][id] = nil
+    }
     viewContext.delete(draft)
     self.draft = nil
     try? viewContext.save()
@@ -197,6 +216,7 @@ struct SubmitPostSheet: View {
     }
     switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL) {
     case let .posted(id, _):
+      posted = true
       deleteDraft()
       dismiss()
       if let id {
@@ -209,4 +229,15 @@ struct SubmitPostSheet: View {
       error = String(localized: "Couldn't post. Check your connection and try again.")
     }
   }
+}
+
+struct PostDraftOptions: Codable, Hashable, Defaults.Serializable {
+  var kind: String
+  var nsfw: Bool
+  var spoiler: Bool
+  var sendReplies: Bool
+}
+
+extension Defaults.Keys {
+  static let postDraftOptions = Key<[String: PostDraftOptions]>("postDraftOptions", default: [:])
 }

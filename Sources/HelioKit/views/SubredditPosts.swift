@@ -30,7 +30,7 @@ struct SubredditPosts: View, Equatable {
   var body: some View {
     RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: subreddit.isFeed ? [] : [.newPost { submitting = true }], stateOwner: subreddit)
       .sheet(isPresented: $submitting) {
-        SubmitPostSheet(subreddit: subreddit.data?.display_name ?? subreddit.id)
+        SubmitPostSheet(subreddit: subreddit.rawSubredditName)
       }
   }
 }
