@@ -24,12 +24,13 @@ struct CommentSearchTests {
     #expect(CommentSearch.matches(roots: roots, query: "  ").isEmpty)
   }
 
-  @Test func listsCollapsedAncestorsToExpand() {
-    let deep = comment("c3", body: "target")
-    let middle = comment("c2", body: "middle", collapsed: true, children: [deep])
+  @Test func expandsTheMatchAndEveryCollapsedCommentAboveIt() {
+    let deep = comment("c3", body: "target", collapsed: true)
+    let middle = comment("c2", body: "middle", children: [deep])
     let root = comment("c1", body: "root", collapsed: true, children: [middle])
     let other = comment("c4", body: "other")
-    #expect(CommentSearch.collapsedAncestors(of: deep.id, roots: [other, root]).map(\.id) == [root.id, middle.id])
-    #expect(CommentSearch.collapsedAncestors(of: root.id, roots: [other, root]).isEmpty)
+    #expect(CommentSearch.collapsedComments(revealing: deep.id, roots: [other, root]).map(\.id) == [root.id, deep.id])
+    #expect(CommentSearch.collapsedComments(revealing: root.id, roots: [other, root]).map(\.id) == [root.id])
+    #expect(CommentSearch.collapsedComments(revealing: other.id, roots: [other, root]).isEmpty)
   }
 }

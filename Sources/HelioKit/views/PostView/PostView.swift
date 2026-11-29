@@ -323,8 +323,8 @@ struct PostView: View, Equatable {
 
   private func stepFind(matches: [String], direction: Int, proxy: ScrollViewProxy) {
     guard let next = CommentJumpNavigator.step(targets: matches, orderedIDs: matches, currentID: findFocusID, direction: direction) else { return }
-    for ancestor in CommentSearch.collapsedAncestors(of: next, roots: comments) {
-      ancestor.toggleCollapsed(false, optimistic: true)
+    for collapsed in CommentSearch.collapsedComments(revealing: next, roots: comments) {
+      collapsed.toggleCollapsed(false, optimistic: true)
     }
     findFocusID = next
     doThisAfter(0.05) {

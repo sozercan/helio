@@ -23,10 +23,10 @@ enum CommentSearch {
     }
   }
 
-  static func collapsedAncestors(of id: String, roots: [Comment]) -> [Comment] {
+  static func collapsedComments(revealing id: String, roots: [Comment]) -> [Comment] {
     var path: [Comment] = []
     for root in roots where findPath(to: id, from: root, path: &path) {
-      return path.dropLast().filter { $0.data?.collapsed ?? false }
+      return path.filter { $0.data?.collapsed ?? false }
     }
     return []
   }

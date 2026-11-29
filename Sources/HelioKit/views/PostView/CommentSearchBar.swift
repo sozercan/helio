@@ -17,7 +17,8 @@ struct CommentSearchBar: View {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return "" }
     guard matchCount > 0 else { return String(localized: "No matches") }
-    return String(localized: "\((position ?? 0) + 1) of \(matchCount)")
+    guard let position else { return String(localized: "\(matchCount) matches") }
+    return String(localized: "\(position + 1) of \(matchCount)")
   }
 
   var body: some View {
