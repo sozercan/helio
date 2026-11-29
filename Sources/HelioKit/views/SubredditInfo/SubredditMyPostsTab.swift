@@ -27,6 +27,10 @@ struct SubredditMyPostsTab: View {
 
   var body: some View {
     Group {
+      Color.clear
+        .frame(height: 0)
+        .accessibilityHidden(true)
+        .task(id: loadKey) { await load() }
       switch state {
       case .loading:
         ProgressView()
@@ -57,7 +61,6 @@ struct SubredditMyPostsTab: View {
     }
     .listRowBackground(Color.clear)
     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-    .task(id: loadKey) { await load() }
   }
 
   private func load() async {
