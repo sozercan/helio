@@ -149,7 +149,7 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
         return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
       }
@@ -179,7 +179,7 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
         return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
       }
