@@ -368,7 +368,7 @@ struct CommentData: GenericRedditEntityDataType {
   var depth: Int?
   var author_flair_background_color: String?
   var collapsed_because_crowd_control: String?
-  var mod_reports: [String]?
+  var mod_reports: [[String]]?
   var num_reports: Int?
   var ups: Int?
   var helioSelecting: Bool? = false

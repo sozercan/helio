@@ -52,4 +52,22 @@ struct ModToolsTests {
     #expect(comment.data?.removed == false)
     #expect(comment.data?.approved_by == "placeholder")
   }
+
+  @Test func decodesAMixedQueueByKind() throws {
+    let json = ##"""
+    {"kind":"Listing","data":{"after":"t3_next","children":[
+      {"kind":"t1","data":{"id":"c1","name":"t1_c1","body":"rude","mod_reports":[["spam","somemod"]],"can_mod_post":true}},
+      {"kind":"t3","data":{"id":"p1","name":"t3_p1","title":"A post","subreddit":"swift","banned_at_utc":1700000000.0}},
+      {"kind":"t5","data":{"id":"x"}}
+    ]}}
+    """##
+    let listing = try JSONDecoder().decode(RedditAPI.ModQueueListing.self, from: Data(json.utf8))
+    #expect(listing.data?.after == "t3_next")
+    #expect(listing.items.count >= 1)
+    if case let .comment(comment) = listing.items.first {
+      #expect(comment.mod_reports == [["spam", "somemod"]])
+    } else {
+      Issue.record("Expected the comment first")
+    }
+  }
 }

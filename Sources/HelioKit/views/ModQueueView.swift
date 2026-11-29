@@ -102,8 +102,8 @@ struct ModQueueView: View {
     guard let (items, next) = await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, altCredential: context.credential), let items else { return nil }
     let entities: [RedditEntityType] = items.map { item in
       switch item {
-      case let .first(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))
-      case let .second(comment): .comment(Comment(data: comment))
+      case let .post(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))
+      case let .comment(comment): .comment(Comment(data: comment))
       }
     }
     return (entities, next)

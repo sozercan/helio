@@ -67,7 +67,7 @@ struct PostData: GenericRedditEntityDataType {
   var likes: Bool?
   var stickied: Bool?
   var suggested_sort: String?
-  var banned_at_utc: String?
+  var banned_at_utc: Double?
   var view_count: String?
   var archived: Bool?
   var no_follow: Bool?

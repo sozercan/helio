@@ -47,11 +47,46 @@ extension RedditAPI {
     }
   }
 
-  func fetchModQueue(after: String?, limit: Int, altCredential: RedditCredential? = nil) async -> ([Either<PostData, CommentData>]?, String?)? {
+  struct ModQueueListing: Decodable {
+    enum Item {
+      case post(PostData)
+      case comment(CommentData)
+    }
+
+    struct Child: Decodable {
+      let item: Item?
+
+      private enum CodingKeys: String, CodingKey {
+        case kind, data
+      }
+
+      init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try? container.decode(String.self, forKey: .kind) {
+        case "t3": item = (try? container.decode(PostData.self, forKey: .data)).map(Item.post)
+        case "t1": item = (try? container.decode(CommentData.self, forKey: .data)).map(Item.comment)
+        default: item = nil
+        }
+      }
+    }
+
+    struct Body: Decodable {
+      let children: [Child]?
+      let after: String?
+    }
+
+    let data: Body?
+
+    var items: [Item] {
+      data?.children?.compactMap(\.item) ?? []
+    }
+  }
+
+  func fetchModQueue(after: String?, limit: Int, altCredential: RedditCredential? = nil) async -> ([ModQueueListing.Item]?, String?)? {
     let params = FetchSubPostsPayload(limit: limit, after: after)
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/mod/about/modqueue.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<PostData, CommentData>>.self, altCredential: altCredential) {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/mod/about/modqueue.json", method: .get, params: params, paramsLocation: .queryString, decodable: ModQueueListing.self, altCredential: altCredential) {
     case let .success(listing):
-      return (listing.data?.children?.compactMap(\.data), listing.data?.after)
+      return (listing.items, listing.data?.after)
     case .failure:
       return nil
     }
