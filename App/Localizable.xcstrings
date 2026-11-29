@@ -330,6 +330,50 @@
         }
       }
     },
+    "Only posts you've read or filtered out so far" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisher nur gelesene oder gefilterte Beiträge"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement des publications déjà lues ou filtrées pour l’instant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finora solo post già letti o filtrati"
+          }
+        }
+      }
+    },
+    "Posts from this subreddit won't appear in Home, Popular, All or your multireddits." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beiträge aus diesem Subreddit werden in Home, Popular, All und Ihren Multireddits nicht angezeigt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les publications de ce subreddit n’apparaîtront pas dans Home, Popular, All ni dans vos multireddits."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I post di questo subreddit non appariranno in Home, Popular, All o nei tuoi multireddit."
+          }
+        }
+      }
+    },
     "🥳" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1185,28 +1229,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inserisci un subreddit"
-          }
-        }
-      }
-    },
-    "Enter a subreddit you wish to filter (case-sensitive)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geben Sie einen Subreddit ein, den Sie filtern möchten (Groß- und Kleinschreibung)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrez un subreddit que vous souhaitez filtrer (sensible à la casse)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inserisci un subreddit che desideri filtrare (con distinzione tra maiuscole e minuscole)."
           }
         }
       }

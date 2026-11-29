@@ -90,7 +90,7 @@ struct FeedItemsManagerTests {
 
       #expect(requested().count == 6)
       #expect(manager.entities.isEmpty)
-      #expect(manager.displayMode == .onlyReadPosts)
+      #expect(manager.displayMode == .onlyHiddenPosts)
       #expect(manager.canLoadMore)
 
       await manager.loadMore()

@@ -229,6 +229,22 @@ struct UserCollectionsStoreTests {
     #expect(!reopened.isLocallyFavorited(subA))
   }
 
+  @Test func matchesFilteredSubredditsIgnoringCaseAndPrefix() throws {
+    let dir = try makeTempDirectory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let (suiteName, defaults) = try makeUserDefaults()
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let store = UserCollectionsStore(directory: dir, userDefaults: defaults)
+    store.addFilteredSubreddit(" r/Pics ")
+    store.addFilteredSubreddit("pics")
+    #expect(store.filteredSubreddits == ["Pics"])
+    #expect(store.isSubredditFiltered("PICS"))
+    #expect(store.filteredSubredditKeys == ["pics"])
+    #expect(!store.toggleFilteredSubreddit("pics"))
+    #expect(store.filteredSubreddits.isEmpty)
+  }
+
   @Test func blocksOverwritingCorruptedCollectionFileUntilExplicitReset() async throws {
     let dir = try makeTempDirectory()
     defer { try? FileManager.default.removeItem(at: dir) }

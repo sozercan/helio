@@ -45,17 +45,14 @@ struct FilteredSubredditsSettings: View {
     .alert("Enter a subreddit", isPresented: $addSubredditAlert) {
       TextField("Meow", text: $newSubreddit)
       Button("OK", action: {
-        if !newSubreddit.isEmpty, !filteredSubreddits.contains(newSubreddit) {
-          withAnimation {
-            userCollections.addFilteredSubreddit(newSubreddit)
-          }
-
-          newSubreddit = ""
+        withAnimation {
+          userCollections.addFilteredSubreddit(newSubreddit)
         }
+        newSubreddit = ""
       })
       Button("Cancel", action: {})
     } message: {
-      Text("Enter a subreddit you wish to filter (case-sensitive).")
+      Text("Posts from this subreddit won't appear in Home, Popular, All or your multireddits.")
     }
   }
 }
