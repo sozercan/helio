@@ -31,15 +31,6 @@ struct PolishTests {
     #expect(!RedditAPI.canEditMulti(path: "/user/someone/m/tech", userName: nil))
   }
 
-  @Test func makesWikiLinksAbsolute() {
-    let markdown = "[FAQ](faq) and [rules](/r/swift/about/rules) and [site](https://swift.org) and [top](#top)"
-    let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
-    #expect(result.contains("[FAQ](https://www.reddit.com/r/swift/wiki/faq)"))
-    #expect(result.contains("[rules](https://www.reddit.com/r/swift/about/rules)"))
-    #expect(result.contains("[site](https://swift.org)"))
-    #expect(result.contains("[top](#top)"))
-  }
-
   @Test func runsMultisFetchesForAnAccountOneAtATimeInOrder() async {
     let account = UUID()
     let order = Mutex<[Int]>([])
@@ -59,36 +50,10 @@ struct PolishTests {
     #expect(order.withLock { $0 } == [1, 2])
   }
 
-  @Test func resolvesTitledAndReferenceWikiLinksButLeavesImagesAlone() {
-    let markdown = """
-    [FAQ](faq "Questions") and [More][more] and ![gif](giphy|PlaceholderGIF) and ![pic](banner.png)
-
-    [more]: rules
-    """
-    let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
-    #expect(result.contains(#"[FAQ](https://www.reddit.com/r/swift/wiki/faq "Questions")"#))
-    #expect(result.contains("[More](https://www.reddit.com/r/swift/wiki/rules)"))
-    #expect(!result.contains("[more]:"))
-    let rendered = MarkdownUtil.formatForMarkdown(result)
-    #expect(rendered.contains("[More](helioapp://www.reddit.com/r/swift/wiki/rules)"))
-    #expect(result.contains("![gif](giphy|PlaceholderGIF)"))
-    #expect(result.contains("![pic](banner.png)"))
-  }
-
-  @Test func resolvesShortcutReferencesAndLeavesCodeAlone() {
-    let markdown = """
-    See [FAQ] and `[faq](faq)` here.
-
-    ```
-    [faq]: faq
-    [example](relative)
-    ```
-
-    [faq]: faq
-    """
-    let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
-    #expect(result.contains("See [FAQ](https://www.reddit.com/r/swift/wiki/faq) and"))
-    #expect(result.contains("`[faq](faq)`"))
-    #expect(result.contains("```\n[faq]: faq\n[example](relative)\n```"))
+  @Test func resolvesRelativeWikiLinksAgainstTheWiki() throws {
+    let base = try #require(SubredditWikiTab.baseURL(for: "swift"))
+    #expect(URL(string: "faq", relativeTo: base)?.absoluteString == "https://www.reddit.com/r/swift/wiki/faq")
+    #expect(URL(string: "/r/apple/wiki/index", relativeTo: base)?.absoluteString == "https://www.reddit.com/r/apple/wiki/index")
+    #expect(URL(string: "https://swift.org", relativeTo: base)?.absoluteString == "https://swift.org")
   }
 }
