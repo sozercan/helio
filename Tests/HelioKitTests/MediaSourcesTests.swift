@@ -63,4 +63,17 @@ struct MediaSourcesTests {
       Issue.record("Expected a gifv video")
     }
   }
+
+  @MainActor
+  @Test func relayoutKeepsAResolvedOrFailedStream() throws {
+    let theme = InMemoryTheme.shared.currentTheme
+    let fallback = try MediaExtractedType.link(PreviewModel.shared(#require(URL(string: "https://www.redgifs.com/watch/gone")), compact: false, fetch: false))
+    let fresh = MediaExtractedType.streamable(StreamableExtracted(redgifsID: "gone"))
+    if case .link = Post.keepingResolvedStream(fresh, previous: fallback, contentWidth: 300, theme: theme) {} else {
+      Issue.record("Expected the fallback link to stay")
+    }
+    if case .streamable = Post.keepingResolvedStream(fresh, previous: fresh, contentWidth: 300, theme: theme) {} else {
+      Issue.record("Expected a pending stream to stay pending")
+    }
+  }
 }

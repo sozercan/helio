@@ -25,6 +25,14 @@ extension MediaExtractedType {
 }
 
 extension Post {
+  static func keepingResolvedStream(_ fresh: MediaExtractedType?, previous: MediaExtractedType?, contentWidth: Double, theme: HelioTheme) -> MediaExtractedType? {
+    guard case .streamable = fresh, let previous else { return fresh }
+    if case .streamable = previous {
+      return fresh
+    }
+    return previous.relayoutingParts(contentWidth: contentWidth, theme: theme)
+  }
+
   func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false) {
     guard let helioData, let data, contentWidth > 0 else { return }
     let windowHeight = Double.screenH
@@ -39,12 +47,12 @@ extension Post {
     guard mediaChanged || titleChanged else { return }
     if mediaChanged {
       if (compactChanged && helioData.extractedMedia?.dependsOnCompact == true) || helioData.extractedMedia?.dependsOnWidth == true {
-        helioData.extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+        helioData.extractedMedia = Self.keepingResolvedStream(mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata), previous: helioData.extractedMedia, contentWidth: contentWidth, theme: theme)
       } else {
         helioData.extractedMedia = helioData.extractedMedia?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
       if helioData.extractedMediaForcedNormal?.dependsOnWidth == true {
-        helioData.extractedMediaForcedNormal = mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+        helioData.extractedMediaForcedNormal = Self.keepingResolvedStream(mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata), previous: helioData.extractedMediaForcedNormal, contentWidth: contentWidth, theme: theme)
       } else {
         helioData.extractedMediaForcedNormal = helioData.extractedMediaForcedNormal?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
