@@ -21,7 +21,7 @@ struct GlobalDestinationsProvider<C: View>: View {
             case let .report(post): ReportPostSheet(post: post)
             case let .crosspost(post): CrosspostSheet(post: post)
             case let .userTag(name): UserTagSheet(username: name)
-            case let .composeMessage(name): ComposeMessageSheet(mode: .new(recipient: name))
+            case let .composeMessage(name): ComposeMessageSheet(mode: .new(recipient: name)) { InboxRefreshSignal.shared.request() }
             }
           }
           .environment(\.sheetHeight, geo.size.height)
