@@ -80,12 +80,17 @@ extension RedditAPI {
     var items: [Item] {
       data?.children?.compactMap(\.item) ?? []
     }
+
+    var skipped: Int {
+      (data?.children?.count ?? 0) - items.count
+    }
   }
 
-  func fetchModQueue(after: String?, limit: Int, altCredential: RedditCredential? = nil) async -> ([ModQueueListing.Item]?, String?)? {
+  func fetchModQueue(after: String?, limit: Int, altCredential: RedditCredential? = nil, skipped: ((Int) -> Void)? = nil) async -> ([ModQueueListing.Item]?, String?)? {
     let params = FetchSubPostsPayload(limit: limit, after: after)
     switch await doRequest("\(RedditAPI.redditApiURLBase)/r/mod/about/modqueue.json", method: .get, params: params, paramsLocation: .queryString, decodable: ModQueueListing.self, altCredential: altCredential) {
     case let .success(listing):
+      skipped?(listing.skipped)
       return (listing.items, listing.data?.after)
     case .failure:
       return nil

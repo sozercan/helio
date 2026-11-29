@@ -54,20 +54,34 @@ struct ModToolsTests {
   }
 
   @Test func decodesAMixedQueueByKind() throws {
-    let json = ##"""
-    {"kind":"Listing","data":{"after":"t3_next","children":[
-      {"kind":"t1","data":{"id":"c1","name":"t1_c1","body":"rude","mod_reports":[["spam","somemod"]],"can_mod_post":true}},
-      {"kind":"t3","data":{"id":"p1","name":"t3_p1","title":"A post","subreddit":"swift","banned_at_utc":1700000000.0}},
-      {"kind":"t5","data":{"id":"x"}}
-    ]}}
-    """##
-    let listing = try JSONDecoder().decode(RedditAPI.ModQueueListing.self, from: Data(json.utf8))
-    #expect(listing.data?.after == "t3_next")
-    #expect(listing.items.count >= 1)
-    if case let .comment(comment) = listing.items.first {
-      #expect(comment.mod_reports == [["spam", "somemod"]])
+    let post = PostData.fixture(id: "p1")
+    var postJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(post)) as? [String: Any] ?? [:]
+    postJSON["banned_at_utc"] = 1_700_000_000.0
+    let comment: [String: Any] = ["id": "c1", "name": "t1_c1", "body": "rude", "mod_reports": [["spam", "somemod"]], "can_mod_post": true]
+    let listing: [String: Any] = ["kind": "Listing", "data": ["after": "t3_next", "children": [
+      ["kind": "t1", "data": comment],
+      ["kind": "t3", "data": postJSON],
+      ["kind": "t5", "data": ["id": "x"]],
+    ]]]
+    let decoded = try JSONDecoder().decode(RedditAPI.ModQueueListing.self, from: JSONSerialization.data(withJSONObject: listing))
+    #expect(decoded.data?.after == "t3_next")
+    #expect(decoded.items.count == 2)
+    #expect(decoded.skipped == 1)
+    if case let .comment(data) = decoded.items.first {
+      #expect(data.mod_reports == [["spam", "somemod"]])
     } else {
       Issue.record("Expected the comment first")
     }
+    if case let .post(data) = decoded.items.last {
+      #expect(data.banned_at_utc == 1_700_000_000)
+    } else {
+      Issue.record("Expected the post second")
+    }
+  }
+
+  @Test func keepsPostsAndCommentsWithTheSameIDApart() {
+    let post = Post(data: PostData.fixture(id: "a"))
+    let comment = HelioKit.Comment(data: CommentData(id: "a"))
+    #expect(RedditEntityType.post(post).id != RedditEntityType.comment(comment).id)
   }
 }
