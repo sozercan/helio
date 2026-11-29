@@ -41,7 +41,7 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
     }
   }
 
-  private struct Wrapper {
+  fileprivate struct Wrapper {
     let prefix: String
     let suffix: String
     let placeholder: String
@@ -71,19 +71,50 @@ enum MarkdownFormat: String, CaseIterable, Identifiable {
     }
   }
 
+  private static func codeWrapper(for inner: String, block: Bool, placeholder: String) -> Wrapper {
+    var longest = 0
+    var run = 0
+    for character in inner {
+      run = character == "`" ? run + 1 : 0
+      longest = max(longest, run)
+    }
+    if block {
+      let fence = String(repeating: "`", count: max(3, longest + 1))
+      return Wrapper(prefix: fence + "\n", suffix: "\n" + fence, placeholder: placeholder)
+    }
+    let ticks = String(repeating: "`", count: longest + 1)
+    let pad = inner.hasPrefix("`") || inner.hasSuffix("`") ? " " : ""
+    return Wrapper(prefix: ticks + pad, suffix: pad + ticks, placeholder: placeholder)
+  }
+
   func apply(to text: String, selection: Range<Int>) -> (text: String, selection: Range<Int>) {
     let characters = Array(text)
     let lower = min(max(selection.lowerBound, 0), characters.count)
     let upper = min(max(selection.upperBound, lower), characters.count)
 
-    if let wrapper {
-      let selected = String(characters[lower ..< upper])
-      let inner = selected.isEmpty ? wrapper.placeholder : selected
+    if var wrapper {
       let isBlock = self == .codeBlock
+      var core = characters[lower ..< upper]
+      var leadingSpace = ""
+      var trailingSpace = ""
+      if !isBlock {
+        while let first = core.first, first.isWhitespace {
+          leadingSpace.append(first)
+          core = core.dropFirst()
+        }
+        while let last = core.last, last.isWhitespace {
+          trailingSpace.insert(last, at: trailingSpace.startIndex)
+          core = core.dropLast()
+        }
+      }
+      let inner = core.isEmpty ? wrapper.placeholder : String(core)
+      if self == .code || isBlock {
+        wrapper = Self.codeWrapper(for: inner, block: isBlock, placeholder: wrapper.placeholder)
+      }
       let leading = isBlock && lower > 0 && characters[lower - 1] != "\n" ? "\n" : ""
       let trailing = isBlock && upper < characters.count && characters[upper] != "\n" ? "\n" : ""
-      let replaced = String(characters[..<lower]) + leading + wrapper.prefix + inner + wrapper.suffix + trailing + String(characters[upper...])
-      let start = lower + leading.count + wrapper.prefix.count
+      let replaced = String(characters[..<lower]) + leading + leadingSpace + wrapper.prefix + inner + wrapper.suffix + trailingSpace + trailing + String(characters[upper...])
+      let start = lower + leading.count + leadingSpace.count + wrapper.prefix.count
       return (replaced, start ..< start + inner.count)
     }
 

@@ -43,4 +43,18 @@ struct MarkdownFormattingTests {
     let result = MarkdownFormat.numberedList.apply(to: "first\nsecond", selection: 0 ..< 6)
     #expect(result.text == "1. first\nsecond")
   }
+
+  @Test func keepsBoundaryWhitespaceOutsideEmphasis() {
+    let trailing = MarkdownFormat.bold.apply(to: "a word here", selection: 2 ..< 7)
+    #expect(trailing.text == "a **word** here")
+    #expect(trailing.selection == 4 ..< 8)
+    let leading = MarkdownFormat.italic.apply(to: "a word", selection: 1 ..< 6)
+    #expect(leading.text == "a *word*")
+    #expect(leading.selection == 3 ..< 7)
+  }
+
+  @Test func lengthensCodeDelimitersAroundBackticks() {
+    #expect(MarkdownFormat.code.apply(to: "`a`", selection: 0 ..< 3).text == "`` `a` ``")
+    #expect(MarkdownFormat.codeBlock.apply(to: "```", selection: 0 ..< 3).text == "````\n```\n````")
+  }
 }

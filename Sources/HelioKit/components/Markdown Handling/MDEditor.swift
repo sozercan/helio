@@ -23,6 +23,7 @@ struct MDEditor: View {
   @State var placeholder: String = placeholders.randomElement()!
   @State private var selection: TextSelection?
   @State private var previewing = false
+  @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   private static let toolbarFormats: [MarkdownFormat] = [.bold, .italic, .strikethrough, .link, .quote, .spoiler, .code, .bulletList, .numberedList, .heading, .superscript, .codeBlock]
 
@@ -45,7 +46,7 @@ struct MDEditor: View {
               .foregroundStyle(.secondary)
           } else {
             Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
-              .markdownTheme(.helioMarkdown(fontSize: 16, textSelection: true))
+              .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
           }
         }
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
