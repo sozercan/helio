@@ -47,21 +47,46 @@ struct SubredditWikiTab: View {
   }
 
   static func absolutizingLinks(in markdown: String, subreddit: String) -> String {
-    let inline = rewriting(markdown, pattern: #"(!?)\[([^\]]*)\]\(\s*([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\s*\)"#) { groups in
-      guard groups[1].isEmpty else { return nil }
-      return "[\(groups[2])](\(absoluteWikiURL(groups[3], subreddit: subreddit))\(groups[4]))"
-    }
+    let segments = codeSegments(markdown)
     var definitions: [String: String] = [:]
-    let withoutDefinitions = rewriting(inline, pattern: #"(?m)^ {0,3}\[([^\]]+)\]:[ \t]*(\S+)[^\n]*\n?"#) { groups in
-      definitions[groups[1].lowercased()] = absoluteWikiURL(groups[2], subreddit: subreddit)
-      return ""
+    let prose = segments.map { segment -> (text: String, isCode: Bool) in
+      guard !segment.isCode else { return segment }
+      let inline = rewriting(segment.text, pattern: #"(!?)\[([^\]]*)\]\(\s*([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\s*\)"#) { groups in
+        guard groups[1].isEmpty else { return nil }
+        return "[\(groups[2])](\(absoluteWikiURL(groups[3], subreddit: subreddit))\(groups[4]))"
+      }
+      let withoutDefinitions = rewriting(inline, pattern: #"(?m)^ {0,3}\[([^\]]+)\]:[ \t]*(\S+)[^\n]*\n?"#) { groups in
+        definitions[groups[1].lowercased()] = absoluteWikiURL(groups[2], subreddit: subreddit)
+        return ""
+      }
+      return (withoutDefinitions, false)
     }
-    guard !definitions.isEmpty else { return withoutDefinitions }
-    return rewriting(withoutDefinitions, pattern: #"(!?)\[([^\]]+)\]\[([^\]]*)\]"#) { groups in
-      let label = (groups[3].isEmpty ? groups[2] : groups[3]).lowercased()
-      guard let url = definitions[label] else { return nil }
-      return "\(groups[1])[\(groups[2])](\(url))"
+    return prose.map { segment in
+      guard !segment.isCode, !definitions.isEmpty else { return segment.text }
+      return rewriting(segment.text, pattern: #"(!?)\[([^\]]+)\](?:\[([^\]]*)\])?(?![(:\[])"#) { groups in
+        let label = (groups[3].isEmpty ? groups[2] : groups[3]).lowercased()
+        guard let url = definitions[label] else { return nil }
+        return "\(groups[1])[\(groups[2])](\(url))"
+      }
+    }.joined()
+  }
+
+  static func codeSegments(_ markdown: String) -> [(text: String, isCode: Bool)] {
+    guard let regex = try? NSRegularExpression(pattern: #"(?ms)^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[^\n]*$|(`+)[^`]*?\2"#) else { return [(markdown, false)] }
+    let source = markdown as NSString
+    var segments: [(text: String, isCode: Bool)] = []
+    var cursor = 0
+    for match in regex.matches(in: markdown, range: NSRange(location: 0, length: source.length)) {
+      if match.range.location > cursor {
+        segments.append((source.substring(with: NSRange(location: cursor, length: match.range.location - cursor)), false))
+      }
+      segments.append((source.substring(with: match.range), true))
+      cursor = match.range.location + match.range.length
     }
+    if cursor < source.length {
+      segments.append((source.substring(from: cursor), false))
+    }
+    return segments
   }
 
   private static func rewriting(_ text: String, pattern: String, replace: ([String]) -> String?) -> String {

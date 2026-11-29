@@ -74,4 +74,21 @@ struct PolishTests {
     #expect(result.contains("![gif](giphy|PlaceholderGIF)"))
     #expect(result.contains("![pic](banner.png)"))
   }
+
+  @Test func resolvesShortcutReferencesAndLeavesCodeAlone() {
+    let markdown = """
+    See [FAQ] and `[faq](faq)` here.
+
+    ```
+    [faq]: faq
+    [example](relative)
+    ```
+
+    [faq]: faq
+    """
+    let result = SubredditWikiTab.absolutizingLinks(in: markdown, subreddit: "swift")
+    #expect(result.contains("See [FAQ](https://www.reddit.com/r/swift/wiki/faq) and"))
+    #expect(result.contains("`[faq](faq)`"))
+    #expect(result.contains("```\n[faq]: faq\n[example](relative)\n```"))
+  }
 }
