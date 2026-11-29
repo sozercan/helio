@@ -47,14 +47,26 @@ struct SubredditWikiTab: View {
   }
 
   static func absolutizingLinks(in markdown: String, subreddit: String) -> String {
-    guard let regex = try? NSRegularExpression(pattern: #"\]\(([^)\s]+)\)"#) else { return markdown }
-    let source = markdown as NSString
+    let inline = rewriting(markdown, pattern: #"(!?)\[([^\]]*)\]\(\s*([^)\s]+)(\s+(?:"[^"]*"|'[^']*'))?\s*\)"#) { groups in
+      guard groups[1].isEmpty else { return nil }
+      return "[\(groups[2])](\(absoluteWikiURL(groups[3], subreddit: subreddit))\(groups[4]))"
+    }
+    return rewriting(inline, pattern: #"(?m)^( {0,3}\[[^\]]+\]:[ \t]*)(\S+)"#) { groups in
+      groups[1] + absoluteWikiURL(groups[2], subreddit: subreddit)
+    }
+  }
+
+  private static func rewriting(_ text: String, pattern: String, replace: ([String]) -> String?) -> String {
+    guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+    let source = text as NSString
     var result = ""
     var cursor = 0
-    for match in regex.matches(in: markdown, range: NSRange(location: 0, length: source.length)) {
-      let target = source.substring(with: match.range(at: 1))
+    for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+      let groups = (0 ..< match.numberOfRanges).map { index in
+        match.range(at: index).location == NSNotFound ? "" : source.substring(with: match.range(at: index))
+      }
       result += source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-      result += "](\(absoluteWikiURL(target, subreddit: subreddit)))"
+      result += replace(groups) ?? groups[0]
       cursor = match.range.location + match.range.length
     }
     return result + source.substring(from: cursor)
@@ -62,7 +74,7 @@ struct SubredditWikiTab: View {
 
   static func absoluteWikiURL(_ target: String, subreddit: String) -> String {
     let lowered = target.lowercased()
-    if lowered.hasPrefix("http://") || lowered.hasPrefix("https://") || lowered.hasPrefix("mailto:") || target.hasPrefix("#") {
+    if lowered.hasPrefix("http://") || lowered.hasPrefix("https://") || lowered.hasPrefix("mailto:") || target.hasPrefix("#") || target.contains("|") {
       return target
     }
     if target.hasPrefix("/") {
