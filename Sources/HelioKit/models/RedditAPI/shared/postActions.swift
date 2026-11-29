@@ -64,7 +64,7 @@ extension RedditAPI {
       if let message = response.errorMessage {
         return .rejected(message)
       }
-      return .posted(id: response.json?.data?.id, url: response.json?.data?.url.flatMap(URL.init(string:)))
+      return Self.postedResult(id: response.json?.data?.id, url: response.json?.data?.url)
     case .failure:
       return .failed
     }

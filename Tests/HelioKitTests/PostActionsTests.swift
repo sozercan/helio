@@ -148,4 +148,9 @@ struct PostActionsTests {
     hidden.end("t3_a", for: auth)
     #expect(hidden.begin("t3_a", for: auth))
   }
+
+  @Test func treatsACrosspostWithoutAPostAsUnconfirmed() async {
+    let api = api(body: #"{"json":{"errors":[]}}"#)
+    #expect(await api.crosspost("t3_abc", to: "swift", title: "Look", nsfw: false, spoiler: false, altCredential: credential) == .failed)
+  }
 }
