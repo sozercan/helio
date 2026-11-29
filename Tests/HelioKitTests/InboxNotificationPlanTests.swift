@@ -87,4 +87,15 @@ struct InboxNotificationPlanTests {
     #expect(replaced.items.isEmpty)
     #expect(replaced.baselinedAccounts == ["user-a", "user-b"])
   }
+
+  @Test func opensANotificationOnlyForTheSignInItWasFor() throws {
+    let original = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
+    var replacement = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
+    replacement.id = original.id
+    let digest = try InboxNotificationPlan.baselineKey(for: #require(original.authorizationID))
+    #expect(InboxNotifier.credential(for: original.id, authorization: digest, in: [original])?.id == original.id)
+    #expect(InboxNotifier.credential(for: original.id, authorization: digest, in: [replacement]) == nil)
+    #expect(InboxNotifier.credential(for: original.id, authorization: nil, in: [original]) == nil)
+    #expect(InboxNotifier.credential(for: original.id, authorization: digest, in: []) == nil)
+  }
 }
