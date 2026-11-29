@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import HelioKit
 
@@ -39,13 +40,23 @@ struct PolishTests {
     #expect(result.contains("[top](#top)"))
   }
 
-  @Test func onlyTheLatestMultisFetchWrites() {
+  @Test func runsMultisFetchesForAnAccountOneAtATimeInOrder() async {
     let account = UUID()
-    let older = RedditAPI.beginMultisFetch(for: account)
-    let newer = RedditAPI.beginMultisFetch(for: account)
-    #expect(!RedditAPI.isLatestMultisFetch(older, for: account))
-    #expect(RedditAPI.isLatestMultisFetch(newer, for: account))
-    #expect(RedditAPI.isLatestMultisFetch(RedditAPI.beginMultisFetch(for: UUID()), for: account) == false)
+    let order = Mutex<[Int]>([])
+    async let first = RedditAPI.runMultisFetchSerially(for: account) {
+      try? await Task.sleep(for: .milliseconds(100))
+      order.withLock { $0.append(1) }
+      return false
+    }
+    try? await Task.sleep(for: .milliseconds(10))
+    async let second = RedditAPI.runMultisFetchSerially(for: account) {
+      order.withLock { $0.append(2) }
+      return true
+    }
+    let results = await (first, second)
+    #expect(results.0 == false)
+    #expect(results.1 == true)
+    #expect(order.withLock { $0 } == [1, 2])
   }
 
   @Test func resolvesTitledAndReferenceWikiLinksButLeavesImagesAlone() {
