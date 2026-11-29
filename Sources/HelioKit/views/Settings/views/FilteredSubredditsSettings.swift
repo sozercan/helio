@@ -74,7 +74,7 @@ struct FilteredSubredditsSettings: View {
     case .domains: ContentFilter.normalizedDomain(trimmed)
     default: trimmed
     }
-    guard !entries(kind).contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else { return }
+    guard !value.isEmpty, !entries(kind).contains(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else { return }
     switch kind {
     case .subreddits: userCollections.addFilteredSubreddit(value)
     case .keywords: contentFilters.keywords.append(value)
@@ -103,7 +103,7 @@ struct FilteredSubredditsSettings: View {
         Toggle("Hide NSFW posts", isOn: $contentFilters.hideNSFW)
         Toggle("Hide spoilers", isOn: $contentFilters.hideSpoilers)
       } footer: {
-        Text("Filters apply to every feed except Saved. Subreddit filters don't apply when you open that subreddit.")
+        Text("Filters apply to subreddits, Home, Popular, All and multireddits, not to Saved or profiles. Subreddit filters don't apply when you open that subreddit.")
       }
       .themedListSection()
 

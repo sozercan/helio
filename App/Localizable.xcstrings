@@ -506,24 +506,24 @@
         }
       }
     },
-    "Filters apply to every feed except Saved. Subreddit filters don't apply when you open that subreddit." : {
+    "Filters apply to subreddits, Home, Popular, All and multireddits, not to Saved or profiles. Subreddit filters don't apply when you open that subreddit." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filter gelten für alle Feeds außer Gespeichert. Subreddit-Filter gelten nicht, wenn Sie diesen Subreddit öffnen."
+            "value" : "Filter gelten für Subreddits, Home, Popular, All und Multireddits, nicht für Gespeichert oder Profile. Subreddit-Filter gelten nicht, wenn Sie diesen Subreddit öffnen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les filtres s’appliquent à tous les flux sauf Enregistrés. Les filtres de subreddit ne s’appliquent pas quand vous ouvrez ce subreddit."
+            "value" : "Les filtres s’appliquent aux subreddits, à Home, Popular, All et aux multireddits, mais pas aux Enregistrés ni aux profils. Les filtres de subreddit ne s’appliquent pas quand vous ouvrez ce subreddit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I filtri si applicano a tutti i feed tranne Salvati. I filtri dei subreddit non si applicano quando apri quel subreddit."
+            "value" : "I filtri si applicano a subreddit, Home, Popular, All e multireddit, non a Salvati né ai profili. I filtri dei subreddit non si applicano quando apri quel subreddit."
           }
         }
       }
