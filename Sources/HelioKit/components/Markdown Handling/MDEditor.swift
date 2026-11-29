@@ -47,6 +47,7 @@ struct MDEditor: View {
           } else {
             Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
               .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
+              .environment(\.openURL, OpenURLAction { _ in .discarded })
           }
         }
         .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
