@@ -68,7 +68,9 @@ extension RedditAPI {
     let params = FetchInboxPayload(mark: "false", after: after, limit: limit)
     switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/unread.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
     case let .success(data):
-      return InboxPage(messages: data.data?.children?.compactMap(\.data) ?? [], after: data.data?.after, skipped: data.data?.skippedChildren ?? 0)
+      guard let listing = data.data, let children = listing.children else { return nil }
+      let messages = children.compactMap(\.data)
+      return InboxPage(messages: messages, after: listing.after, skipped: listing.skippedChildren + children.count - messages.count)
     case let .failure(error):
       inboxLogger.error("Unread fetch failed: \(error.localizedDescription)")
       return nil

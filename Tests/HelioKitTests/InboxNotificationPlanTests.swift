@@ -78,4 +78,13 @@ struct InboxNotificationPlanTests {
     #expect(remembered.count == 400)
     #expect(InboxNotificationPlan.remembering([], in: old).count == InboxNotificationPlan.rememberedLimit)
   }
+
+  @Test func treatsAReplacedAccountAsNewEvenWithTheSameID() throws {
+    let backlog = try [message("t1_old")]
+    let first = InboxNotificationPlan.make(unread: [(account, backlog)], alreadyNotified: [], baselinedAccounts: [], baselineKeys: [account: "user-a"], announce: true)
+    #expect(first.items.isEmpty)
+    let replaced = try InboxNotificationPlan.make(unread: [(account, [message("t1_other")])], alreadyNotified: first.silentKeys, baselinedAccounts: first.baselinedAccounts, baselineKeys: [account: "user-b"], announce: true)
+    #expect(replaced.items.isEmpty)
+    #expect(replaced.baselinedAccounts == ["user-a", "user-b"])
+  }
 }

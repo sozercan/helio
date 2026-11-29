@@ -1,4 +1,5 @@
 import BackgroundTasks
+import CryptoKit
 import Defaults
 import Foundation
 import os
@@ -50,14 +51,22 @@ struct InboxNotificationPlan: Equatable {
     "\(accountID.uuidString):\(fullname)"
   }
 
-  static func make(unread: [(accountID: UUID, messages: [MessageData])], alreadyNotified: [String], baselinedAccounts: [String], announce: Bool) -> InboxNotificationPlan {
+  static func baselineKey(for authorization: RedditCredential.AuthorizationID) -> String {
+    var hasher = SHA256()
+    hasher.update(data: Data(authorization.credentialID.uuidString.utf8))
+    hasher.update(data: authorization.grantID)
+    return hasher.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func make(unread: [(accountID: UUID, messages: [MessageData])], alreadyNotified: [String], baselinedAccounts: [String], baselineKeys: [UUID: String] = [:], announce: Bool) -> InboxNotificationPlan {
     let seen = Set(alreadyNotified)
     var baselined = baselinedAccounts
     var items: [Item] = []
     var silent: [String] = []
     var planned = Set<String>()
     for (accountID, messages) in unread {
-      let isBaselined = baselined.contains(accountID.uuidString)
+      let baselineKey = baselineKeys[accountID] ?? accountID.uuidString
+      let isBaselined = baselined.contains(baselineKey)
       for message in messages where message.new ?? false {
         guard let fullname = message.name else { continue }
         let key = key(accountID: accountID, fullname: fullname)
@@ -69,7 +78,7 @@ struct InboxNotificationPlan: Equatable {
         }
       }
       if !isBaselined {
-        baselined.append(accountID.uuidString)
+        baselined.append(baselineKey)
       }
     }
     return InboxNotificationPlan(items: items, silentKeys: silent, baselinedAccounts: baselined)
@@ -282,7 +291,8 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     guard isCurrent(generation) else { return }
     let current = Set(unread.flatMap { account in account.messages.compactMap { $0.name.map { InboxNotificationPlan.key(accountID: account.accountID, fullname: $0) } } })
     let settings = Defaults[.InboxNotificationDefSettings]
-    let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, announce: announce)
+    let baselineKeys = Dictionary(loadedAccounts.compactMap { account in account.authorizationID.map { (account.id, InboxNotificationPlan.baselineKey(for: $0)) } }, uniquingKeysWith: { first, _ in first })
+    let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, baselineKeys: baselineKeys, announce: announce)
     Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs, keeping: current, unknownAccounts: unknownAccounts)
     Defaults[.InboxNotificationDefSettings].baselinedAccounts = plan.baselinedAccounts
     for item in plan.items {
@@ -313,11 +323,24 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       }
       Nav.shared[.inbox].fullPath = []
       Nav.shared.activeTab = .inbox
+      InboxRefreshSignal.shared.request()
     }
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
     let active = await MainActor.run { UIApplication.shared.applicationState == .active }
     return active ? [.list] : [.banner, .list, .sound]
+  }
+}
+
+@MainActor
+@Observable
+final class InboxRefreshSignal {
+  static let shared = InboxRefreshSignal()
+
+  private(set) var generation = 0
+
+  func request() {
+    generation += 1
   }
 }
