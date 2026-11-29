@@ -162,4 +162,40 @@ struct InboxTests {
     #expect(SelectedAccountProfile.reconcile(serverCount: 5, with: [.readAll, .delta(1)]) == 1)
     #expect(SelectedAccountProfile.reconcile(serverCount: 0, with: [.delta(-1)]) == 0)
   }
+
+  @MainActor
+  @Test func aLoadThatOverlapsAToggleKeepsTheLocalCountAndRefetches() async throws {
+    let credential = credential
+    func user(_ count: Int) throws -> UserData {
+      try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":\#(count)}"#.utf8))
+    }
+    var resume: CheckedContinuation<UserData?, Never>?
+    var calls = 0
+    let afterToggle = try user(5)
+    let initial = try user(4)
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
+      calls += 1
+      if calls == 1 {
+        return initial
+      }
+      if calls == 2 {
+        return await withCheckedContinuation { resume = $0 }
+      }
+      return afterToggle
+    }, persistUserName: { _, _ in })
+    await profile.refresh()
+    let load = profile.reload()
+    while resume == nil {
+      await Task.yield()
+    }
+    profile.adjustUnread(by: 1, for: credential.authorizationID)
+    resume?.resume(returning: afterToggle)
+    await load?.value
+    #expect(profile.unreadCount == 5)
+    while calls < 3 {
+      await Task.yield()
+    }
+    await profile.refresh()
+    #expect(profile.unreadCount == 5)
+  }
 }

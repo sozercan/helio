@@ -128,12 +128,20 @@ final class SelectedAccountProfile {
         self.persistUserName(name, authorization)
       }
       let pending = self.inboxChanges[authorization, default: []].filter { $0.at >= started }.map(\.change)
-      if let serverCount = data?.inbox_count, !pending.isEmpty {
-        data?.inbox_count = Self.reconcile(serverCount: serverCount, with: pending)
+      let overlapped = data?.inbox_count != nil && !pending.isEmpty
+      if overlapped, let serverCount = data?.inbox_count {
+        let previous = self.user?.data?.name == data?.name ? self.user?.data?.inbox_count : nil
+        data?.inbox_count = previous ?? Self.reconcile(serverCount: serverCount, with: pending)
       }
       self.user = data.map { User(data: $0) }
       self.loadedAt = data == nil ? self.loadedAt : Date()
       self.state = data == nil ? .error : .ready
+      if overlapped {
+        Task { @MainActor [weak self] in
+          guard let self, self.currentAccount()?.authorizationID == authorization else { return }
+          self.reload()
+        }
+      }
     }
     self.task = task
     return task
