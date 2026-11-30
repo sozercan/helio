@@ -16,6 +16,7 @@ Helio runs across iPhone, iPad, iPhone Duo (folded and unfolded postures), and M
   - `ignoresSafeArea` does not reach every inset on a folded iPhone Duo (specifically the status column), so `WindowMetricsReader` manually adds `safeAreaInsets` back.
   - `contentFrame` (in global coordinates) defines the safe-area content region so columns extending under the Duo's side tab bar can intersect with it to compute actual usable width.
   - `divisionFrame` (in global coordinates) marks the open iPhone Duo's hinge so content and controls do not span it (`nil` on displays without a hinge). It is retained across all postures—including flat—so layout does not jump when posture changes.
+  - Only a window the hinge runs through splits into feed and post panes (`SplitLayout`). Because the division is read with `.includeInactive`, a window on one screen of an open Duo (two windows side by side) still sees the hinge at its edge; it gets the one-stack or split-view layout its own width calls for.
   - Reading `reservedRegions(kind: .division)` is guarded with `#if compiler(>=6.4)` because the API exists only in the iOS 27.1 SDK (Xcode 27.2) and is invisible to Xcode 26.
 
 ### 2. Single-Stack / Split-View Navigation Model

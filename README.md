@@ -39,6 +39,33 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
   </tr>
 </table>
 
+## Features
+
+**Reading**
+- Feeds for Home, Popular, All, Saved, your subscriptions and multireddits, with every sort and time range, and a canvas view of large thumbnails.
+- Filter posts by keyword, user, domain or flair, hide NSFW posts or spoilers, and hide posts you've read (read history stays on the device and can be imported from an Apollo backup).
+- Comments with a jump to new ones since your last visit, find in comments, and on-device Apple Translation for posts and comments.
+- Images, galleries, videos and GIFs (including Redgifs and Imgur), full screen with swiping through the feed and scrubbing by dragging sideways.
+- Subreddit info and wikis, user profiles, and search with recent and favorite searches.
+
+**Taking part**
+- Vote, comment with a formatting bar and preview, and post text, link and image posts.
+- Save, hide, report and crosspost posts, block users, and tag users with private notes.
+- Inbox with folders, new messages and replies, an unread badge, and notifications for new messages without a push server.
+- Moderator tools and a mod queue for subreddits you moderate.
+- Several accounts with a quick switcher. Sign in with your Reddit account, or with your own API key if you prefer.
+
+**Every screen size**
+- iPad and Mac show the subreddits sidebar, the feed and the open post side by side, and open posts and subreddits in their own windows.
+- On an unfolded iPhone Duo, the feed and the post sit on either side of the hinge, with a divider you can drag. With two windows side by side, each one gets the single-screen layout.
+- The Mac app has a native toolbar and menu bar, keyboard shortcuts, and updates itself.
+
+**Making it yours**
+- Themes and text size, customizable swipe actions on posts and comments, and full-screen-width back swipe.
+- Reddit links open in Helio from Safari with the Helio Everywhere extension, and web extensions you add run in pages opened from links.
+- Shortcuts actions, optional Spotlight search for your subreddits, and Home Screen quick actions.
+- Works with VoiceOver and larger text, in English, German, French and Italian.
+
 ## Privacy
 
 Privacy is the point of Helio, not a setting.

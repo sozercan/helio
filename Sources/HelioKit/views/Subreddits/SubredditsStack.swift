@@ -276,16 +276,12 @@ struct SplitLayout: Equatable {
     let measured = width > 0
     self.measured = measured
     let division = division.flatMap { $0.height > $0.width ? $0 : nil }
-    usesPanes = division != nil
-    showsColumns = division != nil || (sizeClass != .compact && (!measured || width >= Self.minFeedWidth + Self.minPostWidth))
+    let hinge = division.flatMap { measured && $0.minX > frame.minX && $0.maxX < frame.maxX ? $0 : nil }
+    usesPanes = measured ? hinge != nil : division != nil
+    showsColumns = usesPanes || (sizeClass != .compact && (!measured || width >= Self.minFeedWidth + Self.minPostWidth))
     fitsSidebar = showsColumns && !usesPanes && (!measured || width >= Self.sidebarWidth + Self.idealFeedWidth + Self.minPostWidth)
-    if let division, measured, division.minX > frame.minX, division.maxX < frame.maxX {
-      hingeFeedWidth = division.minX - frame.minX
-      hingeWidth = division.width
-    } else {
-      hingeFeedWidth = nil
-      hingeWidth = 0
-    }
+    hingeFeedWidth = hinge.map { $0.minX - frame.minX }
+    hingeWidth = hinge?.width ?? 0
   }
 }
 
