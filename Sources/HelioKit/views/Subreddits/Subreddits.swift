@@ -32,6 +32,7 @@ struct Subreddits: View, Equatable {
 
   @State private var searchText: String = ""
   @State private var searchPresented = false
+  @State private var namingMulti = false
   @FocusState private var searchFocused: Bool
 
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
@@ -118,12 +119,12 @@ struct Subreddits: View, Equatable {
       if searchText.isEmpty {
         VStack(spacing: 12) {
           HStack(spacing: 12) {
-            feedTile("Home", icon: "house.circle.fill", color: .blue, id: "home")
-            feedTile("Popular", icon: "chart.line.uptrend.xyaxis.circle.fill", color: .red, id: "popular")
+            feedTile("Home", icon: "house.fill", color: .blue, id: "home")
+            feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
           }
           HStack(spacing: 12) {
-            feedTile("All", icon: "signpost.right.and.left.circle.fill", color: .orange, id: "all")
-            feedTile("Saved", icon: "bookmark.circle.fill", color: .green, id: savedKeyword)
+            feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
+            feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
           }
         }
         .environment(\.isInSidebar, false)
@@ -133,16 +134,13 @@ struct Subreddits: View, Equatable {
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
 
-        if RedditCredentialsManager.shared.selectedCredential?.userName != nil || !multis.isEmpty {
+        if !multis.isEmpty {
           Section("Multis") {
             ScrollView(.horizontal) {
               HStack(spacing: 16) {
                 ForEach(multis) { multi in
                   let multi = Multi(data: MultiData(entity: multi))
                   MultiLink(multi: multi, selected: firstDestination == .reddit(.multiFeed(multi)))
-                }
-                if RedditCredentialsManager.shared.selectedCredential?.userName != nil {
-                  NewMultiButton()
                 }
               }
               .padding(.horizontal, 16)
@@ -211,7 +209,8 @@ struct Subreddits: View, Equatable {
     .listStyle(.sidebar)
     .scrollDismissesKeyboard(.immediately)
     .loader(!loaded && subreddits.isEmpty)
-    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused)
+    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: RedditCredentialsManager.shared.selectedCredential?.userName == nil ? nil : { namingMulti = true })
+    .newMultiAlerts(isPresented: $namingMulti)
     .commandTarget(CommandTargets.Target(kind: .subs, refresh: { Task { await refresh() } }, focusSearch: {
       searchPresented = true
       searchFocused = true
@@ -260,15 +259,20 @@ struct Subreddits: View, Equatable {
 }
 
 private extension View {
-  func subsSearchAndEdit(_ searchText: Binding<String>, isPresented: Binding<Bool>, focused: FocusState<Bool>.Binding) -> some View {
+  func subsSearchAndEdit(_ searchText: Binding<String>, isPresented: Binding<Bool>, focused: FocusState<Bool>.Binding, newMulti: (() -> Void)?) -> some View {
     #if targetEnvironment(macCatalyst)
-      safeAreaBar(edge: .top, spacing: 0) { MacSubsHeader(searchText: searchText, focusRequested: isPresented) }
+      safeAreaBar(edge: .top, spacing: 0) { MacSubsHeader(searchText: searchText, focusRequested: isPresented, newMulti: newMulti) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .toolbar(.hidden, for: .navigationBar)
     #else
       searchable(text: searchText, isPresented: isPresented, prompt: "Search my subreddits")
         .searchFocused(focused)
         .toolbar {
+          if let newMulti {
+            ToolbarItem(placement: .navigationBarTrailing) {
+              NewMultiToolbarButton(action: newMulti)
+            }
+          }
           ToolbarItem(placement: .navigationBarTrailing) {
             EditButton()
           }
@@ -281,6 +285,7 @@ private extension View {
   private struct MacSubsHeader: View {
     @Binding var searchText: String
     @Binding var focusRequested: Bool
+    var newMulti: (() -> Void)?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -309,6 +314,10 @@ private extension View {
         .padding(.vertical, 6)
         .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
 
+        if let newMulti {
+          NewMultiToolbarButton(action: newMulti)
+            .buttonStyle(.borderless)
+        }
         EditButton()
           .buttonStyle(.borderless)
       }

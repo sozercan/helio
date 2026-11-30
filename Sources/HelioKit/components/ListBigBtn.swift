@@ -1,41 +1,48 @@
-import Defaults
 import SwiftUI
 
 struct ListBigBtn: View {
   var icon: String
   var iconColor: Color
   var label: String
-  var shiny: Gradient?
   var selected = false
   var action: () -> Void
 
-  @State private var pressed = false
+  private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
   var body: some View {
-    let isNotCircled = !icon.contains("circle")
     Button(action: action) {
-      VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 0) {
         Image(systemName: icon)
-          .symbolRenderingMode(.palette)
-          .foregroundStyle(.white, iconColor)
-          .fontSize(isNotCircled ? 20 : 32)
-          .padding(isNotCircled ? 5 : 0)
+          .fontSize(26, .semibold)
+          .frame(height: 30, alignment: .leading)
+        Spacer(minLength: 14)
         Text(label)
-          .fontSize(17, .semibold)
+          .fontSize(19, .semibold)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
-      .padding(.all, 10)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .foregroundColor(.primary)
-      .themedListRowLikeBG(pressed: pressed, shiny: shiny)
-      .mask(RoundedRectangle(cornerRadius: 10).foregroundColor(.black))
+      .foregroundStyle(.white)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
+      .background(iconColor.gradient, in: shape)
       .overlay {
         if selected {
-          RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2)
+          shape.strokeBorder(.white.opacity(0.85), lineWidth: 2.5)
         }
       }
-      .contentShape(RoundedRectangle(cornerRadius: 13))
+      .contentShape(shape)
     }
-    .buttonStyle(ButtonPressingProviderStyle(pressed: $pressed))
+    .buttonStyle(ListBigBtnStyle())
     .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct ListBigBtnStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .brightness(configuration.isPressed ? -0.08 : 0)
+      .scaleEffect(configuration.isPressed ? 0.97 : 1)
+      .animation(.snappy(duration: 0.15), value: configuration.isPressed)
   }
 }

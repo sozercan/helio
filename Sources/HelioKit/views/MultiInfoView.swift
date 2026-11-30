@@ -119,60 +119,63 @@ struct MultiInfoView: View {
   }
 }
 
-struct NewMultiButton: View {
-  @State private var naming = false
+struct NewMultiToolbarButton: View {
+  var action: () -> Void
+
+  var body: some View {
+    Button("New Multireddit", systemImage: "rectangle.stack.badge.plus", action: action)
+      .labelStyle(.iconOnly)
+      .help("New Multireddit")
+  }
+}
+
+private struct NewMultiAlerts: ViewModifier {
+  @Binding var naming: Bool
   @State private var name = ""
   @State private var failed = false
   @State private var refreshFailed = false
   @State private var creating = false
 
-  var body: some View {
-    Button {
-      naming = true
-    } label: {
-      VStack(spacing: 10) {
-        Image(systemName: "plus")
-          .font(.title2.weight(.semibold))
-          .frame(width: 72, height: 72)
-          .background(Color.secondary.opacity(0.15), in: Circle())
-        Text("New")
-          .fontSize(15, .medium)
-      }
-    }
-    .buttonStyle(.plain)
-    .disabled(creating)
-    .accessibilityLabel("New Multireddit")
-    .alert("New multireddit", isPresented: $naming) {
-      TextField("Name", text: $name)
-      Button("Create") {
-        let display = name
-        creating = true
-        Task {
-          defer { creating = false }
-          guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName, await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential) else {
-            failed = true
-            return
-          }
-          if name == display {
-            name = ""
-          }
-          if await !RedditAPI.shared.fetchMyMultis(account: credential) {
-            refreshFailed = true
+  func body(content: Content) -> some View {
+    content
+      .alert("New multireddit", isPresented: $naming) {
+        TextField("Name", text: $name)
+        Button("Create") {
+          let display = name
+          creating = true
+          Task {
+            defer { creating = false }
+            guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName, await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential) else {
+              failed = true
+              return
+            }
+            if name == display {
+              name = ""
+            }
+            if await !RedditAPI.shared.fetchMyMultis(account: credential) {
+              refreshFailed = true
+            }
           }
         }
+        .disabled(creating)
+        Button("Cancel", role: .cancel) {}
       }
-      Button("Cancel", role: .cancel) {}
-    }
-    .alert("Multireddit created", isPresented: $refreshFailed) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text("It was created on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to see it.")
-    }
-    .alert("Couldn't create the multireddit", isPresented: $failed) {
-      Button("Try Again") { naming = true }
-      Button("Cancel", role: .cancel) { name = "" }
-    } message: {
-      Text("Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again.")
-    }
+      .alert("Multireddit created", isPresented: $refreshFailed) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("It was created on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to see it.")
+      }
+      .alert("Couldn't create the multireddit", isPresented: $failed) {
+        Button("Try Again") { naming = true }
+        Button("Cancel", role: .cancel) { name = "" }
+      } message: {
+        Text("Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again.")
+      }
+  }
+}
+
+extension View {
+  func newMultiAlerts(isPresented: Binding<Bool>) -> some View {
+    modifier(NewMultiAlerts(naming: isPresented))
   }
 }
