@@ -11,6 +11,7 @@ struct SubredditWikiTab: View {
   private struct LoadKey: Hashable {
     var subredditID: String
     var credentialID: UUID?
+    var authorization: RedditCredential.AuthorizationID?
   }
 
   @State private var state = LoadState.loading
@@ -21,7 +22,7 @@ struct SubredditWikiTab: View {
       Color.clear
         .frame(height: 0)
         .accessibilityHidden(true)
-        .task(id: LoadKey(subredditID: subreddit.id, credentialID: RedditCredentialsManager.shared.selectedCredential?.id)) { await load() }
+        .task(id: LoadKey(subredditID: subreddit.id, credentialID: RedditCredentialsManager.shared.selectedCredential?.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID)) { await load() }
       switch state {
       case .loading:
         ProgressView()
@@ -62,7 +63,7 @@ struct SubredditWikiTab: View {
     let name = subreddit.rawSubredditName
     let credential = RedditCredentialsManager.shared.selectedCredential
     let result = await RedditAPI.shared.fetchWikiPage(name, altCredential: credential)
-    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == RedditCredentialsManager.shared.selectedCredential?.id else { return }
+    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == RedditCredentialsManager.shared.selectedCredential?.id, credential?.authorizationID == RedditCredentialsManager.shared.selectedCredential?.authorizationID else { return }
     withAnimation {
       switch result {
       case let .page(markdown): state = .loaded(markdown)
