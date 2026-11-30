@@ -138,7 +138,9 @@ struct NewMultiButton: View {
             failed = true
             return
           }
-          name = ""
+          if name == display {
+            name = ""
+          }
           if await !RedditAPI.shared.fetchMyMultis(account: credential) {
             refreshFailed = true
           }
