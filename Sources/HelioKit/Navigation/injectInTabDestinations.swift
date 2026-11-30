@@ -56,8 +56,8 @@ struct RouterDestinationView: View {
         SubredditInfo(subreddit: sub)
       case let .multiFeed(multi):
         MultiPostsView(multi: multi)
-      case .multiInfo:
-        EmptyView()
+      case let .multiInfo(multi):
+        MultiInfoView(multi: multi)
       case let .user(user):
         UserView(user: user)
       case .friends:

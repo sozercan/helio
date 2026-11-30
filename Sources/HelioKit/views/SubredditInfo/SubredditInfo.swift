@@ -9,6 +9,7 @@ enum SubInfoTabs: String, CaseIterable, Identifiable {
 
   case info = "Info"
   case rules = "Rules"
+  case wiki = "Wiki"
   case myposts = "My posts"
 }
 
@@ -80,6 +81,8 @@ struct SubredditInfo: View {
             SubredditMyPostsTab(subreddit: subreddit)
           case .rules:
             SubredditRulesTab(subreddit: subreddit)
+          case .wiki:
+            SubredditWikiTab(subreddit: subreddit)
           }
         }
       }
