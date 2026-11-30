@@ -1,0 +1,61 @@
+name: Safari extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "App/helio-everywhere/**"
+      - ".github/workflows/extension.yml"
+  pull_request:
+    paths:
+      - "App/helio-everywhere/**"
+      - ".github/workflows/extension.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: App/helio-everywhere
+
+jobs:
+  test:
+    name: Test and check dist
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: App/helio-everywhere/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: node --test src/
+
+      # Image optimization isn't reproducible against the committed PNGs (and popup.html embeds
+      # an image's name), so only the code outputs are compared.
+      - name: Check that dist matches src
+        run: |
+          npm run build
+          paths=('dist/*.js' 'dist/*.css' dist/manifest.json dist/_locales)
+          changes=$(git status --porcelain -- "${paths[@]}")
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            git diff -- "${paths[@]}"
+            echo "::error::dist/ is out of date. Run 'npm run build' in App/helio-everywhere and commit dist/."
+            exit 1
+          fi
