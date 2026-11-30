@@ -7,6 +7,8 @@ struct ListBigBtn: View {
   var selected = false
   var action: () -> Void
 
+  @Environment(\.colorSchemeContrast) private var contrast
+
   private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
   var body: some View {
@@ -25,7 +27,11 @@ struct ListBigBtn: View {
       .padding(.horizontal, 14)
       .padding(.vertical, 12)
       .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
-      .background(iconColor.gradient, in: shape)
+      .background {
+        shape
+          .fill(iconColor.gradient)
+          .brightness(contrast == .increased ? -0.25 : 0)
+      }
       .overlay {
         if selected {
           shape.strokeBorder(.white.opacity(0.85), lineWidth: 2.5)
