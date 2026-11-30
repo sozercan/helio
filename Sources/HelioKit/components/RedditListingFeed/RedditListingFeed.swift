@@ -149,6 +149,11 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
                       .mask(RR(selectedTheme.postLinks.theme.cornerRadius, Color.black))
                       .allowsHitTesting(false)
                       .contentShape(Rectangle())
+                      .contextMenu {
+                        if comment.data?.can_mod_post == true {
+                          ModerationMenuItems(target: .comment(comment))
+                        }
+                      }
                       .onTapGesture {
                         if let data = comment.data, let link_id = data.link_id, let subID = data.subreddit {
                           let postID = link_id.hasPrefix("t3_") ? String(link_id.dropFirst(3)) : link_id

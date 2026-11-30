@@ -142,7 +142,7 @@ enum RedditEntityType: Hashable, Equatable, Identifiable {
     case let .post(x): x.id
     case let .subreddit(x): x.id
     case let .multi(x): x.id
-    case let .comment(x): x.id
+    case let .comment(x): x.fullname
     case let .user(x): x.id
     case let .message(x): x.id
     }

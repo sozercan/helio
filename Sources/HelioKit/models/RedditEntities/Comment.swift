@@ -345,6 +345,10 @@ struct CommentData: GenericRedditEntityDataType {
   var score: Int?
   var author_fullname: String?
   var approved_by: String?
+  var can_mod_post: Bool?
+  var removed: Bool?
+  var distinguished: String?
+  var stickied: Bool?
   var mod_note: String?
   var collapsed: Bool?
   var body: String?
@@ -364,7 +368,7 @@ struct CommentData: GenericRedditEntityDataType {
   var depth: Int?
   var author_flair_background_color: String?
   var collapsed_because_crowd_control: String?
-  var mod_reports: [String]?
+  var mod_reports: [[String]]?
   var num_reports: Int?
   var ups: Int?
   var helioSelecting: Bool? = false
