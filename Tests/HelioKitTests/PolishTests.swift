@@ -30,6 +30,14 @@ struct PolishTests {
     #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
   }
 
+  @Test func countsAMultiAsCreatedOnlyWhenThisRequestMadeIt() {
+    #expect(RedditAPI.createMultiOutcome(posted: true, existedBefore: false, existsAfter: nil) == .created)
+    #expect(RedditAPI.createMultiOutcome(posted: false, existedBefore: true, existsAfter: true) == .alreadyExists)
+    #expect(RedditAPI.createMultiOutcome(posted: false, existedBefore: false, existsAfter: true) == .created)
+    #expect(RedditAPI.createMultiOutcome(posted: false, existedBefore: false, existsAfter: false) == .failed)
+    #expect(RedditAPI.createMultiOutcome(posted: false, existedBefore: nil, existsAfter: true) == .failed)
+  }
+
   @Test func comparesMultiPathsIgnoringCaseAndTrailingSlashes() {
     #expect(RedditAPI.normalizedMultiPath("/user/Someone/m/Tech/") == "/user/someone/m/tech")
     #expect(RedditAPI.normalizedMultiPath("/user/someone/m/tech") == "/user/someone/m/tech")

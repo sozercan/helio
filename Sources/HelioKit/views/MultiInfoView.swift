@@ -135,6 +135,7 @@ private struct NewMultiAlerts: ViewModifier {
   @Binding var naming: Bool
   @State private var name = ""
   @State private var failed = false
+  @State private var failureMessage = ""
   @State private var refreshFailed = false
   @State private var creating = false
 
@@ -147,8 +148,13 @@ private struct NewMultiAlerts: ViewModifier {
           creating = true
           Task {
             defer { creating = false }
-            guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName, await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential) else {
-              failed = true
+            guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName else {
+              fail(.failed)
+              return
+            }
+            let result = await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential)
+            guard result == .created else {
+              fail(result)
               return
             }
             if name == display {
@@ -171,8 +177,15 @@ private struct NewMultiAlerts: ViewModifier {
         Button("Try Again") { naming = true }
         Button("Cancel", role: .cancel) { name = "" }
       } message: {
-        Text("Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again.")
+        Text(failureMessage)
       }
+  }
+
+  private func fail(_ result: RedditAPI.CreateMultiResult) {
+    failureMessage = result == .alreadyExists
+      ? String(localized: "You already have a multireddit with that name. Choose another name.")
+      : String(localized: "Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again.")
+    failed = true
   }
 }
 

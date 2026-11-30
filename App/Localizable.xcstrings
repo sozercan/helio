@@ -4460,6 +4460,28 @@
         }
       }
     },
+    "You already have a multireddit with that name. Choose another name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie haben bereits einen Multireddit mit diesem Namen. Wählen Sie einen anderen Namen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez déjà un multireddit portant ce nom. Choisissez un autre nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai già un multireddit con questo nome. Scegli un altro nome."
+          }
+        }
+      }
+    },
     "You haven't posted here recently" : {
       "localizations" : {
         "de" : {

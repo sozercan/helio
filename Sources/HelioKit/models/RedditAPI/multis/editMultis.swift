@@ -52,15 +52,33 @@ extension RedditAPI {
     }
   }
 
-  func createMulti(named displayName: String, owner: String, altCredential: RedditCredential? = nil) async -> Bool {
+  enum CreateMultiResult: Equatable {
+    case created, alreadyExists, failed
+  }
+
+  static func createMultiOutcome(posted: Bool, existedBefore: Bool?, existsAfter: Bool?) -> CreateMultiResult {
+    if existedBefore == true {
+      return .alreadyExists
+    }
+    if posted {
+      return .created
+    }
+    return existedBefore == false && existsAfter == true ? .created : .failed
+  }
+
+  func createMulti(named displayName: String, owner: String, altCredential: RedditCredential? = nil) async -> CreateMultiResult {
     let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     let name = Self.multiName(from: trimmed)
-    guard !name.isEmpty, let model = multiModel(["display_name": trimmed, "visibility": "private", "subreddits": []]) else { return false }
+    guard !name.isEmpty, let model = multiModel(["display_name": trimmed, "visibility": "private", "subreddits": []]) else { return .failed }
     let path = Self.multiPath(owner: owner, name: name)
-    if await runMultiRequest(Self.multiEndpoint(path), method: .post, payload: model, altCredential: altCredential) {
-      return true
+    let key = Self.normalizedMultiPath(path)
+    let existedBefore = await myMultiPaths(altCredential: altCredential).map { $0.contains(key) }
+    if existedBefore == true {
+      return .alreadyExists
     }
-    return await myMultiPaths(altCredential: altCredential)?.contains(Self.normalizedMultiPath(path)) == true
+    let posted = await runMultiRequest(Self.multiEndpoint(path), method: .post, payload: model, altCredential: altCredential)
+    let existsAfter = posted || existedBefore == nil ? nil : await myMultiPaths(altCredential: altCredential).map { $0.contains(key) }
+    return Self.createMultiOutcome(posted: posted, existedBefore: existedBefore, existsAfter: existsAfter)
   }
 
   func deleteMulti(path: String, altCredential: RedditCredential? = nil) async -> Bool {
