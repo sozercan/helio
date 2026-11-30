@@ -88,7 +88,7 @@ extension RedditAPI {
 
   func fetchWikiPage(_ subreddit: String, page: String = "index", altCredential: RedditCredential? = nil) async -> WikiResult {
     switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, altCredential: altCredential) {
-    case let .success(response): Self.wikiResult(content: response.data?.content_md ?? "", statusCode: nil)
+    case let .success(response): Self.wikiResult(content: response.data?.content_md, statusCode: nil)
     case let .failure(error): Self.wikiResult(content: nil, statusCode: error.responseCode)
     }
   }

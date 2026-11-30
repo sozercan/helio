@@ -26,6 +26,7 @@ struct PolishTests {
     #expect(RedditAPI.wikiResult(content: nil, statusCode: 403) == .unavailable)
     #expect(RedditAPI.wikiResult(content: nil, statusCode: 500) == .failed)
     #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
+    #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
   }
 
   @Test func letsYouEditOnlyYourOwnMultis() {
