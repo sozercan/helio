@@ -2,6 +2,7 @@ import Defaults
 import SwiftUI
 
 struct CredentialsPanelEmptyView: View {
+  @Environment(\.nav) private var nav
   var body: some View {
     VStack(spacing: 20) {
       VStack(spacing: 16) {
@@ -17,18 +18,18 @@ struct CredentialsPanelEmptyView: View {
 
       VStack(spacing: 16) {
         Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
-          Nav.present(.redditSignIn(nil))
+          nav.present(.redditSignIn(nil))
         }
         .buttonStyle(.action)
 
         Button("I already have an API key", systemImage: "key.fill") {
-          Nav.present(.editingCredential(.init()))
+          nav.present(.editingCredential(.init()))
         }
         .buttonStyle(.actionOutlined)
 
         Button(action: {
           Defaults[.GeneralDefSettings].onboardingState = .active
-          Nav.present(.onboarding)
+          nav.present(.onboarding)
         }, label: {
           Label {
             Text("Restart welcome tutorial")

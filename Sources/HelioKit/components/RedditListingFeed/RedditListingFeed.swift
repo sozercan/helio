@@ -3,6 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
+  @Environment(\.nav) private var nav
   private var showSubInPosts: Bool
   private var title: String
   private var theme: ThemeBG
@@ -55,6 +56,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.screenStateScope) private var screenStateScope
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
@@ -74,6 +76,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   var body: some View {
     let _ = itemsManager.contentWidth = contentWidth
+    let _ = itemsManager.windowHeight = windowMetrics.size.height
     let shallowCachedFilters = filters.map { $0.getShallow() }
     let compactPerSubreddit = feedDefSettings.compactPerSubreddit
     let postLinkSettings = postLinkDefSettings
@@ -157,7 +160,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
                       .onTapGesture {
                         if let data = comment.data, let link_id = data.link_id, let subID = data.subreddit {
                           let postID = link_id.hasPrefix("t3_") ? String(link_id.dropFirst(3)) : link_id
-                          Nav.to(.reddit(.postHighlighted(Post(id: postID, subID: subID), comment.id)), from: navColumn)
+                          nav.to(.reddit(.postHighlighted(Post(id: postID, subID: subID), comment.id)), from: navColumn)
                         }
                       }
                       .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
@@ -269,7 +272,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
               Button {
-                Nav.to(.reddit(.subInfo(sub)), from: navColumn)
+                nav.to(.reddit(.subInfo(sub)), from: navColumn)
               } label: {
                 SubredditIcon(subredditIconKit: data.subredditIconKit)
               }
@@ -287,7 +290,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         .onChange(of: subreddit?.settingsKey) {
           withAnimation {
             for case let .post(post) in itemsManager.entities {
-              post.relayout(contentWidth: contentWidth, theme: selectedTheme)
+              post.relayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height)
             }
           }
         }
@@ -365,7 +368,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 extension RedditListingFeed {
   private func canvasGrid(_ geo: GeometryProxy) -> CanvasGrid {
     var division: ClosedRange<CGFloat>?
-    if let frame = WindowMetrics.shared.divisionFrame, frame.height > frame.width {
+    if let frame = windowMetrics.divisionFrame, frame.height > frame.width {
       let minX = geo.frame(in: .global).minX
       division = (frame.minX - minX) ... (frame.maxX - minX)
     }
@@ -415,7 +418,7 @@ extension RedditListingFeed {
         select: { manager.selectedFilter = $0 },
       ))
       if subreddit.data != nil {
-        actions.append(.subredditInfo(subreddit, column: navColumn))
+        actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
       }
     }
     return actions

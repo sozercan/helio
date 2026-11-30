@@ -31,7 +31,7 @@ extension Post {
     let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
     helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleStyle.flair, dynamicTypeSize: textSize)
     guard helioData.layoutWidth > 0 else { return }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, subId: helioData.subreddit?.settingsKey, dynamicTypeSize: textSize)
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, subId: helioData.subreddit?.settingsKey, dynamicTypeSize: textSize, windowHeight: helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH)
   }
 
   static func keepingResolvedStream(_ fresh: MediaExtractedType?, previous: MediaExtractedType?, contentWidth: Double, theme: HelioTheme) -> MediaExtractedType? {
@@ -42,9 +42,8 @@ extension Post {
     return previous.relayoutingParts(contentWidth: contentWidth, theme: theme)
   }
 
-  func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false) {
+  func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false, windowHeight: Double = .screenH) {
     guard let helioData, let data, contentWidth > 0 else { return }
-    let windowHeight = Double.screenH
     let textSize = ContentTextScale.dynamicTypeSize
     let sub = helioData.subreddit
     let compact = Post.isCompact(data, sub: sub)
@@ -68,14 +67,14 @@ extension Post {
     }
     for media in [helioData.extractedMedia, helioData.extractedMediaForcedNormal] {
       if case let .repost(embedded) = media {
-        embedded.relayout(contentWidth: contentWidth, theme: theme, secondary: true)
+        embedded.relayout(contentWidth: contentWidth, theme: theme, secondary: true, windowHeight: windowHeight)
       }
     }
     if titleChanged {
       helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: titleStyle.flair, dynamicTypeSize: textSize)
     }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize)
-    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize, windowHeight: windowHeight)
+    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
     helioData.layoutWidth = contentWidth
     helioData.layoutWindowHeight = windowHeight
     helioData.layoutSecondary = secondary
@@ -99,15 +98,15 @@ struct PostPageLayout {
 }
 
 extension Post {
-  func pageLayout(contentWidth: Double, theme: HelioTheme) -> PostPageLayout? {
+  func pageLayout(contentWidth: Double, theme: HelioTheme, windowHeight: Double = .screenH) -> PostPageLayout? {
     guard let helioData, let data, contentWidth > 0 else { return nil }
     let source = helioData.extractedMediaForcedNormal
-    let key = PostPageLayout.Key(width: contentWidth, windowHeight: .screenH, theme: theme, source: source)
+    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source)
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
     let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
-    let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false)
+    let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false, windowHeight: windowHeight)
     let layout = PostPageLayout(key: key, media: media, mediaSize: dimensions.mediaSize)
     helioData.pageLayout = layout
     return layout
@@ -142,26 +141,28 @@ private struct RelayoutPostsModifier: ViewModifier {
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Environment(\.contentTypeSize) private var dynamicTypeSize
+  @Environment(\.windowMetrics) private var windowMetrics
 
   func body(content: Content) -> some View {
-    content
+    let windowHeight = windowMetrics.size.height
+    return content
       .onChange(of: dynamicTypeSize) { _, size in
         ContentTextScale.dynamicTypeSize = size
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
       }
-      .task(id: [contentWidth, Double.screenH]) {
+      .task(id: [contentWidth, windowHeight]) {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
       }
       .onChange(of: feedDefSettings.compactPerSubreddit) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme) } }
+        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) } }
       }
       .onChange(of: postLinkDefSettings.compactMode.enabled) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme) } }
+        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) } }
       }
       .onChange(of: theme.postLinks.theme.titleStyle) {
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
       }
   }
 }

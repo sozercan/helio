@@ -141,9 +141,9 @@ extension ScreenAction {
     ScreenAction(id: .composeMessage, title: String(localized: "New Message"), systemImage: "square.and.pencil", content: .button(start))
   }
 
-  static func subredditInfo(_ sub: Subreddit, column: Router.Column?) -> ScreenAction {
-    ScreenAction(id: .subredditInfo, title: "About r/\(sub.data?.display_name ?? sub.id)", systemImage: "info.circle", content: .button {
-      Nav.to(.reddit(.subInfo(sub)), from: column)
+  static func subredditInfo(_ sub: Subreddit, column: Router.Column?, nav: Nav) -> ScreenAction {
+    ScreenAction(id: .subredditInfo, title: "About r/\(sub.data?.display_name ?? sub.id)", systemImage: "info.circle", content: .button { [weak nav] in
+      nav?.to(.reddit(.subInfo(sub)), from: column)
     })
   }
 
@@ -157,8 +157,8 @@ extension ScreenAction {
   static func switchAccount(
     manager: RedditCredentialsManager = .shared,
     selectedID: UUID? = nil,
-    addAccount: @escaping @MainActor () -> Void = { Nav.present(.editingCredential(.init())) },
-    logOut: @escaping @MainActor (RedditCredential) -> Void = { LogOutConfirmation.shared.ask($0) },
+    addAccount: @escaping @MainActor () -> Void = { WindowState.active.nav.present(.editingCredential(.init())) },
+    logOut: @escaping @MainActor (RedditCredential) -> Void = { WindowState.active.logOut.ask($0) },
   ) -> ScreenAction? {
     guard let selected = selectedID.map({ manager.selectedCredential(id: $0) }) ?? manager.selectedCredential else { return nil }
     let credentials = manager.validCredentials

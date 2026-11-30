@@ -2,6 +2,7 @@ import Defaults
 import SwiftUI
 
 struct MessageLink: View {
+  @Environment(\.nav) private var nav
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
 
@@ -45,7 +46,7 @@ struct MessageLink: View {
       .opacity(!(data.new ?? false) ? 0.65 : 1)
       .contentShape(Rectangle())
       .swipyUI(
-        onTap: destination.map { dest in { Nav.to(dest) } } ?? reply,
+        onTap: destination.map { dest in { nav.to(dest) } } ?? reply,
         actionsSet: SwipeActionsSet(
           id: "message-link-actions",
           leftFirst: AnySwipeAction(NoneAction()),

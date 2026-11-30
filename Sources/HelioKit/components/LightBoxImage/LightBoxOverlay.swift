@@ -18,6 +18,7 @@ struct LightBoxOverlay: View {
   @Environment(\.dismiss) var dismiss
   @Binding var done: Bool
   @Environment(\.useTheme) private var selectedTheme
+  @Environment(\.nav) private var nav
   @State private var shareTask: Task<Void, Never>?
   var body: some View {
     VStack(alignment: .leading) {
@@ -84,9 +85,10 @@ struct LightBoxOverlay: View {
           }
           LightBoxButton(icon: "square.and.arrow.up", label: "Share Image") {
             shareTask?.cancel()
-            shareTask = Task {
-              guard let data = try? await downloadAndSaveImage(url: img.url), !Task.isCancelled, let uiimg = UIImage(data: data) else { return }
-              ShareUtils.shareImage(uiimg)
+            let window = nav.window ?? UIApplication.shared.firstKeyWindow
+            shareTask = Task { [weak window] in
+              guard let data = try? await downloadAndSaveImage(url: img.url), !Task.isCancelled, let uiimg = UIImage(data: data), let window else { return }
+              ShareUtils.shareImage(uiimg, in: window)
             }
           }
           .contentShape(Circle())

@@ -11,8 +11,8 @@ public struct HelioScene: Scene {
   public init() {}
 
   public var body: some Scene {
-    WindowGroup {
-      AppContent()
+    WindowGroup(for: WindowRoute.self) { $route in
+      WindowRoot(route: route)
         .trackContentTextScale()
         .environment(\.managedObjectContext, persistenceController.container.viewContext)
         .environment(\.primaryBGContext, persistenceController.primaryBGContext)
@@ -20,13 +20,31 @@ public struct HelioScene: Scene {
           \.whatsNew,
           WhatsNewEnvironment(currentVersion: .current(), whatsNewCollection: getCurrentChangelog()),
         )
-        .task {
-          ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300))
-        }
+        .task { configureImagePipeline() }
       #if targetEnvironment(macCatalyst)
         .task { MacUpdater.shared.start() }
       #endif
     }
     .commands { NavCommands() }
+  }
+}
+
+@MainActor private var imagePipelineConfigured = false
+
+@MainActor private func configureImagePipeline() {
+  guard !imagePipelineConfigured else { return }
+  imagePipelineConfigured = true
+  ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300))
+}
+
+private struct WindowRoot: View {
+  let route: WindowRoute?
+  @State private var window = WindowState.claim()
+
+  var body: some View {
+    AppContent(window: window)
+      .windowState(window)
+      .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+      .task(id: route) { window.open(route) }
   }
 }

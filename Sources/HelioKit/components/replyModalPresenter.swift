@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ReplyModalPresenter: ViewModifier {
-  var shared = ReplyModalInstance.shared
+  @Environment(\.replyModal) private var shared
   func body(content: Content) -> some View {
     content
       .sheet(isPresented: Binding(get: { shared.isShowing == .post }, set: {
@@ -35,9 +35,15 @@ extension View {
   }
 }
 
+@MainActor
 @Observable
-class ReplyModalInstance {
-  static var shared = ReplyModalInstance()
+final class ReplyModalInstance {
+  @TaskLocal static var source: ReplyModalInstance?
+
+  static var forAction: ReplyModalInstance {
+    source ?? WindowState.active.replies
+  }
+
   private static let placeholderPost = Post.placeholder()
   private static let placeholderComment = Comment.placeholder()
   private(set) var subjectPost: Post = ReplyModalInstance.placeholderPost

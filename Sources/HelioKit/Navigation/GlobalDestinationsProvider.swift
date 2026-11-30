@@ -2,10 +2,11 @@ import Defaults
 import SwiftUI
 
 struct GlobalDestinationsProvider<C: View>: View {
-  @State var nav = Nav.shared
+  @Environment(\.nav) private var nav
 
   @ViewBuilder var content: () -> C
   var body: some View {
+    @Bindable var nav = nav
     content()
       .replyModalPresenter()
       .sheet(item: $nav.presentingSheet) { data in

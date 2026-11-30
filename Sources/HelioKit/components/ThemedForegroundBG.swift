@@ -28,7 +28,9 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
   var shadowStyle: ShadowStyle?
   @Environment(\.brighterBG) private var brighter
   @Environment(\.isInSidebar) private var isInSidebar
+  @Environment(\.windowMetrics) private var windowMetrics
   var body: some View {
+    let isWideLayout = windowMetrics.isWide
     let marksActive = active && (!isWideLayout || isInSidebar)
     ZStack {
       if let shiny {

@@ -8,6 +8,7 @@ struct SubredditsStack: View {
   @State private var columnVisibility: NavigationSplitViewVisibility = .all
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.windowMetrics) private var windowMetrics
   @State private var frame: CGRect = .zero
 
   init(router: Router) {
@@ -19,7 +20,7 @@ struct SubredditsStack: View {
   @AppStorage(DuoSplitDividerGeometry.defaultShareKey) private var savedDuoFeedShare: Double = 0
 
   var body: some View {
-    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: WindowMetrics.shared.divisionFrame)
+    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
     let _ = layoutSwitch.show(layout: layout)
     Group {
       if layout.usesPanes {
@@ -172,7 +173,7 @@ struct SubredditsStack: View {
   }
 
   private func chooseLaunchFeed(in frame: CGRect) {
-    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: WindowMetrics.shared.divisionFrame)
+    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
     guard !loaded, layout.measured else { return }
     let restoredDestination: Router.NavDest? = if behaviorDefSettings.restoreReadingSession,
                                                   let accountID = generalDefSettings.redditCredentialSelectedID,

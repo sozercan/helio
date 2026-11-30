@@ -3,6 +3,7 @@ import NukeUI
 import SwiftUI
 
 struct UserView: View {
+  @Environment(\.nav) private var nav
   var user: User
   var isOwnProfile = false
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
@@ -146,7 +147,7 @@ struct UserView: View {
               let name = data.name
               HStack(spacing: 8) {
                 Button {
-                  Nav.present(.userTag(name))
+                  nav.present(.userTag(name))
                 } label: {
                   if let tag = UserTags.shared.tag(for: name) {
                     UserTagChip(tag: tag, fontSize: 15)
@@ -155,7 +156,7 @@ struct UserView: View {
                   }
                 }
                 Button("Message", systemImage: "envelope") {
-                  Nav.present(.composeMessage(name))
+                  nav.present(.composeMessage(name))
                 }
               }
               .fontSize(14, .medium)
@@ -264,7 +265,7 @@ struct UserView: View {
 
           if isCurrentUser, user.data?.is_mod == true {
             Button {
-              Nav.to(.reddit(.modQueue), from: navColumn)
+              nav.to(.reddit(.modQueue), from: navColumn)
             } label: {
               HStack(spacing: 12) {
                 Image(systemName: "shield.lefthalf.filled")
@@ -290,7 +291,7 @@ struct UserView: View {
 
           if isCurrentUser {
             Button {
-              Nav.to(.reddit(.friends), from: navColumn)
+              nav.to(.reddit(.friends), from: navColumn)
             } label: {
               HStack(spacing: 12) {
                 Image(systemName: "person.2.fill")

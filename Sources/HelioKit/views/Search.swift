@@ -9,6 +9,8 @@ enum SearchType: String, Codable, CaseIterable {
 }
 
 struct Search: View {
+  @Environment(\.nav) private var nav
+  @Environment(\.commandTargets) private var commandTargets
   @State var router: Router
   @State private var searchType: SearchType = .subreddit
   @State private var resultsSubs: [Subreddit] = []
@@ -27,6 +29,7 @@ struct Search: View {
   @Default(.searchHistory) private var searchHistory
   @Environment(\.useTheme) private var theme
   @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.windowMetrics) private var windowMetrics
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -237,7 +240,7 @@ struct Search: View {
       .readableWidth()
       .relayoutPosts({ resultPosts }, contentWidth: contentWidth, theme: theme)
       .onChange(of: resultPosts) { _, posts in
-        posts.forEach { $0.relayout(contentWidth: contentWidth, theme: theme) }
+        posts.forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowMetrics.size.height) }
       }
       .onChange(of: [searchType.rawValue, searchQuery.debounced]) {
         if searchQuery.debounced == "" {
@@ -253,15 +256,15 @@ struct Search: View {
           searchViewLoaded = true
           presentSearchField()
         }
-        if CommandTargets.shared.takeSearchFocusRequest() {
+        if commandTargets.takeSearchFocusRequest() {
           presentSearchField()
         }
       }
       .commandTarget(CommandTargets.Target(kind: .search, refresh: searchQuery.value.isEmpty ? nil : { fetch() }, focusSearch: { presentSearchField() }), updatingWith: searchQuery.value.isEmpty)
-      .onChange(of: Nav.shared.searchFocusRequest) {
+      .onChange(of: nav.searchFocusRequest) {
         presentSearchField()
       }
-      .onChange(of: Nav.shared.activeTab) { _, tab in
+      .onChange(of: nav.activeTab) { _, tab in
         if tab == .search, searchQuery.value.isEmpty, router.fullPath.isEmpty {
           presentSearchField()
         }

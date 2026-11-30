@@ -3,24 +3,24 @@ import UIKit
 
 extension Double {
   static var screenW: Double {
-    WindowMetrics.shared.size.width
+    WindowMetrics.current.size.width
   }
 
   static var screenH: Double {
-    WindowMetrics.shared.size.height
+    WindowMetrics.current.size.height
   }
 }
 
 extension CGFloat {
   static var screenW: CGFloat {
-    WindowMetrics.shared.size.width
+    WindowMetrics.current.size.width
   }
 
   static var screenH: CGFloat {
-    WindowMetrics.shared.size.height
+    WindowMetrics.current.size.height
   }
 
   static var screenScale: CGFloat {
-    WindowMetrics.shared.displayScale
+    WindowMetrics.current.displayScale
   }
 }

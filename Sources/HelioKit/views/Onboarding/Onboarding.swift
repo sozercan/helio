@@ -6,6 +6,7 @@ private let HANG_ANIM = Animation.spring(response: 0.3, dampingFraction: 0.5)
 private let ROT_ANIM = Animation.spring(response: 0.4, dampingFraction: 0.25)
 
 struct Onboarding: View {
+  @Environment(\.nav) private var nav
   @State private var currentTab = 0
   @State var showStars = false
   @State var hanging = true
@@ -84,7 +85,7 @@ struct Onboarding: View {
     ) {
       Button(role: .destructive) {
         Defaults[.GeneralDefSettings].onboardingState = .dismissed
-        Nav.present(nil)
+        nav.present(nil)
       } label: {
         Text("Yes").fontWeight(.medium)
       }

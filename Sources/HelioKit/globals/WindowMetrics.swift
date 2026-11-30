@@ -1,9 +1,15 @@
+import os
 import SwiftUI
 import UIKit
 
 @Observable
 final class WindowMetrics: @unchecked Sendable {
-  static let shared = WindowMetrics()
+  private static let active = OSAllocatedUnfairLock(initialState: WindowMetrics())
+
+  static var current: WindowMetrics {
+    get { active.withLock { $0 } }
+    set { active.withLock { $0 = newValue } }
+  }
 
   @ObservationIgnored private let lock = NSLock()
   @ObservationIgnored private var _size: CGSize
@@ -43,7 +49,7 @@ final class WindowMetrics: @unchecked Sendable {
     return lock.withLock { _divisionFrame }
   }
 
-  private init() {
+  init() {
     let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen
     _size = screen?.bounds.size ?? CGSize(width: 390, height: 844)
     _contentWidth = _size.width
@@ -77,11 +83,8 @@ final class WindowMetrics: @unchecked Sendable {
   }
 }
 
-var isWideLayout: Bool {
-  WindowMetrics.shared.isWide
-}
-
 private struct WindowMetricsReader: ViewModifier {
+  @Environment(\.windowMetrics) private var metrics
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.displayScale) private var displayScale
 
@@ -110,13 +113,13 @@ private struct WindowMetricsReader: ViewModifier {
             let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing, height: proxy.size.height + insets.top + insets.bottom)
             let frame = proxy.frame(in: .global)
             return Geometry(size: size, contentWidth: proxy.size.width, contentFrame: frame, divisionFrame: Self.divisionFrame(proxy)?.offsetBy(dx: frame.minX, dy: frame.minY))
-          } action: { WindowMetrics.shared.update(size: $0.size, contentWidth: $0.contentWidth, contentFrame: $0.contentFrame, divisionFrame: .some($0.divisionFrame)) }
+          } action: { metrics.update(size: $0.size, contentWidth: $0.contentWidth, contentFrame: $0.contentFrame, divisionFrame: .some($0.divisionFrame)) }
       }
       .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
-        WindowMetrics.shared.update(horizontalSizeClass: sizeClass)
+        metrics.update(horizontalSizeClass: sizeClass)
       }
       .onChange(of: displayScale, initial: true) { _, scale in
-        WindowMetrics.shared.update(displayScale: scale)
+        metrics.update(displayScale: scale)
       }
   }
 }

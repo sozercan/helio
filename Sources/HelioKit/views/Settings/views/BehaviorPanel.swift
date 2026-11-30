@@ -3,6 +3,7 @@ import SwiftUI
 import VisionKit
 
 struct BehaviorPanel: View {
+  @Environment(\.nav) private var nav
   @Default(.BehaviorDefSettings) var behaviorDefSettings
   @Default(.PostLinkDefSettings) var postLinkDefSettings
   @Default(.PostPageDefSettings) var postPageDefSettings
@@ -56,7 +57,7 @@ struct BehaviorPanel: View {
             .onChange(of: behaviorDefSettings.restoreReadingSession) { _, enabled in
               if enabled {
                 if let accountID = generalDefSettings.redditCredentialSelectedID,
-                   let feedName = Nav.shared.currentFeedName(for: accountID)
+                   let feedName = nav.currentFeedName(for: accountID)
                 {
                   ReadingSessionStore.save(feedName: feedName, accountID: accountID)
                 }

@@ -4,6 +4,7 @@ import PhotosUI
 import SwiftUI
 
 struct SubmitPostSheet: View {
+  @Environment(\.nav) private var nav
   var subreddit: String
 
   @Environment(\.dismiss) private var dismiss
@@ -158,7 +159,7 @@ struct SubmitPostSheet: View {
     dismiss()
     if let id {
       let postID = id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id
-      Nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
+      nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
     }
   }
 

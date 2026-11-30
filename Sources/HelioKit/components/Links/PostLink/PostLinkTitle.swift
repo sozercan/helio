@@ -65,8 +65,9 @@ struct OpenPostSelectedTrait: ViewModifier {
   let postID: String
   let marks: Bool
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
-    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, column: navColumn) ? .isSelected : [])
+    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, column: navColumn, in: nav) ? .isSelected : [])
   }
 }

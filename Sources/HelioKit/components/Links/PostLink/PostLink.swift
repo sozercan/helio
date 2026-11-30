@@ -133,9 +133,10 @@ struct OpenPostHighlight: View {
   let cornerRadius: CGFloat
   var outline = false
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.nav) private var nav
 
   var body: some View {
-    if isOpenBesideFeed(postID: postID, column: navColumn) {
+    if isOpenBesideFeed(postID: postID, column: navColumn, in: nav) {
       let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
       Group {
         if outline {
@@ -182,6 +183,6 @@ struct PostLinkBG: View, Equatable {
 }
 
 @MainActor
-func isOpenBesideFeed(postID: String, column: Router.Column?) -> Bool {
-  column == .feed && Nav.shared[.posts].showsPostBesideFeed && Nav.shared[.posts].postColumn.first?.id == postID
+func isOpenBesideFeed(postID: String, column: Router.Column?, in nav: Nav) -> Bool {
+  column == .feed && nav[.posts].showsPostBesideFeed && nav[.posts].postColumn.first?.id == postID
 }

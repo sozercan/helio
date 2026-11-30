@@ -5,6 +5,7 @@ import MarkdownUI
 import SwiftUI
 
 struct PostContent: View, Equatable {
+  @Environment(\.nav) private var nav
   static func == (lhs: PostContent, rhs: PostContent) -> Bool {
     lhs.post.id == rhs.post.id
   }
@@ -18,13 +19,14 @@ struct PostContent: View, Equatable {
   @Default(.PostPageDefSettings) private var defSettings
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.contentTypeSize) private var contentTypeSize
 
   @Environment(\.navColumn) private var navColumn
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      Nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
     }
   }
 
@@ -66,7 +68,7 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme), let pageMedia = layout.media {
+                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height), let pageMedia = layout.media {
                   let extractedMedia = youTubePlayer.owning(pageMedia)
                   let feedTheme = selectedTheme.postLinks.theme
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0

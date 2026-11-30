@@ -10,6 +10,7 @@ struct SubredditLinkContainer: View {
 }
 
 struct SubredditLink: View {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var noHPad = false
   var sub: Subreddit
@@ -41,7 +42,7 @@ struct SubredditLink: View {
       .if(noHPad) { $0.mask(RR(20, .black)) }
       .if(!noHPad) { $0.hairlineRowSeparator() }
       .onTapGesture {
-        Nav.to(.reddit(.subFeed(sub)), from: navColumn)
+        nav.to(.reddit(.subFeed(sub)), from: navColumn)
       }
     }
   }

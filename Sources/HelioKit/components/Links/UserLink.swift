@@ -9,6 +9,7 @@ struct UserLinkContainer: View {
 }
 
 struct UserLink: View {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var noHPad = false
   var user: User
@@ -37,7 +38,7 @@ struct UserLink: View {
       .if(noHPad) { $0.mask(RR(20, .black)) }
       .if(!noHPad) { $0.hairlineRowSeparator() }
       .onTapGesture {
-        Nav.to(.reddit(.user(user)), from: navColumn)
+        nav.to(.reddit(.user(user)), from: navColumn)
       }
     }
   }

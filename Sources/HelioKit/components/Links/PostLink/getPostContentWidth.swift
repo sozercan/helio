@@ -59,14 +59,14 @@ struct PostDimensions: Hashable, Equatable {
   }
 }
 
-func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth: Double = .screenW, secondary: Bool = false, rawTheme: HelioTheme? = nil, compact: Bool? = nil, subId: String? = nil, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize) -> PostDimensions {
+func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth: Double = .screenW, secondary: Bool = false, rawTheme: HelioTheme? = nil, compact: Bool? = nil, subId: String? = nil, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize, windowHeight: Double = .screenH) -> PostDimensions {
   if let data = post.data {
     let selectedTheme = rawTheme ?? InMemoryTheme.shared.currentTheme
     let showSelfPostThumbnails = CachedDefaults[.PostLinkDefSettings].compactMode.showPlaceholderThumbnail
     let compact = compact ?? CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[subId ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
     let showAuthorOnPostLinks = CachedDefaults[.PostLinkDefSettings].showAuthor
     let maxDefaultHeight: CGFloat = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
-    let maxHeight: CGFloat = (maxDefaultHeight / 100) * .screenH
+    let maxHeight: CGFloat = (maxDefaultHeight / 100) * windowHeight
     let extractedMedia = compact ? helioData?.extractedMedia : helioData?.extractedMediaForcedNormal
     let compactImgSize = scaledCompactModeThumbSize()
     let theme = selectedTheme.postLinks.theme

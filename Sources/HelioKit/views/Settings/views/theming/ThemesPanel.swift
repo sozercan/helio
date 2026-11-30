@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import Zip
 
 struct ThemesPanel: View {
+  @Environment(\.nav) private var nav
   @Default(.ThemesDefSettings) private var themesDefSettings
   @State private var isUnzipping = false
   @Environment(\.useTheme) private var theme
@@ -17,7 +18,7 @@ struct ThemesPanel: View {
           ForEach(themesDefSettings.themesPresets) { theme in
             if theme.id != "default" {
               WListButton(showArrow: true) {
-                Nav.present(.editingTheme(theme))
+                nav.present(.editingTheme(theme))
               } label: {
                 ThemeNavLink(theme: theme)
               }

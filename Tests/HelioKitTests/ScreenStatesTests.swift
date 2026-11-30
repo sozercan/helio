@@ -243,6 +243,38 @@ struct ScreenStatesTests {
     #expect(new.model !== preview.model)
   }
 
+  @Test func anotherWindowDoesNotTakeOverAWindowsHandedOffState() {
+    let states = ScreenStates()
+    let otherWindow = Owner()
+    let old = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    old.adopt(in: posts)
+    states.beginHandoff(in: posts, now: start, endsItself: false)
+    let elsewhere = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    elsewhere.adopt(in: otherWindow)
+    let new = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    new.adopt(in: posts)
+    #expect(elsewhere.model !== old.model)
+    #expect(!elsewhere.takeHandedOver())
+    #expect(new.model === old.model)
+  }
+
+  @Test func twoWindowsChangingLayoutTogetherEachKeepTheirOwnState() {
+    let states = ScreenStates()
+    let otherWindow = Owner()
+    let oldHere = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    oldHere.adopt(in: posts)
+    let oldThere = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    oldThere.adopt(in: otherWindow)
+    states.beginHandoff(in: posts, now: start, endsItself: false)
+    states.beginHandoff(in: otherWindow, now: start, endsItself: false)
+    let newThere = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    newThere.adopt(in: otherWindow)
+    let newHere = states.lease("web:https://example.com", owner: nil, now: start) { Model() }
+    newHere.adopt(in: posts)
+    #expect(newHere.model === oldHere.model)
+    #expect(newThere.model === oldThere.model)
+  }
+
   @Test func userViewSessionHandsSelectedSectionOverAcrossLayoutChanges() {
     let states = ScreenStates()
     let user = User(id: "someone")

@@ -7,6 +7,7 @@ struct ModerationMenuItems: View {
   }
 
   var target: Target
+  @Environment(\.moderationFeedback) private var feedback
 
   private var fullname: String? {
     switch target {
@@ -37,6 +38,7 @@ struct ModerationMenuItems: View {
     guard let fullname, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return }
     let target = target
     let moderator = RedditCredentialsManager.profile.user?.data?.name ?? credential.userName
+    let feedback = feedback
     Task { @MainActor in
       let result = await RedditAPI.shared.moderate(action, fullname: fullname, altCredential: credential)
       guard RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
@@ -44,9 +46,9 @@ struct ModerationMenuItems: View {
       case .sent:
         Self.apply(action, to: target, moderator: moderator)
       case let .rejected(message):
-        ModerationFeedback.shared.message = message
+        feedback.message = message
       case .failed:
-        ModerationFeedback.shared.message = String(localized: "Reddit didn't confirm the moderation action. Check the item and try again.")
+        feedback.message = String(localized: "Reddit didn't confirm the moderation action. Check the item and try again.")
       }
     }
   }
@@ -90,8 +92,6 @@ struct ModerationMenuItems: View {
 @MainActor
 @Observable
 final class ModerationFeedback {
-  static let shared = ModerationFeedback()
-
   var message: String?
 }
 

@@ -11,6 +11,7 @@ struct LightBoxImage: View {
   var reveal: ((String) -> Void)?
   @State private var revealedFeedID: String?
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.windowMetrics) private var windowMetrics
   @State private var appearBlack = false
   @State private var appearContent = false
   @State private var dragOffset: CGSize?
@@ -149,7 +150,7 @@ struct LightBoxImage: View {
   }
 
   private var sideInsets: EdgeInsets {
-    let window = WindowMetrics.shared
+    let window = windowMetrics
     return EdgeInsets(top: 0, leading: max(0, window.contentFrame.minX), bottom: 0, trailing: max(0, window.size.width - window.contentFrame.maxX))
   }
 

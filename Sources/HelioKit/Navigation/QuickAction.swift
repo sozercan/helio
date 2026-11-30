@@ -45,7 +45,9 @@ enum QuickAction: Equatable {
     }
   }
 
-  func perform(on nav: Nav = .shared, subreddit: (String) -> Subreddit = QuickAction.cachedSubreddit(named:)) {
+  @MainActor
+  func perform(on target: Nav? = nil, subreddit: (String) -> Subreddit = QuickAction.cachedSubreddit(named:)) {
+    let nav = target ?? WindowState.active.nav
     switch self {
     case .search:
       nav[.search].fullPath = []
@@ -87,4 +89,4 @@ enum QuickAction: Equatable {
   }
 }
 
-var pendingQuickAction: QuickAction?
+@MainActor var pendingQuickActions: [String: QuickAction] = [:]

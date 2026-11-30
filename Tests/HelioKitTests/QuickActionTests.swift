@@ -33,7 +33,7 @@ struct QuickActionTests {
   }
 
   @Test func subredditActionOpensTheFeedInPosts() {
-    let nav = Nav.shared
+    let nav = Nav()
     nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(id: "pics")))
     nav[.posts].navigateTo(.reddit(.user(User(id: "someone"))))
     QuickAction.subreddit("apple").perform(on: nav) { Subreddit(id: $0) }
@@ -42,7 +42,7 @@ struct QuickActionTests {
   }
 
   @Test func subredditActionClosesScreensOnTheSameFeed() {
-    let nav = Nav.shared
+    let nav = Nav()
     nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(id: "apple")))
     nav[.posts].navigateTo(.reddit(.user(User(id: "someone"))))
     QuickAction.subreddit("apple").perform(on: nav) { Subreddit(id: $0) }
@@ -50,7 +50,7 @@ struct QuickActionTests {
   }
 
   @Test func searchActionOpensSearchAtItsRoot() {
-    let nav = Nav.shared
+    let nav = Nav()
     nav.activeTab = .posts
     nav[.search].navigateTo(.reddit(.user(User(id: "someone"))))
     QuickAction.search.perform(on: nav) { Subreddit(id: $0) }
@@ -59,7 +59,7 @@ struct QuickActionTests {
   }
 
   @Test func searchActionAsksForTheFieldEachTime() {
-    let nav = Nav.shared
+    let nav = Nav()
     let before = nav.searchFocusRequest
     QuickAction.search.perform(on: nav) { Subreddit(id: $0) }
     QuickAction.search.perform(on: nav) { Subreddit(id: $0) }

@@ -17,6 +17,7 @@ struct PostLinkNormalSelftext: View, Equatable {
 }
 
 struct PostLinkNormal: View, Equatable, Identifiable {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
     lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme
@@ -38,13 +39,13 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   }
 
   func openPost() {
-    Nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.reddit(.post(post)), from: navColumn)
   }
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
       withAnimation {
-        Nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+        nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
       }
     }
   }

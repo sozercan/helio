@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GuidedAuthSuccessScene: View {
+  @Environment(\.nav) private var nav
   private static let celebrationSequence: [Hap.TransientBeat] = [
     .init(relativeTime: 0.1, intensity: 1, sharpness: 0.85),
     .init(relativeTime: 0.6, intensity: 0.35, sharpness: 1),
@@ -36,7 +37,7 @@ struct GuidedAuthSuccessScene: View {
         HelioButton {
           Hap.shared.playSequence(Self.saveButtonSequence)
           draftCredential.save()
-          Nav.present(nil)
+          nav.present(nil)
         } label: {
           Label("Save and let's rock!", systemImage: "balloon.fill")
         }

@@ -2,7 +2,7 @@ import Defaults
 import Foundation
 
 @MainActor
-func checkForOnboardingStatus() {
+func checkForOnboardingStatus(nav: Nav) {
   var open = false
   open = switch Defaults[.GeneralDefSettings].onboardingState {
   case .active: true
@@ -10,6 +10,6 @@ func checkForOnboardingStatus() {
   case .dismissed: false
   }
   if open {
-    Nav.present(.onboarding)
+    nav.present(.onboarding)
   }
 }

@@ -2,6 +2,7 @@ import Defaults
 import SwiftUI
 
 struct CommentLinkFull: View {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var post: Post
   var arrowKinds: [ArrowKind]
@@ -47,9 +48,9 @@ struct CommentLinkFull: View {
       .contentShape(Rectangle())
       .onTapGesture {
         if let parentID = data.parent_id, parentID.hasPrefix("t1_") {
-          Nav.to(.reddit(.postHighlighted(post, parentID)), from: navColumn)
+          nav.to(.reddit(.postHighlighted(post, parentID)), from: navColumn)
         } else {
-          Nav.to(.reddit(.post(post)), from: navColumn)
+          nav.to(.reddit(.post(post)), from: navColumn)
         }
       }
       .allowsHitTesting(!loadMoreLoading)

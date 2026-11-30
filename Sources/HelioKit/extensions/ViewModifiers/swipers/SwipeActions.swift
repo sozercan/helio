@@ -12,6 +12,7 @@ enum TriggeredAction: Int {
 
 struct SwipeUI<T: GenericRedditEntityDataType, B: Hashable>: ViewModifier {
   @Environment(\.enableSwipeAnywhere) private var enableSwipeAnywhere
+  @Environment(\.replyModal) private var replies
   @State private var dragAmount: CGFloat = 0
   @State private var offset: CGFloat?
   @State private var triggeredAction: TriggeredAction = .none
@@ -109,6 +110,12 @@ struct SwipeUI<T: GenericRedditEntityDataType, B: Hashable>: ViewModifier {
 
   private func execute(_ action: TriggeredAction) {
     guard action != .none, let entity else { return }
+    ReplyModalInstance.$source.withValue(replies) {
+      perform(action, on: entity)
+    }
+  }
+
+  private func perform(_ action: TriggeredAction, on entity: GenericRedditEntity<T, B>) {
     Task(priority: .background) {
       switch action {
       case .leftFirst:

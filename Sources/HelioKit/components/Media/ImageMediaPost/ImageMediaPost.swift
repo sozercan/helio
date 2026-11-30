@@ -34,6 +34,7 @@ struct ImageMediaPost: View, Equatable {
   var feedPost: PostHelioData?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
+  @Environment(\.windowMetrics) private var windowMetrics
   @State private var lightbox: LightBoxTimeline?
 
   private func open(_ index: Int) {
@@ -47,7 +48,7 @@ struct ImageMediaPost: View, Equatable {
   }
 
   var body: some View {
-    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * .screenH
+    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * windowMetrics.size.height
     VStack {
       if images.count == 1 || compact && !images.isEmpty {
         let img = images[0]

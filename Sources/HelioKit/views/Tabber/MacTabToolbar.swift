@@ -11,6 +11,13 @@
     private weak var toolbar: NSToolbar?
     private var actions: [NSToolbarItem.Identifier: ScreenAction] = [:]
     private var shown: [ObjectIdentifier: ScreenAction] = [:]
+    private let nav: Nav
+    private let targets: CommandTargets
+
+    init(nav: Nav, targets: CommandTargets) {
+      self.nav = nav
+      self.targets = targets
+    }
 
     func install(in scene: UIWindowScene) {
       guard let titlebar = scene.titlebar, titlebar.toolbar?.delegate !== self else { return }
@@ -43,13 +50,13 @@
 
     @objc private func tabPicked(_ sender: NSToolbarItemGroup) {
       guard Self.tabs.indices.contains(sender.selectedIndex) else { return }
-      Nav.shared.activeTab = Self.tabs[sender.selectedIndex]
+      nav.activeTab = Self.tabs[sender.selectedIndex]
     }
 
     private func observeActions() {
       withObservationTracking {
-        _ = CommandTargets.shared.targets
-        _ = Nav.shared.presentingSheet
+        _ = targets.targets
+        _ = nav.presentingSheet
       } onChange: { [weak self] in
         Task { @MainActor in
           self?.syncItems()
@@ -62,13 +69,13 @@
     private func itemIdentifiers() -> [NSToolbarItem.Identifier] {
       actions = [:]
       func items(_ column: Router.Column?) -> [NSToolbarItem.Identifier] {
-        CommandTargets.shared.actions(in: column, postsTab: Nav.shared.activeTab == .posts).map { action in
+        targets.actions(in: column, postsTab: nav.activeTab == .posts).map { action in
           let id = NSToolbarItem.Identifier("helio.\(column.map { "\($0)" } ?? "screen").\(action.id.rawValue)")
           actions[id] = action
           return id
         }
       }
-      guard Nav.shared.activeTab == .posts else {
+      guard nav.activeTab == .posts else {
         return items(nil) + [.flexibleSpace, Self.tabsID]
       }
       let post = items(.post)
@@ -97,7 +104,7 @@
         }
         configured[key] = action
         item.autovalidates = false
-        let enabled = !Self.screensCovered
+        let enabled = !screensCovered
         if item.isEnabled != enabled {
           item.isEnabled = enabled
         }
@@ -105,8 +112,8 @@
       shown = configured
     }
 
-    private static var screensCovered: Bool {
-      CommandTargets.shared.showsModal || Nav.shared.presentingSheet != nil
+    private var screensCovered: Bool {
+      targets.showsModal || nav.presentingSheet != nil
     }
 
     private func configure(_ item: NSToolbarItem, for action: ScreenAction) {
@@ -148,7 +155,7 @@
     }
 
     @objc private func actionPicked(_ sender: NSToolbarItem) {
-      guard !Self.screensCovered else { return }
+      guard !screensCovered else { return }
       actions[sender.itemIdentifier]?.perform()
     }
 
@@ -184,7 +191,7 @@
           group.role = .tabs
         }
       #endif
-      group.selectedIndex = Self.tabs.firstIndex(of: Nav.shared.activeTab) ?? 0
+      group.selectedIndex = Self.tabs.firstIndex(of: nav.activeTab) ?? 0
       group.visibilityPriority = .user
       if group.responds(to: NSSelectorFromString("setControlRepresentation:")) {
         group.setValue(1, forKey: "controlRepresentation")

@@ -32,10 +32,10 @@ extension EnvironmentValues {
 }
 
 private struct ColumnContentWidth: ViewModifier {
+  @Environment(\.windowMetrics) private var metrics
   @State private var frame: CGRect = .zero
 
   func body(content: Content) -> some View {
-    let metrics = WindowMetrics.shared
     let visible = frame.intersection(metrics.contentFrame).width
     let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
     let contentWidth = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : metrics.contentFrame, visibleWidth: width, division: metrics.divisionFrame)

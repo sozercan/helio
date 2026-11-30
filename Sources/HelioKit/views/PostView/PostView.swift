@@ -22,6 +22,7 @@ struct PostView: View, Equatable {
   @Environment(\.globalLoaderDismiss) private var globalLoaderDismiss
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.nav) private var nav
   @Environment(\.screenStateScope) private var screenStateScope
   @State private var lease: ScreenStateLease<PostSession>
   private var session: PostSession {
@@ -291,7 +292,7 @@ struct PostView: View, Equatable {
       actions.append(.findInComments(startFinding))
     }
     if subreddit.data != nil, !feedsAndSuch.contains(subreddit.id) {
-      actions.append(.subredditInfo(subreddit, column: navColumn))
+      actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
     }
     return actions
   }
@@ -492,6 +493,7 @@ final class CommentsLoad {
 }
 
 private struct Toolbar: ToolbarContent {
+  @Environment(\.nav) private var nav
   var hideElements: Bool
   var subreddit: Subreddit
   var post: Post
@@ -529,12 +531,12 @@ private struct Toolbar: ToolbarContent {
       .animation(nil, value: sort)
     }
 
-    if let data = subreddit.data, !feedsAndSuch.contains(subreddit.id), !(column == .post && Nav.shared.activeRouter.feedColumnShowsBeside(subredditNamed: subreddit.rawSubredditName)) {
+    if let data = subreddit.data, !feedsAndSuch.contains(subreddit.id), !(column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: subreddit.rawSubredditName)) {
       ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
       ToolbarItem(id: "postview-sub", placement: .topBarTrailing) {
         Button {
-          Nav.to(.reddit(.subInfo(subreddit)), from: column)
+          nav.to(.reddit(.subInfo(subreddit)), from: column)
         } label: {
           SubredditIcon(subredditIconKit: data.subredditIconKit)
         }

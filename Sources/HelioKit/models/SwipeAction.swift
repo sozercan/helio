@@ -266,7 +266,9 @@ struct ReplyPostAction: SwipeAction {
   var color = SwipeActionItem(normal: "0B84FE")
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Post) async {
-    ReplyModalInstance.shared.enable(.post(entity))
+    await MainActor.run {
+      ReplyModalInstance.forAction.enable(.post(entity))
+    }
   }
 
   func active(_ entity: Post) -> Bool {
@@ -375,7 +377,7 @@ struct ReplyCommentAction: SwipeAction {
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Comment) async {
     await MainActor.run {
-      ReplyModalInstance.shared.enable(.comment(entity))
+      ReplyModalInstance.forAction.enable(.comment(entity))
     }
   }
 
@@ -456,7 +458,9 @@ struct EditCommentAction: SwipeAction {
   var color = SwipeActionItem(normal: "0B84FE")
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Comment) async {
-    ReplyModalInstance.shared.enable(.commentEdit(entity))
+    await MainActor.run {
+      ReplyModalInstance.forAction.enable(.commentEdit(entity))
+    }
   }
 
   func active(_ entity: Comment) -> Bool {

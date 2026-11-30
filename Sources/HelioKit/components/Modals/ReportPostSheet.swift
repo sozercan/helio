@@ -130,6 +130,7 @@ struct ReportPostSheet: View {
 }
 
 struct CrosspostSheet: View {
+  @Environment(\.nav) private var nav
   var post: Post
 
   @Environment(\.dismiss) private var dismiss
@@ -202,7 +203,7 @@ struct CrosspostSheet: View {
     case let .posted(id, url):
       dismiss()
       if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {
-        Nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
+        nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
       }
     case .processing:
       dismiss()

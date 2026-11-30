@@ -335,6 +335,8 @@ struct CommentLinkContent: View {
 }
 
 struct CommentLinkActions: View {
+  @Environment(\.nav) private var nav
+  @Environment(\.replyModal) private var replies
   var comment: Comment
   var data: CommentData
 
@@ -345,8 +347,10 @@ struct CommentLinkActions: View {
       let active = action.active(comment)
       if action.enabled(comment) {
         Button {
-          Task(priority: .background) {
-            await action.action(comment)
+          ReplyModalInstance.$source.withValue(replies) {
+            Task(priority: .background) {
+              await action.action(comment)
+            }
           }
         } label: {
           Label(active ? "Undo \(action.label.lowercased())" : action.label, systemImage: active ? action.icon.active : action.icon.normal)
@@ -357,11 +361,11 @@ struct CommentLinkActions: View {
 
     if let body = data.body, !body.isEmpty {
       Button {
-        Nav.present(.selectText(body))
+        nav.present(.selectText(body))
       } label: { Label("Select Text", systemImage: "selection.pin.in.out") }
 
       Button {
-        Nav.present(.translateText(body))
+        nav.present(.translateText(body))
       } label: { Label("Translate", systemImage: "translate") }
     }
 
@@ -381,7 +385,7 @@ struct CommentLinkActions: View {
 
     if let author = data.author, PostModerationMenu.canBlock(author: author) {
       Button("Tag u/\(author)…", systemImage: "tag") {
-        Nav.present(.userTag(author))
+        nav.present(.userTag(author))
       }
     }
   }
@@ -405,6 +409,7 @@ struct SpoilerToggle: View {
 }
 
 struct CommentHeaderLine: View {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var data: CommentData
   var subName: String?
@@ -422,7 +427,7 @@ struct CommentHeaderLine: View {
 
       if let author = data.author {
         Button {
-          Nav.to(.reddit(.user(User(id: author))), from: navColumn)
+          nav.to(.reddit(.user(User(id: author))), from: navColumn)
         } label: {
           Text(author)
             .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)

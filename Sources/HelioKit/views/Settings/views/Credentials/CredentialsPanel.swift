@@ -3,6 +3,7 @@ import Nuke
 import SwiftUI
 
 struct CredentialsPanel: View {
+  @Environment(\.nav) private var nav
   private let credentialsManager = RedditCredentialsManager.shared
 
   var body: some View {
@@ -18,15 +19,15 @@ struct CredentialsPanel: View {
       ToolbarItem {
         Menu {
           Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
-            Nav.present(.redditSignIn(nil))
+            nav.present(.redditSignIn(nil))
           }
           Button("Use an Existing API Key", systemImage: "key.fill") {
-            Nav.present(.editingCredential(.init()))
+            nav.present(.editingCredential(.init()))
           }
         } label: {
           Label("Add Account", systemImage: "plus")
         } primaryAction: {
-          Nav.present(.redditSignIn(nil))
+          nav.present(.redditSignIn(nil))
         }
       }
     }
