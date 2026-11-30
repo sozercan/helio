@@ -73,11 +73,19 @@ struct PolishTests {
     for await _ in started {
       break
     }
+    let (queued, queuedSignal) = AsyncStream<Void>.makeStream()
     let second = Task {
-      await RedditAPI.runMultisFetchSerially(for: account) {
+      queuedSignal.yield()
+      return await RedditAPI.runMultisFetchSerially(for: account) {
         order.withLock { $0.append(2) }
         return true
       }
+    }
+    for await _ in queued {
+      break
+    }
+    for _ in 0 ..< 1000 {
+      await Task.yield()
     }
     #expect(order.withLock { $0 }.isEmpty)
     gateSignal.yield()
