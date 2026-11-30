@@ -31,7 +31,8 @@ class MarkdownUtil {
   }
 
   static func formatForMarkdown(_ text: String, showSpoiler: Bool = false) -> String {
-    var processedText = text
+    let masked = MarkdownCodeMask.mask(text)
+    var processedText = masked.text
 
     processedText = processedText.replacingOccurrences(
       of: #"([[(\w\])\/.:*]+])\((https?:\/\/)(\S+?|)(?:)\)"#,
@@ -52,14 +53,14 @@ class MarkdownUtil {
     )
 
     processedText = processedText.replacingOccurrences(
-      of: "(\\s|^)(/?u/\\w+)(\\s|\\b)",
-      with: " [$2](helioapp://$2) ",
+      of: "(?<!\\S)(/?u/\\w+)\\b",
+      with: "[$1](helioapp://$1)",
       options: [.regularExpression, .caseInsensitive],
     )
 
     processedText = processedText.replacingOccurrences(
-      of: "(\\s|^)(/?r/\\w+)(\\s|\\b)",
-      with: " [$2](helioapp://$2) ",
+      of: "(?<!\\S)(/?r/\\w+)\\b",
+      with: "[$1](helioapp://$1)",
       options: [.regularExpression, .caseInsensitive],
     )
 
@@ -110,6 +111,6 @@ class MarkdownUtil {
       }
     }
 
-    return processedText
+    return masked.mask.restore(processedText)
   }
 }
