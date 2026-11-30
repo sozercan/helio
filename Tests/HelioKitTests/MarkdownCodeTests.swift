@@ -99,4 +99,15 @@ struct MarkdownCodeTests {
     let quoted = "> ```\n>r/swift\n> ```"
     #expect(MarkdownUtil.formatForMarkdown(quoted) == quoted)
   }
+
+  @Test func keepsBareURLsOffAdjacentCodeSpans() {
+    #expect(MarkdownUtil.formatForMarkdown("https://example.com` a `tail") == "[https://example.com](helioapp://example.com)` a `tail")
+    let image = MarkdownUtil.formatForMarkdown("https://i.imgur.com/a.gif?x=`b`")
+    #expect(image.hasSuffix("`b`"))
+    #expect(image.components(separatedBy: "`b`").count == 2)
+  }
+
+  @Test func treatsDeeplyIndentedQuoteMarkersAsCode() {
+    #expect(MarkdownUtil.formatForMarkdown("    > ~~~\n    > code\n>!secret!<", showSpoiler: false) == "    > ~~~\n    > code\n■")
+  }
 }

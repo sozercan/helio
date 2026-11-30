@@ -154,8 +154,7 @@ struct MarkdownCodeMask {
     var result = LinePrefix(rest: line[...])
     while result.quoteDepth < maxQuotes {
       let saved = (index, column)
-      _ = skipIndent()
-      guard index < line.endIndex, line[index] == ">" else {
+      guard skipIndent() <= 3, index < line.endIndex, line[index] == ">" else {
         (index, column) = saved
         break
       }

@@ -35,19 +35,19 @@ class MarkdownUtil {
     var processedText = masked.text
 
     processedText = processedText.replacingOccurrences(
-      of: #"([[(\w\])\/.:*]+])\((https?:\/\/)(\S+?|)(?:)\)"#,
+      of: #"([[(\w\])\/.:*]+])\((https?:\/\/)([^\s\x{F0000}-\x{FFFFD}]+?|)(?:)\)"#,
       with: "$1(helioapp://$3)",
       options: .regularExpression,
     )
 
     processedText = processedText.replacingOccurrences(
-      of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?#]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:[?#][^\s()\[\]<>]*)?)(?!\])\b"#,
+      of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?#\x{F0000}-\x{FFFFD}]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:[?#][^\s()\[\]<>\x{F0000}-\x{FFFFD}]*)?)(?!\])\b"#,
       with: "[![$0]($0)](helioapp://$2)",
       options: .regularExpression,
     )
 
     processedText = processedText.replacingOccurrences(
-      of: "\\b(?<!\\[|\\()(https?://)(\\S+)(?!\\]|\\))\\b",
+      of: "\\b(?<!\\[|\\()(https?://)([^\\s\\x{F0000}-\\x{FFFFD}]+)(?!\\]|\\))\\b",
       with: "[$0](helioapp://$2)",
       options: .regularExpression,
     )
