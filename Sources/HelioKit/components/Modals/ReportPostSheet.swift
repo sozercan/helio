@@ -1,0 +1,215 @@
+import SwiftUI
+
+enum PostModerationMenu {
+  @MainActor
+  static func canBlock(author: String) -> Bool {
+    let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName
+    return author != "[deleted]" && !author.isEmpty && author.caseInsensitiveCompare(me ?? "") != .orderedSame
+  }
+
+  @MainActor
+  static func block(_ author: String) async {
+    guard let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID, await RedditAPI.shared.blockUser(author, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
+    HiddenContent.shared.blocked(author, for: authorization)
+  }
+}
+
+struct ReportPostSheet: View {
+  var post: Post
+
+  @Environment(\.dismiss) private var dismiss
+  @State private var subredditRules: [String] = []
+  @State private var siteRules: [String] = ReportPostSheet.defaultSiteRules
+  @State private var selected: String?
+  @State private var other = ""
+  @State private var sending = false
+  @State private var error: String?
+
+  static let defaultSiteRules = [
+    String(localized: "Spam"),
+    String(localized: "Harassment"),
+    String(localized: "Threatening violence"),
+    String(localized: "Hate"),
+    String(localized: "Sharing personal information"),
+    String(localized: "Impersonation"),
+    String(localized: "Self-harm or suicide"),
+  ]
+
+  private var reason: String? {
+    let custom = other.trimmingCharacters(in: .whitespacesAndNewlines)
+    return selected ?? (custom.isEmpty ? nil : custom)
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        if !subredditRules.isEmpty {
+          Section("r/\(post.data?.subreddit ?? "")") {
+            ForEach(subredditRules, id: \.self) { rule in
+              reasonRow(rule)
+            }
+          }
+        }
+        Section("Reddit") {
+          ForEach(siteRules, id: \.self) { rule in
+            reasonRow(rule)
+          }
+        }
+        Section("Other") {
+          TextField("Describe the problem", text: $other, axis: .vertical)
+            .onChange(of: other) {
+              if !other.isEmpty {
+                selected = nil
+              }
+            }
+        }
+        if let error {
+          Section {
+            Text(error).foregroundStyle(.red)
+          }
+        }
+      }
+      .disabled(sending)
+      .interactiveDismissDisabled(sending)
+      .navigationTitle("Report Post")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { dismiss() }
+            .disabled(sending)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          if sending {
+            ProgressView()
+          } else {
+            Button("Report") { Task { await send() } }
+              .disabled(reason == nil)
+          }
+        }
+      }
+    }
+    .commandTarget(CommandTargets.Target(kind: .modal))
+    .task {
+      guard let subreddit = post.data?.subreddit, let rules = await RedditAPI.shared.fetchSubRules(subreddit) else { return }
+      subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
+      if let site = rules.site_rules, !site.isEmpty {
+        siteRules = site
+      }
+    }
+  }
+
+  private func reasonRow(_ rule: String) -> some View {
+    Button {
+      selected = selected == rule ? nil : rule
+      other = ""
+    } label: {
+      HStack {
+        Text(rule).foregroundStyle(.primary)
+        Spacer()
+        if selected == rule {
+          Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+        }
+      }
+    }
+  }
+
+  private func send() async {
+    guard let reason, let fullname = post.data?.name else { return }
+    sending = true
+    error = nil
+    defer { sending = false }
+    switch await RedditAPI.shared.report(fullname, reason: reason, subreddit: post.data?.subreddit) {
+    case .sent:
+      dismiss()
+    case let .rejected(message):
+      error = message
+    case .failed:
+      error = String(localized: "Couldn't send the report. Try again.")
+    }
+  }
+}
+
+struct CrosspostSheet: View {
+  var post: Post
+
+  @Environment(\.dismiss) private var dismiss
+  @State private var subreddit = ""
+  @State private var title = ""
+  @State private var nsfw = false
+  @State private var spoiler = false
+  @State private var sending = false
+  @State private var error: String?
+
+  private var target: String {
+    UserCollectionsStore.cleanedSubredditName(subreddit)
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          TextField("Subreddit", text: $subreddit)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+          TextField("Title", text: $title, axis: .vertical)
+        }
+        Section {
+          Toggle("NSFW", isOn: $nsfw)
+          Toggle("Spoiler", isOn: $spoiler)
+        }
+        if let error {
+          Section {
+            Text(error).foregroundStyle(.red)
+          }
+        }
+      }
+      .disabled(sending)
+      .interactiveDismissDisabled(sending)
+      .navigationTitle("Crosspost")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { dismiss() }
+            .disabled(sending)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          if sending {
+            ProgressView()
+          } else {
+            Button("Post") { Task { await send() } }
+              .disabled(target.isEmpty || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          }
+        }
+      }
+    }
+    .commandTarget(CommandTargets.Target(kind: .modal))
+    .onAppear {
+      if title.isEmpty {
+        title = post.data?.title ?? ""
+        let parent = post.data?.crosspost_parent_list?.first
+        nsfw = (post.data?.over_18 ?? false) || (parent?.over_18 ?? false)
+        spoiler = (post.data?.spoiler ?? false) || (parent?.spoiler ?? false)
+      }
+    }
+  }
+
+  private func send() async {
+    guard let fullname = post.data?.name else { return }
+    sending = true
+    error = nil
+    defer { sending = false }
+    switch await RedditAPI.shared.crosspost(fullname, to: target, title: title, nsfw: nsfw, spoiler: spoiler) {
+    case let .posted(id, url):
+      dismiss()
+      if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {
+        Nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
+      }
+    case .processing:
+      dismiss()
+    case let .rejected(message):
+      error = message
+    case .failed:
+      error = String(localized: "Couldn't confirm the crosspost. Check your profile before trying again.")
+    }
+  }
+}

@@ -47,6 +47,7 @@ let allPostSwipeActions: [AnySwipeAction] = [
   AnySwipeAction(SavePostAction()),
   AnySwipeAction(SeenPostAction()),
   AnySwipeAction(FilterSubredditAction()),
+  AnySwipeAction(HidePostAction()),
   AnySwipeAction(ReplyPostAction()),
   AnySwipeAction(NoneAction()),
 ]
@@ -229,6 +230,27 @@ struct SavePostAction: SwipeAction {
 
   func active(_ entity: Post) -> Bool {
     entity.data?.saved == true
+  }
+
+  @MainActor
+  func enabled(_ entity: Post) -> Bool {
+    true
+  }
+}
+
+struct HidePostAction: SwipeAction {
+  var id = "hide-post-swipe-action"
+  var label = "Hide"
+  var icon = SwipeActionItem(normal: "eye.slash.fill", active: "eye.fill")
+  var color = SwipeActionItem(normal: "FFFFFF")
+  var bgColor = SwipeActionItem(normal: "8E8E93")
+  func action(_ entity: Post) async {
+    _ = await entity.toggleHidden()
+  }
+
+  @MainActor
+  func active(_ entity: Post) -> Bool {
+    entity.isHiddenByUser
   }
 
   @MainActor

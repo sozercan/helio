@@ -38,5 +38,25 @@ struct PostLinkContext: View {
         Nav.present(.translateText(OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)))
       } label: { Label("Translate", systemImage: "translate") }
     }
+
+    if let data = post.data {
+      Section {
+        Button("Crosspost…", systemImage: "arrow.triangle.branch") {
+          Nav.present(.crosspost(post))
+        }
+        Button("Report…", systemImage: "flag") {
+          Nav.present(.report(post))
+        }
+        if PostModerationMenu.canBlock(author: data.author) {
+          Menu {
+            Button("Block u/\(data.author)", systemImage: "hand.raised", role: .destructive) {
+              Task { await PostModerationMenu.block(data.author) }
+            }
+          } label: {
+            Label("Block u/\(data.author)", systemImage: "hand.raised")
+          }
+        }
+      }
+    }
   }
 }

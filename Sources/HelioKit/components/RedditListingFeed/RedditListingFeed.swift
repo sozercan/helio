@@ -11,18 +11,21 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var subreddit: Subreddit?
   private var disableSearch: Bool
   private var extraActions: [ScreenAction]
+  private let moderationApplies: @MainActor () -> Bool
+  private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager<S>.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.GeneralDefSettings) private var generalDefSettings
-  @Default(.ContentFilterDefSettings) private var contentFilterSettings
 
   private var selectedAuthorization: RedditCredential.AuthorizationID? {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
   }
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
     self.extraActions = extraActions
+    self.moderationApplies = moderationApplies
+    self.hidesUnhidden = hidesUnhidden
     self.showSubInPosts = showSubInPosts
     self.title = title
     self.theme = theme
@@ -32,7 +35,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     self.disableSearch = disableSearch
     self.forceRefresh = forceRefresh
     self.fetch = fetch
-    let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, fetchFn: fetch) }
+    let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, fetchFn: fetch) }
     self._lease = .init(initialValue: stateOwner.map { ScreenStates.shared.lease("feed", owner: $0, make: make) } ?? ScreenStateLease(unshared: make()))
     self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: NSPredicate(format: "subID == %@", (subreddit?.rawSubredditName ?? feedId) as CVarArg), animation: .default)
   }
@@ -307,12 +310,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
           Task { await refetch(clearItems: true) }
         }
         .onChange(of: subredditFeedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
-        .onChange(of: UserCollectionsStore.shared.filteredSubredditKeys) {
-          Task { await itemsManager.dropFilteredPosts() }
-        }
-        .onChange(of: contentFilterSettings) {
-          Task { await itemsManager.dropFilteredPosts() }
-        }
+        .modifier(DropsFilteredPosts(manager: itemsManager))
         .onChange(of: forceRefresh?.wrappedValue) { newValue in
           if newValue == true {
             Task {
@@ -329,7 +327,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         .onAppear {
           lease.adopt(in: screenStateScope)
           if lease.takeHandedOver() {
-            itemsManager.replaceFetch(fetch)
+            itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
             if let anchor = itemsManager.scrollAnchorID {
               if canvas {
                 let rowID: String?? = canvasGrid(geo).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
@@ -518,5 +516,25 @@ private extension View {
     #else
       self
     #endif
+  }
+}
+
+private struct DropsFilteredPosts<S: Sorting>: ViewModifier {
+  let manager: FeedItemsManager<S>
+  @Default(.ContentFilterDefSettings) private var contentFilterSettings
+
+  private struct Snapshot: Equatable {
+    let subreddits: Set<String>
+    let content: ContentFilterDefSettings
+    let hiddenPosts: Set<String>
+    let blockedAuthors: Set<String>
+  }
+
+  func body(content: Content) -> some View {
+    let hidden = HiddenContent.shared.snapshot
+    let snapshot = Snapshot(subreddits: UserCollectionsStore.shared.filteredSubredditKeys, content: contentFilterSettings, hiddenPosts: hidden.postIDs.union(hidden.unhiddenIDs.map { "-" + $0 }), blockedAuthors: hidden.authors)
+    content.onChange(of: snapshot) {
+      Task { await manager.dropFilteredPosts() }
+    }
   }
 }

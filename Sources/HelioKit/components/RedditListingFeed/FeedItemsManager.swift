@@ -63,6 +63,9 @@ class FeedItemsManager<S> {
   private let filteredSubreddits: @MainActor () -> Set<String>
   private let hideFilteredContent: Bool
   private let contentFilter: @MainActor () -> ContentFilter
+  private let hiddenContent: @MainActor () -> HiddenContent.Snapshot
+  @ObservationIgnored private var moderationApplies: @MainActor () -> Bool
+  @ObservationIgnored private var hidesUnhidden: @MainActor () -> Bool
   private let maxHiddenPagesInARow = 5
 
   init(
@@ -72,6 +75,9 @@ class FeedItemsManager<S> {
     filteredSubreddits: @escaping @MainActor () -> Set<String> = { UserCollectionsStore.shared.filteredSubredditKeys },
     hideFilteredContent: Bool = false,
     contentFilter: @escaping @MainActor () -> ContentFilter = { ContentFilter(CachedDefaults[.ContentFilterDefSettings]) },
+    hiddenContent: @escaping @MainActor () -> HiddenContent.Snapshot = { HiddenContent.shared.snapshot },
+    moderationApplies: @escaping @MainActor () -> Bool = { true },
+    hidesUnhidden: @escaping @MainActor () -> Bool = { false },
     contentWidth: Double = .screenW,
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     rateLimitedUntil: @escaping @MainActor (RedditCredential) -> Date? = { credential in
@@ -90,6 +96,9 @@ class FeedItemsManager<S> {
     self.filteredSubreddits = filteredSubreddits
     self.hideFilteredContent = hideFilteredContent
     self.contentFilter = contentFilter
+    self.hiddenContent = hiddenContent
+    self.moderationApplies = moderationApplies
+    self.hidesUnhidden = hidesUnhidden
     self.contentWidth = contentWidth
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
@@ -306,7 +315,12 @@ class FeedItemsManager<S> {
   }
 
   private func currentVisibility() -> PostVisibility {
-    PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [], content: hideFilteredContent ? contentFilter() : .none)
+    let snapshot = moderationApplies() || hidesUnhidden() ? hiddenContent() : HiddenContent.Snapshot()
+    var hidden = moderationApplies() ? snapshot : HiddenContent.Snapshot()
+    if hidesUnhidden() {
+      hidden.postIDs.formUnion(snapshot.unhiddenIDs)
+    }
+    return PostVisibility(filteredSubreddits: hideFilteredSubreddits ? filteredSubreddits() : [], content: hideFilteredContent ? contentFilter() : .none, hiddenPostIDs: hidden.postIDs, blockedAuthors: hidden.authors)
   }
 
   private func withoutHiddenPosts(_ entities: [RedditEntityType], includingRead: Bool = true) -> [RedditEntityType] {
@@ -323,7 +337,6 @@ class FeedItemsManager<S> {
   }
 
   func dropFilteredPosts() async {
-    guard hideFilteredSubreddits || hideFilteredContent else { return }
     let remaining = withoutHiddenPosts(entities, includingRead: false)
     guard remaining.count != entities.count else { return }
     withAnimation { entities = remaining }
@@ -358,8 +371,14 @@ class FeedItemsManager<S> {
   @ObservationIgnored private(set) var scrollAnchorID: String?
   var revealRequest: FeedRevealRequest?
 
-  func replaceFetch(_ fetchFn: @escaping ItemsFetchFn) {
+  func replaceFetch(_ fetchFn: @escaping ItemsFetchFn, moderationApplies: (@MainActor () -> Bool)? = nil, hidesUnhidden: (@MainActor () -> Bool)? = nil) {
     self.fetchFn = fetchFn
+    if let moderationApplies {
+      self.moderationApplies = moderationApplies
+    }
+    if let hidesUnhidden {
+      self.hidesUnhidden = hidesUnhidden
+    }
   }
 
   func rowShown(_ id: String) {
