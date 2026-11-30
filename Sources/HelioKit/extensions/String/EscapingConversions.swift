@@ -294,12 +294,13 @@ extension String {
 
       if let semiRange = self.range(of: ";", range: position ..< endIndex) {
         let entity = String(self[position ..< semiRange.upperBound])
-        position = semiRange.upperBound
 
         if let decoded = decode(entity) {
           result.append(decoded)
+          position = semiRange.upperBound
         } else {
-          result.append(entity)
+          result.append("&")
+          position = ampRange.upperBound
         }
       } else {
         break
