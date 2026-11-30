@@ -14,6 +14,7 @@ struct EntityDecodingTests {
     #expect("&#x2F;r&#X2f;swift".escape == "/r/swift")
     #expect("&#128512;".escape == "😀")
     #expect("&#x1F600;".escape == "😀")
+    #expect(("&#" + String(repeating: "0", count: 40) + "65;").escape == "A")
   }
 
   @Test func decodesOnlyOneLevel() {
@@ -52,5 +53,7 @@ struct EntityDecodingTests {
     #expect(text.escape == text)
     let spaced = String(repeating: "& ", count: 100_000) + "&gt;"
     #expect(spaced.escape == String(repeating: "& ", count: 100_000) + ">")
+    let runs = String(repeating: "&" + String(repeating: "a", count: 1000), count: 200) + ";"
+    #expect(runs.escape == runs)
   }
 }

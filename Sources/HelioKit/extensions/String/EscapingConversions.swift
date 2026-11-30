@@ -257,8 +257,6 @@ private let characterEntities: [String: Character] = [
   "&diams;": "\u{2666}",
 ]
 
-private let maxEntityLength = 32
-
 extension String {
   var escape: String {
     func decodeNumeric(_ string: String, base: Int) -> Character? {
@@ -292,13 +290,13 @@ extension String {
 
     while let ampRange = self.range(of: "&", range: position ..< endIndex) {
       result.append(contentsOf: self[position ..< ampRange.lowerBound])
-      let searchEnd = index(ampRange.lowerBound, offsetBy: maxEntityLength, limitedBy: endIndex) ?? endIndex
+      let delimiter = self[ampRange.upperBound...].firstIndex { $0 == ";" || $0 == "&" }
 
-      if let semiRange = self.range(of: ";", range: ampRange.upperBound ..< searchEnd),
-         let decoded = decode(String(self[ampRange.lowerBound ..< semiRange.upperBound]))
+      if let delimiter, self[delimiter] == ";",
+         let decoded = decode(String(self[ampRange.lowerBound ... delimiter]))
       {
         result.append(decoded)
-        position = semiRange.upperBound
+        position = index(after: delimiter)
       } else {
         result.append("&")
         position = ampRange.upperBound
