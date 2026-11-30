@@ -336,6 +336,7 @@ struct CommentLinkContent: View {
 
 struct CommentLinkActions: View {
   @Environment(\.nav) private var nav
+  @Environment(\.replyModal) private var replies
   var comment: Comment
   var data: CommentData
 
@@ -346,8 +347,10 @@ struct CommentLinkActions: View {
       let active = action.active(comment)
       if action.enabled(comment) {
         Button {
-          Task(priority: .background) {
-            await action.action(comment)
+          ReplyModalInstance.$source.withValue(replies) {
+            Task(priority: .background) {
+              await action.action(comment)
+            }
           }
         } label: {
           Label(active ? "Undo \(action.label.lowercased())" : action.label, systemImage: active ? action.icon.active : action.icon.normal)

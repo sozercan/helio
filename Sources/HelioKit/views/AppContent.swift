@@ -66,10 +66,7 @@ struct AppContent: View {
 
       switch newPhase {
       case .active:
-        if let action = pendingQuickAction {
-          pendingQuickAction = nil
-          action.perform(on: window.nav)
-        }
+        window.performPendingQuickAction()
       case .background:
         QuickAction.updateShortcutItems(context: managedObjectContext)
       default:

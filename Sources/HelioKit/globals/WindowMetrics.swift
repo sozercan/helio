@@ -83,10 +83,6 @@ final class WindowMetrics: @unchecked Sendable {
   }
 }
 
-var isWideLayout: Bool {
-  WindowMetrics.current.isWide
-}
-
 private struct WindowMetricsReader: ViewModifier {
   @Environment(\.windowMetrics) private var metrics
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass

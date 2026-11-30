@@ -267,7 +267,7 @@ struct ReplyPostAction: SwipeAction {
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Post) async {
     await MainActor.run {
-      WindowState.active.replies.enable(.post(entity))
+      ReplyModalInstance.forAction.enable(.post(entity))
     }
   }
 
@@ -377,7 +377,7 @@ struct ReplyCommentAction: SwipeAction {
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Comment) async {
     await MainActor.run {
-      WindowState.active.replies.enable(.comment(entity))
+      ReplyModalInstance.forAction.enable(.comment(entity))
     }
   }
 
@@ -459,7 +459,7 @@ struct EditCommentAction: SwipeAction {
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Comment) async {
     await MainActor.run {
-      WindowState.active.replies.enable(.commentEdit(entity))
+      ReplyModalInstance.forAction.enable(.commentEdit(entity))
     }
   }
 

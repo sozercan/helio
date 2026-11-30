@@ -210,6 +210,7 @@ struct VideoPlayerPost: View, Equatable {
   @State private var lightbox: LightBoxTimeline?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
+  @Environment(\.windowMetrics) private var windowMetrics
 
   private var inLightbox: Bool {
     lightbox != nil || presenter?.isShowing(holder) == true
@@ -260,7 +261,7 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   var body: some View {
-    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * .screenH
+    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * windowMetrics.size.height
     let knownSize = size.width > 0 && size.height > 0
     let sourceWidth = knownSize ? size.width : contentWidth
     let sourceHeight = knownSize ? size.height : contentWidth

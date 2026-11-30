@@ -24,7 +24,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
 
   public func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
     if let shortcutItem = options.shortcutItem {
-      pendingQuickAction = QuickAction(shortcutItem)
+      pendingQuickActions[connectingSceneSession.persistentIdentifier] = QuickAction(shortcutItem)
     }
 
     let sceneConfiguration = UISceneConfiguration(name: "Custom Configuration", sessionRole: connectingSceneSession.role)

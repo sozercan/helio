@@ -7,7 +7,7 @@ struct ModerationMenuItems: View {
   }
 
   var target: Target
-  @Environment(ModerationFeedback.self) private var feedback
+  @Environment(\.moderationFeedback) private var feedback
 
   private var fullname: String? {
     switch target {

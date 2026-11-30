@@ -30,18 +30,24 @@ final class ScreenStates {
     }
   }
 
+  private struct Handoff {
+    weak var scope: AnyObject?
+    let generation: Int
+    var ends: Date
+    var entries: [Entry]
+  }
+
   private var entries: [Entry] = []
   private var handoff = 0
-  private var handoffEnds = Date.distantPast
-  private var handedOff: [Entry] = []
+  private var handoffs: [Handoff] = []
   private var releaseCount = 0
   private var releaseWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
   func beginHandoff(in scope: AnyObject, now: Date = .now, endsItself: Bool = true) {
     handoff += 1
-    handoffEnds = now.addingTimeInterval(Self.handoffDuration)
-    entries.removeAll { $0.holders <= 0 }
-    handedOff = entries.filter { $0.scope === scope }
+    handoffs.removeAll { $0.scope == nil || $0.scope === scope }
+    entries.removeAll { $0.holders <= 0 && !isHandedOff($0) }
+    handoffs.append(Handoff(scope: scope, generation: handoff, ends: now.addingTimeInterval(Self.handoffDuration), entries: entries.filter { $0.scope === scope }))
     guard endsItself else { return }
     let current = handoff
     Task { [weak self] in
@@ -51,21 +57,29 @@ final class ScreenStates {
   }
 
   func endHandoff(_ ending: Int? = nil) {
-    guard ending == nil || ending == handoff else { return }
-    handedOff = []
-    entries.removeAll { $0.holders <= 0 }
+    for index in handoffs.indices where ending == nil || handoffs[index].generation == ending {
+      handoffs[index].entries = []
+      handoffs[index].ends = .distantPast
+    }
+    entries.removeAll { $0.holders <= 0 && !isHandedOff($0) }
   }
 
   func lease<Model: AnyObject>(_ name: String, owner: AnyObject?, now: Date = .now, make: @escaping () -> Model) -> ScreenStateLease<Model> {
-    if now < handoffEnds, let entry = unclaimed(name: name, owner: owner, as: Model.self), let model = entry.model as? Model {
-      entry.holders += 1
-      return ScreenStateLease(model: model, make: make, name: name, owner: owner, store: self, entry: entry, handoff: handoff)
+    for record in handoffs where now < record.ends {
+      if let entry = unclaimed(name: name, owner: owner, as: Model.self, in: record), let model = entry.model as? Model {
+        entry.holders += 1
+        return ScreenStateLease(model: model, make: make, name: name, owner: owner, store: self, entry: entry, handoff: record.generation)
+      }
     }
     return ScreenStateLease(model: make(), make: make, name: name, owner: owner, store: self, entry: nil, handoff: nil)
   }
 
-  private func unclaimed<Model: AnyObject>(name: String, owner: AnyObject?, as _: Model.Type) -> Entry? {
-    handedOff.first { $0.claimedIn != handoff && $0.matches(name: name, owner: owner) && $0.model is Model }
+  private func unclaimed<Model: AnyObject>(name: String, owner: AnyObject?, as _: Model.Type, in record: Handoff) -> Entry? {
+    record.entries.first { $0.claimedIn != record.generation && $0.matches(name: name, owner: owner) && $0.model is Model }
+  }
+
+  private func isHandedOff(_ entry: Entry) -> Bool {
+    handoffs.contains { $0.entries.contains { $0 === entry } }
   }
 
   fileprivate func register(name: String, scope: AnyObject, owner: AnyObject?, model: AnyObject) -> Entry {
@@ -74,10 +88,11 @@ final class ScreenStates {
     return entry
   }
 
-  fileprivate func takeOver<Model: AnyObject>(_ entry: Entry, from: Int, name: String, owner: AnyObject?, as _: Model.Type) -> Entry? {
-    let current = from == handoff && entry.claimedIn != handoff
-    guard let chosen = current ? entry : unclaimed(name: name, owner: owner, as: Model.self) else { return nil }
-    chosen.claimedIn = handoff
+  fileprivate func takeOver<Model: AnyObject>(_ entry: Entry, from: Int, owner: AnyObject?, as _: Model.Type, in scope: AnyObject?) -> Entry? {
+    guard let scope, let record = handoffs.first(where: { $0.scope === scope }) else { return nil }
+    let current = from == record.generation && entry.claimedIn != record.generation && entry.scope === scope
+    guard let chosen = current ? entry : unclaimed(name: entry.name, owner: owner, as: Model.self, in: record) else { return nil }
+    chosen.claimedIn = record.generation
     if chosen !== entry {
       chosen.holders += 1
     }
@@ -89,7 +104,7 @@ final class ScreenStates {
 
   fileprivate func release(_ entry: Entry) {
     entry.holders -= 1
-    if entry.holders <= 0, !handedOff.contains(where: { $0 === entry }) {
+    if entry.holders <= 0, !isHandedOff(entry) {
       entries.removeAll { $0 === entry }
     }
     releaseCount += 1
@@ -154,7 +169,7 @@ final class ScreenStateLease<Model: AnyObject> {
     guard !adopted, let store else { return }
     adopted = true
     if let candidate = entry, let handoff {
-      if let taken = store.takeOver(candidate, from: handoff, name: name, owner: owner, as: Model.self), let takenModel = taken.model as? Model {
+      if let taken = store.takeOver(candidate, from: handoff, owner: owner, as: Model.self, in: scope), let takenModel = taken.model as? Model {
         if taken !== candidate {
           store.release(candidate)
           entry = taken

@@ -58,6 +58,11 @@ final class WindowState {
     windows.first { $0.window?.windowScene === scene }
   }
 
+  func performPendingQuickAction() {
+    guard let session = window?.windowScene?.session.persistentIdentifier, let action = pendingQuickActions.removeValue(forKey: session) else { return }
+    action.perform(on: nav)
+  }
+
   func activate() {
     Self.latest.state = self
     WindowMetrics.current = metrics
@@ -74,6 +79,9 @@ final class WindowState {
       }
       if !(window.gestureRecognizers ?? []).contains(where: { $0 is ActivatingTouchRecognizer }) {
         window.addGestureRecognizer(ActivatingTouchRecognizer())
+      }
+      if window.windowScene?.activationState == .foregroundActive {
+        performPendingQuickAction()
       }
     }
   }
@@ -152,6 +160,24 @@ private struct CommandTargetsKey: EnvironmentKey {
   }
 }
 
+private struct ReplyModalKey: EnvironmentKey {
+  static var defaultValue: ReplyModalInstance {
+    MainActor.assumeIsolated { WindowState.active.replies }
+  }
+}
+
+private struct LogOutConfirmationKey: EnvironmentKey {
+  static var defaultValue: LogOutConfirmation {
+    MainActor.assumeIsolated { WindowState.active.logOut }
+  }
+}
+
+private struct ModerationFeedbackKey: EnvironmentKey {
+  static var defaultValue: ModerationFeedback {
+    MainActor.assumeIsolated { WindowState.active.moderation }
+  }
+}
+
 private struct WindowMetricsKey: EnvironmentKey {
   static var defaultValue: WindowMetrics {
     .current
@@ -173,6 +199,21 @@ extension EnvironmentValues {
     get { self[WindowMetricsKey.self] }
     set { self[WindowMetricsKey.self] = newValue }
   }
+
+  var replyModal: ReplyModalInstance {
+    get { self[ReplyModalKey.self] }
+    set { self[ReplyModalKey.self] = newValue }
+  }
+
+  var logOutConfirmation: LogOutConfirmation {
+    get { self[LogOutConfirmationKey.self] }
+    set { self[LogOutConfirmationKey.self] = newValue }
+  }
+
+  var moderationFeedback: ModerationFeedback {
+    get { self[ModerationFeedbackKey.self] }
+    set { self[ModerationFeedbackKey.self] = newValue }
+  }
 }
 
 private struct WindowStateFocusedValueKey: FocusedValueKey {
@@ -191,9 +232,9 @@ extension View {
     environment(\.nav, state.nav)
       .environment(\.commandTargets, state.commandTargets)
       .environment(\.windowMetrics, state.metrics)
-      .environment(state.replies)
-      .environment(state.logOut)
-      .environment(state.moderation)
+      .environment(\.replyModal, state.replies)
+      .environment(\.logOutConfirmation, state.logOut)
+      .environment(\.moderationFeedback, state.moderation)
       .focusedSceneValue(\.windowState, state)
       .background(WindowStateAttacher(state: state))
   }

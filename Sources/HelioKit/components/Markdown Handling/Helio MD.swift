@@ -87,8 +87,7 @@ extension Theme {
         .fixedSize(horizontal: false, vertical: true)
       }
       .image { configuration in
-        configuration.label
-          .relativePadding(.horizontal, length: .em(isWideLayout ? 4 : 1))
+        MarkdownImagePadding { configuration.label }
       }
     guard let linkText else { return theme }
     let linkColor = linkText.color()
@@ -104,5 +103,15 @@ private extension View {
     } else {
       textSelection(.disabled)
     }
+  }
+}
+
+private struct MarkdownImagePadding<Content: View>: View {
+  @Environment(\.windowMetrics) private var windowMetrics
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    content()
+      .relativePadding(.horizontal, length: .em(windowMetrics.isWide ? 4 : 1))
   }
 }

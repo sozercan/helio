@@ -289,7 +289,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         .onChange(of: subreddit?.settingsKey) {
           withAnimation {
             for case let .post(post) in itemsManager.entities {
-              post.relayout(contentWidth: contentWidth, theme: selectedTheme)
+              post.relayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height)
             }
           }
         }

@@ -4,7 +4,7 @@ import SwiftUI
 struct Me: View {
   @State var router: Router
   @Environment(\.nav) private var nav
-  @Environment(LogOutConfirmation.self) private var logOut
+  @Environment(\.logOutConfirmation) private var logOut
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -49,7 +49,7 @@ struct Me: View {
 
 struct AccountSwitcherMenu: View {
   @Environment(\.nav) private var nav
-  @Environment(LogOutConfirmation.self) private var logOut
+  @Environment(\.logOutConfirmation) private var logOut
   var body: some View {
     let manager = RedditCredentialsManager.shared
     let selected = manager.selectedCredential

@@ -89,4 +89,4 @@ enum QuickAction: Equatable {
   }
 }
 
-var pendingQuickAction: QuickAction?
+@MainActor var pendingQuickActions: [String: QuickAction] = [:]

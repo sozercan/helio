@@ -12,6 +12,7 @@ struct PostLinkContextPreview: View {
 
 struct PostLinkContext: View {
   @Environment(\.nav) private var nav
+  @Environment(\.replyModal) private var replies
   var post: Post
   var body: some View {
     OpenInNewWindowButton(route: WindowRoute(post: post))
@@ -20,8 +21,10 @@ struct PostLinkContext: View {
       let active = action.active(post)
       if action.enabled(post) {
         Button {
-          Task(priority: .background) {
-            await action.action(post)
+          ReplyModalInstance.$source.withValue(replies) {
+            Task(priority: .background) {
+              await action.action(post)
+            }
           }
         } label: {
           Label(active ? "Undo \(action.label.lowercased())" : action.label, systemImage: active ? action.icon.active : action.icon.normal)

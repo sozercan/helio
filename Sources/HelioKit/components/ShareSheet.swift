@@ -66,10 +66,11 @@ class ShareUtils {
 
   private static func shareItems(_ items: [Any], sourceView: UIView? = nil) {
     pendingPresentation?.cancel()
-    pendingPresentation = Task { @MainActor in
-      let ready = await waitForPresentationReady()
-      guard !Task.isCancelled, ready else { return }
-      presentActivityController(for: items, sourceView: sourceView)
+    guard let root = (sourceView?.window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else { return }
+    pendingPresentation = Task { @MainActor [weak root] in
+      let ready = await waitForPresentationReady(resolveTop: { root.flatMap { topViewController($0) } })
+      guard !Task.isCancelled, ready, let root else { return }
+      presentActivityController(for: items, sourceView: sourceView, from: root)
     }
   }
 
@@ -111,8 +112,8 @@ class ShareUtils {
     viewController.transitionCoordinator ?? viewController.presentedViewController?.transitionCoordinator
   }
 
-  private static func presentActivityController(for items: [Any], sourceView: UIView?) {
-    guard let top = topViewController() else { return }
+  private static func presentActivityController(for items: [Any], sourceView: UIView?, from root: UIViewController) {
+    guard let top = topViewController(root) else { return }
     let activityViewController = UIActivityViewController(activityItems: items, applicationActivities: nil)
     if let popoverController = activityViewController.popoverPresentationController {
       popoverController.sourceView = sourceView ?? top.view

@@ -21,7 +21,7 @@ extension View {
 }
 
 private struct LogOutConfirmationModifier: ViewModifier {
-  @Environment(LogOutConfirmation.self) private var confirmation
+  @Environment(\.logOutConfirmation) private var confirmation
 
   func body(content: Content) -> some View {
     let credential = confirmation.credential
