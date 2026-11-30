@@ -1,3 +1,4 @@
+import Defaults
 import MarkdownUI
 import SwiftUI
 
@@ -15,6 +16,12 @@ struct SubredditWikiTab: View {
   }
 
   @State private var state = LoadState.loading
+  @Default(.GeneralDefSettings) private var generalDefSettings
+
+  private var credential: RedditCredential? {
+    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
+  }
+
   @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   var body: some View {
@@ -22,7 +29,7 @@ struct SubredditWikiTab: View {
       Color.clear
         .frame(height: 0)
         .accessibilityHidden(true)
-        .task(id: LoadKey(subredditID: subreddit.id, credentialID: RedditCredentialsManager.shared.selectedCredential?.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID)) { await load() }
+        .task(id: LoadKey(subredditID: subreddit.id, credentialID: credential?.id, authorization: credential?.authorizationID)) { await load() }
       switch state {
       case .loading:
         ProgressView()
@@ -61,9 +68,9 @@ struct SubredditWikiTab: View {
   private func load() async {
     state = .loading
     let name = subreddit.rawSubredditName
-    let credential = RedditCredentialsManager.shared.selectedCredential
+    let credential = credential
     let result = await RedditAPI.shared.fetchWikiPage(name, altCredential: credential)
-    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == RedditCredentialsManager.shared.selectedCredential?.id, credential?.authorizationID == RedditCredentialsManager.shared.selectedCredential?.authorizationID else { return }
+    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == self.credential?.id, credential?.authorizationID == self.credential?.authorizationID else { return }
     withAnimation {
       switch result {
       case let .page(markdown): state = .loaded(markdown)

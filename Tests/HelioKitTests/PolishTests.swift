@@ -30,6 +30,11 @@ struct PolishTests {
     #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
   }
 
+  @Test func comparesMultiPathsIgnoringCaseAndTrailingSlashes() {
+    #expect(RedditAPI.normalizedMultiPath("/user/Someone/m/Tech/") == "/user/someone/m/tech")
+    #expect(RedditAPI.normalizedMultiPath("/user/someone/m/tech") == "/user/someone/m/tech")
+  }
+
   @Test func countsAnEmptyReplyToAMultiChangeAsSuccess() {
     #expect(RedditAPI.multiRequestSucceeded(.success("{}")))
     #expect(RedditAPI.multiRequestSucceeded(.failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength))))

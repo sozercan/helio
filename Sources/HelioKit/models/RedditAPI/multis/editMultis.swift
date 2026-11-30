@@ -56,11 +56,34 @@ extension RedditAPI {
     let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     let name = Self.multiName(from: trimmed)
     guard !name.isEmpty, let model = multiModel(["display_name": trimmed, "visibility": "private", "subreddits": []]) else { return false }
-    return await runMultiRequest(Self.multiEndpoint(Self.multiPath(owner: owner, name: name)), method: .post, payload: model, altCredential: altCredential)
+    let path = Self.multiPath(owner: owner, name: name)
+    if await runMultiRequest(Self.multiEndpoint(path), method: .post, payload: model, altCredential: altCredential) {
+      return true
+    }
+    return await myMultiPaths(altCredential: altCredential)?.contains(Self.normalizedMultiPath(path)) == true
   }
 
   func deleteMulti(path: String, altCredential: RedditCredential? = nil) async -> Bool {
-    await runMultiRequest(Self.multiEndpoint(path), method: .delete, payload: nil, altCredential: altCredential)
+    if await runMultiRequest(Self.multiEndpoint(path), method: .delete, payload: nil, altCredential: altCredential) {
+      return true
+    }
+    guard let paths = await myMultiPaths(altCredential: altCredential) else { return false }
+    return !paths.contains(Self.normalizedMultiPath(path))
+  }
+
+  static func normalizedMultiPath(_ path: String) -> String {
+    var trimmed = Substring(path.lowercased())
+    while trimmed.hasSuffix("/") {
+      trimmed = trimmed.dropLast()
+    }
+    return String(trimmed)
+  }
+
+  private func myMultiPaths(altCredential: RedditCredential?) async -> Set<String>? {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/multi/mine", method: .get, params: FetchMyMultisPayload(expand_srs: false), paramsLocation: .queryString, decodable: [MultiContainerResponse].self, altCredential: altCredential) {
+    case let .success(data): Set(data.compactMap { $0.data.map { Self.normalizedMultiPath($0.path) } })
+    case .failure: nil
+    }
   }
 
   func addSubreddit(_ subreddit: String, toMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {

@@ -1,3 +1,4 @@
+import Defaults
 import SwiftUI
 
 struct MultiInfoView: View {
@@ -12,6 +13,7 @@ struct MultiInfoView: View {
   @State private var working = false
   @State private var error: String?
   @State private var credentialID: UUID?
+  @Default(.GeneralDefSettings) private var generalDefSettings
 
   private var credential: RedditCredential? {
     credentialID.flatMap(RedditCredentialsManager.getById)
@@ -69,7 +71,7 @@ struct MultiInfoView: View {
       Button("Add") { Task { await add(newName) } }
       Button("Cancel", role: .cancel) {}
     }
-    .onChange(of: RedditCredentialsManager.shared.selectedCredential?.id) { _, id in
+    .onChange(of: RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.id) { _, id in
       if let credentialID, credentialID != id {
         dismiss()
       }
@@ -77,7 +79,7 @@ struct MultiInfoView: View {
     .onAppear {
       if !loadedNames {
         loadedNames = true
-        credentialID = RedditCredentialsManager.shared.selectedCredential?.id
+        credentialID = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.id
         names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
