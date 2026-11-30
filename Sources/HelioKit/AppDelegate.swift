@@ -17,6 +17,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
 
     let hapticCapability = CHHapticEngine.capabilitiesForHardware()
     supportsHaptics = hapticCapability.supportsHaptics
+    InboxNotifier.shared.start()
 
     return true
   }

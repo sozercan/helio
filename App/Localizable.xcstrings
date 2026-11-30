@@ -72,6 +72,94 @@
         }
       }
     },
+    "%@ commented on your post" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat Ihren Beitrag kommentiert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a commenté votre publication"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha commentato il tuo post"
+          }
+        }
+      }
+    },
+    "%@ mentioned you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat Sie erwähnt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vous a mentionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ti ha menzionato"
+          }
+        }
+      }
+    },
+    "%@ replied to your comment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat auf Ihren Kommentar geantwortet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a répondu à votre commentaire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha risposto al tuo commento"
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
     "%lld matches" : {
       "localizations" : {
         "de" : {
@@ -726,6 +814,50 @@
         }
       }
     },
+    "Helio checks your Reddit inbox in the background and notifies you about new replies, mentions and messages. iOS decides how often that happens. Helio only contacts Reddit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio prüft Ihren Reddit-Posteingang im Hintergrund und informiert Sie über neue Antworten, Erwähnungen und Nachrichten. iOS entscheidet, wie oft das geschieht. Helio kontaktiert nur Reddit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio vérifie votre boîte de réception Reddit en arrière-plan et vous informe des nouvelles réponses, mentions et messages. iOS décide de la fréquence. Helio ne contacte que Reddit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio controlla la posta in arrivo di Reddit in background e ti avvisa di nuove risposte, menzioni e messaggi. iOS decide quanto spesso. Helio contatta solo Reddit."
+          }
+        }
+      }
+    },
+    "Helio isn't allowed to send notifications. Turn them on for Helio in the Settings app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio darf keine Mitteilungen senden. Aktivieren Sie sie für Helio in der Einstellungen-App."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio n’est pas autorisé à envoyer des notifications. Activez-les pour Helio dans l’app Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio non può inviare notifiche. Attivale per Helio nell’app Impostazioni."
+          }
+        }
+      }
+    },
     "Hide NSFW posts" : {
       "localizations" : {
         "de" : {
@@ -880,6 +1012,28 @@
         }
       }
     },
+    "Inbox notifications" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posteingangsmitteilungen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications de la boîte de réception"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifiche della posta in arrivo"
+          }
+        }
+      }
+    },
     "Keywords" : {
       "localizations" : {
         "de" : {
@@ -1008,6 +1162,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nessun risultato"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifiche"
           }
         }
       }
@@ -1360,6 +1536,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utenti"
+          }
+        }
+      }
+    },
+    "While Helio is open, it checks your Reddit inbox every few minutes and notifies you about new replies, mentions and messages. It only contacts Reddit." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange Helio geöffnet ist, prüft es alle paar Minuten Ihren Reddit-Posteingang und informiert Sie über neue Antworten, Erwähnungen und Nachrichten. Es kontaktiert nur Reddit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant qu’Helio est ouvert, il vérifie votre boîte de réception Reddit toutes les quelques minutes et vous informe des nouvelles réponses, mentions et messages. Il ne contacte que Reddit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché Helio è aperto, controlla la posta in arrivo di Reddit ogni pochi minuti e ti avvisa di nuove risposte, menzioni e messaggi. Contatta solo Reddit."
           }
         }
       }

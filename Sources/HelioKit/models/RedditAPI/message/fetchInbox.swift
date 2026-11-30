@@ -47,13 +47,32 @@ enum InboxFolder: String, CaseIterable, Identifiable, Hashable {
 }
 
 extension RedditAPI {
-  func fetchInbox(folder: InboxFolder = .all, after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> ([MessageData]?, String?)? {
-    let params = FetchInboxPayload(mark: folder.marksRead ? "true" : "false", after: after, limit: limit)
+  func fetchInbox(folder: InboxFolder = .all, after: String = "", limit: Int, markRead: Bool? = nil, altCredential: RedditCredential? = nil) async -> ([MessageData]?, String?)? {
+    let params = FetchInboxPayload(mark: markRead ?? folder.marksRead ? "true" : "false", after: after, limit: limit)
     switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/\(folder.rawValue).json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
     case let .success(data):
       return (data.data?.children?.map(\.data).compactMap(\.self), data.data?.after)
     case let .failure(error):
       inboxLogger.error("Inbox fetch failed: \(error.localizedDescription)")
+      return nil
+    }
+  }
+
+  struct InboxPage {
+    let messages: [MessageData]
+    let after: String?
+    let skipped: Int
+  }
+
+  func fetchUnreadPage(after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> InboxPage? {
+    let params = FetchInboxPayload(mark: "false", after: after, limit: limit)
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/unread.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
+    case let .success(data):
+      guard let listing = data.data, let children = listing.children else { return nil }
+      let messages = children.compactMap(\.data)
+      return InboxPage(messages: messages, after: listing.after, skipped: listing.skippedChildren + children.count - messages.count)
+    case let .failure(error):
+      inboxLogger.error("Unread fetch failed: \(error.localizedDescription)")
       return nil
     }
   }
