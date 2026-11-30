@@ -24,6 +24,65 @@ final class SelectedAccountProfile {
     self.persistUserName = persistUserName
   }
 
+  @ObservationIgnored private var loadedAt: Date?
+
+  var unreadCount: Int {
+    max(user?.data?.inbox_count ?? 0, 0)
+  }
+
+  enum InboxChange: Equatable, Sendable {
+    case readAll
+    case delta(Int)
+
+    nonisolated func applied(to count: Int) -> Int {
+      switch self {
+      case .readAll: 0
+      case let .delta(delta): max(0, count + delta)
+      }
+    }
+  }
+
+  private struct TimedInboxChange {
+    let change: InboxChange
+    let at: Date
+  }
+
+  @ObservationIgnored private var inboxChanges: [RedditCredential.AuthorizationID: [TimedInboxChange]] = [:]
+
+  nonisolated static func reconcile(serverCount: Int, with changes: [InboxChange]) -> Int {
+    changes.reduce(serverCount) { $1.applied(to: $0) }
+  }
+
+  private func record(_ change: InboxChange, for authorization: RedditCredential.AuthorizationID, at now: Date) {
+    var changes = inboxChanges[authorization, default: []].filter { now.timeIntervalSince($0.at) < 600 }
+    changes.append(TimedInboxChange(change: change, at: now))
+    inboxChanges[authorization] = changes
+    guard authorization == authorizationID, let count = user?.data?.inbox_count else { return }
+    let updated = change.applied(to: count)
+    if updated != count {
+      user?.data?.inbox_count = updated
+    }
+  }
+
+  func markInboxRead(for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
+    guard let authorization else { return }
+    record(.readAll, for: authorization, at: now)
+  }
+
+  func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
+    guard let authorization else { return }
+    record(.delta(delta), for: authorization, at: now)
+  }
+
+  func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
+    if state == .error {
+      reload()
+      return
+    }
+    guard let loadedAt, now.timeIntervalSince(loadedAt) >= interval else { return }
+    reload()
+  }
+
   @MainActor
   func refresh() async {
     guard !Task.isCancelled else { return }
@@ -61,14 +120,28 @@ final class SelectedAccountProfile {
         }
       }
       guard self.requestID == id, !Task.isCancelled else { return }
-      let data = await self.fetch(account)
+      let started = Date()
+      var data = await self.fetch(account)
       guard self.requestID == id, !Task.isCancelled,
             self.currentAccount()?.authorizationID == authorization else { return }
       if let name = data?.name {
         self.persistUserName(name, authorization)
       }
+      let pending = self.inboxChanges[authorization, default: []].filter { $0.at >= started }.map(\.change)
+      let overlapped = data?.inbox_count != nil && !pending.isEmpty
+      if overlapped, let serverCount = data?.inbox_count {
+        let previous = self.user?.data?.name == data?.name ? self.user?.data?.inbox_count : nil
+        data?.inbox_count = previous ?? Self.reconcile(serverCount: serverCount, with: pending)
+      }
       self.user = data.map { User(data: $0) }
+      self.loadedAt = data == nil ? self.loadedAt : Date()
       self.state = data == nil ? .error : .ready
+      if overlapped {
+        Task { @MainActor [weak self] in
+          guard let self, self.currentAccount()?.authorizationID == authorization else { return }
+          self.reload()
+        }
+      }
     }
     self.task = task
     return task

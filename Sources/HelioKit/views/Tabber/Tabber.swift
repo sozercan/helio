@@ -31,6 +31,16 @@ struct Tabber: View {
     }
   }
 
+  @Environment(\.scenePhase) private var scenePhase
+
+  private var unreadCount: Int {
+    RedditCredentialsManager.profile.unreadCount
+  }
+
+  private var inboxTitle: String {
+    unreadCount > 0 ? String(localized: "Inbox (\(unreadCount))") : String(localized: "Inbox")
+  }
+
   private var meTitle: String {
     appearanceDefSettings.showUsernameInTabBar ? RedditCredentialsManager.profile.user?.data?.name ?? "Me" : "Me"
   }
@@ -51,6 +61,7 @@ struct Tabber: View {
         .columnContentWidth()
         .hidesTabBarOnMac()
       }
+      .badge(unreadCount)
 
       Tab(meTitle, systemImage: "person.fill", value: Nav.TabIdentifier.me) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
@@ -97,10 +108,16 @@ struct Tabber: View {
       removeDefaultThemeFromThemes()
     }
     .accentColor(currentTheme.general.accentColor())
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active {
+        RedditCredentialsManager.profile.reloadIfStale()
+      }
+    }
     #if targetEnvironment(macCatalyst)
-      .background(MacTabToolbarInstaller(toolbar: macTabToolbar))
-      .onChange(of: nav.activeTab) { _, tab in macTabToolbar.select(tab) }
-      .onChange(of: meTitle, initial: true) { _, title in macTabToolbar.setTitle(title, for: .me) }
+    .background(MacTabToolbarInstaller(toolbar: macTabToolbar))
+    .onChange(of: nav.activeTab) { _, tab in macTabToolbar.select(tab) }
+    .onChange(of: meTitle, initial: true) { _, title in macTabToolbar.setTitle(title, for: .me) }
+    .onChange(of: inboxTitle, initial: true) { _, title in macTabToolbar.setTitle(title, for: .inbox) }
     #endif
   }
 }

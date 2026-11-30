@@ -10,6 +10,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var footer: () -> Footer
   private var subreddit: Subreddit?
   private var disableSearch: Bool
+  private var extraActions: [ScreenAction]
   private let fetch: FeedItemsManager<S>.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
@@ -20,7 +21,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
   }
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, stateOwner: AnyObject? = nil) where S == SubListingSortOption {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
+    self.extraActions = extraActions
     self.showSubInPosts = showSubInPosts
     self.title = title
     self.theme = theme
@@ -238,6 +240,13 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         .environment(\.defaultMinListRowHeight, 1)
         .environment(\.feedPostsSource, itemsManager)
         .toolbar {
+          if ScreenAction.showsInNavigationBar {
+            ForEach(extraActions) { action in
+              ToolbarItem(placement: .topBarTrailing) {
+                ScreenActionToolbarButton(action: action)
+              }
+            }
+          }
           if ScreenAction.showsInNavigationBar, itemsManager.sorting != nil {
             ToolbarItem(placement: .topBarTrailing) {
               FeedSortMenu(sorting: Bindable(itemsManager).sorting)
@@ -388,7 +397,7 @@ extension RedditListingFeed {
   }
 
   private func actions(filters: [ShallowCachedFilter], compactPerSubreddit: [String: Bool], compactByDefault: Bool, canvasSubreddits: Set<String>) -> [ScreenAction] {
-    var actions: [ScreenAction] = []
+    var actions: [ScreenAction] = extraActions
     let manager = itemsManager
     if manager.sorting != nil {
       actions.append(.sortPosts(manager.sorting) { manager.sorting = $0 })

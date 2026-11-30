@@ -49,7 +49,7 @@ struct ScreenAction: Identifiable, Equatable {
   }
 
   enum ID: String {
-    case sortPosts, feedOptions, sortComments, findInComments, subredditInfo, switchAccount, openInBrowser
+    case sortPosts, feedOptions, sortComments, findInComments, inboxFolder, composeMessage, subredditInfo, switchAccount, openInBrowser
   }
 
   var id: ID
@@ -127,6 +127,16 @@ extension ScreenAction {
     ScreenAction(id: .findInComments, title: "Find in Comments", systemImage: "text.magnifyingglass", content: .button(start))
   }
 
+  static func inboxFolder(_ folder: InboxFolder, set: @escaping (InboxFolder) -> Void) -> ScreenAction {
+    ScreenAction(id: .inboxFolder, title: String(localized: "Show"), systemImage: folder.systemImage, content: .menu(InboxFolder.allCases.map { option in
+      .choice(option.title, systemImage: option.systemImage, isOn: option == folder) { set(option) }
+    }))
+  }
+
+  static func composeMessage(_ start: @escaping () -> Void) -> ScreenAction {
+    ScreenAction(id: .composeMessage, title: String(localized: "New Message"), systemImage: "square.and.pencil", content: .button(start))
+  }
+
   static func subredditInfo(_ sub: Subreddit, column: Router.Column?) -> ScreenAction {
     ScreenAction(id: .subredditInfo, title: "About r/\(sub.data?.display_name ?? sub.id)", systemImage: "info.circle", content: .button {
       Nav.to(.reddit(.subInfo(sub)), from: column)
@@ -163,6 +173,23 @@ extension ScreenAction {
       logOut(selected)
     }]))
     return ScreenAction(id: .switchAccount, title: "Accounts", systemImage: "person.2.circle", content: .menu(entries))
+  }
+}
+
+struct ScreenActionToolbarButton: View {
+  var action: ScreenAction
+
+  var body: some View {
+    switch action.content {
+    case let .button(run):
+      Button(action.title, systemImage: action.systemImage, action: run)
+    case let .menu(entries):
+      Menu {
+        ScreenActionMenuItems(entries: entries)
+      } label: {
+        Label(action.title, systemImage: action.systemImage)
+      }
+    }
   }
 }
 

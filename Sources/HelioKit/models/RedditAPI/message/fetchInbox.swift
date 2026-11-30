@@ -1,14 +1,59 @@
 import Alamofire
 import Foundation
+import os
+
+private let inboxLogger = Logger(subsystem: "com.sertacozercan.helio", category: "Inbox")
+
+enum InboxFolder: String, CaseIterable, Identifiable, Hashable {
+  case all = "inbox"
+  case unread
+  case messages
+  case commentReplies = "comments"
+  case postReplies = "selfreply"
+  case mentions
+  case sent
+
+  var id: Self {
+    self
+  }
+
+  var title: String {
+    switch self {
+    case .all: String(localized: "All")
+    case .unread: String(localized: "Unread")
+    case .messages: String(localized: "Messages")
+    case .commentReplies: String(localized: "Comment Replies")
+    case .postReplies: String(localized: "Post Replies")
+    case .mentions: String(localized: "Mentions")
+    case .sent: String(localized: "Sent")
+    }
+  }
+
+  var systemImage: String {
+    switch self {
+    case .all: "tray"
+    case .unread: "envelope.badge"
+    case .messages: "envelope"
+    case .commentReplies: "arrowshape.turn.up.left"
+    case .postReplies: "text.bubble"
+    case .mentions: "at"
+    case .sent: "paperplane"
+    }
+  }
+
+  var marksRead: Bool {
+    self == .all || self == .unread
+  }
+}
 
 extension RedditAPI {
-  func fetchInbox(after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> ([MessageData]?, String?)? {
-    let params = FetchInboxPayload(after: after, limit: limit)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/inbox.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
+  func fetchInbox(folder: InboxFolder = .all, after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> ([MessageData]?, String?)? {
+    let params = FetchInboxPayload(mark: folder.marksRead ? "true" : "false", after: after, limit: limit)
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/\(folder.rawValue).json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
     case let .success(data):
       return (data.data?.children?.map(\.data).compactMap(\.self), data.data?.after)
     case let .failure(error):
-      print(error)
+      inboxLogger.error("Inbox fetch failed: \(error.localizedDescription)")
       return nil
     }
   }
