@@ -44,7 +44,7 @@ jobs:
         run: npm ci
 
       - name: Test
-        run: node --test src/
+        run: node --test 'src/**/*.test.js'
 
       # Image optimization isn't reproducible against the committed PNGs (and popup.html embeds
       # an image's name), so only the code outputs are compared.
