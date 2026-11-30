@@ -563,6 +563,26 @@ struct SplitLayoutTests {
     #expect(!SplitLayout(sizeClass: .regular, frame: frame(668), division: CGRect(x: 0, y: 440, width: 668, height: 8)).usesPanes)
   }
 
+  @Test func aWindowOnOneSideOfTheHingeIsOneStack() {
+    let leftWindow = CGRect(x: 0, y: 0, width: 330, height: 900)
+    let rightWindow = CGRect(x: 338, y: 0, width: 330, height: 900)
+    for hinge in [CGRect(x: 330, y: 0, width: 8, height: 900), CGRect(x: 326, y: 0, width: 16, height: 900)] {
+      for window in [leftWindow, rightWindow] {
+        let layout = SplitLayout(sizeClass: .compact, frame: window, division: hinge)
+        #expect(!layout.usesPanes)
+        #expect(!layout.showsColumns)
+        #expect(layout.hingeFeedWidth == nil)
+      }
+    }
+  }
+
+  @Test func beforeMeasuringAVerticalHingeMeansPanes() {
+    let layout = SplitLayout(sizeClass: .compact, frame: .zero, division: CGRect(x: 330, y: 0, width: 8, height: 900))
+    #expect(layout.usesPanes)
+    #expect(layout.showsColumns)
+    #expect(layout.hingeFeedWidth == nil)
+  }
+
   @Test func aHorizontalHingeDoesNotSizeTheFeed() {
     let hinge = CGRect(x: 0, y: 440, width: 668, height: 8)
     let layout = SplitLayout(sizeClass: .regular, frame: frame(668), division: hinge)
