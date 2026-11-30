@@ -107,11 +107,25 @@ extension RedditAPI {
   func addSubreddit(_ subreddit: String, toMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
     let name = UserCollectionsStore.cleanedSubredditName(subreddit)
     guard !name.isEmpty, let model = multiModel(["name": name]) else { return false }
-    return await runMultiRequest(Self.multiEndpoint(path, subreddit: name), method: .put, payload: model, altCredential: altCredential)
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name), method: .put, payload: model, altCredential: altCredential) {
+      return true
+    }
+    return await multiSubredditNames(path, altCredential: altCredential)?.contains(name.lowercased()) == true
   }
 
   func removeSubreddit(_ subreddit: String, fromMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
-    await runMultiRequest(Self.multiEndpoint(path, subreddit: subreddit), method: .delete, payload: nil, altCredential: altCredential)
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: subreddit), method: .delete, payload: nil, altCredential: altCredential) {
+      return true
+    }
+    guard let names = await multiSubredditNames(path, altCredential: altCredential) else { return false }
+    return !names.contains(subreddit.lowercased())
+  }
+
+  private func multiSubredditNames(_ path: String, altCredential: RedditCredential?) async -> Set<String>? {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)\(Self.multiEndpoint(path))", method: .get, decodable: MultiContainerResponse.self, altCredential: altCredential) {
+    case let .success(response): response.data.map { Set(($0.subreddits ?? []).map { $0.name.lowercased() }) }
+    case .failure: nil
+    }
   }
 
   struct WikiPageResponse: Decodable {
