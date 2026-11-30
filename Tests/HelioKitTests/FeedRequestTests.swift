@@ -173,7 +173,8 @@ extension FeedRequestTests {
     MultiSortCase(sort: .best, path: "/user/placeholder/m/example.json"),
     MultiSortCase(sort: .hot, path: "/user/placeholder/m/example/hot.json"),
     MultiSortCase(sort: .new, path: "/user/placeholder/m/example/new.json"),
-    MultiSortCase(sort: .controversial, path: "/user/placeholder/m/example/controversial.json"),
+    MultiSortCase(sort: .rising, path: "/user/placeholder/m/example/rising.json"),
+    MultiSortCase(sort: .controversial(.month), path: "/user/placeholder/m/example/controversial.json", range: "month"),
     MultiSortCase(sort: .top(.week), path: "/user/placeholder/m/example/top.json", range: "week"),
   ])
   func multiFeedsRequestTheChosenSort(_ sortCase: MultiSortCase) async throws {

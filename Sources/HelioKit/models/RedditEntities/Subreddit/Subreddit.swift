@@ -273,15 +273,32 @@ struct SubListingSort: Codable, Identifiable {
 }
 
 enum SubListingSortOption: Sorting {
-  case best, hot, new, controversial, top(TopListingSortOption)
+  case best, hot, new, rising, controversial(TopListingSortOption), top(TopListingSortOption)
 
   var meta: SortingOption {
     switch self {
     case .best: SortingOption(icon: "trophy", label: "Best", apiValue: "best")
-    case .controversial: SortingOption(icon: "figure.fencing", label: "Controversial", apiValue: "controversial")
+    case let .controversial(range): SortingOption(icon: "figure.fencing", label: "Controversial", apiValue: "controversial/\(range.meta.apiValue)", children: TopListingSortOption.allCases.map(ControversialListingSortOption.init))
     case .hot: SortingOption(icon: "flame", label: "Hot", apiValue: "hot")
     case .new: SortingOption(icon: "newspaper", label: "New", apiValue: "new")
+    case .rising: SortingOption(icon: "chart.line.uptrend.xyaxis", label: "Rising", apiValue: "rising")
     case let .top(subOption): SortingOption(icon: subOption.meta.icon, label: "Top", apiValue: "top/\(subOption.meta.apiValue)", children: Array(TopListingSortOption.allCases))
+    }
+  }
+
+  var timeRange: TopListingSortOption? {
+    switch self {
+    case let .top(range), let .controversial(range): range
+    case .best, .hot, .new, .rising: nil
+    }
+  }
+
+  var searchSort: String {
+    switch self {
+    case .best, .controversial: "relevance"
+    case .hot, .rising: "hot"
+    case .new: "new"
+    case .top: "top"
     }
   }
 
@@ -303,11 +320,74 @@ enum SubListingSortOption: Sorting {
       }
     }
   }
+
+  struct ControversialListingSortOption: Sorting {
+    let range: TopListingSortOption
+
+    init(_ range: TopListingSortOption) {
+      self.range = range
+    }
+
+    static var allCases: [Self] {
+      TopListingSortOption.allCases.map(Self.init)
+    }
+
+    var valueWithParent: (any Sorting)? {
+      SubListingSortOption.controversial(range)
+    }
+
+    var meta: SortingOption {
+      range.meta
+    }
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case best, hot, new, rising, controversial, top
+  }
+
+  private enum RangeKeys: String, CodingKey {
+    case range = "_0"
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    guard let key = container.allKeys.first else {
+      throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "No sort option"))
+    }
+    switch key {
+    case .best: self = .best
+    case .hot: self = .hot
+    case .new: self = .new
+    case .rising: self = .rising
+    case .controversial:
+      let nested = try container.nestedContainer(keyedBy: RangeKeys.self, forKey: .controversial)
+      self = try .controversial(nested.decodeIfPresent(TopListingSortOption.self, forKey: .range) ?? .day)
+    case .top:
+      let nested = try container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
+      self = try .top(nested.decode(TopListingSortOption.self, forKey: .range))
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .best: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .best)
+    case .hot: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .hot)
+    case .new: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .new)
+    case .rising: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .rising)
+    case let .controversial(range):
+      var nested = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .controversial)
+      try nested.encode(range, forKey: .range)
+    case let .top(range):
+      var nested = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
+      try nested.encode(range, forKey: .range)
+    }
+  }
 }
 
 extension SubListingSortOption: CaseIterable {
   static var allCases: [SubListingSortOption] {
-    [.best, .hot, .new, .controversial, .top(.all)]
+    [.best, .hot, .new, .rising, .controversial(.day), .top(.all)]
   }
 }
 

@@ -330,6 +330,28 @@
         }
       }
     },
+    "Couldn't load your posts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre Beiträge konnten nicht geladen werden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger vos publications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare i tuoi post"
+          }
+        }
+      }
+    },
     "Only posts you've read or filtered out so far" : {
       "localizations" : {
         "de" : {
@@ -370,6 +392,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I post di questo subreddit non appariranno in Home, Popular, All o nei tuoi multireddit."
+          }
+        }
+      }
+    },
+    "Sign in to see your posts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melden Sie sich an, um Ihre Beiträge zu sehen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour voir vos publications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi per vedere i tuoi post"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova"
+          }
+        }
+      }
+    },
+    "You haven't posted here recently" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie haben hier in letzter Zeit nichts gepostet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’avez rien publié ici récemment"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non hai pubblicato qui di recente"
           }
         }
       }
@@ -3779,22 +3867,6 @@
     },
     "They say the stars hide a secret..." : {
 
-    },
-    "This is not working yet :(" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das funktioniert noch nicht :("
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo non funziona ancora :("
-          }
-        }
-      }
     },
     "This sub doesn't have any rules" : {
       "localizations" : {

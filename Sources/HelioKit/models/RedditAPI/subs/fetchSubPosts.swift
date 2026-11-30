@@ -63,7 +63,11 @@ extension RedditAPI {
       subID += subID.contains("?") ? "&q=\(searchText)" : "?q=\(searchText)"
       subID += "&restrict_sr=on"
 
-      subID += "&sort=\(Defaults[.SubredditFeedDefSettings].preferredSearchSort)"
+      let searchSort = Defaults[.SubredditFeedDefSettings].preferredSearchSort
+      subID += "&sort=\(searchSort.searchSort)"
+      if let range = searchSort.timeRange {
+        subID += "&t=\(range.rawValue)"
+      }
     }
 
     if let after {
@@ -78,8 +82,9 @@ extension RedditAPI {
     case .best: "best.json"
     case .hot: "hot.json"
     case .new: "new.json"
+    case .rising: "rising.json"
     case let .top(range): "top.json?t=\(range.rawValue)"
-    case .controversial: "controversial.json"
+    case let .controversial(range): "controversial.json?t=\(range.rawValue)"
     }
   }
 
