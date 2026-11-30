@@ -2524,6 +2524,28 @@
         }
       }
     },
+    "Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen dürfen nur Buchstaben, Ziffern und Unterstriche enthalten. Wenn der Name passt, prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms ne peuvent contenir que des lettres, des chiffres et des tirets bas. Si le nom est correct, vérifiez votre connexion et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I nomi possono contenere solo lettere, numeri e trattini bassi. Se il nome va bene, controlla la connessione e riprova."
+          }
+        }
+      }
+    },
     "New" : {
       "localizations" : {
         "de" : {
@@ -4324,28 +4346,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non letti"
-          }
-        }
-      }
-    },
-    "Use letters, numbers or underscores in the name, then try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwenden Sie im Namen Buchstaben, Ziffern oder Unterstriche und versuchen Sie es erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisez des lettres, des chiffres ou des tirets bas dans le nom, puis réessayez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa lettere, numeri o trattini bassi nel nome, poi riprova."
           }
         }
       }

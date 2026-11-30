@@ -113,6 +113,7 @@ struct NewMultiButton: View {
   @State private var name = ""
   @State private var failed = false
   @State private var refreshFailed = false
+  @State private var creating = false
 
   var body: some View {
     Button {
@@ -128,12 +129,15 @@ struct NewMultiButton: View {
       }
     }
     .buttonStyle(.plain)
+    .disabled(creating)
     .accessibilityLabel("New Multireddit")
     .alert("New multireddit", isPresented: $naming) {
       TextField("Name", text: $name)
       Button("Create") {
         let display = name
+        creating = true
         Task {
+          defer { creating = false }
           guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName, await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential) else {
             failed = true
             return
@@ -157,7 +161,7 @@ struct NewMultiButton: View {
       Button("Try Again") { naming = true }
       Button("Cancel", role: .cancel) { name = "" }
     } message: {
-      Text("Use letters, numbers or underscores in the name, then try again.")
+      Text("Names can use only letters, numbers and underscores. If the name is fine, check your connection and try again.")
     }
   }
 }
