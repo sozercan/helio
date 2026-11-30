@@ -22,6 +22,18 @@ struct RouterTests {
     #expect(router.path.isEmpty)
   }
 
+  @Test func tellsWhetherThePostSitsBesideItsOwnSubredditFeed() {
+    let router = Router(id: "test")
+    router.firstSelected = feed("Apple")
+    router.navigateTo(post)
+    #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
+    router.showsPostBesideFeed = true
+    #expect(router.feedColumnShowsBeside(subredditNamed: "apple"))
+    #expect(!router.feedColumnShowsBeside(subredditNamed: "pics"))
+    router.navigateTo(user, from: .feed)
+    #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
+  }
+
   @Test func choosingTheSameFeedKeepsItsScreens() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
