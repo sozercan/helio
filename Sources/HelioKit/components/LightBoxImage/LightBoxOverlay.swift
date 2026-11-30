@@ -9,6 +9,7 @@ struct LightBoxOverlay: View {
   var opacity: CGFloat
   var safeArea = EdgeInsets()
   var img: ImgExtracted?
+  var gallery: [ImgExtracted] = []
   var video: LightBoxVideo?
   var index: Int
   var count: Int
@@ -60,6 +61,24 @@ struct LightBoxOverlay: View {
             saveMedia(img.url.absoluteString, .image) { _ in
               withAnimation(spring) {
                 done = true
+              }
+            }
+          }
+          if gallery.count > 1 {
+            LightBoxButton(icon: "square.and.arrow.down.on.square", label: String(localized: "Save All \(gallery.count) Images")) {
+              withAnimation(spring) {
+                loading = true
+              }
+              let urls = gallery.map(\.url)
+              Task {
+                let saved = await saveImages(urls)
+                withAnimation(spring) {
+                  if saved == urls.count {
+                    done = true
+                  } else {
+                    loading = false
+                  }
+                }
               }
             }
           }

@@ -40,7 +40,7 @@ class MarkdownUtil {
     )
 
     processedText = processedText.replacingOccurrences(
-      of: #"\b(?<!\[)(https?:\/\/)(.*\.(?:png|jpe?g|bmp|tiff|webp|svgz?|ico)(?:\?.*)?)(?!\])\b"#,
+      of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?#]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:[?#][^\s()\[\]<>]*)?)(?!\])\b"#,
       with: "[![$0]($0)](helioapp://$2)",
       options: .regularExpression,
     )
@@ -82,6 +82,12 @@ class MarkdownUtil {
     processedText = processedText.replacingOccurrences(
       of: "&Hat;",
       with: "^",
+    )
+
+    processedText = processedText.replacingOccurrences(
+      of: #"!\[gif\]\(giphy\|([A-Za-z0-9]+)(?:\|[A-Za-z0-9_]+)?\)"#,
+      with: "![gif](https://i.giphy.com/media/$1/giphy.gif)",
+      options: .regularExpression,
     )
 
     if containsSpoiler(processedText) {

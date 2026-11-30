@@ -124,6 +124,7 @@ struct PostData: GenericRedditEntityDataType {
     title: String = "Helio won as the best app in the universe",
     author: String = "Helio",
     domain: String = "",
+    url: String = "https://raw.githubusercontent.com/sozercan/helio/main/App/Helio/Assets.xcassets/appIcons/iconStandard.appiconset/iconStandard.png",
     helioSeen: Bool? = false,
   ) -> PostData {
     PostData(
@@ -155,7 +156,7 @@ struct PostData: GenericRedditEntityDataType {
       send_replies: false,
       contest_mode: false,
       permalink: "",
-      url: "https://raw.githubusercontent.com/sozercan/helio/main/App/Helio/Assets.xcassets/appIcons/iconStandard.appiconset/iconStandard.png",
+      url: url,
       subreddit_subscribers: 1263,
       num_crossposts: 0,
       link_flair_text: "⭐ Amazing News",

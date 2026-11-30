@@ -49,10 +49,46 @@ struct EntityExtracted<T: GenericRedditEntityDataType, B: Hashable>: Equatable {
 }
 
 struct StreamableExtracted: Equatable {
+  enum Provider: Equatable {
+    case streamable, redgifs
+  }
+
   let shortCode: String
+  var provider = Provider.streamable
+
   init(url: String) {
     self.shortCode = String(url[url.index(url.lastIndex(of: "/") ?? url.startIndex, offsetBy: 1)...])
   }
+
+  init(redgifsID: String) {
+    shortCode = redgifsID
+    provider = .redgifs
+  }
+
+  var cacheKey: String {
+    provider == .redgifs ? "redgifs:\(shortCode)" : shortCode
+  }
+
+  static func redgifsID(from urlString: String) -> String? {
+    guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "redgifs.com" || host.hasSuffix(".redgifs.com") else { return nil }
+    let parts = url.pathComponents.filter { $0 != "/" }
+    let raw: String? = switch parts.first?.lowercased() {
+    case "watch", "ifr": parts.count > 1 ? parts[1] : nil
+    case "i": parts.count > 1 ? (parts[1] as NSString).deletingPathExtension : nil
+    default: nil
+    }
+    guard let raw, !raw.isEmpty, raw.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+    return raw.lowercased()
+  }
+}
+
+func imgurGifvVideoURL(_ urlString: String) -> URL? {
+  guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "imgur.com" || host.hasSuffix(".imgur.com"), url.pathExtension.lowercased() == "gifv" else { return nil }
+  var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+  components?.scheme = "https"
+  components?.host = "i.imgur.com"
+  components?.path = (url.path as NSString).deletingPathExtension + ".mp4"
+  return components?.url
 }
 
 struct StreamableCached: Equatable {
@@ -146,6 +182,14 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
     let newExtracted = YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL)
     return .yt(newExtracted)
+  }
+
+  if let mp4 = imgurGifvVideoURL(data.url) {
+    return .video(SharedVideo.get(url: mp4, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
+  }
+
+  if let redgifsID = StreamableExtracted.redgifsID(from: data.url) {
+    return .streamable(StreamableExtracted(redgifsID: redgifsID))
   }
 
   if let url = directImageURL(data) {
