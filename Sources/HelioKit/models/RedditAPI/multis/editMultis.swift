@@ -35,9 +35,14 @@ extension RedditAPI {
     } else {
       await doRequest(url, method: method, params: [String: String](), altCredential: altCredential)
     }
+    return Self.multiRequestSucceeded(result)
+  }
+
+  static func multiRequestSucceeded(_ result: Result<String, AFError>) -> Bool {
     switch result {
-    case .success: return true
-    case .failure: return false
+    case .success: true
+    case .failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)): true
+    case .failure: false
     }
   }
 

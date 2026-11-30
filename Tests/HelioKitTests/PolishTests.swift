@@ -1,3 +1,4 @@
+import Alamofire
 import Foundation
 import Synchronization
 import Testing
@@ -27,6 +28,12 @@ struct PolishTests {
     #expect(RedditAPI.wikiResult(content: nil, statusCode: 500) == .failed)
     #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
     #expect(RedditAPI.wikiResult(content: nil, statusCode: nil) == .failed)
+  }
+
+  @Test func countsAnEmptyReplyToAMultiChangeAsSuccess() {
+    #expect(RedditAPI.multiRequestSucceeded(.success("{}")))
+    #expect(RedditAPI.multiRequestSucceeded(.failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength))))
+    #expect(!RedditAPI.multiRequestSucceeded(.failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 403)))))
   }
 
   @Test func letsYouEditOnlyYourOwnMultis() {
