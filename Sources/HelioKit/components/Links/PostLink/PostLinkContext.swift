@@ -48,6 +48,9 @@ struct PostLinkContext: View {
           Nav.present(.report(post))
         }
         if PostModerationMenu.canBlock(author: data.author) {
+          Button("Tag u/\(data.author)…", systemImage: "tag") {
+            Nav.present(.userTag(data.author))
+          }
           Menu {
             Button("Block u/\(data.author)", systemImage: "hand.raised", role: .destructive) {
               Task { await PostModerationMenu.block(data.author) }

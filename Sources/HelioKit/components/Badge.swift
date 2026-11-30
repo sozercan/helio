@@ -167,6 +167,10 @@ struct BadgeView: View, Equatable {
               .buttonStyle(.plain)
               .accessibilityLabel("u/\(author)")
 
+              if let tag = UserTags.shared.tag(for: author) {
+                UserTagChip(tag: tag, fontSize: theme.authorText.size)
+              }
+
               if unseen {
                 PostLinkGlowDot(unseenType: .dot(commentTheme?.unseenDot ?? ColorSchemes<ThemeColor>(light: .init(hex: "FF0000"), dark: .init(hex: "FF0000"))), seen: false, badge: true).equatable()
               }

@@ -53,6 +53,8 @@ class Nav: Identifiable, Equatable {
     case translateText(String)
     case report(Post)
     case crosspost(Post)
+    case userTag(String)
+    case composeMessage(String)
 
     var id: String {
       var newID = ""
@@ -65,6 +67,8 @@ class Nav: Identifiable, Equatable {
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
       case let .report(post): newID = "report-\(post.id)"
       case let .crosspost(post): newID = "crosspost-\(post.id)"
+      case let .userTag(name): newID = "user-tag-\(name)"
+      case let .composeMessage(name): newID = "compose-\(name)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }
