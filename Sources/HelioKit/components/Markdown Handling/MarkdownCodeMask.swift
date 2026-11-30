@@ -1,16 +1,18 @@
 import Foundation
 
 struct MarkdownCodeMask {
-  private static let base: UInt32 = 0xF0000
-  private static let capacity = 0xFFFE
+  private static let firstPlaceholder: UInt32 = 0xF0000
+  private static let lastPlaceholder: UInt32 = 0xFFFFD
 
   private(set) var code: [String] = []
+  private var placeholders: [UInt32: Int] = [:]
+  private var reserved: Set<UInt32> = []
+  private var nextPlaceholder = firstPlaceholder
 
   static func mask(_ text: String) -> (text: String, mask: MarkdownCodeMask) {
     var mask = MarkdownCodeMask()
-    guard text.contains("`") || text.contains("~"),
-          !text.unicodeScalars.contains(where: { $0.value >= base })
-    else { return (text, mask) }
+    guard text.contains("`") || text.contains("~") else { return (text, mask) }
+    mask.reserved = Set(text.unicodeScalars.lazy.map(\.value).filter { $0 >= firstPlaceholder })
     return (mask.maskBlocks(text), mask)
   }
 
@@ -18,9 +20,8 @@ struct MarkdownCodeMask {
     guard !code.isEmpty else { return text }
     var restored = ""
     for scalar in text.unicodeScalars {
-      let offset = Int(scalar.value) - Int(Self.base)
-      if offset >= 0, offset < code.count {
-        restored += code[offset]
+      if let index = placeholders[scalar.value] {
+        restored += code[index]
       } else {
         restored.unicodeScalars.append(scalar)
       }
@@ -29,8 +30,13 @@ struct MarkdownCodeMask {
   }
 
   private mutating func token(for literal: String) -> String {
-    guard code.count < Self.capacity, let scalar = Unicode.Scalar(Self.base + UInt32(code.count)) else { return literal }
+    while reserved.contains(nextPlaceholder) {
+      nextPlaceholder += 1
+    }
+    guard nextPlaceholder <= Self.lastPlaceholder, let scalar = Unicode.Scalar(nextPlaceholder) else { return literal }
+    placeholders[nextPlaceholder] = code.count
     code.append(literal)
+    nextPlaceholder += 1
     return String(Character(scalar))
   }
 
@@ -38,14 +44,45 @@ struct MarkdownCodeMask {
     let marker: Character
     let length: Int
     let quoteDepth: Int
-    let contentColumn: Int?
+    let contentOffset: Int
   }
 
   private struct LinePrefix {
-    let quoteDepth: Int
-    let listItem: Bool
-    let column: Int
-    let rest: Substring
+    var quoteDepth = 0
+    var base = 0
+    var indent = 0
+    var listItem = false
+    var gap = 0
+    var column = 0
+    var rest: Substring
+
+    var isBlank: Bool {
+      rest.allSatisfy(\.isWhitespace)
+    }
+
+    var contentColumn: Int {
+      gap <= 4 ? column : column - gap + 1
+    }
+
+    var offset: Int {
+      column - base
+    }
+  }
+
+  private struct ListContext {
+    var quoteDepth = 0
+    var columns: [Int] = []
+
+    mutating func update(with line: LinePrefix) {
+      if line.quoteDepth != quoteDepth {
+        quoteDepth = line.quoteDepth
+        columns = []
+      }
+      guard line.listItem || !line.isBlank else { return }
+      while let last = columns.last, last > line.indent {
+        columns.removeLast()
+      }
+    }
   }
 
   private mutating func maskBlocks(_ text: String) -> String {
@@ -53,6 +90,7 @@ struct MarkdownCodeMask {
     var prose: [String] = []
     var block: [String] = []
     var fence: Fence?
+    var lists = ListContext()
 
     for line in text.components(separatedBy: "\n") {
       if let open = fence {
@@ -69,7 +107,9 @@ struct MarkdownCodeMask {
         block = []
         fence = nil
       }
-      if let open = Self.opening(line) {
+      let linePrefix = Self.prefix(of: line)
+      lists.update(with: linePrefix)
+      if let open = Self.opening(linePrefix, container: lists.columns.last ?? linePrefix.base) {
         if !prose.isEmpty {
           output.append(maskSpans(prose))
           prose = []
@@ -78,6 +118,9 @@ struct MarkdownCodeMask {
         block = [line]
       } else {
         prose.append(line)
+      }
+      if linePrefix.listItem {
+        lists.columns.append(linePrefix.contentColumn)
       }
     }
     if !block.isEmpty {
@@ -93,32 +136,62 @@ struct MarkdownCodeMask {
     char == " " || char == "\t"
   }
 
-  private static func prefix(of line: String) -> LinePrefix {
-    var rest = line.drop(while: isIndent)
-    var depth = 0
-    while rest.first == ">" {
-      depth += 1
-      rest = rest.dropFirst().drop(while: isIndent)
+  private static func prefix(of line: String, quotes maxQuotes: Int = .max, lists: Bool = true) -> LinePrefix {
+    var index = line.startIndex
+    var column = 0
+    func advance() {
+      column = line[index] == "\t" ? (column / 4 + 1) * 4 : column + 1
+      index = line.index(after: index)
     }
-    let afterMarker = droppingListMarker(rest)
-    if let afterMarker {
-      rest = afterMarker.drop(while: isIndent)
+    func skipIndent() -> Int {
+      let start = column
+      while index < line.endIndex, isIndent(line[index]) {
+        advance()
+      }
+      return column - start
     }
-    return LinePrefix(quoteDepth: depth, listItem: afterMarker != nil, column: line.distance(from: line.startIndex, to: rest.startIndex), rest: rest)
+
+    var result = LinePrefix(rest: line[...])
+    while result.quoteDepth < maxQuotes {
+      let saved = (index, column)
+      _ = skipIndent()
+      guard index < line.endIndex, line[index] == ">" else {
+        (index, column) = saved
+        break
+      }
+      advance()
+      result.quoteDepth += 1
+      if index < line.endIndex, line[index] == " " {
+        advance()
+      }
+    }
+    result.base = column
+    _ = skipIndent()
+    result.indent = column
+    if lists, let markerEnd = listMarkerEnd(line[index...]) {
+      while index < markerEnd {
+        advance()
+      }
+      result.listItem = true
+      result.gap = skipIndent()
+    }
+    result.column = column
+    result.rest = line[index...]
+    return result
   }
 
-  private static func droppingListMarker(_ text: Substring) -> Substring? {
-    var marker = text.prefix { ("0" ... "9").contains($0) }
-    if marker.isEmpty {
-      marker = text.prefix(1)
-      guard let first = marker.first, "-*+".contains(first) else { return nil }
+  private static func listMarkerEnd(_ text: Substring) -> String.Index? {
+    let digits = text.prefix { ("0" ... "9").contains($0) }
+    var end = text.startIndex
+    if digits.isEmpty {
+      guard let first = text.first, "-*+".contains(first) else { return nil }
+      end = text.index(after: end)
     } else {
-      guard marker.count <= 9, let delimiter = text.dropFirst(marker.count).first, delimiter == "." || delimiter == ")" else { return nil }
-      marker = text.prefix(marker.count + 1)
+      guard digits.count <= 9, digits.endIndex < text.endIndex, text[digits.endIndex] == "." || text[digits.endIndex] == ")" else { return nil }
+      end = text.index(after: digits.endIndex)
     }
-    let after = text.dropFirst(marker.count)
-    guard let next = after.first, isIndent(next) else { return nil }
-    return after
+    guard end < text.endIndex, isIndent(text[end]) else { return nil }
+    return end
   }
 
   private static func fenceRun(_ text: Substring) -> (marker: Character, length: Int)? {
@@ -127,35 +200,32 @@ struct MarkdownCodeMask {
     return length >= 3 ? (marker, length) : nil
   }
 
-  private static func opening(_ line: String) -> Fence? {
-    let linePrefix = prefix(of: line)
-    guard let run = fenceRun(linePrefix.rest) else { return nil }
-    if run.marker == "`", linePrefix.rest.dropFirst(run.length).contains("`") {
+  private static func opening(_ line: LinePrefix, container: Int) -> Fence? {
+    guard let run = fenceRun(line.rest) else { return nil }
+    if run.marker == "`", line.rest.dropFirst(run.length).contains("`") {
       return nil
     }
-    return Fence(marker: run.marker, length: run.length, quoteDepth: linePrefix.quoteDepth, contentColumn: linePrefix.listItem ? linePrefix.column : nil)
+    if line.listItem {
+      guard line.gap <= 4 else { return nil }
+      return Fence(marker: run.marker, length: run.length, quoteDepth: line.quoteDepth, contentOffset: line.offset)
+    }
+    guard (0 ... 3).contains(line.column - container) else { return nil }
+    return Fence(marker: run.marker, length: run.length, quoteDepth: line.quoteDepth, contentOffset: container - line.base)
   }
 
-  private static func droppingQuotes(_ line: String, depth: Int) -> Substring? {
-    var rest = line[...]
-    for _ in 0 ..< depth {
-      rest = rest.drop(while: isIndent)
-      guard rest.first == ">" else { return nil }
-      rest = rest.dropFirst()
-    }
-    return rest
+  private static func content(of line: String, in open: Fence) -> LinePrefix? {
+    let linePrefix = prefix(of: line, quotes: open.quoteDepth, lists: false)
+    return linePrefix.quoteDepth == open.quoteDepth ? linePrefix : nil
   }
 
   private static func continues(_ line: String, _ open: Fence) -> Bool {
-    guard let rest = droppingQuotes(line, depth: open.quoteDepth) else { return false }
-    guard let column = open.contentColumn else { return true }
-    let content = rest.drop(while: isIndent)
-    return content.allSatisfy(\.isWhitespace) || line.distance(from: line.startIndex, to: content.startIndex) >= column
+    guard let content = content(of: line, in: open) else { return false }
+    return content.isBlank || content.offset >= open.contentOffset
   }
 
   private static func closes(_ line: String, _ open: Fence) -> Bool {
-    guard let rest = droppingQuotes(line, depth: open.quoteDepth)?.drop(while: isIndent), let run = fenceRun(rest) else { return false }
-    return run.marker == open.marker && run.length >= open.length && rest.dropFirst(run.length).allSatisfy(\.isWhitespace)
+    guard let content = content(of: line, in: open), content.offset - open.contentOffset <= 3, let run = fenceRun(content.rest) else { return false }
+    return run.marker == open.marker && run.length >= open.length && content.rest.dropFirst(run.length).allSatisfy(\.isWhitespace)
   }
 
   private static func endsParagraph(_ rest: Substring) -> Bool {

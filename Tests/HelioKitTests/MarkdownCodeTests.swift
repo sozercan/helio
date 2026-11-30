@@ -79,4 +79,24 @@ struct MarkdownCodeTests {
     #expect(!formatted.contains(" r/swift"))
     #expect(formatted.components(separatedBy: "[r/swift](helioapp://r/swift)").count == 281)
   }
+
+  @Test func keepsProtectingCodeWhenTheTextHasPrivateUseCharacters() {
+    let text = "\u{F0000} `>!value!<` >!hidden!<"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: false) == "\u{F0000} `>!value!<` ■")
+  }
+
+  @Test func treatsDeeplyIndentedFencesAsCode() {
+    #expect(MarkdownUtil.formatForMarkdown("    ~~~\n\n>!secret!<", showSpoiler: false) == "    ~~~\n\n■")
+    let text = "```\n    ```\n>!value!<\n```\n>!secret!<"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: false) == "```\n    ```\n>!value!<\n```\n■")
+  }
+
+  @Test func endsUnclosedFencesAtTheEndOfTheirListItem() {
+    let text = "- item\n  ~~~\n  code\n\n>!secret!<"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: false) == "- item\n  ~~~\n  code\n\n■")
+    let nested = "- a\n  - b\n    ```\n    >!value!<\n    ```"
+    #expect(MarkdownUtil.formatForMarkdown(nested, showSpoiler: false) == nested)
+    let quoted = "> ```\n>r/swift\n> ```"
+    #expect(MarkdownUtil.formatForMarkdown(quoted) == quoted)
+  }
 }
