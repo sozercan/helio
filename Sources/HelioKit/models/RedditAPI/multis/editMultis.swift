@@ -1,5 +1,6 @@
 import Alamofire
 import Foundation
+import os
 
 extension RedditAPI {
   static func multiPath(owner: String, name: String) -> String {
@@ -35,7 +36,12 @@ extension RedditAPI {
     } else {
       await doRequest(url, method: method, params: [String: String](), altCredential: altCredential)
     }
-    return Self.multiRequestSucceeded(result)
+    let succeeded = Self.multiRequestSucceeded(result)
+    if !succeeded, case let .failure(error) = result {
+      Logger(subsystem: "com.sertacozercan.helio", category: "Multis")
+        .error("Multireddit \(method.rawValue, privacy: .public) request failed with status \(error.responseCode ?? -1, privacy: .public): \(error.localizedDescription, privacy: .public)")
+    }
+    return succeeded
   }
 
   static func multiRequestSucceeded(_ result: Result<String, AFError>) -> Bool {
