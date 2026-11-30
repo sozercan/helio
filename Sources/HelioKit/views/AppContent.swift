@@ -2,6 +2,7 @@ import Defaults
 import SwiftUI
 
 struct AppContent: View {
+  let window: WindowState
   @Environment(\.scenePhase) var scenePhase
   @Environment(\.managedObjectContext) private var managedObjectContext
 
@@ -16,12 +17,12 @@ struct AppContent: View {
 
   var body: some View {
     GlobalDestinationsProvider {
-      Tabber(theme: InMemoryTheme.shared.currentTheme)
+      Tabber(theme: InMemoryTheme.shared.currentTheme, window: window)
         .lightBoxPresenting()
     }
     .whatsNewSheet()
     .logOutConfirmation()
-    .environment(\.contentWidth, WindowMetrics.shared.contentWidth)
+    .environment(\.contentWidth, window.metrics.contentWidth)
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()
@@ -67,7 +68,7 @@ struct AppContent: View {
       case .active:
         if let action = pendingQuickAction {
           pendingQuickAction = nil
-          action.perform()
+          action.perform(on: window.nav)
         }
       case .background:
         QuickAction.updateShortcutItems(context: managedObjectContext)

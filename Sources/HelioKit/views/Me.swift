@@ -3,6 +3,8 @@ import SwiftUI
 
 struct Me: View {
   @State var router: Router
+  @Environment(\.nav) private var nav
+  @Environment(LogOutConfirmation.self) private var logOut
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -38,7 +40,7 @@ struct Me: View {
           ToolbarItem(placement: .topBarLeading) { AccountSwitcherMenu() }
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .profile, actions: [ScreenAction.switchAccount()].compactMap(\.self)))
+      .commandTarget(CommandTargets.Target(kind: .profile, actions: [ScreenAction.switchAccount(addAccount: { [weak nav] in nav?.present(.editingCredential(.init())) }, logOut: { [weak logOut] in logOut?.ask($0) })].compactMap(\.self)))
       .attachViewControllerToRouter(tabID: .me)
       .injectInTabDestinations()
     }
@@ -46,6 +48,8 @@ struct Me: View {
 }
 
 struct AccountSwitcherMenu: View {
+  @Environment(\.nav) private var nav
+  @Environment(LogOutConfirmation.self) private var logOut
   var body: some View {
     let manager = RedditCredentialsManager.shared
     let selected = manager.selectedCredential
@@ -66,13 +70,13 @@ struct AccountSwitcherMenu: View {
       }
       Section {
         Button("Add Account", systemImage: "person.badge.plus") {
-          Nav.present(.editingCredential(.init()))
+          nav.present(.editingCredential(.init()))
         }
       }
       if let selected {
         Section {
           Button(LogOutConfirmation.title(selected), systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-            LogOutConfirmation.shared.ask(selected)
+            logOut.ask(selected)
           }
         }
       }

@@ -101,12 +101,14 @@ private struct AttachViewControllerToRouterView: UIViewRepresentable {
   var disable: Bool
   func makeUIView(context: Context) -> AttachControllerView {
     let view = AttachControllerView()
+    view.nav = context.environment.nav
     view.tabID = tabID
     view.swipeAnywhereEnabled = !disable
     return view
   }
 
   func updateUIView(_ uiView: AttachControllerView, context: Context) {
+    uiView.nav = context.environment.nav
     uiView.tabID = tabID
     uiView.swipeAnywhereEnabled = !disable
     uiView.attachToRouter()
@@ -114,6 +116,7 @@ private struct AttachViewControllerToRouterView: UIViewRepresentable {
 }
 
 private final class AttachControllerView: UIView {
+  weak var nav: Nav?
   var tabID: Nav.TabIdentifier = .posts
   var swipeAnywhereEnabled = false
 
@@ -126,10 +129,11 @@ private final class AttachControllerView: UIView {
     let tabID = tabID
     let swipeAnywhereEnabled = swipeAnywhereEnabled
     Task { @MainActor [weak self] in
+      guard let nav = self?.nav else { return }
       if let controller = self?.parentViewController {
-        Nav.shared[tabID].navController.attach(controller)
+        nav[tabID].navController.attach(controller)
       }
-      Nav.shared[tabID].navController.setSwipeAnywhereEnabled(swipeAnywhereEnabled)
+      nav[tabID].navController.setSwipeAnywhereEnabled(swipeAnywhereEnabled)
     }
   }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 struct WebPageScreen: View {
+  @Environment(\.nav) private var nav
   let url: URL
   @Environment(\.navColumn) private var navColumn
   @Environment(\.screenStateScope) private var screenStateScope
@@ -12,7 +13,7 @@ struct WebPageScreen: View {
   }
 
   private var showsBesideFeed: Bool {
-    navColumn == .post && Nav.shared[.posts].showsPostBesideFeed
+    navColumn == .post && nav[.posts].showsPostBesideFeed
   }
 
   init(url: URL) {

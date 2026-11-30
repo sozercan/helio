@@ -29,6 +29,7 @@ private struct Feature: View {
 }
 
 struct OnboardingAPIIntro: View {
+  @Environment(\.nav) private var nav
   var body: some View {
     ScrollView {
       VStack(spacing: 24) {
@@ -48,11 +49,11 @@ struct OnboardingAPIIntro: View {
 
         VStack(spacing: 12) {
           MasterButton(label: "Sign in with Reddit", textSize: 18, height: 48, fullWidth: true, cornerRadius: 16, action: {
-            Nav.present(.redditSignIn(nil))
+            nav.present(.redditSignIn(nil))
           })
 
           Button("I already have an API key") {
-            Nav.present(.editingCredential(.init()))
+            nav.present(.editingCredential(.init()))
           }
           .fontSize(16, .medium)
         }

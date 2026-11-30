@@ -3,6 +3,7 @@ import SwiftUI
 import WebKit
 
 struct RedditWebLoginView: View {
+  @Environment(\.nav) private var nav
   var credential: RedditCredential
   var showsCancel = false
 
@@ -64,7 +65,7 @@ struct RedditWebLoginView: View {
     .interactiveDismissDisabled(phase == .finishing)
     .toolbar {
       if showsCancel, phase != .finishing {
-        ToolbarItem(placement: .topBarLeading) { Button("Cancel") { Nav.present(nil) } }
+        ToolbarItem(placement: .topBarLeading) { Button("Cancel") { nav.present(nil) } }
       }
     }
   }
@@ -105,7 +106,7 @@ struct RedditWebLoginView: View {
     if selectedID == nil || selectedID == saved.id {
       RedditCredentialsManager.shared.updateMe()
     }
-    Nav.present(nil)
+    nav.present(nil)
   }
 }
 

@@ -4,7 +4,7 @@ Non-obvious architectural, protocol, privacy, performance, and platform decision
 
 | ADR | Area |
 | --- | --- |
-| [0001-navigation-and-adaptive-layout.md](0001-navigation-and-adaptive-layout.md) | Navigation, WindowMetrics, iPhone Duo, keyboard commands, Quick Actions |
+| [0001-navigation-and-adaptive-layout.md](0001-navigation-and-adaptive-layout.md) | Navigation, WindowMetrics, iPhone Duo, keyboard commands, Quick Actions, multiple windows |
 | [0002-reddit-api-auth-and-privacy.md](0002-reddit-api-auth-and-privacy.md) | Reddit API, keyless web-session auth, OAuth, cookie isolation, decoding safeguards |
 | [0003-feed-comment-loading-and-caching.md](0003-feed-comment-loading-and-caching.md) | Feed/comment loading, `FeedItemsManager`, caching, Core Data persistence |
 | [0004-media-rendering-and-lightbox.md](0004-media-rendering-and-lightbox.md) | Media resolution, Nuke decoding, video playback, lightbox gestures |

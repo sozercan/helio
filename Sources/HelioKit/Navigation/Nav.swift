@@ -7,27 +7,19 @@ import UIKit
 
 @Observable
 class Nav: Identifiable, Equatable {
-  static let shared = Nav()
-
-  static func back() {
-    Nav.shared.activeRouter.goBack()
+  func back() {
+    activeRouter.goBack()
   }
 
-  static func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
-    Nav.shared.activeRouter.navigateTo(dest, reset, from: column)
+  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
+    activeRouter.navigateTo(dest, reset, from: column)
   }
 
-  static func fullTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = false) {
-    Nav.shared.navigateTo(tab, dest, reset)
+  func present(_ content: PresentingSheet?) {
+    presentingSheet = content
   }
 
-  static func selectFeed(_ dest: Router.NavDest) {
-    Nav.shared.selectFeed(dest)
-  }
-
-  static func present(_ content: PresentingSheet?) {
-    Nav.shared.presentingSheet = content
-  }
+  @ObservationIgnored weak var window: UIWindow?
 
   @ObservationIgnored private var lastVisitedFeedByAccount: [UUID: String] = [:]
   @ObservationIgnored private var lastVisitedFeedByTab: [TabIdentifier: (accountID: UUID, feedName: String)] = [:]
@@ -125,12 +117,12 @@ class Nav: Identifiable, Equatable {
   }
 
   var activeRouter: Router {
-    Nav.shared[activeTab]
+    self[activeTab]
   }
 
   private var cancellables = Set<AnyCancellable>()
 
-  private init(activeTab: TabIdentifier = .posts) {
+  init(activeTab: TabIdentifier = .posts) {
     let id = UUID()
     self.id = id
     self.activeTab = activeTab
@@ -201,16 +193,16 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  static func openLink(_ url: URL, from column: Router.Column?) {
-    let dest = linkDestination(for: url)
-    if let dest, Nav.shared.activeTab == .posts {
-      withAnimation { Nav.to(dest, from: column) }
+  func openLink(_ url: URL, from column: Router.Column?) {
+    let dest = Self.linkDestination(for: url)
+    if let dest, activeTab == .posts {
+      withAnimation { to(dest, from: column) }
     } else if let dest {
-      withAnimation { Nav.fullTo(.posts, dest, true) }
+      withAnimation { navigateTo(.posts, dest, true) }
     } else if opensWebPageInApp(from: column), url.scheme?.lowercased().contains(/^https?$/) == true {
-      withAnimation { Nav.to(.web(url), from: column) }
+      withAnimation { to(.web(url), from: column) }
     } else {
-      Nav.openURL(url)
+      openURL(url)
     }
   }
 
@@ -223,11 +215,11 @@ class Nav: Identifiable, Equatable {
   }()
 
   @MainActor
-  static func opensWebPageInApp(from column: Router.Column?) -> Bool {
-    if opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
+  func opensWebPageInApp(from column: Router.Column?) -> Bool {
+    if Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
       return true
     }
-    return column != nil && Nav.shared.activeTab == .posts && Nav.shared[.posts].showsPostBesideFeed
+    return column != nil && activeTab == .posts && self[.posts].showsPostBesideFeed
   }
 
   static func linkDestination(for url: URL) -> Router.NavDest? {
@@ -244,10 +236,11 @@ class Nav: Identifiable, Equatable {
     url.absoluteString.replacingOccurrences(of: #"^https?://(www\.|old\.)?reddit\.com/"#, with: "helioapp://", options: .regularExpression)
   }
 
-  static func openURL(_ url: URL) {
+  @MainActor
+  func openURL(_ url: URL) {
     if url.scheme?.lowercased().contains(/http(s)?/) == true {
       let vc = SFSafariViewController(url: url)
-      UIApplication.shared.firstKeyWindow?.rootViewController?.present(vc, animated: true)
+      (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(vc, animated: true)
     } else {
       UIApplication.shared.open(url)
     }
@@ -262,10 +255,11 @@ extension View {
 
 private struct ColumnLinkOpener: ViewModifier {
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
     content.environment(\.openURL, OpenURLAction { url in
-      Nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navColumn)
       return .handled
     })
   }

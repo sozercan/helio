@@ -327,8 +327,9 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     await MainActor.run {
       guard let match = Self.credential(for: account, authorization: authorization, in: RedditCredentialsManager.shared.validCredentials) else { return }
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = match.id
-      Nav.shared[.inbox].fullPath = []
-      Nav.shared.activeTab = .inbox
+      let nav = WindowState.active.nav
+      nav[.inbox].fullPath = []
+      nav.activeTab = .inbox
       InboxRefreshSignal.shared.request(showing: .all)
     }
   }

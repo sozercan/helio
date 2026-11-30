@@ -2,18 +2,26 @@ import SwiftUI
 
 extension View {
   func openFromWebListener() -> some View {
-    self
+    modifier(OpenFromWebListener())
+  }
+}
+
+private struct OpenFromWebListener: ViewModifier {
+  @Environment(\.nav) private var nav
+
+  func body(content: Content) -> some View {
+    content
       .onOpenURL { url in
         let parsed = parseRedditURL(url.absoluteString)
-        let reset = Nav.shared.activeTab != .posts
+        let reset = nav.activeTab != .posts
         withAnimation {
           switch parsed {
           case let .post(postID, subID):
-            Nav.fullTo(.posts, .reddit(.post(Post(id: postID, subID: subID))), reset)
+            nav.navigateTo(.posts, .reddit(.post(Post(id: postID, subID: subID))), reset)
           case let .subreddit(name):
-            Nav.fullTo(.posts, .reddit(.subFeed(Subreddit(id: name))), reset)
+            nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(id: name))), reset)
           case let .user(username):
-            Nav.fullTo(.posts, .reddit(.user(User(id: username))), reset)
+            nav.navigateTo(.posts, .reddit(.user(User(id: username))), reset)
           default:
             let urlStringWithoutScheme = url.absoluteString.replacingOccurrences(of: "helioapp://", with: "")
 
@@ -22,9 +30,9 @@ extension View {
                 let imageView = ImageView(url: safariURL)
                 let hostingController = UIHostingController(rootView: imageView)
                 hostingController.overrideUserInterfaceStyle = .dark
-                UIApplication.shared.firstKeyWindow?.rootViewController?.present(hostingController, animated: true)
+                (nav.window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(hostingController, animated: true)
               } else {
-                Nav.openURL(safariURL)
+                nav.openURL(safariURL)
               }
             }
           }

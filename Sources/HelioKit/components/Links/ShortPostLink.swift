@@ -2,6 +2,7 @@ import Defaults
 import SwiftUI
 
 struct ShortPostLink: View {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var noHPad = false
   var post: Post
@@ -19,7 +20,7 @@ struct ShortPostLink: View {
           Spacer()
           Tag(text: "r/\(data.subreddit)")
             .highPriorityGesture(TapGesture().onEnded {
-              Nav.to(.reddit(.subFeed(Subreddit(id: data.subreddit))), from: navColumn)
+              nav.to(.reddit(.subFeed(Subreddit(id: data.subreddit))), from: navColumn)
             })
         }
       }
@@ -30,7 +31,7 @@ struct ShortPostLink: View {
       .mask(RR(20, Color.black))
       .onTapGesture {
         post.layoutIfNeeded()
-        Nav.to(.reddit(.post(post)), from: navColumn)
+        nav.to(.reddit(.post(post)), from: navColumn)
       }
     }
   }

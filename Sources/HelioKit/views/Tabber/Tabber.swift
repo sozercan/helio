@@ -5,17 +5,24 @@ import SwiftUI
 
 struct Tabber: View {
   var redditCredentialsManager = RedditCredentialsManager.shared
-  @State var nav = Nav.shared
+  let window: WindowState
+  private var nav: Nav {
+    window.nav
+  }
 
   @Environment(\.useTheme) private var currentTheme
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
   @Default(.GeneralDefSettings) private var generalDefSettings
   @Default(.indexSubredditsInSpotlight) private var indexInSpotlight
   #if targetEnvironment(macCatalyst)
-    @State private var macTabToolbar = MacTabToolbar()
+    @State private var macTabToolbar: MacTabToolbar
   #endif
 
-  init(theme: HelioTheme) {
+  init(theme: HelioTheme, window: WindowState) {
+    self.window = window
+    #if targetEnvironment(macCatalyst)
+      _macTabToolbar = State(initialValue: MacTabToolbar(nav: window.nav, targets: window.commandTargets))
+    #endif
     Tabber.updateTabAndNavBar(tabTheme: theme.general.tabBarBG, navTheme: theme.general.navPanelBG)
   }
 
@@ -49,6 +56,7 @@ struct Tabber: View {
   }
 
   var body: some View {
+    @Bindable var nav = nav
     TabView(selection: $nav.activeTab) {
       Tab("Posts", systemImage: "doc.text.image", value: Nav.TabIdentifier.posts) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
@@ -88,7 +96,7 @@ struct Tabber: View {
         .hidesTabBarOnMac()
       }
     }
-    .tabBarMinimizeBehavior(isWideLayout ? .automatic : .onScrollDown)
+    .tabBarMinimizeBehavior(window.metrics.isWide ? .automatic : .onScrollDown)
     .openFromWebListener()
     .newCredentialListener()
     .themeImportingListener()
@@ -96,7 +104,7 @@ struct Tabber: View {
     .refetchMeListener()
     .task(priority: .userInitiated) {
       autoSelectCredentialIfNil()
-      checkForOnboardingStatus()
+      checkForOnboardingStatus(nav: nav)
       if RedditCredentialsManager.shared.selectedCredential != nil {
         RedditCredentialsManager.shared.updateMe()
       }
@@ -111,14 +119,14 @@ struct Tabber: View {
       removeDefaultThemeFromThemes()
     }
     .accentColor(currentTheme.general.accentColor())
-    .alert("Moderation", isPresented: Binding(get: { ModerationFeedback.shared.message != nil }, set: {
+    .alert("Moderation", isPresented: Binding(get: { window.moderation.message != nil }, set: {
       if !$0 {
-        ModerationFeedback.shared.message = nil
+        window.moderation.message = nil
       }
     })) {
       Button("OK", role: .cancel) {}
     } message: {
-      Text(ModerationFeedback.shared.message ?? "")
+      Text(window.moderation.message ?? "")
     }
     .onChange(of: SpotlightOwnerKey(account: generalDefSettings.redditCredentialSelectedID, accounts: redditCredentialsManager.validCredentials.map(\.id), enabled: indexInSpotlight), initial: true) {
       SpotlightSync.shared.observeSubscriptionChanges()
@@ -126,7 +134,7 @@ struct Tabber: View {
     }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
-      Nav.fullTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true)
+      nav.navigateTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true)
     }
     .onChange(of: scenePhase) { _, phase in
       switch phase {

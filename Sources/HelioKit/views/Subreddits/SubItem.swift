@@ -65,6 +65,7 @@ struct SubItem: View, Equatable {
       .if(!inSidebar) { $0.listRowBackground(ThemedForegroundBG(theme: theme.lists.foreground, active: isActive)) }
       .contextMenu {
         Button("Open", systemImage: "arrow.forward", action: open)
+        OpenInNewWindowButton(route: .subreddit(name))
         Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: favoriteToggle)
         Button("Share", systemImage: "square.and.arrow.up") {
           ShareUtils.shareItem(item: "https://reddit.com/r/\(name)")

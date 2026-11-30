@@ -9,6 +9,8 @@ enum SearchType: String, Codable, CaseIterable {
 }
 
 struct Search: View {
+  @Environment(\.nav) private var nav
+  @Environment(\.commandTargets) private var commandTargets
   @State var router: Router
   @State private var searchType: SearchType = .subreddit
   @State private var resultsSubs: [Subreddit] = []
@@ -253,15 +255,15 @@ struct Search: View {
           searchViewLoaded = true
           presentSearchField()
         }
-        if CommandTargets.shared.takeSearchFocusRequest() {
+        if commandTargets.takeSearchFocusRequest() {
           presentSearchField()
         }
       }
       .commandTarget(CommandTargets.Target(kind: .search, refresh: searchQuery.value.isEmpty ? nil : { fetch() }, focusSearch: { presentSearchField() }), updatingWith: searchQuery.value.isEmpty)
-      .onChange(of: Nav.shared.searchFocusRequest) {
+      .onChange(of: nav.searchFocusRequest) {
         presentSearchField()
       }
-      .onChange(of: Nav.shared.activeTab) { _, tab in
+      .onChange(of: nav.activeTab) { _, tab in
         if tab == .search, searchQuery.value.isEmpty, router.fullPath.isEmpty {
           presentSearchField()
         }

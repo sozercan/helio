@@ -44,7 +44,7 @@ struct MediaExtractorTests {
 
   @Test(arguments: [(4000, 1000), (1200, 1200), (900, 2700)])
   func decodesASingleImageSharpAtTheWidthItsShown(width: Int, height: Int) throws {
-    WindowMetrics.shared.update(displayScale: UIGraphicsImageRendererFormat.preferred().scale)
+    WindowMetrics.current.update(displayScale: UIGraphicsImageRendererFormat.preferred().scale)
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     let jpeg = try #require(UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in

@@ -3,8 +3,6 @@ import SwiftUI
 @MainActor
 @Observable
 final class LogOutConfirmation {
-  static let shared = LogOutConfirmation()
-
   var credential: RedditCredential?
 
   func ask(_ cred: RedditCredential) {
@@ -23,7 +21,7 @@ extension View {
 }
 
 private struct LogOutConfirmationModifier: ViewModifier {
-  private var confirmation = LogOutConfirmation.shared
+  @Environment(LogOutConfirmation.self) private var confirmation
 
   func body(content: Content) -> some View {
     let credential = confirmation.credential

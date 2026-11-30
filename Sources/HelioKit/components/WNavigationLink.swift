@@ -72,6 +72,7 @@ struct WSListButton: View {
 }
 
 struct WSNavigationLink: View {
+  @Environment(\.nav) private var nav
   var value: Router.NavDest
   var active: Bool = false
   var icon: String?
@@ -86,7 +87,7 @@ struct WSNavigationLink: View {
 
   var body: some View {
     WListButton(showArrow: true, active: active) {
-      Nav.to(value)
+      nav.to(value)
     } label: {
       if let icon {
         Label(label, systemImage: icon)

@@ -4,6 +4,7 @@ import SwiftUI
 import YouTubePlayerKit
 
 struct OnlyURL: View {
+  @Environment(\.nav) private var nav
   static let height: Double = 22
   var url: URL
   @Environment(\.navColumn) private var navColumn
@@ -20,7 +21,7 @@ struct OnlyURL: View {
     .lineLimit(1)
     .foregroundStyle(.white)
     .highPriorityGesture(TapGesture().onEnded {
-      Nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navColumn)
     })
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isLink)

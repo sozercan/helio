@@ -5,6 +5,7 @@ import MarkdownUI
 import SwiftUI
 
 struct PostContent: View, Equatable {
+  @Environment(\.nav) private var nav
   static func == (lhs: PostContent, rhs: PostContent) -> Bool {
     lhs.post.id == rhs.post.id
   }
@@ -24,7 +25,7 @@ struct PostContent: View, Equatable {
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      Nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
     }
   }
 

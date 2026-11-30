@@ -11,8 +11,11 @@ struct PostLinkContextPreview: View {
 }
 
 struct PostLinkContext: View {
+  @Environment(\.nav) private var nav
   var post: Post
   var body: some View {
+    OpenInNewWindowButton(route: WindowRoute(post: post))
+
     ForEach(allPostSwipeActions) { action in
       let active = action.active(post)
       if action.enabled(post) {
@@ -29,13 +32,13 @@ struct PostLinkContext: View {
 
     if let selftext = post.data?.selftext, !selftext.isEmpty {
       Button {
-        Nav.present(.selectText(selftext))
+        nav.present(.selectText(selftext))
       } label: { Label("Select Text", systemImage: "selection.pin.in.out") }
     }
 
     if let data = post.data, !data.title.isEmpty {
       Button {
-        Nav.present(.translateText(OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)))
+        nav.present(.translateText(OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)))
       } label: { Label("Translate", systemImage: "translate") }
     }
 
@@ -50,14 +53,14 @@ struct PostLinkContext: View {
     if let data = post.data {
       Section {
         Button("Crosspost…", systemImage: "arrow.triangle.branch") {
-          Nav.present(.crosspost(post))
+          nav.present(.crosspost(post))
         }
         Button("Report…", systemImage: "flag") {
-          Nav.present(.report(post))
+          nav.present(.report(post))
         }
         if PostModerationMenu.canBlock(author: data.author) {
           Button("Tag u/\(data.author)…", systemImage: "tag") {
-            Nav.present(.userTag(data.author))
+            nav.present(.userTag(data.author))
           }
           Menu {
             Button("Block u/\(data.author)", systemImage: "hand.raised", role: .destructive) {

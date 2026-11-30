@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CredentialPanelItem: View {
+  @Environment(\.nav) private var nav
   var cred: RedditCredential
   var inUse: Bool
   @State private var deleteAlertOpened = false
@@ -8,7 +9,7 @@ struct CredentialPanelItem: View {
     let statusMeta = cred.validationStatus.getMeta()
 
     WListButton(showArrow: true) {
-      Nav.present(.editingCredential(cred))
+      nav.present(.editingCredential(cred))
     } label: {
       HStack {
         Label {

@@ -77,6 +77,14 @@ Helio runs across iPhone, iPad, iPhone Duo (folded and unfolded postures), and M
   - `popToFeed` closes screens pushed on an already-selected feed so quick actions always land on the feed itself.
   - `searchFocusRequest` is a monotonic counter rather than a boolean so repeated Search quick actions re-focus the field even when the Search tab is already active.
 
+### 5. Multiple Windows
+
+- **Per-window state** (`Sources/HelioKit/Navigation/WindowState.swift`): Each `UIWindowScene` gets its own `WindowState` with its own `Nav`, `CommandTargets`, `WindowMetrics`, reply composer, Log Out confirmation and moderation alert. `WindowRoot` in `HelioScene` creates it and puts it in the environment, and views read these from the environment (`\.nav`, `\.commandTargets`, `\.windowMetrics`), not from app-wide singletons. Credentials, Core Data, caches, theme, Spotlight and inbox notifications stay app-wide on purpose.
+- **Menu commands follow the key window** (`Sources/HelioKit/Navigation/NavCommands.swift`): Commands read the focused window's state through `focusedSceneValue(\.windowState)`, so shortcuts and menu items act on the window in front and are disabled when no window is open.
+- **The active window, for code outside views**: App Intents, notification taps, Home Screen quick actions, swipe-action replies and the account switcher's default closures have no environment, so they use `WindowState.active`. It is the window most recently touched or made key. A window-level gesture recognizer that fails at once records touches without taking part in gesture handling. Before any window exists (a cold launch from an intent or a notification), `active` creates a pending state that the first window claims, so the navigation isn't lost.
+- **Static size fallbacks**: `CGFloat.screenW`/`screenH`/`screenScale` and `isWideLayout` read `WindowMetrics.current`, the active window's metrics, because many of their callers run off the main thread or outside views. Layout that differs between windows reads the window's metrics from the environment (`contentWidth`, `columnContentWidth`, split layout, hinge division).
+- **Opening windows** (`WindowRoute`): "Open in New Window" on posts and subreddits calls `openWindow(value:)` with a small `Codable` route rather than a `Router.NavDest`, so scene restoration saves only ids. A post opens on its subreddit's feed with the post beside or on top of it. External URLs prefer an existing window (`handlesExternalEvents(preferring: ["*"])`) instead of creating one per link.
+
 ## Consequences
 
 - **Consistent multi-form-factor behavior**: Window resizing, iPad multitasking, Mac Catalyst toolbars/menus, and iPhone Duo folding share one navigation model and metrics source without losing stack state or spanning hardware hinges.

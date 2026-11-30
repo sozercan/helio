@@ -126,6 +126,7 @@ enum CanvasThumbnail {
 }
 
 struct CanvasTile: View, Equatable {
+  @Environment(\.nav) private var nav
   static func == (lhs: CanvasTile, rhs: CanvasTile) -> Bool {
     lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.size == rhs.size && lhs.showSub == rhs.showSub && lhs.blurNSFW == rhs.blurNSFW && lhs.readOnScroll == rhs.readOnScroll && lhs.theme == rhs.theme
   }
@@ -142,7 +143,7 @@ struct CanvasTile: View, Equatable {
   @Environment(\.displayScale) private var displayScale
 
   private func open() {
-    Nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.reddit(.post(post)), from: navColumn)
   }
 
   var body: some View {

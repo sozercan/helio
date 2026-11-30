@@ -39,7 +39,7 @@ class ShareUtils {
   static func topViewController(_ base: UIViewController? = nil) -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-    let root = base ?? (scene?.keyWindow ?? scene?.windows.first)?.rootViewController
+    let root = base ?? (WindowState.current?.window ?? scene?.keyWindow ?? scene?.windows.first)?.rootViewController
     if let nav = root as? UINavigationController {
       return topViewController(nav.visibleViewController ?? nav)
     }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WithCredentialOnly<Content: View>: View {
+  @Environment(\.nav) private var nav
   let credential: RedditCredential?
   @ViewBuilder let content: () -> Content
   var body: some View {
@@ -21,13 +22,13 @@ struct WithCredentialOnly<Content: View>: View {
         }
         if credential == nil {
           Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
-            Nav.present(.redditSignIn(nil))
+            nav.present(.redditSignIn(nil))
           }
           .buttonStyle(.action)
         }
 
         Button("Go to credentials settings", systemImage: "gear") {
-          Nav.fullTo(.settings, .setting(.credentials))
+          nav.navigateTo(.settings, .setting(.credentials), false)
         }
         .buttonStyle(.actionOutlined)
         .opacity(0.5)
@@ -61,7 +62,7 @@ struct WithCredentialOnly<Content: View>: View {
         }
       }
       Button("Sign in again", systemImage: "person.crop.circle.badge.checkmark") {
-        Nav.present(.redditSignIn(credential))
+        nav.present(.redditSignIn(credential))
       }
       .buttonStyle(.action)
 

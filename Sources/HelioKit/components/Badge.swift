@@ -95,6 +95,7 @@ func flairWithoutEmojis(str: String?) -> [String]? {
 }
 
 struct BadgeView: View, Equatable {
+  @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
@@ -123,7 +124,7 @@ struct BadgeView: View, Equatable {
   @State private var showAbsoluteTimestamp = false
 
   nonisolated func openUser() {
-    Nav.to(.reddit(.user(User(id: author))), from: navColumn)
+    nav.to(.reddit(.user(User(id: author))), from: navColumn)
   }
 
   var body: some View {

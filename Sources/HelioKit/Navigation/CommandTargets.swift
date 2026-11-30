@@ -2,7 +2,7 @@ import SwiftUI
 
 @Observable
 final class CommandTargets {
-  static let shared = CommandTargets()
+  @ObservationIgnored weak var window: UIWindow?
 
   struct Target {
     enum Kind { case feed, post, subs, search, profile, web, modal }
@@ -68,12 +68,12 @@ final class CommandTargets {
     targets.last { $0.target.refresh != nil }?.target
   }
 
-  var canRefresh: Bool {
-    refreshTarget != nil && !isCoveredObservably()
+  func canRefresh(nav: Nav) -> Bool {
+    refreshTarget != nil && !isCoveredObservably(nav: nav)
   }
 
-  func refresh() {
-    guard refreshTarget != nil, !isCovered() else { return }
+  func refresh(nav: Nav) {
+    guard refreshTarget != nil, !isCovered(nav: nav) else { return }
     refreshTarget?.refresh?()
   }
 
@@ -90,7 +90,7 @@ final class CommandTargets {
     return !(credential.isWebSession && credential.webSessionCookies == nil)
   }
 
-  func find(nav: Nav = .shared) {
+  func find(nav: Nav) {
     guard !isCovered(nav: nav) else { return }
     if let focus = targets.last(where: { $0.target.focusSearch != nil })?.target.focusSearch {
       focus()
@@ -122,18 +122,18 @@ final class CommandTargets {
     return nil
   }
 
-  func isCovered(nav: Nav = .shared) -> Bool {
-    isCoveredObservably(nav: nav) || Self.windowPresentsSomething()
+  func isCovered(nav: Nav) -> Bool {
+    isCoveredObservably(nav: nav) || windowPresentsSomething()
   }
 
-  func isCoveredObservably(nav: Nav = .shared) -> Bool {
+  func isCoveredObservably(nav: Nav) -> Bool {
     nav.presentingSheet != nil || showsModal
   }
 
-  static func windowPresentsSomething() -> Bool {
+  func windowPresentsSomething() -> Bool {
     guard Thread.isMainThread else { return false }
     return MainActor.assumeIsolated {
-      var presented = UIApplication.shared.firstKeyWindow?.rootViewController?.presentedViewController
+      var presented = window?.rootViewController?.presentedViewController
       while let controller = presented {
         if !(controller is UISearchController) {
           return true
@@ -148,7 +148,7 @@ final class CommandTargets {
     targets.contains { $0.target.kind == .modal }
   }
 
-  func canOpenAdjacentPost(_ offset: Int, nav: Nav = .shared) -> Bool {
+  func canOpenAdjacentPost(_ offset: Int, nav: Nav) -> Bool {
     guard nav.activeTab == .posts, !isCoveredObservably(nav: nav) else { return false }
     return canOpenAdjacentPost(offset, in: nav[.posts])
   }
@@ -168,7 +168,7 @@ final class CommandTargets {
     return index + offset >= posts.count
   }
 
-  func openAdjacentPost(_ offset: Int, nav: Nav = .shared) {
+  func openAdjacentPost(_ offset: Int, nav: Nav) {
     guard canOpenAdjacentPost(offset, nav: nav), !isCovered(nav: nav) else { return }
     openAdjacentPost(offset, in: nav[.posts]) { nav.activeTab == .posts && nav.presentingSheet == nil }
   }
@@ -184,7 +184,7 @@ final class CommandTargets {
     return Task { @MainActor in
       for _ in 0 ..< Self.maxPagesPerStep {
         await loadMore()
-        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path, !showsModal, !Self.windowPresentsSomething() else { return }
+        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path, !showsModal, !windowPresentsSomething() else { return }
         if adjacentPost(offset, in: router) != nil {
           openLoadedPost(offset, in: router)
           return
@@ -227,16 +227,18 @@ final class CommandTargets {
 
 private final class CommandTargetLifetime {
   var registration: UUID?
+  weak var targets: CommandTargets?
 
   deinit {
-    guard let registration else { return }
-    Task { @MainActor in CommandTargets.shared.forgetPostsFeed(registration) }
+    guard let registration, let targets else { return }
+    Task { @MainActor in targets.forgetPostsFeed(registration) }
   }
 }
 
 private struct CommandTargetModifier<Key: Equatable>: ViewModifier {
   var target: CommandTargets.Target?
   var key: Key
+  @Environment(\.commandTargets) private var targets
   @State private var registration: UUID?
   @State private var lifetime = CommandTargetLifetime()
 
@@ -244,23 +246,24 @@ private struct CommandTargetModifier<Key: Equatable>: ViewModifier {
     content
       .onAppear {
         guard registration == nil, let target else { return }
-        registration = CommandTargets.shared.register(target)
+        registration = targets.register(target)
         lifetime.registration = registration
+        lifetime.targets = targets
       }
       .onChange(of: key) {
         if let registration, let target {
-          CommandTargets.shared.update(registration, to: target)
+          targets.update(registration, to: target)
         }
       }
       .onDisappear {
         if let registration {
-          CommandTargets.shared.unregister(registration)
+          targets.unregister(registration)
         }
         registration = nil
       }
       .onChange(of: target?.actions ?? []) {
         if let registration, let target {
-          CommandTargets.shared.update(registration, to: target)
+          targets.update(registration, to: target)
         }
       }
   }

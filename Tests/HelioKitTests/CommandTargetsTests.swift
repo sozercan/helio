@@ -31,22 +31,22 @@ struct CommandTargetsTests {
     _ = targets.register(.init(kind: .subs, refresh: { refreshed.append("subs") }))
     let feed = targets.register(.init(kind: .feed, column: .feed, refresh: { refreshed.append("feed") }))
     let post = targets.register(.init(kind: .post, column: .post, refresh: { refreshed.append("post") }))
-    targets.refresh()
+    targets.refresh(nav: Nav())
     targets.unregister(post)
-    targets.refresh()
+    targets.refresh(nav: Nav())
     targets.unregister(feed)
-    targets.refresh()
+    targets.refresh(nav: Nav())
     #expect(refreshed == ["post", "feed", "subs"])
   }
 
   @Test func refreshIsUnavailableWithNothingToRefresh() {
     let targets = CommandTargets()
-    #expect(!targets.canRefresh)
+    #expect(!targets.canRefresh(nav: Nav()))
     let search = targets.register(.init(kind: .search, focusSearch: {}))
-    #expect(!targets.canRefresh)
+    #expect(!targets.canRefresh(nav: Nav()))
     targets.unregister(search)
     _ = targets.register(.init(kind: .feed, refresh: {}))
-    #expect(targets.canRefresh)
+    #expect(targets.canRefresh(nav: Nav()))
   }
 
   @Test func findFocusesTheSearchFieldShownLast() {
@@ -55,9 +55,9 @@ struct CommandTargetsTests {
     _ = targets.register(.init(kind: .subs, focusSearch: { focused.append("subs") }))
     let feed = targets.register(.init(kind: .feed, focusSearch: { focused.append("feed") }))
     _ = targets.register(.init(kind: .post, post: Post(id: "a", subID: "apple")))
-    targets.find()
+    targets.find(nav: Nav())
     targets.unregister(feed)
-    targets.find()
+    targets.find(nav: Nav())
     #expect(focused == ["feed", "subs"])
     #expect(!targets.takeSearchFocusRequest())
   }
@@ -298,9 +298,9 @@ struct ModalTests {
     #expect(!targets.showsModal)
     let reply = targets.register(.init(kind: .modal))
     #expect(targets.showsModal)
-    #expect(targets.isCovered())
+    #expect(targets.isCovered(nav: Nav()))
     #expect(targets.openPost?.post != nil)
-    #expect(!targets.canRefresh)
+    #expect(!targets.canRefresh(nav: Nav()))
     targets.unregister(reply)
     #expect(!targets.showsModal)
   }
@@ -310,11 +310,11 @@ struct CommandTargetUpdateTests {
   @Test func anUpdatedTargetChangesWhatTheCommandsCanDo() {
     let targets = CommandTargets()
     let search = targets.register(.init(kind: .search, focusSearch: {}))
-    #expect(!targets.canRefresh)
+    #expect(!targets.canRefresh(nav: Nav()))
     targets.update(search, to: .init(kind: .search, refresh: {}, focusSearch: {}))
-    #expect(targets.canRefresh)
+    #expect(targets.canRefresh(nav: Nav()))
     targets.update(search, to: .init(kind: .search, focusSearch: {}))
-    #expect(!targets.canRefresh)
+    #expect(!targets.canRefresh(nav: Nav()))
   }
 }
 

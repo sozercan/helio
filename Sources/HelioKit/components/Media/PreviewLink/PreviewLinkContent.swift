@@ -20,6 +20,7 @@ struct PreviewLinkContent: View {
 }
 
 struct PreviewLinkContentRaw: View, Equatable {
+  @Environment(\.nav) private var nav
   static func == (lhs: PreviewLinkContentRaw, rhs: PreviewLinkContentRaw) -> Bool {
     lhs.title == rhs.title && lhs.compact == rhs.compact && lhs.description == rhs.description && lhs.loading == rhs.loading && lhs.url == rhs.url
   }
@@ -35,7 +36,7 @@ struct PreviewLinkContentRaw: View, Equatable {
   @Environment(\.useTheme) private var selectedTheme
 
   func open() {
-    Nav.openLink(url, from: navColumn)
+    nav.openLink(url, from: navColumn)
   }
 
   var body: some View {

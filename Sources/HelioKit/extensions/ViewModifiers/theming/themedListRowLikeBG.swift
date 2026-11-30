@@ -10,9 +10,10 @@ struct ThemedListRowLikeBGModifier: ViewModifier {
   var opacity: Double = 1
 
   @Environment(\.useTheme) private var theme
+  @Environment(\.windowMetrics) private var windowMetrics
 
   func body(content: Content) -> some View {
-    let isActive = active && isWideLayout
+    let isActive = active && windowMetrics.isWide
     return content
       .padding(.horizontal, enablePadding ? 16 : 0)
       .padding(.vertical, enablePadding ? 8 : 0)

@@ -12,7 +12,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
 
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     AppDelegate.instance = self
-    _ = WindowMetrics.shared
+    _ = WindowMetrics.current
     setAudioToMixWithOthers()
 
     let hapticCapability = CHHapticEngine.capabilitiesForHardware()
@@ -40,7 +40,7 @@ class CustomSceneDelegate: UIResponder, UIWindowSceneDelegate {
       completionHandler(false)
       return
     }
-    action.perform()
+    action.perform(on: (WindowState.state(for: windowScene) ?? WindowState.active).nav)
     completionHandler(true)
   }
 }
