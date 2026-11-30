@@ -11,6 +11,7 @@ final class WindowState {
   let moderation = ModerationFeedback()
 
   private(set) weak var window: UIWindow?
+  private var preparedBeforeWindow: Bool
 
   private static var all: [Weak] = []
   private static var latest = Weak()
@@ -20,7 +21,8 @@ final class WindowState {
     weak var state: WindowState?
   }
 
-  init() {
+  init(preparedBeforeWindow: Bool = false) {
+    self.preparedBeforeWindow = preparedBeforeWindow
     Self.all.append(Weak(state: self))
   }
 
@@ -40,7 +42,7 @@ final class WindowState {
     if let current {
       return current
     }
-    let state = WindowState()
+    let state = WindowState(preparedBeforeWindow: true)
     pending = state
     latest.state = state
     return state
@@ -56,6 +58,15 @@ final class WindowState {
 
   static func state(for scene: UIScene) -> WindowState? {
     windows.first { $0.window?.windowScene === scene }
+  }
+
+  func open(_ route: WindowRoute?) {
+    guard let route else { return }
+    if preparedBeforeWindow {
+      preparedBeforeWindow = false
+      return
+    }
+    nav.open(route)
   }
 
   func performPendingQuickAction() {

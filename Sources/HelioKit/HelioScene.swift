@@ -45,10 +45,6 @@ private struct WindowRoot: View {
     AppContent(window: window)
       .windowState(window)
       .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
-      .task(id: route) {
-        if let route {
-          window.nav.open(route)
-        }
-      }
+      .task(id: route) { window.open(route) }
   }
 }

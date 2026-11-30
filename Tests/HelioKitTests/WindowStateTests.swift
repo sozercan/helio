@@ -15,6 +15,24 @@ struct WindowStateTests {
     #expect(first.metrics !== second.metrics)
   }
 
+  @Test func navigationFromBeforeTheWindowOpenedWinsOverItsRestoredRoute() {
+    let window = WindowState(preparedBeforeWindow: true)
+    window.nav[.inbox].fullPath = []
+    window.nav.activeTab = .inbox
+    window.open(.post(id: "abc123", subreddit: "apple"))
+    #expect(window.nav.activeTab == .inbox)
+    #expect(window.nav[.posts].fullPath.isEmpty)
+    window.open(.subreddit("apple"))
+    #expect(window.nav.activeTab == .posts)
+    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+  }
+
+  @Test func aNewWindowOpensItsRoute() {
+    let window = WindowState()
+    window.open(.subreddit("apple"))
+    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+  }
+
   @Test func aSubredditRouteOpensItsFeed() {
     let nav = Nav()
     nav.activeTab = .search
