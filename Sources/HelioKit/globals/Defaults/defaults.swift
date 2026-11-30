@@ -30,6 +30,7 @@ extension Defaults.Keys {
   static let CommentsSectionDefSettings = Key<CommentsSectionDefSettings>("CommentsSectionDefSettings", default: .init())
   static let PostPageDefSettings = Key<PostPageDefSettings>("PostPageDefSettings", default: .init())
   static let ThemesDefSettings = Key<ThemesDefSettings>("ThemesDefSettings", default: .init())
+  static let ContentFilterDefSettings = Key<ContentFilterDefSettings>("ContentFilterDefSettings", default: .init())
 
   static let contentTextSizeAdjustment = Key<Int>("contentTextSizeAdjustment", default: 0)
 

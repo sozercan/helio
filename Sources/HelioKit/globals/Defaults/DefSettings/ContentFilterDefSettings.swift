@@ -1,0 +1,119 @@
+import Defaults
+import Foundation
+
+struct ContentFilterDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
+  var keywords: [String] = []
+  var users: [String] = []
+  var domains: [String] = []
+  var flairs: [String] = []
+  var hideNSFW = false
+  var hideSpoilers = false
+
+  enum CodingKeys: String, CodingKey {
+    case keywords, users, domains, flairs, hideNSFW, hideSpoilers
+  }
+
+  init(keywords: [String] = [], users: [String] = [], domains: [String] = [], flairs: [String] = [], hideNSFW: Bool = false, hideSpoilers: Bool = false) {
+    self.keywords = keywords
+    self.users = users
+    self.domains = domains
+    self.flairs = flairs
+    self.hideNSFW = hideNSFW
+    self.hideSpoilers = hideSpoilers
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    keywords = try container.decodeIfPresent([String].self, forKey: .keywords) ?? []
+    users = try container.decodeIfPresent([String].self, forKey: .users) ?? []
+    domains = try container.decodeIfPresent([String].self, forKey: .domains) ?? []
+    flairs = try container.decodeIfPresent([String].self, forKey: .flairs) ?? []
+    hideNSFW = try container.decodeIfPresent(Bool.self, forKey: .hideNSFW) ?? false
+    hideSpoilers = try container.decodeIfPresent(Bool.self, forKey: .hideSpoilers) ?? false
+  }
+
+  var isEmpty: Bool {
+    keywords.isEmpty && users.isEmpty && domains.isEmpty && flairs.isEmpty && !hideNSFW && !hideSpoilers
+  }
+}
+
+struct ContentFilter: Sendable {
+  private let keywordPatterns: [NSRegularExpression]
+  private let users: Set<String>
+  private let domains: [String]
+  private let flairs: Set<String>
+  private let hideNSFW: Bool
+  private let hideSpoilers: Bool
+
+  static let none = ContentFilter(ContentFilterDefSettings())
+
+  init(_ settings: ContentFilterDefSettings) {
+    keywordPatterns = settings.keywords.compactMap(Self.pattern)
+    users = Set(settings.users.map { Self.normalizedUser($0) }.filter { !$0.isEmpty })
+    domains = settings.domains.map { Self.normalizedDomain($0) }.filter { !$0.isEmpty }
+    flairs = Set(settings.flairs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
+    hideNSFW = settings.hideNSFW
+    hideSpoilers = settings.hideSpoilers
+  }
+
+  var isEmpty: Bool {
+    keywordPatterns.isEmpty && users.isEmpty && domains.isEmpty && flairs.isEmpty && !hideNSFW && !hideSpoilers
+  }
+
+  func hides(_ post: PostData) -> Bool {
+    let parent = post.crosspost_parent_list?.first
+    if hideNSFW, (post.over_18 ?? false) || (parent?.over_18 ?? false) {
+      return true
+    }
+    if hideSpoilers, (post.spoiler ?? false) || (parent?.spoiler ?? false) {
+      return true
+    }
+    if !users.isEmpty, users.contains(post.author.lowercased()) {
+      return true
+    }
+    if !flairs.isEmpty, let flair = post.link_flair_text?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), flairs.contains(flair) {
+      return true
+    }
+    if !domains.isEmpty {
+      let domain = post.domain.lowercased()
+      if domains.contains(where: { domain == $0 || domain.hasSuffix(".\($0)") }) {
+        return true
+      }
+    }
+    if !keywordPatterns.isEmpty {
+      let title = post.title
+      let range = NSRange(title.startIndex..., in: title)
+      if keywordPatterns.contains(where: { $0.firstMatch(in: title, range: range) != nil }) {
+        return true
+      }
+    }
+    return false
+  }
+
+  static func normalizedUser(_ name: String) -> String {
+    var cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    for prefix in ["/u/", "u/", "@"] where cleaned.hasPrefix(prefix) {
+      cleaned = String(cleaned.dropFirst(prefix.count))
+      break
+    }
+    return cleaned
+  }
+
+  static func normalizedDomain(_ domain: String) -> String {
+    var cleaned = domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if let host = URL(string: cleaned.contains("://") ? cleaned : "https://\(cleaned)")?.host() {
+      cleaned = host
+    }
+    if cleaned.hasPrefix("www.") {
+      cleaned = String(cleaned.dropFirst(4))
+    }
+    return cleaned
+  }
+
+  private static func pattern(_ keyword: String) -> NSRegularExpression? {
+    let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return nil }
+    let escaped = NSRegularExpression.escapedPattern(for: trimmed)
+    return try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_])\(escaped)(?![\\p{L}\\p{N}_])", options: [.caseInsensitive])
+  }
+}
