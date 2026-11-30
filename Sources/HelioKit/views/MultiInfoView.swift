@@ -11,7 +11,11 @@ struct MultiInfoView: View {
   @State private var newName = ""
   @State private var working = false
   @State private var error: String?
-  @State private var credential: RedditCredential?
+  @State private var credentialID: UUID?
+
+  private var credential: RedditCredential? {
+    credentialID.flatMap(RedditCredentialsManager.getById)
+  }
 
   private var path: String {
     multi.data?.path ?? ""
@@ -66,14 +70,14 @@ struct MultiInfoView: View {
       Button("Cancel", role: .cancel) {}
     }
     .onChange(of: RedditCredentialsManager.shared.selectedCredential?.id) { _, id in
-      if let credential, credential.id != id {
+      if let credentialID, credentialID != id {
         dismiss()
       }
     }
     .onAppear {
       if !loadedNames {
         loadedNames = true
-        credential = RedditCredentialsManager.shared.selectedCredential
+        credentialID = RedditCredentialsManager.shared.selectedCredential?.id
         names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
