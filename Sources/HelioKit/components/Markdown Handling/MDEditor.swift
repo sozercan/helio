@@ -1,3 +1,4 @@
+import MarkdownUI
 import SwiftUI
 
 private let placeholders: [String] = [
@@ -20,18 +21,86 @@ private let placeholders: [String] = [
 struct MDEditor: View {
   @Binding var text: String
   @State var placeholder: String = placeholders.randomElement()!
+  @State private var selection: TextSelection?
+  @State private var previewing = false
+  @Environment(\.contentTypeSize) private var dynamicTypeSize
+
+  private static let toolbarFormats: [MarkdownFormat] = [.bold, .italic, .strikethrough, .link, .quote, .spoiler, .code, .bulletList, .numberedList, .heading, .superscript, .codeBlock]
+
   var body: some View {
-    ZStack(alignment: .topLeading) {
-      if text.isEmpty {
-        Text(placeholder)
-          .opacity(0.35)
-          .padding(.top, 8)
-          .padding(.leading, 5)
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Picker("Mode", selection: $previewing) {
+          Text("Write").tag(false)
+          Text("Preview").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .fixedSize()
+        Spacer(minLength: 0)
       }
-      TextEditor(text: $text)
-        .scrollContentBackground(.hidden)
-        .background(.clear)
+
+      if previewing {
+        Group {
+          if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("Nothing to preview")
+              .foregroundStyle(.secondary)
+          } else {
+            Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
+              .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
+              .environment(\.openURL, OpenURLAction { _ in .discarded })
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+        .padding(.top, 4)
+      } else {
+        ScrollView(.horizontal) {
+          HStack(spacing: 4) {
+            ForEach(Self.toolbarFormats) { format in
+              Button {
+                apply(format)
+              } label: {
+                Image(systemName: format.systemImage)
+                  .frame(width: 34, height: 30)
+              }
+              .buttonStyle(.borderless)
+              .accessibilityLabel(format.label)
+              .help(format.label)
+            }
+          }
+        }
+        .scrollIndicators(.hidden)
+
+        ZStack(alignment: .topLeading) {
+          if text.isEmpty {
+            Text(placeholder)
+              .opacity(0.35)
+              .padding(.top, 8)
+              .padding(.leading, 5)
+              .allowsHitTesting(false)
+          }
+          TextEditor(text: $text, selection: $selection)
+            .scrollContentBackground(.hidden)
+            .background(.clear)
+            .frame(minHeight: 120)
+        }
+        .animation(nil, value: text.isEmpty)
+      }
     }
-    .animation(nil, value: text.isEmpty)
+  }
+
+  private func selectedOffsets() -> Range<Int> {
+    let end = text.count
+    guard let selection, case let .selection(range) = selection.indices else { return end ..< end }
+    let lower = text.distance(from: text.startIndex, to: range.lowerBound)
+    let upper = text.distance(from: text.startIndex, to: range.upperBound)
+    return lower ..< upper
+  }
+
+  private func apply(_ format: MarkdownFormat) {
+    let result = format.apply(to: text, selection: selectedOffsets())
+    text = result.text
+    let lower = text.index(text.startIndex, offsetBy: result.selection.lowerBound)
+    let upper = text.index(text.startIndex, offsetBy: result.selection.upperBound)
+    selection = TextSelection(range: lower ..< upper)
   }
 }
