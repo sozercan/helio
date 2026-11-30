@@ -6,6 +6,9 @@ import Testing
 struct PolishTests {
   @Test func buildsMultiPathsAndNames() {
     #expect(RedditAPI.multiPath(owner: "someone", name: "tech") == "/user/someone/m/tech")
+    #expect(RedditAPI.multiEndpoint("/user/someone/m/tech") == "/api/multi/user/someone/m/tech")
+    #expect(RedditAPI.multiEndpoint("/user/someone/m/tech/", subreddit: "swift") == "/api/multi/user/someone/m/tech/r/swift")
+    #expect(RedditAPI.multiEndpoint("/user/someone/m/tech", subreddit: "swift") == "/api/multi/user/someone/m/tech/r/swift")
     #expect(RedditAPI.multiName(from: "My Tech News!") == "mytechnews")
     #expect(RedditAPI.multiName(from: "   ").isEmpty)
     #expect(RedditAPI.multiName(from: String(repeating: "a", count: 80)).count == 50)
