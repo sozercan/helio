@@ -52,4 +52,31 @@ struct MarkdownCodeTests {
     #expect(MarkdownUtil.formatForMarkdown(text) == "thanks [u/someone](helioapp://u/someone)\n```\ncode\n```")
     #expect(MarkdownUtil.formatForMarkdown("r/a r/b") == "[r/a](helioapp://r/a) [r/b](helioapp://r/b)")
   }
+
+  @Test func endsUnclosedQuotedFencesAtTheEndOfTheQuote() {
+    let text = "> ~~~\n> code\n\n>!secret!<"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: false) == "> ~~~\n> code\n\n■")
+    #expect(MarkdownUtil.formatForMarkdown("> ```\n> r/swift\nr/swift") == "> ```\n> r/swift\n[r/swift](helioapp://r/swift)")
+  }
+
+  @Test func keepsFencesInListItems() {
+    let text = "- ~~~\n  >!value!< r/swift\n  ~~~\n- r/swift"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: true) == "- ~~~\n  >!value!< r/swift\n  ~~~\n- [r/swift](helioapp://r/swift)")
+    let unclosed = "1. ```\n   r/swift\nr/swift"
+    #expect(MarkdownUtil.formatForMarkdown(unclosed) == "1. ```\n   r/swift\n[r/swift](helioapp://r/swift)")
+  }
+
+  @Test func doesNotCarryCodeSpansAcrossBlockStarts() {
+    #expect(MarkdownUtil.formatForMarkdown("`a\n# r/swift\nb`") == "`a\n# [r/swift](helioapp://r/swift)\nb`")
+    #expect(MarkdownUtil.formatForMarkdown("`a\n- r/swift `") == "`a\n- [r/swift](helioapp://r/swift) `")
+    #expect(MarkdownUtil.formatForMarkdown("`a\n---\nr/swift `") == "`a\n---\n[r/swift](helioapp://r/swift) `")
+    #expect(MarkdownUtil.formatForMarkdown("`a\nr/swift`") == "`a\nr/swift`")
+  }
+
+  @Test func handlesManyUnmatchedBacktickRuns() {
+    let text = (1 ... 280).map { String(repeating: "`", count: $0) + " r/swift" }.joined(separator: " ")
+    let formatted = MarkdownUtil.formatForMarkdown(text)
+    #expect(!formatted.contains(" r/swift"))
+    #expect(formatted.components(separatedBy: "[r/swift](helioapp://r/swift)").count == 281)
+  }
 }
