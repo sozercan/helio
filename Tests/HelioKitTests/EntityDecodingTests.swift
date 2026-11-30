@@ -44,5 +44,13 @@ struct EntityDecodingTests {
     #expect("Q&A &amp; more".escape == "Q&A & more")
     #expect("?a=1&b=2&amp;c=3".escape == "?a=1&b=2&c=3")
     #expect("&&amp;".escape == "&&")
+    #expect("&amp no semicolon, then &lt;".escape == "&amp no semicolon, then <")
+  }
+
+  @Test(.timeLimit(.minutes(1))) func staysLinearOnAmpersandHeavyText() {
+    let text = String(repeating: "&", count: 200_000) + ";"
+    #expect(text.escape == text)
+    let spaced = String(repeating: "& ", count: 100_000) + "&gt;"
+    #expect(spaced.escape == String(repeating: "& ", count: 100_000) + ">")
   }
 }
