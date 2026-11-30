@@ -29,6 +29,7 @@ struct Search: View {
   @Default(.searchHistory) private var searchHistory
   @Environment(\.useTheme) private var theme
   @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.windowMetrics) private var windowMetrics
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -239,7 +240,7 @@ struct Search: View {
       .readableWidth()
       .relayoutPosts({ resultPosts }, contentWidth: contentWidth, theme: theme)
       .onChange(of: resultPosts) { _, posts in
-        posts.forEach { $0.relayout(contentWidth: contentWidth, theme: theme) }
+        posts.forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowMetrics.size.height) }
       }
       .onChange(of: [searchType.rawValue, searchQuery.debounced]) {
         if searchQuery.debounced == "" {

@@ -34,7 +34,7 @@ final class ShareImage: UIActivityItemProvider, @unchecked Sendable {
 
 @MainActor
 class ShareUtils {
-  private static var pendingPresentation: Task<Void, Never>?
+  private static var pendingPresentations: [ObjectIdentifier: (id: UUID, task: Task<Void, Never>)] = [:]
 
   static func topViewController(_ base: UIViewController? = nil) -> UIViewController? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -57,21 +57,29 @@ class ShareUtils {
 
   static func shareItem(item: String, sourceView: UIView? = nil) {
     guard let url = URL(string: item) else { return }
-    shareItems([url], sourceView: sourceView)
+    shareItems([url], sourceView: sourceView, in: sourceView?.window)
   }
 
-  static func shareImage(_ image: UIImage, sourceView: UIView? = nil) {
-    shareItems([ShareImage(placeholderItem: image)], sourceView: sourceView)
+  static func shareImage(_ image: UIImage, sourceView: UIView? = nil, in window: UIWindow? = nil) {
+    shareItems([ShareImage(placeholderItem: image)], sourceView: sourceView, in: window ?? sourceView?.window)
   }
 
-  private static func shareItems(_ items: [Any], sourceView: UIView? = nil) {
-    pendingPresentation?.cancel()
-    guard let root = (sourceView?.window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else { return }
-    pendingPresentation = Task { @MainActor [weak root] in
+  private static func shareItems(_ items: [Any], sourceView: UIView?, in window: UIWindow?) {
+    guard let root = (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else { return }
+    let key = ObjectIdentifier(root)
+    let id = UUID()
+    pendingPresentations[key]?.task.cancel()
+    let task = Task { @MainActor [weak root] in
+      defer {
+        if pendingPresentations[key]?.id == id {
+          pendingPresentations[key] = nil
+        }
+      }
       let ready = await waitForPresentationReady(resolveTop: { root.flatMap { topViewController($0) } })
       guard !Task.isCancelled, ready, let root else { return }
       presentActivityController(for: items, sourceView: sourceView, from: root)
     }
+    pendingPresentations[key] = (id, task)
   }
 
   static func waitForPresentationReady(

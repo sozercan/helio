@@ -52,6 +52,7 @@ class FeedItemsManager<S> {
 
   var chunkSize: Int
   @ObservationIgnored var contentWidth: Double
+  @ObservationIgnored var windowHeight: Double = 0
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential) -> Date?
@@ -244,8 +245,9 @@ class FeedItemsManager<S> {
     let currentWidth = contentWidth
     if currentWidth > 0 {
       let currentTheme = InMemoryTheme.shared.currentTheme
+      let currentHeight = windowHeight > 0 ? windowHeight : .screenH
       for case let .post(post) in shownEntities {
-        post.relayout(contentWidth: currentWidth, theme: currentTheme)
+        post.relayout(contentWidth: currentWidth, theme: currentTheme, windowHeight: currentHeight)
       }
     }
     let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || hiddenBeforeInit > 0) && !reachedEnd
