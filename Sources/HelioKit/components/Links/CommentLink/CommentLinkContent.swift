@@ -31,6 +31,7 @@ struct CommentLinkContent: View {
 
   var disableBG = false
   var highlightID: String?
+  @Environment(\.commentSearchFocusID) private var searchFocusID
   var seenComments: String?
   var forcedBodySize: CGSize?
   var showReplies = true
@@ -222,7 +223,7 @@ struct CommentLinkContent: View {
         .mask(Color.black)
         .onAppear {
           if !commentViewLoaded, sectionDefSettings.collapseAutoModerator {
-            if data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
+            if searchFocusID == nil, data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
               comment.toggleCollapsed(optimistic: true)
             }
           } else {
@@ -301,7 +302,7 @@ struct CommentLinkContent: View {
         }
       }
       .clipped()
-      .background(Color.accentColor.opacity(highlight ? 0.2 : 0))
+      .background(Color.accentColor.opacity(highlight || (searchFocusID != nil && searchFocusID == comment.id) ? 0.2 : 0))
       .background(showReplies ? theme.theme.bg() : .clear)
       .onAppear {
         let newCommentSwipeActions = Defaults[.CommentLinkDefSettings].swipeActions
