@@ -11,6 +11,7 @@ struct MultiInfoView: View {
   @State private var newName = ""
   @State private var working = false
   @State private var error: String?
+  @State private var credential: RedditCredential?
 
   private var path: String {
     multi.data?.path ?? ""
@@ -40,7 +41,7 @@ struct MultiInfoView: View {
       Section {
         Button("Delete Multireddit", systemImage: "trash", role: .destructive) {
           Task {
-            guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
+            guard let credential else { return }
             working = true
             defer { working = false }
             if await RedditAPI.shared.deleteMulti(path: path, altCredential: credential) {
@@ -64,9 +65,15 @@ struct MultiInfoView: View {
       Button("Add") { Task { await add(newName) } }
       Button("Cancel", role: .cancel) {}
     }
+    .onChange(of: RedditCredentialsManager.shared.selectedCredential?.id) { _, id in
+      if let credential, credential.id != id {
+        dismiss()
+      }
+    }
     .onAppear {
       if !loadedNames {
         loadedNames = true
+        credential = RedditCredentialsManager.shared.selectedCredential
         names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
@@ -74,7 +81,7 @@ struct MultiInfoView: View {
 
   private func add(_ name: String) async {
     let cleaned = UserCollectionsStore.cleanedSubredditName(name)
-    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }), let credential = RedditCredentialsManager.shared.selectedCredential else { return }
+    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }), let credential else { return }
     working = true
     defer { working = false }
     if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path, altCredential: credential) {
@@ -87,7 +94,7 @@ struct MultiInfoView: View {
   }
 
   private func remove(_ removed: [String]) async {
-    guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
+    guard let credential else { return }
     working = true
     defer { working = false }
     error = nil
