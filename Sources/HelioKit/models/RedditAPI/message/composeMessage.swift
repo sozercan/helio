@@ -48,6 +48,10 @@ extension RedditAPI {
 
     let json: Body?
 
+    init(json: Body?) {
+      self.json = json
+    }
+
     var errorMessage: String? {
       guard let first = json?.errors?.first, !first.isEmpty else { return nil }
       return first.count > 1 ? first[1] ?? first[0] : first[0]

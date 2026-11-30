@@ -550,6 +550,28 @@
         }
       }
     },
+    "Choose a Photo" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto auswählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une photo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli una foto"
+          }
+        }
+      }
+    },
     "Code" : {
       "localizations" : {
         "de" : {
@@ -638,6 +660,28 @@
         }
       }
     },
+    "Couldn't confirm the post. Check your profile before trying again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Beitrag konnte nicht bestätigt werden. Prüfen Sie Ihr Profil, bevor Sie es erneut versuchen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer la publication. Vérifiez votre profil avant de réessayer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile confermare il post. Controlla il tuo profilo prima di riprovare."
+          }
+        }
+      }
+    },
     "Couldn't load your posts" : {
       "localizations" : {
         "de" : {
@@ -700,6 +744,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile inviare la risposta. Riprova."
+          }
+        }
+      }
+    },
+    "Couldn't upload the photo. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto konnte nicht hochgeladen werden. Versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’envoyer la photo. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare la foto. Riprova."
           }
         }
       }
@@ -924,6 +990,28 @@
         }
       }
     },
+    "Flair" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flair"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flair"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flair"
+          }
+        }
+      }
+    },
     "Flairs" : {
       "localizations" : {
         "de" : {
@@ -1140,6 +1228,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nasconde i post con uno di questi flair."
+          }
+        }
+      }
+    },
+    "Image" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine"
           }
         }
       }
@@ -1386,6 +1496,28 @@
         }
       }
     },
+    "New Post" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Beitrag"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle publication"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuovo post"
+          }
+        }
+      }
+    },
     "Next match" : {
       "localizations" : {
         "de" : {
@@ -1426,6 +1558,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nessun risultato"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keins"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno"
           }
         }
       }
@@ -1518,6 +1672,28 @@
         }
       }
     },
+    "Post" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pubblica"
+          }
+        }
+      }
+    },
     "Post Replies" : {
       "localizations" : {
         "de" : {
@@ -1536,6 +1712,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Risposte ai post"
+          }
+        }
+      }
+    },
+    "Post to r/%@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In r/%@ posten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publier dans r/%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pubblica in r/%@"
           }
         }
       }
@@ -1628,6 +1826,50 @@
         }
       }
     },
+    "Reddit couldn't process the photo, so nothing was posted. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit konnte das Foto nicht verarbeiten, daher wurde nichts gepostet. Versuchen Sie es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit n’a pas pu traiter la photo, rien n’a été publié. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit non ha potuto elaborare la foto, quindi non è stato pubblicato nulla. Riprova."
+          }
+        }
+      }
+    },
+    "Reddit is still processing the photo. Check your profile in a minute before posting again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit verarbeitet das Foto noch. Prüfen Sie in einer Minute Ihr Profil, bevor Sie erneut posten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit traite encore la photo. Vérifiez votre profil dans une minute avant de republier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit sta ancora elaborando la foto. Controlla il tuo profilo tra un minuto prima di pubblicare di nuovo."
+          }
+        }
+      }
+    },
     "Reply" : {
       "localizations" : {
         "de" : {
@@ -1690,6 +1932,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invia"
+          }
+        }
+      }
+    },
+    "Send replies to my inbox" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antworten in meinen Posteingang senden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer les réponses dans ma boîte de réception"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invia le risposte alla mia posta in arrivo"
           }
         }
       }
@@ -1914,6 +2178,72 @@
         }
       }
     },
+    "Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testo"
+          }
+        }
+      }
+    },
+    "The photo is re-encoded before upload, which removes its location and other metadata." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto wird vor dem Hochladen neu kodiert, wodurch Standort und andere Metadaten entfernt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo est réencodée avant l’envoi, ce qui supprime sa position et ses autres métadonnées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La foto viene ricodificata prima del caricamento, rimuovendo la posizione e altri metadati."
+          }
+        }
+      }
+    },
+    "Titles can be up to %lld characters." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel dürfen bis zu %lld Zeichen lang sein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les titres peuvent contenir jusqu’à %lld caractères."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I titoli possono avere fino a %lld caratteri."
+          }
+        }
+      }
+    },
     "to **%@**" : {
       "localizations" : {
         "de" : {
@@ -1954,6 +2284,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprova"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
           }
         }
       }

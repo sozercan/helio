@@ -9,6 +9,7 @@ struct SubredditPosts: View, Equatable {
   var subreddit: Subreddit
 
   @Environment(\.useTheme) private var selectedTheme
+  @State private var submitting = false
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
   func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager<SubListingSortOption>.FetchContext) async -> ([RedditEntityType]?, String?)? {
@@ -16,6 +17,10 @@ struct SubredditPosts: View, Equatable {
       return (entities, result.1)
     }
     return nil
+  }
+
+  static func acceptsPosts(_ subreddit: Subreddit) -> Bool {
+    !subreddit.isFeed && !(feedsAndSuch + ["mod", "friends"]).contains(subreddit.rawSubredditName.lowercased())
   }
 
   var titleFormatted: String {
@@ -27,6 +32,9 @@ struct SubredditPosts: View, Equatable {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, stateOwner: subreddit)
+    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
+      .sheet(isPresented: $submitting) {
+        SubmitPostSheet(subreddit: subreddit.rawSubredditName)
+      }
   }
 }

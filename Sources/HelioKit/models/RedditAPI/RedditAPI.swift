@@ -16,7 +16,7 @@ class RedditAPI {
   static let appRedirectURI: String = "https://sozercan.github.io/helio/auth-success"
 
   private let currentAccount: @Sendable () async -> RedditCredential?
-  private let session: Session
+  let session: Session
   private let routeHealth: WebSessionRouteHealth
 
   init(
@@ -149,7 +149,7 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
         return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
       }
@@ -179,7 +179,7 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
         return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
       }
@@ -324,6 +324,7 @@ class RedditAPI {
   }
 
   static let maxRetries = 2
+  static let withoutTransientRetries = maxRetries
 
   static func isTransient(_ error: AFError) -> Bool {
     if let code = error.responseCode {
