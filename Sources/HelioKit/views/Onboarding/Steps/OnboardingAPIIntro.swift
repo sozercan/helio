@@ -43,7 +43,7 @@ struct OnboardingAPIIntro: View {
         VStack(spacing: 6) {
           Feature(icon: "person.crop.circle.badge.checkmark", title: "No API key needed", description: "Just your Reddit account, nothing to set up.")
           Feature(icon: "eye.slash.fill", title: "Safe and private", description: "Your sign-in is **only** stored in your keychain and only ever sent to Reddit.")
-          Feature(icon: "key.fill", title: "Prefer your own key?", description: "You can still use an API key you made on Reddit's site.")
+          Feature(icon: "key.fill", title: "Already have an API key?", description: "If you made one on Reddit's site before, you can still use it.")
         }
 
         VStack(spacing: 12) {
@@ -51,7 +51,7 @@ struct OnboardingAPIIntro: View {
             Nav.present(.redditSignIn(nil))
           })
 
-          Button("Use my own API key") {
+          Button("I already have an API key") {
             Nav.present(.editingCredential(.init()))
           }
           .fontSize(16, .medium)

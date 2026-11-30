@@ -183,6 +183,11 @@ class Router: Hashable, Equatable, Identifiable {
     case feed, post
   }
 
+  func feedColumnShowsBeside(subredditNamed name: String) -> Bool {
+    guard showsPostBesideFeed, let top = feedPath.last ?? fullPath.first, top.carriesSubredditData else { return false }
+    return top.subredditFeedName == name.lowercased()
+  }
+
   var postColumnStart: Int? {
     fullPath.indices.dropFirst().first { fullPath[$0].opensInPostColumn }
   }

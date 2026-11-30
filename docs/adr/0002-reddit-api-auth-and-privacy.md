@@ -33,6 +33,8 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 
 ### 2. Opt-In API-Key OAuth Credentials
 
+- **Secondary path** (`OnboardingAPIIntro`, `CredentialsPanel`, `CredentialEditView`, `WithCredentialOnly`): every entry point leads with web sign-in, and API keys are offered only as "an API key you already have". Reddit stopped issuing self-service API keys in late 2025 and announced on 30 Sep 2026 that the public Data API closes to unregistered apps from 2027, so a new user usually can't create a key. Existing keys keep working for as long as Reddit honours them.
+
 - **Client ID validation** (`Sources/HelioKit/models/Credentials/RedditCredential.swift`): API-key credential validity keys off the 22-character app ID alone without requiring a client secret, supporting both installed-app credentials (no secret) and legacy web-app credentials (22-character ID plus secret).
 - **HTTPS OAuth redirect** (`Sources/HelioKit/models/RedditAPI/RedditAPI.swift`): Reddit requires an `https` redirect URI for web-app keys. Helio uses a static HTTPS redirect page (`https://sozercan.github.io/helio/auth-success`) that forwards the query to `helioapp://auth-success` for `authorize` to handle.
 

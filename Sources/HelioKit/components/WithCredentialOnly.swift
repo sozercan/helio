@@ -19,6 +19,13 @@ struct WithCredentialOnly<Content: View>: View {
             Text("We can't load this page 😔").fontSize(16, .medium).foregroundStyle(Color.secondaryText)
           }
         }
+        if credential == nil {
+          Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
+            Nav.present(.redditSignIn(nil))
+          }
+          .buttonStyle(.action)
+        }
+
         Button("Go to credentials settings", systemImage: "gear") {
           Nav.fullTo(.settings, .setting(.credentials))
         }

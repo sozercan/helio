@@ -529,7 +529,7 @@ private struct Toolbar: ToolbarContent {
       .animation(nil, value: sort)
     }
 
-    if let data = subreddit.data, !feedsAndSuch.contains(subreddit.id) {
+    if let data = subreddit.data, !feedsAndSuch.contains(subreddit.id), !(column == .post && Nav.shared.activeRouter.feedColumnShowsBeside(subredditNamed: subreddit.rawSubredditName)) {
       ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
       ToolbarItem(id: "postview-sub", placement: .topBarTrailing) {
