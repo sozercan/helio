@@ -289,23 +289,20 @@ extension String {
     var position = startIndex
 
     while let ampRange = self.range(of: "&", range: position ..< endIndex) {
-      result.append(String(self[position ..< ampRange.lowerBound]))
-      position = ampRange.lowerBound
+      result.append(contentsOf: self[position ..< ampRange.lowerBound])
+      let delimiter = self[ampRange.upperBound...].firstIndex { $0 == ";" || $0 == "&" }
 
-      if let semiRange = self.range(of: ";", range: position ..< endIndex) {
-        let entity = String(self[position ..< semiRange.upperBound])
-        position = semiRange.upperBound
-
-        if let decoded = decode(entity) {
-          result.append(decoded)
-        } else {
-          result.append(entity)
-        }
+      if let delimiter, self[delimiter] == ";",
+         let decoded = decode(String(self[ampRange.lowerBound ... delimiter]))
+      {
+        result.append(decoded)
+        position = index(after: delimiter)
       } else {
-        break
+        result.append("&")
+        position = ampRange.upperBound
       }
     }
-    result.append(String(self[position ..< endIndex]))
+    result.append(contentsOf: self[position ..< endIndex])
     return result
   }
 }
