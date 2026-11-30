@@ -8,6 +8,11 @@ struct SubredditWikiTab: View {
     case loading, loaded(String), unavailable, failed
   }
 
+  private struct LoadKey: Hashable {
+    var subredditID: String
+    var credentialID: UUID?
+  }
+
   @State private var state = LoadState.loading
   @Environment(\.contentTypeSize) private var dynamicTypeSize
 
@@ -16,7 +21,7 @@ struct SubredditWikiTab: View {
       Color.clear
         .frame(height: 0)
         .accessibilityHidden(true)
-        .task(id: subreddit.id) { await load() }
+        .task(id: LoadKey(subredditID: subreddit.id, credentialID: RedditCredentialsManager.shared.selectedCredential?.id)) { await load() }
       switch state {
       case .loading:
         ProgressView()
@@ -55,8 +60,9 @@ struct SubredditWikiTab: View {
   private func load() async {
     state = .loading
     let name = subreddit.rawSubredditName
-    let result = await RedditAPI.shared.fetchWikiPage(name)
-    guard !Task.isCancelled, name == subreddit.rawSubredditName else { return }
+    let credential = RedditCredentialsManager.shared.selectedCredential
+    let result = await RedditAPI.shared.fetchWikiPage(name, altCredential: credential)
+    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == RedditCredentialsManager.shared.selectedCredential?.id else { return }
     withAnimation {
       switch result {
       case let .page(markdown): state = .loaded(markdown)
