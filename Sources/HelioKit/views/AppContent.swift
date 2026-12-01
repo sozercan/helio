@@ -30,7 +30,7 @@ struct AppContent: View {
       Defaults[.ThemesDefSettings].themesPresets = Defaults[.ThemesDefSettings].themesPresets.filter { $0.id != "default" }
     }
     .onChange(of: InMemoryTheme.shared.currentTheme, initial: false) { old, new in
-      restartAlert = old.general != new.general
+      restartAlert = new.general.needsRestart(from: old.general)
     }
     .alert("Restart required", isPresented: $restartAlert) {
       Button("Gotcha!", role: .cancel) {

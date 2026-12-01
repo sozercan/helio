@@ -5,6 +5,7 @@ struct AppearancePanel: View {
   @Default(.AppearanceDefSettings) var appearanceDefSettings
   @Default(.ThemesDefSettings) private var themesDefSettings
   @Default(.contentTextSizeAdjustment) private var textSizeAdjustment
+  @Default(.darkBackground) private var darkBackground
 
   @Environment(\.useTheme) private var theme
 
@@ -22,16 +23,41 @@ struct AppearancePanel: View {
         }
 
         Section("Theme") {
-          ForEach(ThemePreset.all) { preset in
-            ThemeRow(theme: preset.theme, tag: preset.modes.label, selected: theme.id == preset.id, secondaryText: secondaryText) { select(preset.theme) }
+          ForEach(ThemePreset.classic) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
           }
+        }
+
+        Section {
+          WSNavigationLink(.setting(.themeGallery), "More Themes", icon: "swatchpalette.fill")
+          if let gallery = ThemePreset.gallery.first(where: { $0.id == theme.id }) {
+            PresetRow(preset: gallery, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        } footer: {
+          Text("\(ThemePreset.gallery.count) themes based on popular editor color schemes, like Nord, Catppuccin and Tokyo Night.")
+        }
+
+        Section {
+          Picker("Dark Background", selection: $darkBackground) {
+            ForEach(DarkBackground.allCases) { option in
+              Text(option.label).tag(option)
+            }
+          }
+          .pickerStyle(.inline)
+          .labelsHidden()
+        } header: {
+          Text("Dark Background")
+        } footer: {
+          Text("Applies to Default and the accent color themes. Solarized, Synthwave, Sunset, Sepia, Dracula and High Contrast keep their own dark colors.")
         }
 
         let saved = themesDefSettings.themesPresets.filter { $0.id != defaultTheme.id }
         if !saved.isEmpty {
           Section("My Themes") {
             ForEach(saved) { saved in
-              ThemeRow(theme: saved, tag: "Custom", selected: theme.id == saved.id, secondaryText: secondaryText) { select(saved) }
+              ThemeRow(name: saved.metadata.name, description: saved.metadata.description, cell: saved.postLinks.theme.bg.color, accent: saved.general.accentColor, selected: theme.id == saved.id, secondaryText: secondaryText) {
+                select(saved.id)
+              }
             }
           }
         }
@@ -55,14 +81,61 @@ struct AppearancePanel: View {
     theme.postLinks.theme.badge.statsText.color()
   }
 
-  private func select(_ theme: HelioTheme) {
-    themesDefSettings.selectedThemeID = theme.id
+  private func select(_ id: String) {
+    themesDefSettings.selectedThemeID = id
+  }
+}
+
+struct ThemeGalleryPanel: View {
+  @Default(.darkBackground) private var darkBackground
+  @Environment(\.useTheme) private var theme
+
+  var body: some View {
+    let secondaryText = theme.postLinks.theme.badge.statsText.color()
+    List {
+      Group {
+        Section("Light & Dark") {
+          ForEach(ThemePreset.gallery.filter(\.lightAndDark)) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        }
+        Section {
+          ForEach(ThemePreset.gallery.filter { !$0.lightAndDark }) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        } header: {
+          Text("Dark")
+        } footer: {
+          Text("In light mode, these use the default light colors with the theme's accent.")
+        }
+      }
+      .themedListSection()
+    }
+    .themedListBG(theme.lists.bg)
+    .navigationTitle("More Themes")
+    .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+private struct PresetRow: View {
+  let preset: ThemePreset
+  let darkBackground: DarkBackground
+  let selectedID: String
+  let secondaryText: Color
+
+  var body: some View {
+    let palette = preset.palette(darkBackground)
+    ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: selectedID == preset.id, secondaryText: secondaryText) {
+      Defaults[.ThemesDefSettings].selectedThemeID = preset.id
+    }
   }
 }
 
 private struct ThemeRow: View {
-  let theme: HelioTheme
-  let tag: String
+  let name: String
+  let description: String
+  let cell: ColorSchemes<ThemeColor>
+  let accent: ColorSchemes<ThemeColor>
   let selected: Bool
   let secondaryText: Color
   let select: () -> Void
@@ -70,25 +143,15 @@ private struct ThemeRow: View {
   var body: some View {
     Button(action: select) {
       HStack(spacing: 14) {
-        HStack(spacing: 4) {
-          ThemeSwatch(theme: theme, scheme: .light)
-          ThemeSwatch(theme: theme, scheme: .dark)
-        }
-        VStack(alignment: .leading, spacing: 3) {
-          Text(theme.metadata.name)
-            .font(.headline)
-          if !theme.metadata.description.isEmpty {
-            Text(theme.metadata.description)
+        ThemeSwatch(cell: cell, accent: accent)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(name)
+          if !description.isEmpty {
+            Text(description)
               .font(.subheadline)
               .foregroundStyle(secondaryText)
               .fixedSize(horizontal: false, vertical: true)
           }
-          Text(tag)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(secondaryText)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(Capsule().strokeBorder(secondaryText.opacity(0.5), lineWidth: 1))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "checkmark")
@@ -97,7 +160,6 @@ private struct ThemeRow: View {
           .opacity(selected ? 1 : 0)
           .accessibilityHidden(true)
       }
-      .padding(.vertical, 4)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -107,43 +169,18 @@ private struct ThemeRow: View {
 }
 
 private struct ThemeSwatch: View {
-  let theme: HelioTheme
-  let scheme: ColorScheme
-
-  private func color(_ colors: ColorSchemes<ThemeColor>) -> Color {
-    colors.cs(scheme).color()
-  }
+  let cell: ColorSchemes<ThemeColor>
+  let accent: ColorSchemes<ThemeColor>
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    let postLink = theme.postLinks.theme
-    let divider = theme.postLinks.divider
-    let border: Color = scheme == .dark ? .white.opacity(0.2) : .black.opacity(0.2)
-    VStack(spacing: 0) {
-      post(postLink)
-      if divider.style != .no {
-        color(divider.color)
-          .frame(height: divider.style == .fancy ? 4 : 0.5)
-          .overlay(alignment: .top) { Rectangle().fill(border).frame(height: 0.5) }
-          .overlay(alignment: .bottom) { Rectangle().fill(border).frame(height: 0.5) }
-      }
-      post(postLink)
-    }
-    .frame(width: 34, height: 52)
-    .background(color(postLink.bg.color))
-    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(border, lineWidth: 1))
-    .environment(\.colorScheme, scheme)
-    .accessibilityHidden(true)
-  }
-
-  private func post(_ postLink: PostLinkTheme) -> some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Capsule().fill(color(postLink.titleText.color)).frame(width: 24, height: 3)
-      Capsule().fill(color(postLink.titleText.color)).frame(width: 16, height: 3)
-      Capsule().fill(color(postLink.badge.statsText.color)).frame(width: 12, height: 2)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    .padding(.horizontal, 5)
+    let border: Color = colorScheme == .dark ? .white.opacity(0.25) : .black.opacity(0.15)
+    Circle()
+      .fill(cell.cs(colorScheme).color())
+      .overlay(Circle().fill(accent.cs(colorScheme).color()).padding(7))
+      .overlay(Circle().strokeBorder(border, lineWidth: 1))
+      .frame(width: 30, height: 30)
+      .accessibilityHidden(true)
   }
 }
 

@@ -183,7 +183,7 @@ struct UserView: View {
                   .fontSize(15, .semibold)
                   .padding(.horizontal, 16)
                   .padding(.vertical, 8)
-                  .foregroundStyle(isFriend ? selectedTheme.postLinks.theme.titleText.color() : Color.white)
+                  .foregroundStyle(isFriend ? selectedTheme.postLinks.theme.titleText.color() : selectedTheme.general.onAccentColor())
                   .background(isFriend ? Color.secondary.opacity(0.2) : selectedTheme.general.accentColor(), in: Capsule())
                 }
                 .buttonStyle(.plain)

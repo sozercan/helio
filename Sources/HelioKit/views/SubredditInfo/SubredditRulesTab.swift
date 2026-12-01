@@ -32,7 +32,7 @@ struct SubredditRulesTab: View {
                 .frame(width: 24, height: 24)
                 .fontSize(16, .semibold)
                 .background(Color.accentColor, in: Circle())
-                .foregroundColor(.white)
+                .foregroundStyle(Color.onAccent)
 
               VStack(alignment: .leading) {
                 Text(rule.short_name ?? "Unamed rule")

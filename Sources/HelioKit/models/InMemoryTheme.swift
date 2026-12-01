@@ -9,12 +9,20 @@ class InMemoryTheme {
   var currTask: Task<Void, Never>?
 
   init() {
-    self.currentTheme = HelioTheme.selected(in: Defaults[.ThemesDefSettings])
+    ThemePreset.migrateRemovedPresets()
+    self.currentTheme = Self.selected()
     self.currTask = Task {
-      for await value in Defaults.updates(.ThemesDefSettings) {
-        self.currentTheme = HelioTheme.selected(in: value)
+      for await _ in Defaults.updates([.ThemesDefSettings, .darkBackground], initial: false) {
+        let theme = Self.selected()
+        if theme != self.currentTheme {
+          self.currentTheme = theme
+        }
       }
     }
+  }
+
+  private static func selected() -> HelioTheme {
+    HelioTheme.selected(in: Defaults[.ThemesDefSettings], dark: Defaults[.darkBackground])
   }
 
   deinit {
