@@ -88,6 +88,16 @@ struct ThemePresetTests {
         (feed.statsText.color, theme.lists.foreground.color),
         (comment.loadMoreText.color, comment.loadMoreBackground), (comment.badge.subColor, comment.bg),
       ]
+      for newComments in [feed.newCommentsText, comment.badge.newCommentsText] {
+        let newComments = try #require(newComments)
+        #expect(contrast(newComments.light, cell.light) >= 4.5, "\(preset.id) new comments light")
+        #expect(contrast(newComments.dark, cell.dark) >= 4.5, "\(preset.id) \(dark) new comments")
+      }
+      let elevatedRow = ThemeColor(hex: HexColor.elevated(theme.lists.foreground.color.dark.hex))
+      #expect(contrast(feed.statsText.color.dark, elevatedRow) >= 4.5, "\(preset.id) \(dark) secondary text on a sheet row")
+      let onAccent = theme.general.onAccentColor
+      #expect(contrast(onAccent.light, theme.general.accentColor.light) >= 3, "\(preset.id) label on light accent")
+      #expect(contrast(onAccent.dark, theme.general.accentColor.dark) >= 3, "\(preset.id) label on dark accent")
       for (text, bg) in pairs {
         #expect(contrast(text.light, bg.light) >= 4.5, "\(preset.id) light \(text.light.hex) on \(bg.light.hex)")
         #expect(contrast(text.dark, bg.dark) >= 4.5, "\(preset.id) \(dark) \(text.dark.hex) on \(bg.dark.hex)")
@@ -120,6 +130,15 @@ struct ThemePresetTests {
         #expect(contrast(strong.light, cell.light) >= 7, "\(theme.id) \(strong.light.hex) on \(cell.light.hex)")
         #expect(contrast(strong.dark, cell.dark) >= 7, "\(theme.id) \(strong.dark.hex) on \(cell.dark.hex)")
       }
+    }
+  }
+
+  @Test func increaseContrastSeparatorsReach3To1OnEveryBuiltInRow() {
+    for (_, theme) in everyBuiltInTheme() where theme.id != ThemePreset.highContrastID {
+      let divider = highContrastPalette[theme.lists.dividersColors] ?? theme.lists.dividersColors
+      let row = theme.lists.foreground.color
+      #expect(contrast(divider.light, row.light) >= 3, "\(theme.id) \(divider.light.hex) on \(row.light.hex)")
+      #expect(contrast(divider.dark, row.dark) >= 3, "\(theme.id) \(divider.dark.hex) on \(row.dark.hex)")
     }
   }
 
@@ -206,8 +225,8 @@ struct ThemePresetTests {
       #expect(theme.comments.theme.linkText == nil)
       #expect(theme.postLinks.theme.badge.upvoteText == nil)
       #expect(theme.comments.theme.badge.downvoteText == nil)
-      #expect(theme.postLinks.theme.badge.newCommentsText == nil)
-      #expect(theme.comments.theme.badge.newCommentsText == nil)
+      #expect(theme.postLinks.theme.badge.newCommentsText == theme.comments.theme.loadMoreText.color)
+      #expect(theme.comments.theme.badge.newCommentsText == theme.comments.theme.loadMoreText.color)
       #expect(theme.posts.badge.scoreText == nil)
       #expect(theme.postLinks.theme.titleFlair == nil)
     }

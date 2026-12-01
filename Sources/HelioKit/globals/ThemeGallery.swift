@@ -21,6 +21,14 @@ enum HexColor {
     return mixed.map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
   }
 
+  static func elevated(_ hex: String) -> String {
+    switch hex.uppercased() {
+    case "1C1C1E": "2C2C2E"
+    case "000000": "1C1C1E"
+    default: channels(hex).map { String(format: "%02X", Int((min(1, $0 + 0.075) * 255).rounded())) }.joined()
+    }
+  }
+
   static func readable(_ hex: String, on backgrounds: [String], minimum: Double) -> String {
     let darkest = backgrounds.map(luminance).min() ?? 0
     let lightest = backgrounds.map(luminance).max() ?? 1
@@ -54,7 +62,8 @@ struct GalleryTones {
     let listRow = dark ? surface : background
     let page = dark ? background : surface
     let surfaces = [background, surface]
-    let secondary = HexColor.readable(HexColor.mix(muted, text, 0.25), on: surfaces, minimum: 4.7)
+    let rows = dark ? surfaces + [HexColor.elevated(listRow)] : surfaces
+    let secondary = HexColor.readable(HexColor.mix(muted, text, 0.25), on: rows, minimum: 4.7)
     return ThemeTones(
       cell: background,
       band: surface,

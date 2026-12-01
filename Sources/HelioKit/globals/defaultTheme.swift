@@ -44,7 +44,7 @@ let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = 
     for dark in preset.followsDarkBackground ? DarkBackground.allCases : [.dim] {
       let colors = preset.palette(dark)
       let surfaces = [colors.cellBG, colors.band, colors.listRow]
-      for (grey, minimum) in [(colors.fontSecondary, 7.0), (colors.fontTertiary, 7.0), (colors.divider, 3.0)] where palette[grey] == nil {
+      for (grey, minimum) in [(colors.fontSecondary, 7.0), (colors.fontTertiary, 7.0), (colors.divider, 3.0)] {
         var entry = backgrounds[grey] ?? Surfaces(minimum: minimum)
         entry.light.formUnion(surfaces.map(\.light.hex))
         entry.dark.formUnion(surfaces.map(\.dark.hex))
@@ -53,9 +53,10 @@ let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = 
     }
   }
   for (grey, entry) in backgrounds {
+    let start = palette[grey] ?? grey
     palette[grey] = .init(
-      light: .init(hex: HexColor.readable(grey.light.hex, on: Array(entry.light), minimum: entry.minimum)),
-      dark: .init(hex: HexColor.readable(grey.dark.hex, on: Array(entry.dark), minimum: entry.minimum)),
+      light: .init(hex: HexColor.readable(start.light.hex, on: Array(entry.light), minimum: entry.minimum)),
+      dark: .init(hex: HexColor.readable(start.dark.hex, on: Array(entry.dark), minimum: entry.minimum)),
     )
   }
   return palette
@@ -64,6 +65,10 @@ let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = 
 extension Color {
   static var secondaryText: Color {
     InMemoryTheme.shared.currentTheme.postLinks.theme.badge.statsText.color()
+  }
+
+  static var onAccent: Color {
+    InMemoryTheme.shared.currentTheme.general.onAccentColor.color()
   }
 }
 
@@ -95,7 +100,7 @@ enum DarkBackground: String, Codable, CaseIterable, Identifiable, Defaults.Seria
   var tones: ThemeTones {
     switch self {
     case .dim:
-      .init(cell: "20252F", band: "2B3039", listRow: "2B3039", background: "20252F", divider: "484E5B", secondaryText: "A6A8AF", tertiaryText: "9C9EA5", quoteText: "A6A8AF")
+      .init(cell: "20252F", band: "2B3039", listRow: "2B3039", background: "20252F", divider: "484E5B", secondaryText: "B4B6BC", tertiaryText: "9C9EA5", quoteText: "B4B6BC")
     case .black:
       .init(cell: "000000", band: "1A1A1A", listRow: "1C1C1E", background: "000000", divider: "323740", secondaryText: "94969D", tertiaryText: "8A8C93", quoteText: "9294A0")
     case .pureBlack:
@@ -134,7 +139,7 @@ struct ThemeTones {
   }
 
   static func tintedDark(cell: String, band: String, divider: String) -> ThemeTones {
-    .init(cell: cell, band: band, listRow: band, background: cell, divider: divider, secondaryText: "A6A8AF", tertiaryText: "9C9EA5", quoteText: "A6A8AF")
+    .init(cell: cell, band: band, listRow: band, background: cell, divider: divider, secondaryText: "B4B6BC", tertiaryText: "9C9EA5", quoteText: "B4B6BC")
   }
 }
 
@@ -221,7 +226,7 @@ struct ThemePalette {
       forceSubsAsTags: false,
       upvoteText: upvoteText,
       downvoteText: downvoteText,
-      newCommentsText: accentText,
+      newCommentsText: textAccent,
       scoreText: scoreText,
     )
   }
@@ -237,7 +242,7 @@ struct ThemePalette {
       forceSubsAsTags: false,
       upvoteText: upvoteText,
       downvoteText: downvoteText,
-      newCommentsText: accentText,
+      newCommentsText: textAccent,
       scoreText: scoreText,
     )
   }

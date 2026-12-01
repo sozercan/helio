@@ -5,7 +5,7 @@ struct HelioButtonConfig {
 
   static let primary = Self.primary()
   static func primary(fullWidth: Bool = false, cornerRadius: Double = 12, fontSize: Double = 17) -> HelioButtonConfig {
-    HelioButtonConfig(fullWidth: fullWidth, bgColor: .accentColor, textColor: .white, cornerRadius: cornerRadius, fontSize: fontSize, fontWeight: .medium, animation: .easeIn(duration: 0.135))
+    HelioButtonConfig(fullWidth: fullWidth, bgColor: .accentColor, textColor: nil, cornerRadius: cornerRadius, fontSize: fontSize, fontWeight: .medium, animation: .easeIn(duration: 0.135))
   }
 
   static let secondary = Self.secondary()
@@ -43,7 +43,7 @@ struct HelioButton<C: View>: View {
     .padding(.vertical, 12)
     .frame(maxWidth: config.fullWidth ? .infinity : nil)
     .background(RR(config.cornerRadius, config.bgColor))
-    .foregroundStyle(config.textColor ?? config.bgColor.antagonist(extreme: true))
+    .foregroundStyle(config.textColor ?? Color.onAccent)
     .brightness(pressed ? cs == .dark ? 0.5 : -1 : 0)
     .fontSize(config.fontSize, config.fontWeight)
     .contentShape(Rectangle())
