@@ -23,12 +23,18 @@ struct AppearancePanel: View {
         }
 
         Section("Theme") {
-          ForEach(ThemePreset.all) { preset in
-            let palette = preset.palette(darkBackground)
-            ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: theme.id == preset.id, secondaryText: secondaryText) {
-              select(preset.id)
-            }
+          ForEach(ThemePreset.classic) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
           }
+        }
+
+        Section {
+          WSNavigationLink(.setting(.themeGallery), "More Themes", icon: "swatchpalette.fill")
+          if let gallery = ThemePreset.gallery.first(where: { $0.id == theme.id }) {
+            PresetRow(preset: gallery, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        } footer: {
+          Text("\(ThemePreset.gallery.count) themes based on popular editor color schemes, like Nord, Catppuccin and Tokyo Night.")
         }
 
         Section {
@@ -77,6 +83,52 @@ struct AppearancePanel: View {
 
   private func select(_ id: String) {
     themesDefSettings.selectedThemeID = id
+  }
+}
+
+struct ThemeGalleryPanel: View {
+  @Default(.darkBackground) private var darkBackground
+  @Environment(\.useTheme) private var theme
+
+  var body: some View {
+    let secondaryText = theme.postLinks.theme.badge.statsText.color()
+    List {
+      Group {
+        Section("Light & Dark") {
+          ForEach(ThemePreset.gallery.filter(\.lightAndDark)) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        }
+        Section {
+          ForEach(ThemePreset.gallery.filter { !$0.lightAndDark }) { preset in
+            PresetRow(preset: preset, darkBackground: darkBackground, selectedID: theme.id, secondaryText: secondaryText)
+          }
+        } header: {
+          Text("Dark")
+        } footer: {
+          Text("In light mode, these use the default light colors with the theme's accent.")
+        }
+      }
+      .themedListSection()
+    }
+    .themedListBG(theme.lists.bg)
+    .navigationTitle("More Themes")
+    .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+private struct PresetRow: View {
+  let preset: ThemePreset
+  let darkBackground: DarkBackground
+  let selectedID: String
+  let secondaryText: Color
+  @Default(.ThemesDefSettings) private var themesDefSettings
+
+  var body: some View {
+    let palette = preset.palette(darkBackground)
+    ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: selectedID == preset.id, secondaryText: secondaryText) {
+      themesDefSettings.selectedThemeID = preset.id
+    }
   }
 }
 

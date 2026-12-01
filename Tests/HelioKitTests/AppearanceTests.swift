@@ -26,7 +26,8 @@ struct ThemePresetTests {
     let ids = ThemePreset.all.map(\.id)
     #expect(Set(ids).count == ids.count)
     #expect(ids.first == defaultTheme.id)
-    #expect(ids.last == ThemePreset.highContrastID)
+    #expect(ThemePreset.classic.last?.id == ThemePreset.highContrastID)
+    #expect(ThemePreset.all.count == ThemePreset.classic.count + ThemePreset.gallery.count)
     #expect(!ids.contains(ThemePreset.removedTrueBlackID))
     #expect(ThemePreset.all.allSatisfy { !$0.name.isEmpty })
   }
@@ -39,7 +40,7 @@ struct ThemePresetTests {
   }
 
   @Test func eachThemeTintsTheAppWithItsAccent() {
-    let accents = ThemePreset.all.map { $0.palette(.dim).accent }
+    let accents = ThemePreset.classic.map { $0.palette(.dim).accent }
     #expect(Set(accents).count == accents.count)
     for (preset, theme) in everyBuiltInTheme() {
       #expect(theme.general.accentColor == preset.palette(.dim).accent)
@@ -86,6 +87,33 @@ struct ThemePresetTests {
       for (text, bg) in pairs {
         #expect(contrast(text.light, bg.light) >= 4.5, "\(preset.id) light \(text.light.hex) on \(bg.light.hex)")
         #expect(contrast(text.dark, bg.dark) >= 4.5, "\(preset.id) \(dark) \(text.dark.hex) on \(bg.dark.hex)")
+      }
+    }
+  }
+
+  @Test func galleryThemesKeepTheirTextAndAccentReadable() {
+    #expect(ThemePreset.gallery.count >= 30)
+    for preset in ThemePreset.gallery {
+      #expect(!preset.followsDarkBackground)
+      let palette = preset.palette(.dim)
+      for mode in [\ColorSchemes<ThemeColor>.light, \.dark] {
+        let cell = palette.cellBG[keyPath: mode].hex
+        #expect(contrast(palette.fontPrimary[keyPath: mode], palette.cellBG[keyPath: mode]) >= 7, "\(preset.id) title on \(cell)")
+        #expect(contrast(palette.accent[keyPath: mode], palette.cellBG[keyPath: mode]) >= 3, "\(preset.id) accent on \(cell)")
+      }
+      if !preset.lightAndDark {
+        #expect(palette.cellBG.light.hex == "FFFFFF")
+      }
+    }
+  }
+
+  @Test func increaseContrastReachesAAAOnEveryBuiltInTheme() {
+    for (_, theme) in everyBuiltInTheme() where theme.id != ThemePreset.highContrastID {
+      let cell = theme.postLinks.theme.bg.color
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color] {
+        let strong = highContrastPalette[grey] ?? grey
+        #expect(contrast(strong.light, cell.light) >= 7, "\(theme.id) \(strong.light.hex) on \(cell.light.hex)")
+        #expect(contrast(strong.dark, cell.dark) >= 7, "\(theme.id) \(strong.dark.hex) on \(cell.dark.hex)")
       }
     }
   }

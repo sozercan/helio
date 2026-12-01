@@ -73,6 +73,8 @@ struct RouterDestinationView: View {
         BehaviorPanel()
       case .appearance:
         AppearancePanel()
+      case .themeGallery:
+        ThemeGalleryPanel()
       case .credentials:
         CredentialsPanel()
       case .about:

@@ -27,8 +27,6 @@ let highContrastIndentColors: [ColorSchemes<ThemeColor>] = [
 private let highContrastSecondary = scheme("4D4D4D", "B4B6BC")
 private let highContrastTertiary = scheme("505156", "ADAFB5")
 private let highContrastDivider = scheme("8E8E93", "6A6F7A")
-private let highContrastTintedSecondary = scheme("333436", "C4C6CC")
-private let highContrastTintedTertiary = scheme("38393E", "BCBEC4")
 
 let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = {
   var palette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = [
@@ -36,13 +34,29 @@ let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = 
     themeFontTertiary: highContrastTertiary,
     defaultThemeDividerColor: highContrastDivider,
   ]
+  struct Surfaces {
+    var light: Set<String> = []
+    var dark: Set<String> = []
+    var minimum: Double
+  }
+  var backgrounds: [ColorSchemes<ThemeColor>: Surfaces] = [:]
   for preset in ThemePreset.all where preset.id != ThemePreset.highContrastID {
     for dark in preset.followsDarkBackground ? DarkBackground.allCases : [.dim] {
       let colors = preset.palette(dark)
-      palette[colors.fontSecondary] = palette[colors.fontSecondary] ?? highContrastTintedSecondary
-      palette[colors.fontTertiary] = palette[colors.fontTertiary] ?? highContrastTintedTertiary
-      palette[colors.divider] = palette[colors.divider] ?? highContrastDivider
+      let surfaces = [colors.cellBG, colors.band, colors.listRow]
+      for (grey, minimum) in [(colors.fontSecondary, 7.0), (colors.fontTertiary, 7.0), (colors.divider, 3.0)] where palette[grey] == nil {
+        var entry = backgrounds[grey] ?? Surfaces(minimum: minimum)
+        entry.light.formUnion(surfaces.map(\.light.hex))
+        entry.dark.formUnion(surfaces.map(\.dark.hex))
+        backgrounds[grey] = entry
+      }
     }
+  }
+  for (grey, entry) in backgrounds {
+    palette[grey] = .init(
+      light: .init(hex: HexColor.readable(grey.light.hex, on: Array(entry.light), minimum: entry.minimum)),
+      dark: .init(hex: HexColor.readable(grey.dark.hex, on: Array(entry.dark), minimum: entry.minimum)),
+    )
   }
   return palette
 }()
@@ -99,6 +113,19 @@ struct ThemeTones {
   var secondaryText: String
   var tertiaryText: String
   var quoteText: String
+  var primaryText: String
+
+  init(cell: String, band: String, listRow: String, background: String, divider: String, secondaryText: String, tertiaryText: String, quoteText: String, primaryText: String? = nil) {
+    self.cell = cell
+    self.band = band
+    self.listRow = listRow
+    self.background = background
+    self.divider = divider
+    self.secondaryText = secondaryText
+    self.tertiaryText = tertiaryText
+    self.quoteText = quoteText
+    self.primaryText = primaryText ?? (HexColor.luminance(cell) < 0.18 ? themeFontPrimary.dark.hex : themeFontPrimary.light.hex)
+  }
 
   static let light = ThemeTones(cell: "FFFFFF", band: "F2F3F7", listRow: "FFFFFF", background: "F2F3F7", divider: "CCCCCC", secondaryText: "666666", tertiaryText: "6E6F75", quoteText: "6B6E78")
 
@@ -135,7 +162,7 @@ struct ThemePalette {
     func pair(_ tone: KeyPath<ThemeTones, String>) -> ColorSchemes<ThemeColor> {
       scheme(light[keyPath: tone], dark[keyPath: tone])
     }
-    fontPrimary = themeFontPrimary
+    fontPrimary = pair(\.primaryText)
     fontSecondary = pair(\.secondaryText)
     fontTertiary = pair(\.tertiaryText)
     cellBG = pair(\.cell)
@@ -297,13 +324,15 @@ struct ThemePreset: Identifiable {
   let name: String
   let description: String
   let followsDarkBackground: Bool
+  let lightAndDark: Bool
   private let makePalette: (DarkBackground) -> ThemePalette
 
-  init(id: String, name: String, description: String = "", followsDarkBackground: Bool, palette: @escaping (DarkBackground) -> ThemePalette) {
+  init(id: String, name: String, description: String = "", followsDarkBackground: Bool, lightAndDark: Bool = true, palette: @escaping (DarkBackground) -> ThemePalette) {
     self.id = id
     self.name = name
     self.description = description
     self.followsDarkBackground = followsDarkBackground
+    self.lightAndDark = lightAndDark
     makePalette = palette
   }
 
@@ -331,7 +360,9 @@ struct ThemePreset: Identifiable {
 
   static let highContrast = ThemePreset(id: highContrastID, name: "High Contrast", description: "Stronger text and separators, always on.", followsDarkBackground: false) { _ in .highContrast }
 
-  static let all: [ThemePreset] = [
+  static let all = classic + gallery
+
+  static let classic: [ThemePreset] = [
     .standard,
     accent("emerald", "Emerald", "01A200", "01A200"),
     accent("crimson", "Crimson", "FF0000", "FD0000"),
