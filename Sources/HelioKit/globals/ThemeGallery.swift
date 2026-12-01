@@ -69,7 +69,7 @@ struct GalleryTones {
   }
 
   var readableAccent: String {
-    HexColor.readable(accent, on: [background], minimum: 3)
+    HexColor.readable(accent, on: [background, surface], minimum: 3)
   }
 }
 

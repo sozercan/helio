@@ -104,6 +104,7 @@ struct ThemePresetTests {
         let cell = palette.cellBG[keyPath: mode].hex
         #expect(contrast(palette.fontPrimary[keyPath: mode], palette.cellBG[keyPath: mode]) >= 7, "\(preset.id) title on \(cell)")
         #expect(contrast(palette.accent[keyPath: mode], palette.cellBG[keyPath: mode]) >= 3, "\(preset.id) accent on \(cell)")
+        #expect(contrast(palette.accent[keyPath: mode], palette.band[keyPath: mode]) >= 3, "\(preset.id) accent on its band")
       }
       if !preset.lightAndDark {
         #expect(palette.cellBG.light.hex == "FFFFFF")

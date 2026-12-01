@@ -122,12 +122,11 @@ private struct PresetRow: View {
   let darkBackground: DarkBackground
   let selectedID: String
   let secondaryText: Color
-  @Default(.ThemesDefSettings) private var themesDefSettings
 
   var body: some View {
     let palette = preset.palette(darkBackground)
     ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: selectedID == preset.id, secondaryText: secondaryText) {
-      themesDefSettings.selectedThemeID = preset.id
+      Defaults[.ThemesDefSettings].selectedThemeID = preset.id
     }
   }
 }
