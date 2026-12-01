@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import SwiftUI
 import Testing
@@ -17,32 +18,88 @@ struct ThemePresetTests {
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
   }
 
-  @Test func presetsHaveDistinctIDsAndApolloComesFirst() {
+  private func everyBuiltInTheme() -> [(ThemePreset, HelioTheme)] {
+    ThemePreset.all.flatMap { preset in DarkBackground.allCases.map { (preset, preset.theme($0)) } }
+  }
+
+  @Test func presetsHaveDistinctIDsAndDefaultComesFirst() {
     let ids = ThemePreset.all.map(\.id)
     #expect(Set(ids).count == ids.count)
     #expect(ids.first == defaultTheme.id)
-    #expect(ThemePreset.all.allSatisfy { !$0.theme.metadata.name.isEmpty && !$0.theme.metadata.description.isEmpty })
+    #expect(ids.last == ThemePreset.highContrastID)
+    #expect(!ids.contains(ThemePreset.removedTrueBlackID))
+    #expect(ThemePreset.all.allSatisfy { !$0.name.isEmpty })
   }
 
   @Test func presetsSwitchWithoutARestart() {
-    #expect(ThemePreset.all.allSatisfy { $0.theme.general == defaultTheme.general })
+    #expect(everyBuiltInTheme().allSatisfy { !$0.1.general.needsRestart(from: defaultTheme.general) })
+    var opaqueBars = defaultTheme.general
+    opaqueBars.tabBarBG.blurry = false
+    #expect(opaqueBars.needsRestart(from: defaultTheme.general))
   }
 
-  @Test func trueBlackIsApolloInLightModeAndBlackInDarkMode() {
-    let theme = ThemePreset.trueBlack.theme
-    #expect(ThemePreset.trueBlack.modes == .dark)
-    for colors in [theme.postLinks.theme.bg.color, theme.lists.foreground.color, theme.postLinks.divider.color, theme.comments.theme.bg] {
+  @Test func eachThemeTintsTheAppWithItsAccent() {
+    let accents = ThemePreset.all.map { $0.palette(.dim).accent }
+    #expect(Set(accents).count == accents.count)
+    for (preset, theme) in everyBuiltInTheme() {
+      #expect(theme.general.accentColor == preset.palette(.dim).accent)
+      #expect(theme.comments.theme.loadMoreText.color == theme.general.accentColor)
+      #expect(theme.comments.theme.badge.subColor == theme.general.accentColor)
+    }
+    #expect(defaultTheme.general.accentColor == themeAccentColor)
+  }
+
+  @Test func darkBackgroundChangesOnlyTheDarkColorsOfFollowingThemes() {
+    for preset in ThemePreset.all {
+      let themes = DarkBackground.allCases.map { preset.theme($0) }
+      let cells = themes.map(\.postLinks.theme.bg.color)
+      #expect(Set(cells.map(\.light)).count == 1)
+      #expect((Set(cells.map(\.dark)).count == 1) == !preset.followsDarkBackground)
+    }
+    let standard = ThemePreset.standard
+    #expect(standard.theme(.dim).postLinks.theme.bg.color.dark.hex == "20252F")
+    #expect(standard.theme(.dim).postLinks.divider.color.dark.hex == "2B3039")
+    #expect(standard.theme(.black).postLinks.theme.bg.color.dark.hex == "000000")
+    let pureBlack = standard.theme(.pureBlack)
+    for colors in [pureBlack.postLinks.theme.bg.color, pureBlack.lists.foreground.color, pureBlack.postLinks.divider.color, pureBlack.comments.theme.bg] {
       #expect(colors.dark.hex == "000000")
     }
-    #expect(theme.lists.bg == .color(.init(light: .init(hex: "F2F3F7"), dark: .init(hex: "000000"))))
-    #expect(theme.postLinks.theme.bg.color.light == defaultTheme.postLinks.theme.bg.color.light)
-    #expect(theme.postLinks.divider.color.light == defaultTheme.postLinks.divider.color.light)
-    #expect(theme.lists.foreground.color.light == defaultTheme.lists.foreground.color.light)
-    #expect(theme.comments.theme.indentColors == rainbowIndentColors)
+    #expect(pureBlack.lists.bg == .color(.init(light: .init(hex: "F2F3F7"), dark: .init(hex: "000000"))))
+    #expect(defaultTheme == standard.theme(.dim))
+  }
+
+  @Test(arguments: ThemePreset.all.map(\.id).filter { $0 != ThemePreset.highContrastID })
+  func builtInThemeTextMeetsAA(id: String) throws {
+    let preset = try #require(ThemePreset.all.first { $0.id == id })
+    for dark in DarkBackground.allCases {
+      let theme = preset.theme(dark)
+      let cell = theme.postLinks.theme.bg.color
+      let feed = theme.postLinks.theme.badge
+      let comment = theme.comments.theme
+      let pairs: [(ColorSchemes<ThemeColor>, ColorSchemes<ThemeColor>)] = [
+        (theme.postLinks.theme.titleText.color, cell), (theme.postLinks.theme.bodyText.color, cell),
+        (feed.authorText.color, cell), (feed.statsText.color, cell), (feed.flairText.color, feed.flairBackground),
+        (theme.posts.quoteText, cell), (comment.bodyText.color, comment.bg),
+        (comment.badge.statsText.color, comment.bg), (comment.quoteText, comment.bg),
+        (feed.statsText.color, theme.lists.foreground.color),
+      ]
+      for (text, bg) in pairs {
+        #expect(contrast(text.light, bg.light) >= 4.5, "\(preset.id) light \(text.light.hex) on \(bg.light.hex)")
+        #expect(contrast(text.dark, bg.dark) >= 4.5, "\(preset.id) \(dark) \(text.dark.hex) on \(bg.dark.hex)")
+      }
+    }
+  }
+
+  @Test func increaseContrastStrengthensEveryBuiltInGrey() {
+    for (_, theme) in everyBuiltInTheme() {
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.lists.dividersColors] {
+        #expect(highContrastPalette[grey] != nil || theme.id == ThemePreset.highContrastID)
+      }
+    }
   }
 
   @Test func highContrastTextReachesAAAAndSeparators3To1() throws {
-    let theme = ThemePreset.highContrast.theme
+    let theme = ThemePreset.highContrast.theme(.dim)
     let cell = theme.postLinks.theme.bg.color
     let badge = theme.postLinks.theme.badge
     let texts = [theme.postLinks.theme.titleText.color, theme.postLinks.theme.bodyText.color, badge.authorText.color, badge.statsText.color, theme.comments.theme.bodyText.color, theme.comments.theme.badge.statsText.color, theme.comments.theme.badge.subColor]
@@ -107,10 +164,11 @@ struct ThemePresetTests {
     #expect(contrast(theme.postLinks.theme.bodyText.color.light, cell.light) > contrast(defaultTheme.postLinks.theme.bodyText.color.light, cell.light))
   }
 
-  @Test func apolloAndTrueBlackKeepApollosQuotesAndAccent() {
-    for theme in [ThemePreset.apollo.theme, ThemePreset.trueBlack.theme] {
-      #expect(theme.posts.quoteText == apolloQuote)
-      #expect(theme.comments.theme.quoteText == apolloQuote)
+  @Test func standardThemesKeepTheClassicQuotesAndScores() {
+    for dark in DarkBackground.allCases {
+      let theme = ThemePreset.standard.theme(dark)
+      #expect(theme.posts.quoteText.light == .init(hex: "6B6E78"))
+      #expect(theme.comments.theme.quoteText == theme.posts.quoteText)
       #expect(theme.posts.linkText == nil)
       #expect(theme.comments.theme.linkText == nil)
       #expect(theme.postLinks.theme.badge.upvoteText == nil)
@@ -119,26 +177,40 @@ struct ThemePresetTests {
       #expect(theme.comments.theme.badge.newCommentsText == nil)
       #expect(theme.posts.badge.scoreText == nil)
       #expect(theme.postLinks.theme.titleFlair == nil)
-      #expect(theme.comments.theme.loadMoreText.color == themeAccentColor)
-      #expect(theme.comments.theme.badge.subColor == theme.general.accentColor)
-      #expect(theme.postLinks.theme.badge.statsText.color == themeFontSecondary)
     }
+    #expect(ThemePreset.standard.theme(.black).postLinks.theme.badge.statsText.color == themeFontSecondary)
     #expect(themeAccentColor == .init(light: .init(hex: "007AFF"), dark: .init(hex: "2399FF")))
   }
 
-  private let apolloQuote = ColorSchemes<ThemeColor>(light: .init(hex: "6B6E78"), dark: .init(hex: "9294A0"))
-
-  @Test func theSelectedThemeIsABuiltInOneAnImportedOneOrApollo() {
+  @Test func theSelectedThemeIsABuiltInOneAnImportedOneOrTheDefault() throws {
     var imported = defaultTheme
     imported.id = "imported-theme"
     imported.metadata.name = "Imported"
     var settings = ThemesDefSettings(themesPresets: [imported], selectedThemeID: "imported-theme")
-    #expect(HelioTheme.selected(in: settings) == imported)
-    settings.selectedThemeID = ThemePreset.trueBlack.id
-    #expect(HelioTheme.selected(in: settings) == ThemePreset.trueBlack.theme)
+    #expect(HelioTheme.selected(in: settings, dark: .pureBlack) == imported)
+    let sepia = try #require(ThemePreset.all.first { $0.id == "sepia" })
+    settings.selectedThemeID = sepia.id
+    #expect(HelioTheme.selected(in: settings, dark: .black) == sepia.theme(.black))
     settings.selectedThemeID = "deleted-theme"
-    #expect(HelioTheme.selected(in: settings) == defaultTheme)
-    #expect(HelioTheme.selected(in: ThemesDefSettings()) == defaultTheme)
+    #expect(HelioTheme.selected(in: settings, dark: .dim) == defaultTheme)
+    #expect(HelioTheme.selected(in: settings, dark: .pureBlack) == ThemePreset.standard.theme(.pureBlack))
+    #expect(HelioTheme.selected(in: ThemesDefSettings(), dark: .dim) == defaultTheme)
+  }
+
+  @Test func theRemovedTrueBlackThemeBecomesDefaultOnPureBlack() {
+    let (savedThemes, savedDark) = (Defaults[.ThemesDefSettings], Defaults[.darkBackground])
+    defer {
+      Defaults[.ThemesDefSettings] = savedThemes
+      Defaults[.darkBackground] = savedDark
+    }
+    Defaults[.darkBackground] = .dim
+    Defaults[.ThemesDefSettings].selectedThemeID = ThemePreset.removedTrueBlackID
+    ThemePreset.migrateRemovedPresets()
+    #expect(Defaults[.ThemesDefSettings].selectedThemeID == defaultTheme.id)
+    #expect(Defaults[.darkBackground] == .pureBlack)
+    Defaults[.darkBackground] = .black
+    ThemePreset.migrateRemovedPresets()
+    #expect(Defaults[.darkBackground] == .black)
   }
 }
 
@@ -222,7 +294,7 @@ struct TextSizeAndThemeRelayoutTests {
     post.setupHelioData(contentWidth: 400, theme: defaultTheme, fetchAvatar: false)
     let before = try #require(post.helioData?.titleAttr)
 
-    let highContrast = ThemePreset.highContrast.theme
+    let highContrast = ThemePreset.highContrast.theme(.dim)
     post.relayout(contentWidth: 400, theme: highContrast)
     let after = try #require(post.helioData?.titleAttr)
     #expect(after !== before)
