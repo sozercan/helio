@@ -258,7 +258,7 @@ struct WebSessionRoutingTests {
 
     let request = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(request.url?.host == "oauth.reddit.com")
-    #expect(request.url?.path == "/subreddits/search")
+    #expect(request.url?.path == "/subreddits/search.json")
     #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(request.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
   }
@@ -279,7 +279,7 @@ struct WebSessionRoutingTests {
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
     #expect(requests[0].url?.host == "oauth.reddit.com")
-    #expect(requests[0].url?.path == "/subreddits/search")
+    #expect(requests[0].url?.path == "/subreddits/search.json")
     #expect(requests[1].url?.host == "old.reddit.com")
     #expect(requests[1].url?.path == "/subreddits/search/.json")
   }
