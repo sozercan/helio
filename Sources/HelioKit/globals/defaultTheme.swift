@@ -62,9 +62,9 @@ let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = 
 }()
 
 extension Color {
-  static let secondaryText = Color(uiColor: UIColor { traits in
-    InMemoryTheme.shared.currentTheme.postLinks.theme.badge.statsText.color.uiColor().resolvedColor(with: traits)
-  })
+  static var secondaryText: Color {
+    InMemoryTheme.shared.currentTheme.postLinks.theme.badge.statsText.color()
+  }
 }
 
 let listSectionBGTheme: ColorSchemes<ThemeColor> = .init(light: .init(hex: "ffffff"), dark: .init(hex: "1C1C1E"))
@@ -199,6 +199,17 @@ struct ThemePalette {
     return palette
   }()
 
+  var textAccent: ColorSchemes<ThemeColor> {
+    if let accentText {
+      return accentText
+    }
+    func readable(_ mode: KeyPath<ColorSchemes<ThemeColor>, ThemeColor>) -> ThemeColor {
+      let surfaces = [cellBG, band, listRow, flairBackground].map { $0[keyPath: mode].hex }
+      return .init(hex: HexColor.readable(accent[keyPath: mode].hex, on: surfaces, minimum: 4.5))
+    }
+    return .init(light: readable(\.light), dark: readable(\.dark))
+  }
+
   var feedBadge: BadgeTheme {
     .init(
       avatar: AvatarTheme(size: 32, cornerRadius: 16, visible: false),
@@ -219,7 +230,7 @@ struct ThemePalette {
     .init(
       avatar: AvatarTheme(size: 32, cornerRadius: 16, visible: false),
       authorText: .init(size: 14, color: fontPrimary, weight: .medium),
-      subColor: accent,
+      subColor: textAccent,
       flairText: .init(size: 12, color: fontTertiary),
       flairBackground: flairBackground,
       statsText: .init(size: 14, color: fontTertiary), spacing: 8,
@@ -296,7 +307,7 @@ extension HelioTheme {
           linespacing: 0,
           bg: palette.cellBG,
           loadMoreInnerPadding: .init(horizontal: 10, vertical: 6),
-          loadMoreText: .init(size: 15, color: palette.accent, weight: .semibold),
+          loadMoreText: .init(size: 15, color: palette.textAccent, weight: .semibold),
           loadMoreBackground: palette.flairBackground,
           unseenDot: palette.accent,
         ),

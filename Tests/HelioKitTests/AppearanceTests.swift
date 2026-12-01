@@ -42,10 +42,13 @@ struct ThemePresetTests {
   @Test func eachThemeTintsTheAppWithItsAccent() {
     let accents = ThemePreset.classic.map { $0.palette(.dim).accent }
     #expect(Set(accents).count == accents.count)
-    for (preset, theme) in everyBuiltInTheme() {
-      #expect(theme.general.accentColor == preset.palette(.dim).accent)
-      #expect(theme.comments.theme.loadMoreText.color == theme.general.accentColor)
-      #expect(theme.comments.theme.badge.subColor == theme.general.accentColor)
+    for preset in ThemePreset.all {
+      for dark in DarkBackground.allCases {
+        let theme = preset.theme(dark)
+        #expect(theme.general.accentColor == preset.palette(.dim).accent)
+        #expect(theme.comments.theme.loadMoreText.color == preset.palette(dark).textAccent)
+        #expect(theme.comments.theme.badge.subColor == theme.comments.theme.loadMoreText.color)
+      }
     }
     #expect(defaultTheme.general.accentColor == themeAccentColor)
   }
@@ -83,6 +86,7 @@ struct ThemePresetTests {
         (theme.posts.quoteText, cell), (comment.bodyText.color, comment.bg),
         (comment.badge.statsText.color, comment.bg), (comment.quoteText, comment.bg),
         (feed.statsText.color, theme.lists.foreground.color),
+        (comment.loadMoreText.color, comment.loadMoreBackground), (comment.badge.subColor, comment.bg),
       ]
       for (text, bg) in pairs {
         #expect(contrast(text.light, bg.light) >= 4.5, "\(preset.id) light \(text.light.hex) on \(bg.light.hex)")
