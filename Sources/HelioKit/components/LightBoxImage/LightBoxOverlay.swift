@@ -20,6 +20,11 @@ struct LightBoxOverlay: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
   @State private var shareTask: Task<Void, Never>?
+
+  private var controlInset: CGFloat {
+    max(safeArea.leading, safeArea.trailing)
+  }
+
   var body: some View {
     VStack(alignment: .leading) {
       VStack(alignment: .leading, spacing: 8) {
@@ -28,7 +33,8 @@ struct LightBoxOverlay: View {
           .allowsHitTesting(false)
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: selectedTheme.postLinks.theme.badge)
       }
-      .padding(.trailing, 56)
+      .padding(.leading, safeArea.leading)
+      .padding(.trailing, 56 + safeArea.trailing)
 
       Spacer()
 
@@ -40,12 +46,13 @@ struct LightBoxOverlay: View {
           .padding(.vertical, 8)
           .background(Capsule(style: .continuous).fill(.regularMaterial))
           .frame(maxWidth: .infinity)
+          .padding(.horizontal, controlInset)
           .allowsHitTesting(false)
       }
 
       if let scrubber {
         MediaProgressBar(scrubber: scrubber)
-          .padding(.horizontal, 12)
+          .padding(.horizontal, 12 + controlInset)
           .padding(.bottom, 8)
       }
 
@@ -97,11 +104,10 @@ struct LightBoxOverlay: View {
       }
       .compositingGroup()
       .frame(maxWidth: .infinity)
+      .padding(.horizontal, controlInset)
     }
     .multilineTextAlignment(.leading)
     .foregroundColor(.white)
-    .padding(.leading, safeArea.leading)
-    .padding(.trailing, safeArea.trailing)
     .padding(.horizontal, 12)
     .padding(.bottom, 32)
     .padding(.top, 64)
