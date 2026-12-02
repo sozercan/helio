@@ -9,7 +9,7 @@ Non-obvious architectural, protocol, privacy, performance, and platform decision
 | [0003-feed-comment-loading-and-caching.md](0003-feed-comment-loading-and-caching.md) | Feed/comment loading, `FeedItemsManager`, caching, Core Data persistence |
 | [0004-media-rendering-and-lightbox.md](0004-media-rendering-and-lightbox.md) | Media resolution, Nuke decoding, video playback, lightbox gestures |
 | [0005-swiftui-performance-and-view-identity.md](0005-swiftui-performance-and-view-identity.md) | SwiftUI identity, `@Observable`, `CachedDefaults`, list insertion, relayout |
-| [0006-mac-catalyst-and-updater.md](0006-mac-catalyst-and-updater.md) | Mac Catalyst toolbar/sidebar, in-app web views, web extensions, Sparkle updater |
+| [0006-mac-catalyst-and-updater.md](0006-mac-catalyst-and-updater.md) | Mac Catalyst toolbar/sidebar, in-app web views, web extensions, Sparkle updater, keychain service |
 | [0007-theming-and-visual-components.md](0007-theming-and-visual-components.md) | Theming, shaders, swipe actions, markdown rendering, UI components |
 | [0008-testing-tooling-and-performance-harness.md](0008-testing-tooling-and-performance-harness.md) | Unit/UI tests, `Tools/perf` benchmark harness, CI scripts, package layout |
 | [0009-inbox-notifications.md](0009-inbox-notifications.md) | Inbox notifications from on-device background checks, no push server |

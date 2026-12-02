@@ -1,4 +1,4 @@
-# ADR-0006: Mac Catalyst Toolbar, In-App Web View, Web Extensions, and Sparkle Updater
+# ADR-0006: Mac Catalyst Toolbar, In-App Web View, Web Extensions, Sparkle Updater, and Keychain Service
 
 Status: Accepted
 
@@ -75,8 +75,20 @@ Implemented in `Sources/HelioKit/globals/MacUpdater.swift` (bridging to `Sources
   - `start()` runs once, only after the first window is visible, so Sparkle's initial permission prompt does not appear behind the main window.
   - `checksAutomatically` is re-read on `UserDefaults.didChangeNotification` because Sparkle's own permission prompt mutates the default outside Helio's UI. The `NotificationCenter` observer is intentionally never removed because `MacUpdater.shared` lives for the lifetime of the process.
 
+### Mac Keychain Service
+
+Implemented in `Sources/HelioKit/models/Credentials/CredentialStore.swift`, `Sources/HelioKeychainService` and `App/HelioKeychainService`:
+
+- **Why a separate process**: A Mac Catalyst process always uses the data protection keychain, which needs a provisioned `keychain-access-groups` entitlement. The release build has no provisioning profile (a free account's profiles expire after 7 days and only run on registered Macs), so every keychain call fails with `errSecMissingEntitlement` (-34018). The keychain is chosen by the calling process's platform, so a native macOS plugin loaded into the app (like `HelioMacUpdater`) gets the same error, while a separate native macOS process uses the login keychain.
+- **Fallback only**: At launch `CredentialStores.live` probes the keychain with a throwaway item. Only when that returns -34018 does `RedditCredentialsManager` store accounts through the service; iOS, provisioned Mac builds and the perf harness keep the normal keychain path.
+- **XPC service rather than a helper executable**: launchd lets only the app that contains an XPC service connect to it, so other processes can't ask it for the session cookies. A helper launched over a pipe would have to verify its caller. `NSXPCConnection(serviceName:)` is marked unavailable in Mac Catalyst, but the class implements it, so `MacKeychainServiceConnection` calls `initWithServiceName:` through the Objective-C runtime, as `MacUpdater` does with its plugin.
+- **`JoinExistingSession`**: Without it, launchd starts the service in a new security session that can't use the login keychain, and every call fails with `errSecInteractionNotAllowed`.
+- **One item, written only on change**: All accounts are one JSON item, so macOS asks at most once when it asks at all, and `HelperCredentialStore` skips writes when the accounts haven't changed, since token refreshes sync often.
+- **Signing**: The item's access list trusts the service's designated requirement. Release builds are signed with the free Apple Development certificate, whose requirement names the bundle identifier and the certificate's common name. Both stay the same across builds and the yearly certificate renewal, so updates read the item without a prompt, while other apps, even ones signed with the same certificate, get a password prompt. An ad-hoc signature's requirement is its code hash, so an ad-hoc build asks after every update.
+
 ## Consequences
 
 - Mac Catalyst gains stable window toolbar geometry, column-aligned actions, and modal-safe enablement without private framework linking (aside from the KVC `controlRepresentation` hint on the toolbar item group).
 - In-app browsing supports user-installed web extensions while keeping site data isolated from Reddit sign-in state and wiped on every launch.
 - Extension enable/disable/remove changes require an app relaunch by WebKit design, and the `@objc` selector contract between `MacUpdater.swift` and `HelioMacUpdater` must be kept strictly in sync.
+- The Mac release build keeps its Reddit sign-in across launches and updates without a paid developer account. Releases must keep being signed with an Apple Development certificate of the same name, or Mac users are asked for their keychain password after that update. The "Sync credentials" setting has no effect on the service's item, which stays in the login keychain on that Mac.
