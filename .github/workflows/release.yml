@@ -99,6 +99,7 @@ jobs:
           mkdir -p dist
           app="$RUNNER_TEMP/Helio.xcarchive/Products/Applications/Helio.app"
           identity="-"
+          options=""
           if [ -n "$MACOS_CERTIFICATE" ]; then
             keychain="$RUNNER_TEMP/signing.keychain-db"
             keychain_password=$(openssl rand -hex 24)
@@ -116,10 +117,14 @@ jobs:
               echo "::error::MACOS_CERTIFICATE has no valid Apple Development identity; it may have expired"
               exit 1
             fi
+            options="--options runtime"
           else
             echo "::warning::MACOS_CERTIFICATE isn't set, so the Mac app is ad-hoc signed and asks for the keychain password after each update"
           fi
-          codesign --force --deep --sign "$identity" "$app"
+          codesign --force --deep $options --sign "$identity" "$app"
+          if [ -n "$options" ]; then
+            codesign --force $options --entitlements .github/mac-release.entitlements --sign "$identity" "$app"
+          fi
           ditto -c -k --keepParent "$app" "dist/Helio-$VERSION-mac.zip"
 
       # Sparkle trusts an update by this signature over the zip, made with the private half of

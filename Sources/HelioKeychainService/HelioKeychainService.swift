@@ -36,8 +36,37 @@
     }
   }
 
+  enum ClientPolicy {
+    case anyClient
+    case requirement(String)
+    case refuse
+
+    static func forOwnSignature() -> ClientPolicy {
+      var code: SecCode?
+      var staticCode: SecStaticCode?
+      var information: CFDictionary?
+      guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+            SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+            SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &information) == errSecSuccess,
+            let information = information as? [String: Any]
+      else { return .refuse }
+      guard let team = information[kSecCodeInfoTeamIdentifier as String] as? String else { return .anyClient }
+      return .requirement("anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"")
+    }
+  }
+
   final class KeychainServiceDelegate: NSObject, NSXPCListenerDelegate {
+    private let policy = ClientPolicy.forOwnSignature()
+
     func listener(_: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+      switch policy {
+      case .refuse:
+        return false
+      case let .requirement(requirement):
+        connection.setCodeSigningRequirement(requirement)
+      case .anyClient:
+        break
+      }
       connection.exportedInterface = NSXPCInterface(with: HelioKeychainServiceProtocol.self)
       connection.exportedObject = LoginKeychainItem()
       connection.resume()
