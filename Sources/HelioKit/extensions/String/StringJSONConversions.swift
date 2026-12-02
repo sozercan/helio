@@ -3,6 +3,7 @@ import Foundation
 extension Encodable {
   func toStr() -> String? {
     let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
     if let encoded = try? encoder.encode(self) {
       return String(data: encoded, encoding: .utf8)
     }

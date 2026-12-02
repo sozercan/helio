@@ -41,17 +41,17 @@ struct HelperCredentialStoreTests {
     let service = FakeService()
     try HelperCredentialStore(transport: service).replace(with: [first, second])
 
-    #expect(HelperCredentialStore(transport: service).load() == [first, second])
+    #expect(try HelperCredentialStore(transport: service).load() == [first, second])
   }
 
-  @Test func emptyServiceLoadsNoAccounts() {
-    #expect(HelperCredentialStore(transport: FakeService()).load().isEmpty)
+  @Test func emptyServiceLoadsNoAccounts() throws {
+    #expect(try HelperCredentialStore(transport: FakeService()).load().isEmpty)
   }
 
   @Test func unchangedAccountsAreNotWrittenAgain() throws {
     let service = FakeService()
     let store = HelperCredentialStore(transport: service)
-    _ = store.load()
+    _ = try store.load()
     try store.replace(with: [first])
     try store.replace(with: [first])
     #expect(service.saves == 1)
@@ -68,29 +68,56 @@ struct HelperCredentialStoreTests {
 
     #expect(service.data == nil)
     #expect(service.deletes == 1)
-    #expect(HelperCredentialStore(transport: service).load().isEmpty)
+    #expect(try HelperCredentialStore(transport: service).load().isEmpty)
   }
 
-  @Test func failedLoadStillWritesTheNextSave() throws {
+  @Test func failedLoadNeverReplacesTheSavedAccounts() throws {
     let service = FakeService()
-    service.failure = errSecAuthFailed
+    service.data = try JSONEncoder().encode([first, second])
+    let saved = service.data
+    service.failure = errSecUserCanceled
     let store = HelperCredentialStore(transport: service)
-    #expect(store.load().isEmpty)
+    #expect(throws: KeychainStatusError.self) { try store.load() }
 
     service.failure = nil
-    try store.replace(with: [])
-    #expect(service.deletes == 1)
+    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.replace(with: [first]) }
+    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.replace(with: []) }
+    #expect(service.data == saved)
+    #expect(service.saves == 0)
+    #expect(service.deletes == 0)
+  }
+
+  @Test func removingAllAccountsAfterAFailedLoadResetsTheStore() throws {
+    let service = FakeService()
+    service.failure = errSecUserCanceled
+    let store = HelperCredentialStore(transport: service)
+    #expect(throws: KeychainStatusError.self) { try store.load() }
+
+    service.failure = nil
+    try store.removeAll()
+    try store.replace(with: [first])
+    #expect(try HelperCredentialStore(transport: service).load() == [first])
+  }
+
+  @Test func damagedItemIsReplacedByTheNextSave() throws {
+    let service = FakeService()
+    service.data = Data("not accounts".utf8)
+    let store = HelperCredentialStore(transport: service)
+    #expect(try store.load().isEmpty)
+
+    try store.replace(with: [first])
+    #expect(try HelperCredentialStore(transport: service).load() == [first])
   }
 
   @Test func failedSaveIsRetriedOnTheNextSync() throws {
     let service = FakeService()
     let store = HelperCredentialStore(transport: service)
-    _ = store.load()
+    _ = try store.load()
     service.failure = errSecAuthFailed
     #expect(throws: KeychainStatusError.self) { try store.replace(with: [first]) }
 
     service.failure = nil
     try store.replace(with: [first])
-    #expect(HelperCredentialStore(transport: service).load() == [first])
+    #expect(try HelperCredentialStore(transport: service).load() == [first])
   }
 }

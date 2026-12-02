@@ -13,7 +13,7 @@ struct StoredCredential: Codable, Equatable {
 }
 
 protocol CredentialStore: AnyObject {
-  func load() -> [StoredCredential]
+  func load() throws -> [StoredCredential]
   func replace(with entries: [StoredCredential]) throws
   func removeAll() throws
 }
@@ -95,29 +95,48 @@ protocol KeychainServiceTransport {
 }
 
 final class HelperCredentialStore: CredentialStore {
+  struct UnreadableAccountsError: LocalizedError {
+    let reason: String
+
+    var errorDescription: String? {
+      "The saved accounts couldn't be read, so they weren't replaced: \(reason)"
+    }
+  }
+
   private let transport: KeychainServiceTransport
   private var saved: [StoredCredential]?
+  private var loadFailure: String?
 
   init(transport: KeychainServiceTransport) {
     self.transport = transport
   }
 
-  func load() -> [StoredCredential] {
+  func load() throws -> [StoredCredential] {
+    let data: Data?
     do {
-      guard let data = try transport.load() else {
-        saved = []
-        return []
-      }
-      let entries = try JSONDecoder().decode([StoredCredential].self, from: data)
-      saved = entries
-      return entries
+      data = try transport.load()
     } catch {
-      CredentialStores.logger.error("Couldn't read accounts from the keychain service: \(error.localizedDescription, privacy: .public)")
+      loadFailure = error.localizedDescription
+      throw error
+    }
+    loadFailure = nil
+    guard let data else {
+      saved = []
       return []
     }
+    guard let entries = try? JSONDecoder().decode([StoredCredential].self, from: data) else {
+      CredentialStores.logger.error("The saved accounts are damaged; the next save replaces them")
+      saved = nil
+      return []
+    }
+    saved = entries
+    return entries
   }
 
   func replace(with entries: [StoredCredential]) throws {
+    if let loadFailure {
+      throw UnreadableAccountsError(reason: loadFailure)
+    }
     guard entries != saved else { return }
     if entries.isEmpty {
       try transport.delete()
@@ -130,6 +149,7 @@ final class HelperCredentialStore: CredentialStore {
   func removeAll() throws {
     try transport.delete()
     saved = []
+    loadFailure = nil
   }
 }
 

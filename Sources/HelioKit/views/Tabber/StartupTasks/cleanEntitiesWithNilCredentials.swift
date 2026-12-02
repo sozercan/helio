@@ -3,6 +3,7 @@ import Foundation
 
 @MainActor
 func cleanCredentialOrphanEntities() {
+  guard !RedditCredentialsManager.shared.savedAccountsAreUnreadable else { return }
   let credentialIDs = RedditCredentialsManager.shared.credentials.map(\.id)
   func clean(_ e: String) {
     let context = PersistenceController.shared.container.viewContext

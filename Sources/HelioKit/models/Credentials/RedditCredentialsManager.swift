@@ -23,6 +23,7 @@ final class RedditCredentialsManager {
   private let reloadSelectedProfile: @MainActor () -> Void
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
+  @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
   var validCredentials: [RedditCredential] {
     credentials.filter { $0.validationStatus == .authorized }
   }
@@ -121,10 +122,15 @@ final class RedditCredentialsManager {
     try? okc.remove("refreshToken")
     try? okc.remove("accessToken")
 
-    for entry in store.load() {
-      if let decodedCred = entry.value.toObj(RedditCredential.self) {
-        credentials.append(decodedCred)
+    do {
+      for entry in try store.load() {
+        if let decodedCred = entry.value.toObj(RedditCredential.self) {
+          credentials.append(decodedCred)
+        }
       }
+    } catch {
+      savedAccountsAreUnreadable = true
+      Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Couldn't read the saved accounts: \(error.localizedDescription, privacy: .public)")
     }
 
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
@@ -256,6 +262,7 @@ final class RedditCredentialsManager {
     guard let persistence else { return }
     do {
       try persistence.removeAll()
+      savedAccountsAreUnreadable = false
     } catch {
       Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Keychain wipe failed: \(error.localizedDescription)")
     }
