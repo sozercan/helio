@@ -349,67 +349,49 @@ extension Post {
     }
   }
 
+  static func mergeSeenCommentIDs(existing: String?, adding newIDs: [String]) -> String {
+    var result = existing ?? ""
+    var seen = Set(result.split(separator: ",").map(String.init))
+    for id in newIDs where !id.isEmpty && seen.insert(id).inserted {
+      result += "\(result.isEmpty ? "" : ",")\(id)"
+    }
+    return result
+  }
+
   func saveSeenComments(comments: ListingData<CommentData>?) async {
     let context = PersistenceController.shared.primaryBGContext
     let newComments = self.getCommentIds(comments: comments)
-
-    let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
-    fetchRequest.predicate = NSPredicate(format: "postID == %@", id)
-    if let results = await (context.perform(schedule: .enqueued) { try? context.fetch(fetchRequest) }) {
-      await context.perform(schedule: .enqueued) {
-        let foundPost = results.first(where: { obj in obj.postID == self.id })
-
-        if let seenPost = foundPost {
-          var seenComments = seenPost.seenComments ?? ""
-          for id in newComments {
-            if !seenComments.contains(id) {
-              seenComments += "\(seenComments.isEmpty ? "" : ",")\(id)"
-            }
-          }
-
-          let finalSeen = seenComments
-          seenPost.seenComments = finalSeen
-          try? context.save()
-
-          DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            withAnimation {
-              self.helioData?.seenComments = finalSeen
-            }
-          }
-        }
-      }
-    }
+    await persistSeenCommentIDs(newComments, in: context, delayUpdate: true)
   }
 
   func saveMoreComments(comments: [Comment]) async {
     let context = PersistenceController.shared.primaryBGContext
+    let newComments = comments.compactMap { $0.data?.id }
+    await persistSeenCommentIDs(newComments, in: context, delayUpdate: false)
+  }
 
-    let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
-    fetchRequest.predicate = NSPredicate(format: "postID == %@", id)
-    if let results = await (context.perform(schedule: .enqueued) { try? context.fetch(fetchRequest) }) {
-      await context.perform(schedule: .enqueued) {
-        let foundPost = results.first(where: { obj in obj.postID == self.id })
-
-        if let seenPost = foundPost {
-          var seenComments = seenPost.seenComments ?? ""
-          let newComments: [String] = comments.map { $0.data?.id ?? "" }
-
-          for id in newComments {
-            if !seenComments.contains(id) {
-              seenComments += "\(seenComments.isEmpty ? "" : ",")\(id)"
-            }
-          }
-
-          let finalSeen = seenComments
-          seenPost.seenComments = finalSeen
-          try? context.save()
-
-          DispatchQueue.main.async {
-            withAnimation {
-              self.helioData?.seenComments = finalSeen
-            }
-          }
-        }
+  private func persistSeenCommentIDs(_ newComments: [String], in context: NSManagedObjectContext, delayUpdate: Bool) async {
+    guard !newComments.isEmpty else { return }
+    let postID = id
+    let finalSeen: String? = await context.perform(schedule: .enqueued) {
+      let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
+      fetchRequest.predicate = NSPredicate(format: "postID == %@", postID)
+      fetchRequest.fetchLimit = 1
+      guard let seenPost = (try? context.fetch(fetchRequest))?.first else { return nil }
+      let merged = Self.mergeSeenCommentIDs(existing: seenPost.seenComments, adding: newComments)
+      if merged != seenPost.seenComments {
+        seenPost.seenComments = merged
+        try? context.save()
+      }
+      return merged
+    }
+    guard let finalSeen else { return }
+    if delayUpdate {
+      try? await Task.sleep(for: .seconds(1))
+    }
+    await MainActor.run {
+      withAnimation {
+        self.helioData?.seenComments = finalSeen
       }
     }
   }
@@ -476,7 +458,9 @@ extension Post {
     }
 
     if let data = response.comments?.data, let children = data.children {
-      await saveSeenComments(comments: data)
+      Task(priority: .background) { [weak self] in
+        await self?.saveSeenComments(comments: data)
+      }
 
       let comments = Comment.initMultiple(datas: children)
       return (comments, data.after)

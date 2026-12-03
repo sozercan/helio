@@ -49,9 +49,16 @@ struct Subreddits: View, Equatable {
 
   @Environment(\.useTheme) private var selectedTheme
 
-  var sections: [String: [CachedSub]] {
-    Dictionary(grouping: subreddits.filter(\.user_is_subscriber)) { sub in
-      String((sub.display_name ?? "a").first!.uppercased())
+  private static func sortByDisplayName(_ subs: [CachedSub]) -> [CachedSub] {
+    subs.sorted { ($0.display_name?.lowercased() ?? "a") < ($1.display_name?.lowercased() ?? "a") }
+  }
+
+  private func groupedSections() -> [(letter: String, subs: [CachedSub])] {
+    let grouped = Dictionary(grouping: subreddits.filter(\.user_is_subscriber)) { sub in
+      String((sub.display_name?.first ?? "a")).uppercased()
+    }
+    return grouped.keys.sorted().map { letter in
+      (letter: letter, subs: Self.sortByDisplayName(grouped[letter] ?? []))
     }
   }
 
@@ -182,21 +189,17 @@ struct Subreddits: View, Equatable {
             }
 
           } else {
-            ForEach(sections.keys.sorted(), id: \.self) { letter in
-              Section(header: Text(letter)) {
-                if let arr = sections[letter] {
-                  let subs = Array(arr.sorted(by: { x, y in
-                    (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a")
-                  }).enumerated())
-                  ForEach(subs, id: \.self.element.uuid) { _, cachedSub in
-                    subItem(cachedSub, selected: selectedRow)
-                  }
-                  .onDelete(perform: { i in
-                    deleteFromList(at: i, letter: letter)
-                  })
+            let grouped = groupedSections()
+            ForEach(grouped, id: \.letter) { section in
+              Section(header: Text(section.letter)) {
+                ForEach(section.subs, id: \.uuid) { cachedSub in
+                  subItem(cachedSub, selected: selectedRow)
                 }
+                .onDelete(perform: { i in
+                  deleteFromList(at: i, in: section.subs)
+                })
               }
-              .sectionIndexLabel(letter)
+              .sectionIndexLabel(section.letter)
             }
           }
         }
@@ -245,14 +248,11 @@ struct Subreddits: View, Equatable {
     }
   }
 
-  func deleteFromList(at offsets: IndexSet, letter: String) {
-    for i in offsets {
-      if let sub = sections[letter]?.sorted(by: { x, y in
-        (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a")
-      })[i] {
-        Task(priority: .background) {
-          Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true)
-        }
+  func deleteFromList(at offsets: IndexSet, in subs: [CachedSub]) {
+    for i in offsets where subs.indices.contains(i) {
+      let sub = subs[i]
+      Task(priority: .background) {
+        Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true)
       }
     }
   }

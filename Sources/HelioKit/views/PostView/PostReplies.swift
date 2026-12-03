@@ -10,6 +10,8 @@ struct PostReplies: View {
   var highlightID: String?
   var sort: CommentSortOption
   var proxy: ScrollViewProxy
+  var collapseAutoModerator: Bool
+  var commentSwipeActions: SwipeActionsSet
   @Environment(\.useTheme) private var selectedTheme
 
   @Binding var topVisibleCommentId: String?
@@ -29,7 +31,7 @@ struct PostReplies: View {
       let postFullname = post.data?.name ?? ""
       Group {
         ForEach(CommentTree.rows(for: comments)) { row in
-          CommentTreeRowView(row: row, post: post, postFullname: postFullname, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, comments: $comments)
+          CommentTreeRowView(row: row, post: post, postFullname: postFullname, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions, comments: $comments)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: horPad, bottom: 0, trailing: horPad))
             .onAppear { session.rowShown(row.id) }

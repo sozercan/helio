@@ -258,12 +258,10 @@ class FeedItemsManager<S> {
       listRequest = request
       var newLoadedEntitiesIds: Set<String> = []
       let uniqueEntities = shownEntities.filter { newLoadedEntitiesIds.insert($0.fullname).inserted }
-      withAnimation {
-        displayMode = skipPage ? .items : gaveUp ? .onlyHiddenPosts : uniqueEntities.isEmpty ? .empty : reachedEnd ? .endOfFeed : .items
-        entities = uniqueEntities
-        self.lastElementId = after
-        loadedEntitiesIds = newLoadedEntitiesIds
-      }
+      displayMode = skipPage ? .items : gaveUp ? .onlyHiddenPosts : uniqueEntities.isEmpty ? .empty : reachedEnd ? .endOfFeed : .items
+      entities = uniqueEntities
+      self.lastElementId = after
+      loadedEntitiesIds = newLoadedEntitiesIds
     } else {
       var newLoadedEntitiesIds = loadedEntitiesIds
       var newEntities = entities
