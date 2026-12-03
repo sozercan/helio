@@ -86,19 +86,50 @@ jobs:
           .github/scripts/app-metadata.sh "$RUNNER_TEMP/ipa/Payload/Helio.app" > dist/metadata.json
           cat dist/metadata.json
 
-      # Ad-hoc signed so it runs on Apple Silicon. Without a Developer ID it isn't notarized
-      # and has no keychain access.
+      # Signed with the free Apple Development certificate in MACOS_CERTIFICATE, so the keychain
+      # service keeps the Reddit sign-in across updates without asking for the keychain password.
+      # Without the secret it's ad-hoc signed and still works, but asks after each update. Either
+      # way it isn't notarized.
       - name: Package Mac app
         if: matrix.name == 'Mac'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
         run: |
           mkdir -p dist
           app="$RUNNER_TEMP/Helio.xcarchive/Products/Applications/Helio.app"
-          codesign --force --deep --sign - "$app"
+          identity="-"
+          options=""
+          if [ -n "$MACOS_CERTIFICATE" ]; then
+            keychain="$RUNNER_TEMP/signing.keychain-db"
+            keychain_password=$(openssl rand -hex 24)
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERTIFICATE_PWD" -t cert -f pkcs12 \
+              -k "$keychain" -T /usr/bin/codesign
+            rm -f "$RUNNER_TEMP/cert.p12"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            identity=$(security find-identity -v -p codesigning "$keychain" | awk '/Apple Development/ { print $2; exit }')
+            if [ -z "$identity" ]; then
+              echo "::error::MACOS_CERTIFICATE has no valid Apple Development identity; it may have expired"
+              exit 1
+            fi
+            options="--options runtime"
+          else
+            echo "::warning::MACOS_CERTIFICATE isn't set, so the Mac app is ad-hoc signed and asks for the keychain password after each update"
+          fi
+          codesign --force --deep $options --sign "$identity" "$app"
+          if [ -n "$options" ]; then
+            codesign --force $options --entitlements .github/mac-release.entitlements --sign "$identity" "$app"
+          fi
           ditto -c -k --keepParent "$app" "dist/Helio-$VERSION-mac.zip"
 
       # Sparkle trusts an update by this signature over the zip, made with the private half of
-      # the app's SUPublicEDKey; the ad-hoc code signature changes with every build. Without
-      # the secret the release still ships, but the appcast isn't updated.
+      # the app's SUPublicEDKey. Without the secret the release still ships, but the appcast
+      # isn't updated.
       - name: Sign Mac update
         if: matrix.name == 'Mac'
         env:
@@ -159,7 +190,7 @@ jobs:
 
           **iPhone and iPad:** add the source \`https://sozercan.github.io/helio/source.json\` in SideStore or AltStore, or sideload \`Helio-$version.ipa\` with Sideloadly. Sideloaded builds can't use iCloud, so data stays on the device.
 
-          **Mac:** unzip \`Helio-$version-mac.zip\`, move Helio to Applications, then allow it under System Settings > Privacy & Security on first launch. After that, Helio > Check for Updates… installs new versions. This build isn't notarized and has no keychain access, so it asks you to sign in to Reddit again on each launch.
+          **Mac:** unzip \`Helio-$version-mac.zip\`, move Helio to Applications, then allow it under System Settings > Privacy & Security on first launch. After that, Helio > Check for Updates… installs new versions. This build isn't notarized.
 
           EOF
           cat notes.md >> body.md

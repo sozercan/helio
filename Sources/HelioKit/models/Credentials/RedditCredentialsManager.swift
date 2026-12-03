@@ -19,11 +19,11 @@ final class RedditCredentialsManager {
 
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"
   static let keychainServiceString = "com.sertacozercan.helio.reddit-multi-credentials"
-  static let keychain = Keychain(service: RedditCredentialsManager.keychainServiceString).synchronizable(Defaults[.BehaviorDefSettings].iCloudSyncCredentials)
-  private let persistence: Keychain?
+  private let persistence: CredentialStore?
   private let reloadSelectedProfile: @MainActor () -> Void
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
+  @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
   var validCredentials: [RedditCredential] {
     credentials.filter { $0.validationStatus == .authorized }
   }
@@ -43,18 +43,11 @@ final class RedditCredentialsManager {
 
   func syncCredentialsWithKeychain() {
     guard let persistence else { return }
+    let entries = credentials.compactMap { cred in
+      cred.toStr().map { StoredCredential(id: cred.id.uuidString, value: $0) }
+    }
     do {
-      let allKeys = try persistence.allKeys()
-      for keychainCredID in allKeys {
-        if self.credentials.first(where: { $0.id.uuidString == keychainCredID }) == nil {
-          try persistence.remove(keychainCredID)
-        }
-      }
-      for cred in self.credentials {
-        if let encoded = cred.toStr() {
-          try persistence.set(encoded, key: cred.id.uuidString)
-        }
-      }
+      try persistence.replace(with: entries)
     } catch {
       Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Keychain sync failed: \(error.localizedDescription)")
     }
@@ -105,10 +98,10 @@ final class RedditCredentialsManager {
   }
 
   init() {
-    persistence = Self.keychain
+    let store = CredentialStores.live(service: Self.keychainServiceString)
+    persistence = store
     reloadSelectedProfile = { Self.profile.reload() }
     let okc = Keychain(service: Self.oldKeychainServiceString)
-    let kc = Self.keychain
 
     let oldApiAppID = okc["apiAppID"]
     let oldApiAppSecret = okc["apiAppSecret"]
@@ -129,12 +122,15 @@ final class RedditCredentialsManager {
     try? okc.remove("refreshToken")
     try? okc.remove("accessToken")
 
-    let keychainKeys = kc.allKeys()
-
-    for key in keychainKeys {
-      if let credStr = kc[key], let decodedCred = credStr.toObj(RedditCredential.self) {
-        credentials.append(decodedCred)
+    do {
+      for entry in try store.load() {
+        if let decodedCred = entry.value.toObj(RedditCredential.self) {
+          credentials.append(decodedCred)
+        }
       }
+    } catch {
+      savedAccountsAreUnreadable = true
+      Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Couldn't read the saved accounts: \(error.localizedDescription, privacy: .public)")
     }
 
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
@@ -266,6 +262,7 @@ final class RedditCredentialsManager {
     guard let persistence else { return }
     do {
       try persistence.removeAll()
+      savedAccountsAreUnreadable = false
     } catch {
       Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Keychain wipe failed: \(error.localizedDescription)")
     }

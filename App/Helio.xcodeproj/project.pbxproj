@@ -82,6 +82,9 @@
 		ECF72AE72B267CE20078AD0B /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = ECF72AE62B267CE20078AD0B /* _locales */; };
 		617000D6948C897F40573FCA /* HelioMacUpdater in Frameworks */ = {isa = PBXBuildFile; productRef = F1200317C05303A733D436F9 /* HelioMacUpdater */; };
 		748283D8B3F61420CED239C0 /* HelioMacUpdater.bundle in Embed Mac Updater */ = {isa = PBXBuildFile; fileRef = 63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */; platformFilter = maccatalyst; };
+		C5E64B8861F9F09443A5A3E1 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 911CEFD91ABAF8EDB0A0B6FB /* main.swift */; };
+		8AEE0AD4970EF6774E4A1C80 /* HelioKeychainService in Frameworks */ = {isa = PBXBuildFile; productRef = 3A39744ACC2234566DB0D720 /* HelioKeychainService */; };
+		AF1837A2030567643385DD94 /* HelioKeychainService.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 0F8BB730D557B3E91238BA64 /* HelioKeychainService.xpc */; platformFilter = maccatalyst; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +109,13 @@
 			remoteGlobalIDString = 8289CB7991214F9753DE5F69;
 			remoteInfo = HelioMacUpdater;
 		};
+		954023B5653456F8DF80F8F2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EC593ACC2A4673B2002D6454 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3B32064B182C6BACA3D3B740;
+			remoteInfo = HelioKeychainService;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -129,6 +139,17 @@
 				748283D8B3F61420CED239C0 /* HelioMacUpdater.bundle in Embed Mac Updater */,
 			);
 			name = "Embed Mac Updater";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E048B2C90D82FBEA4BE48D51 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				AF1837A2030567643385DD94 /* HelioKeychainService.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -223,6 +244,9 @@
 		ECEFC26C2A5E0E440003C6C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ECF72AE62B267CE20078AD0B /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
 		63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioMacUpdater.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		0F8BB730D557B3E91238BA64 /* HelioKeychainService.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = HelioKeychainService.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		911CEFD91ABAF8EDB0A0B6FB /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		959F461611BD160247BE7ABC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -253,6 +277,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				617000D6948C897F40573FCA /* HelioMacUpdater in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53B32E19D34AF8FEC4FF2F8C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AEE0AD4970EF6774E4A1C80 /* HelioKeychainService in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -335,6 +367,7 @@
 				EC22A3152A5B74AC0062A112 /* ci_scripts */,
 				EC593AD62A4673B2002D6454 /* Helio */,
 				ECAA8B662A75261000D9D636 /* helio-everywhere */,
+				F6EFA19B7D35D2C58A0D3459 /* HelioKeychainService */,
 				EC6CBE342A7D6E760089EAA0 /* LICENSE.md */,
 				EC6CBE322A7D6BF80089EAA0 /* README.md */,
 				65DC42D62B12696000E78C27 /* Localizable.xcstrings */,
@@ -351,6 +384,7 @@
 				ECAA8B652A75261000D9D636 /* helio-everywhere.appex */,
 				5A22E1780AA90B99053F6B14 /* HelioUITests.xctest */,
 				63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */,
+				0F8BB730D557B3E91238BA64 /* HelioKeychainService.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -455,6 +489,15 @@
 			path = shaders;
 			sourceTree = "<group>";
 		};
+		F6EFA19B7D35D2C58A0D3459 /* HelioKeychainService */ = {
+			isa = PBXGroup;
+			children = (
+				911CEFD91ABAF8EDB0A0B6FB /* main.swift */,
+				959F461611BD160247BE7ABC /* Info.plist */,
+			);
+			path = HelioKeychainService;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
@@ -496,6 +539,7 @@
 				EC593AD22A4673B2002D6454 /* Resources */,
 				ECAA8B812A75261000D9D636 /* Embed Foundation Extensions */,
 				6CDA538AEC2162973F2E68E6 /* Embed Mac Updater */,
+				E048B2C90D82FBEA4BE48D51 /* Embed XPC Services */,
 				EC2CD98D2B1B447A0040EF86 /* ShellScript */,
 			);
 			buildRules = (
@@ -503,6 +547,7 @@
 			dependencies = (
 				ECAA8B7C2A75261000D9D636 /* PBXTargetDependency */,
 				3978E8FEC7617A0EA73C88A0 /* PBXTargetDependency */,
+				635F113160D26B4D3895CFA3 /* PBXTargetDependency */,
 			);
 			name = Helio;
 			packageProductDependencies = (
@@ -549,6 +594,25 @@
 			productReference = 63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */;
 			productType = "com.apple.product-type.bundle";
 		};
+		3B32064B182C6BACA3D3B740 /* HelioKeychainService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5585BE3A5E61ADC353CB6C12 /* Build configuration list for PBXNativeTarget "HelioKeychainService" */;
+			buildPhases = (
+				CF330A969ACCCB783ADE39AA /* Sources */,
+				53B32E19D34AF8FEC4FF2F8C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HelioKeychainService;
+			packageProductDependencies = (
+				3A39744ACC2234566DB0D720 /* HelioKeychainService */,
+			);
+			productName = HelioKeychainService;
+			productReference = 0F8BB730D557B3E91238BA64 /* HelioKeychainService.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -590,6 +654,7 @@
 				ECAA8B642A75261000D9D636 /* helio-everywhere */,
 				860E1FE71C154E5A2D63D8A4 /* HelioUITests */,
 				8289CB7991214F9753DE5F69 /* HelioMacUpdater */,
+				3B32064B182C6BACA3D3B740 /* HelioKeychainService */,
 			);
 		};
 /* End PBXProject section */
@@ -755,6 +820,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CF330A969ACCCB783ADE39AA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5E64B8861F9F09443A5A3E1 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -775,6 +848,12 @@
 			platformFilter = maccatalyst;
 			target = 8289CB7991214F9753DE5F69 /* HelioMacUpdater */;
 			targetProxy = EAAF822D95A018EEAFB6396E /* PBXContainerItemProxy */;
+		};
+		635F113160D26B4D3895CFA3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = maccatalyst;
+			target = 3B32064B182C6BACA3D3B740 /* HelioKeychainService */;
+			targetProxy = 954023B5653456F8DF80F8F2 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1175,6 +1254,44 @@
 			};
 			name = Release;
 		};
+		14D191051ABFCDE23CA998A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NSR65JVW9F;
+				INFOPLIST_FILE = HelioKeychainService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.keychain;
+				PRODUCT_MODULE_NAME = HelioKeychainServiceMain;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		88C691B487F1EF27421EBB82 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NSR65JVW9F;
+				INFOPLIST_FILE = HelioKeychainService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.keychain;
+				PRODUCT_MODULE_NAME = HelioKeychainServiceMain;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1223,6 +1340,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5585BE3A5E61ADC353CB6C12 /* Build configuration list for PBXNativeTarget "HelioKeychainService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				14D191051ABFCDE23CA998A4 /* Debug */,
+				88C691B487F1EF27421EBB82 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -1242,6 +1368,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E954E55F03BEEFEAABC9AA73 /* XCLocalSwiftPackageReference ".." */;
 			productName = HelioMacUpdater;
+		};
+		3A39744ACC2234566DB0D720 /* HelioKeychainService */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E954E55F03BEEFEAABC9AA73 /* XCLocalSwiftPackageReference ".." */;
+			productName = HelioKeychainService;
 		};
 /* End XCSwiftPackageProductDependency section */
 

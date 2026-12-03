@@ -13,6 +13,7 @@ let package = Package(
   products: [
     .library(name: "HelioKit", targets: ["HelioKit"]),
     .library(name: "HelioMacUpdater", targets: ["HelioMacUpdater"]),
+    .library(name: "HelioKeychainService", targets: ["HelioKeychainService"]),
   ],
   dependencies: [
     .package(url: "https://github.com/Alamofire/Alamofire.git", from: "5.0.0"),
@@ -42,6 +43,7 @@ let package = Package(
         .product(name: "AlertToast", package: "AlertToast"),
         .product(name: "Defaults", package: "Defaults"),
         .product(name: "Gifu", package: "Gifu"),
+        .target(name: "HelioKeychainService", condition: .when(platforms: [.macCatalyst])),
         .product(name: "KeychainAccess", package: "KeychainAccess"),
         .product(name: "Lottie", package: "lottie-spm"),
         .product(name: "Nuke", package: "Nuke"),
@@ -69,6 +71,7 @@ let package = Package(
         .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
       ],
     ),
+    .target(name: "HelioKeychainService"),
     .testTarget(
       name: "HelioKitTests",
       dependencies: [
