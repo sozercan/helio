@@ -455,12 +455,30 @@ extension Post {
 
     if let data = response.comments?.data, let children = data.children {
       let comments = Comment.initMultiple(datas: children)
+      Self.prewarmCommentMarkdown(comments)
       Task(priority: .background) { [weak self] in
         await self?.saveSeenComments(comments: data)
       }
       return (comments, data.after)
     }
     return nil
+  }
+
+  private static func prewarmCommentMarkdown(_ roots: [Comment], limit: Int = 40) {
+    var count = 0
+    func walk(_ comments: [Comment]) {
+      for comment in comments {
+        guard count < limit else { return }
+        if let body = comment.data?.body, !body.isEmpty {
+          _ = MarkdownUtil.markdownContent(body, showSpoiler: false)
+          count += 1
+        }
+        if !(comment.data?.collapsed ?? false) {
+          walk(comment.childrenHelio)
+        }
+      }
+    }
+    walk(roots)
   }
 
   func saveToggle() async -> Bool {

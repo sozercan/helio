@@ -16,7 +16,6 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager<S>.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
-  @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.GeneralDefSettings) private var generalDefSettings
 
   private var selectedAuthorization: RedditCredential.AuthorizationID? {
@@ -316,7 +315,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
       .onChange(of: selectedAuthorization) { _, _ in
         Task { await refetch(clearItems: true) }
       }
-      .onChange(of: subredditFeedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
+      .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
       .modifier(DropsFilteredPosts(manager: itemsManager))
       .onChange(of: forceRefresh?.wrappedValue) { newValue in
         if newValue == true {

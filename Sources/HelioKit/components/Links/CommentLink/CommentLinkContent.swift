@@ -4,7 +4,6 @@ import NukeUI
 import SwiftUI
 
 struct CommentLinkContentPreview: View {
-  var forcedBodySize: CGSize?
   var showReplies = true
   var arrowKinds: [ArrowKind]
   var indentLines: Int?
@@ -14,9 +13,9 @@ struct CommentLinkContentPreview: View {
   var avatarsURL: [String: String]?
   @Environment(\.contentWidth) private var contentWidth
   var body: some View {
-    if let helioData = comment.helioData, let forcedBodySize {
+    if let helioData = comment.helioData {
       VStack(alignment: .leading, spacing: 0) {
-        CommentLinkContent(forcedBodySize: nil, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: helioData, avatarsURL: avatarsURL)
+        CommentLinkContent(isPreview: true, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: helioData, avatarsURL: avatarsURL)
       }
       .padding(.vertical, 12)
       .frame(width: contentWidth)
@@ -33,7 +32,7 @@ struct CommentLinkContent: View {
   var highlightID: String?
   @Environment(\.commentSearchFocusID) private var searchFocusID
   var seenComments: String?
-  var forcedBodySize: CGSize?
+  var isPreview = false
   var showReplies = true
   var arrowKinds: [ArrowKind]
   var indentLines: Int?
@@ -46,7 +45,6 @@ struct CommentLinkContent: View {
   var collapseAutoModerator: Bool?
   var commentSwipeActions: SwipeActionsSet?
 
-  @SilentState private var size: CGSize = .zero
   @State private var offsetX: CGFloat = 0
   @State private var highlight = false
   @State private var showSpoiler = false
@@ -203,7 +201,6 @@ struct CommentLinkContent: View {
             CommentLinkActions(comment: comment, data: data)
           }
           .padding(.top, headerTopPad)
-          .compositingGroup()
           .opacity(collapsed && !bars ? 0.5 : 1)
           .contentShape(Rectangle())
           .offset(x: offsetX)
@@ -221,7 +218,7 @@ struct CommentLinkContent: View {
         .frame(height: (bars ? headerLineHeight : max((authorSize * 1.2) + (statsSize * 1.2) + 2, theme.theme.badge.avatar.size)) + headerTopPad, alignment: .leading)
         .padding(.bottom, bars && collapsed ? theme.theme.innerPadding.vertical : 0)
         .commentDepthBar(barDepth, theme: theme.theme, top: max(0, headerTopPad - 2), bottom: collapsed ? 8 : 0, separator: true)
-        .mask(Color.black)
+        .clipped()
         .onAppear {
           let shouldCollapseAutoMod = collapseAutoModerator ?? CachedDefaults[.CommentsSectionDefSettings].collapseAutoModerator
           if !commentViewLoaded, shouldCollapseAutoMod {
@@ -232,7 +229,7 @@ struct CommentLinkContent: View {
             commentViewLoaded = true
           }
         }
-        .id("\(data.id)-header\(forcedBodySize == nil ? "" : "-preview")")
+        .id("\(data.id)-header\(isPreview ? "-preview" : "")")
 
         if !collapsed {
           HStack(spacing: CommentLinkContent.indentLineContentSpacing) {
@@ -290,9 +287,7 @@ struct CommentLinkContent: View {
               .frame(maxWidth: .infinity, alignment: .topLeading)
               .padding(.top, theme.theme.bodyAuthorSpacing)
               .padding(.bottom, bars ? theme.theme.innerPadding.vertical : max(0, theme.theme.innerPadding.vertical + (data.depth == 0 && comment.childrenHelio.isEmpty ? -theme.theme.cornerRadius : theme.theme.innerPadding.vertical)))
-              .scaleEffect(1)
               .contentShape(Rectangle())
-              .measure($size)
             } else {
               Spacer()
             }
@@ -301,7 +296,7 @@ struct CommentLinkContent: View {
           .commentDepthBar(barDepth, theme: theme.theme, bottom: 8)
           .mask(Color.black.padding(.top, -(data.depth != 0 ? 42 : 30)).padding(.bottom, -8))
           .transition(.identity)
-          .id("\(data.id)-body\(forcedBodySize == nil ? "" : "-preview")")
+          .id("\(data.id)-body\(isPreview ? "-preview" : "")")
         }
       }
       .clipped()
@@ -325,11 +320,11 @@ struct CommentLinkContent: View {
         }
       }
       .contextMenu {
-        if !selectable, forcedBodySize == nil {
+        if !selectable, !isPreview {
           CommentLinkActions(comment: comment, data: data)
         }
       } preview: {
-        CommentLinkContentPreview(forcedBodySize: size, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, avatarsURL: avatarsURL)
+        CommentLinkContentPreview(showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, avatarsURL: avatarsURL)
           .id("\(data.id)-preview")
       }
     } else {
