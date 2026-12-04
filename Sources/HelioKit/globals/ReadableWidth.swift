@@ -36,6 +36,7 @@ private struct ColumnContentWidth: ViewModifier {
   @State private var contentWidth: CGFloat = 0
   @State private var readableInset: CGFloat = 0
   @State private var pendingContentWidth: CGFloat?
+  @SilentState private var lastFrame: CGRect = .zero
 
   func body(content: Content) -> some View {
     let resolvedContentWidth = contentWidth > 0 ? contentWidth : min(metrics.contentWidth, ReadableWidth.max)
@@ -44,30 +45,17 @@ private struct ColumnContentWidth: ViewModifier {
       .environment(\.readableInset, readableInset)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-        let visible = newFrame.intersection(metrics.contentFrame).width
-        let width = newFrame.width > 0 ? (visible > 0 ? visible : newFrame.width) : metrics.contentWidth
-        let nextContent = ReadableWidth.contentWidth(column: newFrame.width > 0 ? newFrame : metrics.contentFrame, visibleWidth: width, division: metrics.divisionFrame)
-        let nextInset = ((width - nextContent) / 2).rounded(.down)
-        if contentWidth == 0 {
-          contentWidth = nextContent
-          readableInset = nextInset
-        } else {
-          #if targetEnvironment(macCatalyst)
-            if nextInset != readableInset {
-              readableInset = nextInset
-            }
-            let nextPending: CGFloat? = nextContent == contentWidth ? nil : nextContent
-            if pendingContentWidth != nextPending {
-              pendingContentWidth = nextPending
-            }
-          #else
-            if contentWidth != nextContent {
-              contentWidth = nextContent
-            }
-            if readableInset != nextInset {
-              readableInset = nextInset
-            }
-          #endif
+        lastFrame = newFrame
+        updateMetrics(for: newFrame, contentFrame: metrics.contentFrame, divisionFrame: metrics.divisionFrame)
+      }
+      .onChange(of: metrics.contentFrame) { _, newContentFrame in
+        if lastFrame.width > 0 {
+          updateMetrics(for: lastFrame, contentFrame: newContentFrame, divisionFrame: metrics.divisionFrame)
+        }
+      }
+      .onChange(of: metrics.divisionFrame) { _, newDivisionFrame in
+        if lastFrame.width > 0 {
+          updateMetrics(for: lastFrame, contentFrame: metrics.contentFrame, divisionFrame: newDivisionFrame)
         }
       }
     #if targetEnvironment(macCatalyst)
@@ -81,6 +69,34 @@ private struct ColumnContentWidth: ViewModifier {
         pendingContentWidth = nil
       }
     #endif
+  }
+
+  private func updateMetrics(for frame: CGRect, contentFrame: CGRect, divisionFrame: CGRect?) {
+    let visible = frame.intersection(contentFrame).width
+    let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
+    let nextContent = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : contentFrame, visibleWidth: width, division: divisionFrame)
+    let nextInset = ((width - nextContent) / 2).rounded(.down)
+    if contentWidth == 0 {
+      contentWidth = nextContent
+      readableInset = nextInset
+    } else {
+      #if targetEnvironment(macCatalyst)
+        if nextInset != readableInset {
+          readableInset = nextInset
+        }
+        let nextPending: CGFloat? = nextContent == contentWidth ? nil : nextContent
+        if pendingContentWidth != nextPending {
+          pendingContentWidth = nextPending
+        }
+      #else
+        if contentWidth != nextContent {
+          contentWidth = nextContent
+        }
+        if readableInset != nextInset {
+          readableInset = nextInset
+        }
+      #endif
+    }
   }
 }
 

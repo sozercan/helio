@@ -358,12 +358,25 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
       .onChange(of: [itemsManager.searchQuery.debounced, itemsManager.selectedFilter?.text, itemsManager.selectedFilter?.type.rawValue, itemsManager.sorting?.meta.apiValue]) {
         Task { await refetch() }
       }
-      .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { newMinX in
-        if canvas, feedMinX != newMinX {
+      .onGeometryChange(for: CGFloat?.self) { canvas ? $0.frame(in: .global).minX : nil } action: { newMinX in
+        if let newMinX, feedMinX != newMinX {
           feedMinX = newMinX
         }
       }
+      .background(FeedWindowHeightSync(manager: itemsManager))
     }
+  }
+}
+
+private struct FeedWindowHeightSync<S>: View {
+  let manager: FeedItemsManager<S>
+  @Environment(\.windowMetrics) private var windowMetrics
+
+  var body: some View {
+    let _ = manager.windowHeight = windowMetrics.size.height
+    Color.clear
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 
