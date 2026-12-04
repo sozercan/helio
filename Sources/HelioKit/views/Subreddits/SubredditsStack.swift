@@ -9,9 +9,13 @@ struct SubredditsStack: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.windowMetrics) private var windowMetrics
+  private final class FrameBox {
+    var frame: CGRect = .zero
+  }
+
   @State private var layout = SplitLayout(sizeClass: nil, frame: .zero, division: nil)
   @State private var panesWidth: CGFloat = 0
-  @SilentState private var lastFrame: CGRect = .zero
+  @State private var lastFrame = FrameBox()
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -35,18 +39,18 @@ struct SubredditsStack: View {
     }
     .environment(\.screenStateScope, layoutSwitch)
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-      lastFrame = newFrame
+      lastFrame.frame = newFrame
       updateLayout(for: newFrame, sizeClass: horizontalSizeClass, division: windowMetrics.divisionFrame)
       chooseLaunchFeed(in: newFrame)
     }
     .onChange(of: horizontalSizeClass) { _, newSizeClass in
-      if lastFrame.width > 0 {
-        updateLayout(for: lastFrame, sizeClass: newSizeClass, division: windowMetrics.divisionFrame)
+      if lastFrame.frame.width > 0 {
+        updateLayout(for: lastFrame.frame, sizeClass: newSizeClass, division: windowMetrics.divisionFrame)
       }
     }
     .onChange(of: windowMetrics.divisionFrame) { _, newDivision in
-      if lastFrame.width > 0 {
-        updateLayout(for: lastFrame, sizeClass: horizontalSizeClass, division: newDivision)
+      if lastFrame.frame.width > 0 {
+        updateLayout(for: lastFrame.frame, sizeClass: horizontalSizeClass, division: newDivision)
       }
     }
     .onChange(of: currentLayout.showsColumns, initial: true) { _, showsColumns in

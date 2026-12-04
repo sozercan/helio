@@ -32,11 +32,15 @@ extension EnvironmentValues {
 }
 
 private struct ColumnContentWidth: ViewModifier {
+  private final class FrameBox {
+    var frame: CGRect = .zero
+  }
+
   @Environment(\.windowMetrics) private var metrics
   @State private var contentWidth: CGFloat = 0
   @State private var readableInset: CGFloat = 0
   @State private var pendingContentWidth: CGFloat?
-  @SilentState private var lastFrame: CGRect = .zero
+  @State private var lastFrame = FrameBox()
 
   func body(content: Content) -> some View {
     let resolvedContentWidth = contentWidth > 0 ? contentWidth : min(metrics.contentWidth, ReadableWidth.max)
@@ -45,17 +49,17 @@ private struct ColumnContentWidth: ViewModifier {
       .environment(\.readableInset, readableInset)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-        lastFrame = newFrame
+        lastFrame.frame = newFrame
         updateMetrics(for: newFrame, contentFrame: metrics.contentFrame, divisionFrame: metrics.divisionFrame)
       }
       .onChange(of: metrics.contentFrame) { _, newContentFrame in
-        if lastFrame.width > 0 {
-          updateMetrics(for: lastFrame, contentFrame: newContentFrame, divisionFrame: metrics.divisionFrame)
+        if lastFrame.frame.width > 0 {
+          updateMetrics(for: lastFrame.frame, contentFrame: newContentFrame, divisionFrame: metrics.divisionFrame)
         }
       }
       .onChange(of: metrics.divisionFrame) { _, newDivisionFrame in
-        if lastFrame.width > 0 {
-          updateMetrics(for: lastFrame, contentFrame: metrics.contentFrame, divisionFrame: newDivisionFrame)
+        if lastFrame.frame.width > 0 {
+          updateMetrics(for: lastFrame.frame, contentFrame: metrics.contentFrame, divisionFrame: newDivisionFrame)
         }
       }
     #if targetEnvironment(macCatalyst)
