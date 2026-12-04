@@ -22,7 +22,7 @@ xcodebuild -project App/Helio.xcodeproj -scheme Helio -destination 'generic/plat
 Format and lint before committing. CI runs both on every pull request and on `main`, with the tool versions pinned in `.github/workflows/lint.yml` (SwiftLint 0.65.1, SwiftFormat 0.64.0):
 
 ```bash
-swiftformat . && swiftlint --strict
+swiftformat . && swiftlint --strict && swift run -q --package-path Tools/repo-check repo-check
 ```
 
 Existing SwiftLint violations are recorded in `.swiftlint.baseline.json`, so only new ones fail. When you fix old ones, regenerate it with `swiftlint lint --write-baseline .swiftlint.baseline.json`.

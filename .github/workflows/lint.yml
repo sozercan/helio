@@ -66,3 +66,24 @@ jobs:
         run: |
           swiftlint version
           swiftlint lint --strict --reporter github-actions-logging
+
+  repo-check:
+    name: Repo checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Test the checks
+        run: |
+          swift --version
+          swift test --package-path Tools/repo-check
+
+      - name: Check
+        env:
+          HELIO_BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before || 'origin/main' }}
+        run: swift run -q --package-path Tools/repo-check repo-check

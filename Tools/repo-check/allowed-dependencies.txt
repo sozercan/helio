@@ -1,0 +1,22 @@
+# Swift package sources the app may resolve, by repository URL. A new one must not be
+# analytics, crash reporting, ads or an app backend (AGENTS.md, Privacy).
+https://github.com/Alamofire/Alamofire.git
+https://github.com/ImTheSquid/AlertToast.git
+https://github.com/sindresorhus/Defaults
+https://github.com/kaishin/Gifu.git
+https://github.com/kishikawakatsumi/KeychainAccess.git
+https://github.com/airbnb/lottie-spm.git
+https://github.com/gonzalezreal/NetworkImage
+https://github.com/kean/Nuke.git
+https://github.com/satoshi-takano/OpenGraph.git
+https://github.com/EmergeTools/Pow
+https://github.com/raymondjavaxx/SmoothGradient.git
+https://github.com/sparkle-project/Sparkle  # Mac updater plugin only
+https://github.com/swiftlang/swift-cmark
+https://github.com/gonzalezreal/swift-markdown-ui
+https://github.com/malcommac/SwiftDate.git
+https://github.com/haoking/SwiftyUI.git
+https://github.com/xnth97/SymbolPicker.git
+https://github.com/SvenTiigi/WhatsNewKit.git
+https://github.com/SvenTiigi/YouTubePlayerKit.git
+https://github.com/marmelroy/Zip.git

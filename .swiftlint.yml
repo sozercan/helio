@@ -117,10 +117,41 @@ custom_rules:
       - comment
       - doccomment
 
+  no_observable_object:
+    name: "No ObservableObject"
+    regex: "\\bObservableObject\\b|@Published\\b"
+    message: "New observable models use @Observable, not ObservableObject or @Published"
+    severity: error
+
+  no_xctest_in_unit_tests:
+    name: "Swift Testing only"
+    regex: "^import XCTest"
+    message: "Unit tests use Swift Testing (@Test, #expect); XCTest is only for App/HelioUITests"
+    severity: error
+    included:
+      - "Tests/HelioKitTests/"
+
+  no_shared_web_state:
+    name: "No shared cookie or website data store"
+    regex: "HTTPCookieStorage\\.shared|WKWebsiteDataStore\\.default\\(\\)|websiteDataStore\\s*=\\s*\\.default\\(\\)|httpCookieStorage\\s*=\\s*\\.shared"
+    message: "Reddit session cookies and in-app web views keep their own stores; never use the shared cookie storage or the default website data store"
+    severity: error
+    excluded_match_kinds:
+      - comment
+      - doccomment
+
+  no_fatal_error_in_persistence:
+    name: "No fatalError in persistence"
+    regex: "\\bfatalError\\("
+    message: "Core Data setup must recover (fall back to an in-memory store) instead of crashing; see docs/adr/0003"
+    severity: error
+    included:
+      - "Sources/HelioKit/Persistence.swift"
+
   no_comments:
     name: "No code comments"
     regex: "(?m)(//(?![ \\t]*(?:swift-tools-version:|swiftlint:|swiftformat:))|/\\*)"
-    message: "Code comments are banned. Delete tautologies/stale notes, file an issue for excuses, or move architectural decisions to docs/adr/ (run /delete-comment)."
+    message: "Code comments are banned. Delete tautologies/stale notes, file an issue for excuses, or move architectural decisions to docs/adr/."
     severity: warning
     match_kinds:
       - comment
