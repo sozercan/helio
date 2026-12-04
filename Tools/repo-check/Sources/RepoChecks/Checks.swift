@@ -236,6 +236,14 @@ let secretPatterns: [(pattern: String, what: String)] = [
 
 let placeholder = #"placeholder|fixture|example|dummy|fake|redacted|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"#
 
+func redacted(_ text: String) -> String {
+  secretPatterns.reduce(text) { text, secret in
+    RegexCache.shared.regex(secret.pattern, []).map {
+      $0.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "[redacted]")
+    } ?? text
+  }
+}
+
 func secrets(in line: String) -> [String] {
   secretPatterns.flatMap { pattern, what in
     matches(pattern, in: line).filter { firstMatch(placeholder, in: $0[0], options: .caseInsensitive) == nil }.map { _ in what }
@@ -329,7 +337,7 @@ func baselineEntries(_ baseline: String) -> [BaselineEntry: Int] {
 public func checkBaselineRatchet(base: String, head: String, baseRef: String) -> [String] {
   let before = baselineEntries(base)
   return baselineEntries(head).sorted { $0.key < $1.key }.compactMap { entry, count in
-    count > before[entry, default: 0] ? ".swiftlint.baseline.json gained a '\(entry.rule)' entry in \(entry.file) over \(baseRef): `\(entry.text)`. The baseline only shrinks: fix the new violation instead of recording it." : nil
+    count > before[entry, default: 0] ? ".swiftlint.baseline.json gained a '\(entry.rule)' entry in \(entry.file) over \(baseRef): `\(redacted(entry.text))`. The baseline only shrinks: fix the new violation instead of recording it." : nil
   }
 }
 
@@ -337,7 +345,7 @@ public func checkCommits(_ commits: [Commit]) -> [String] {
   let conventional = #"^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([\w./-]+\))?!?: \S"#
   return commits.flatMap { commit -> [String] in
     var errors: [String] = []
-    let label = "\(commit.sha.prefix(8)) '\(commit.subject)'"
+    let label = "\(commit.sha.prefix(8)) '\(redacted(commit.subject))'"
     if firstMatch(conventional, in: commit.subject) == nil {
       errors.append("\(label): use a Conventional Commit subject, such as 'fix: show tall images whole'.")
     }

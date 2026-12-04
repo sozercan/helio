@@ -252,5 +252,11 @@ struct ChecksTests {
     #expect(checkCommits([good]).isEmpty)
     #expect(checkCommits([bad]).count == 2)
     #expect(checkCommits([empty]).count == 1)
+    let cookie = "reddit_session=" + String(repeating: "a1b2c3", count: 5)
+    let leaky = checkCommits([Commit(sha: "abcdef0125", subject: "Add \(cookie)", signOffs: [])])
+    #expect(!leaky.isEmpty && !leaky.joined().contains("a1b2c3"))
+    let entry = #"{"violation":{"ruleIdentifier":"no_print","location":{"file":"A.swift"}},"text":"print(\"\#(cookie)\")"}"#
+    let baseline = checkBaselineRatchet(base: "[]", head: "[\(entry)]", baseRef: "origin/main")
+    #expect(baseline.count == 1 && !baseline.joined().contains("a1b2c3"))
   }
 }
