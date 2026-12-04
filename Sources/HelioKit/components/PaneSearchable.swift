@@ -1,0 +1,81 @@
+import SwiftUI
+
+extension View {
+  func paneSearchable(text: Binding<String>, isPresented: Binding<Bool>, focused: FocusState<Bool>.Binding, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey? = nil) -> some View {
+    modifier(PaneSearchable(text: text, isPresented: isPresented, focused: focused, placement: placement, prompt: prompt))
+  }
+}
+
+private struct PaneSearchable: ViewModifier {
+  @Binding var text: String
+  @Binding var isPresented: Bool
+  var focused: FocusState<Bool>.Binding
+  let placement: SearchFieldPlacement
+  let prompt: LocalizedStringKey?
+  @Environment(\.paneHingeEdges) private var paneHingeEdges
+
+  func body(content: Content) -> some View {
+    if paneHingeEdges.contains(.trailing) {
+      content
+        .safeAreaBar(edge: .top, spacing: 0) {
+          PaneSearchField(text: $text, isPresented: $isPresented, focused: focused, prompt: prompt ?? "Search")
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+    } else {
+      content
+        .searchable(text: $text, isPresented: $isPresented, placement: placement, prompt: prompt.map { Text($0) })
+        .searchFocused(focused)
+    }
+  }
+}
+
+private struct PaneSearchField: View {
+  @Binding var text: String
+  @Binding var isPresented: Bool
+  var focused: FocusState<Bool>.Binding
+  let prompt: LocalizedStringKey
+
+  var body: some View {
+    HStack(spacing: 8) {
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass")
+        TextField(prompt, text: $text)
+          .focused(focused)
+          .submitLabel(.search)
+        if !text.isEmpty {
+          Button("Clear search", systemImage: "xmark.circle.fill") { text = "" }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+      }
+      .padding(.horizontal, 14)
+      .frame(height: 44)
+      .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+      .contentShape(Capsule())
+      .onTapGesture { focused.wrappedValue = true }
+
+      if focused.wrappedValue {
+        Button {
+          text = ""
+          focused.wrappedValue = false
+        } label: {
+          Image(systemName: "xmark")
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .accessibilityLabel("Cancel search")
+      }
+    }
+    .animation(.default, value: focused.wrappedValue)
+    .padding(.horizontal, 16)
+    .padding(.bottom, 10)
+    .onChange(of: isPresented) { _, presented in
+      if presented {
+        focused.wrappedValue = true
+        isPresented = false
+      }
+    }
+  }
+}

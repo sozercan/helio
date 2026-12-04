@@ -243,7 +243,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
           footer()
         }
         .themedListBG(theme)
-        .if(!disableSearch) { $0.searchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .automatic)).searchFocused($searchFocused) }
+        .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic)) }
         .touchScrollIndicators(.never)
         .listStyle(.plain)
         .navigationTitle(title)
