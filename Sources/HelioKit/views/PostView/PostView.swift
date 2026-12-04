@@ -244,7 +244,8 @@ struct PostView: View, Equatable {
             if handedOver, highlightID != nil, !commentsLoad.loaded {
               awaitsHighlight = true
             }
-            if nav[.posts].showsPostBesideFeed || !hideElements {
+            let showsBesideFeed = nav.activeTab == .posts && navColumn == .post && nav[.posts].showsPostBesideFeed
+            if showsBesideFeed || !hideElements {
               hideElements = false
               if highlightID != nil, !scrollToHighlight(proxy) {
                 awaitsHighlight = !commentsLoad.loaded

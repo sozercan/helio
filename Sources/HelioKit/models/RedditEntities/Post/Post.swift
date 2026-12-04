@@ -371,7 +371,6 @@ extension Post {
   }
 
   private func persistSeenCommentIDs(_ newComments: [String], in context: NSManagedObjectContext, delayUpdate: Bool) async {
-    guard !newComments.isEmpty else { return }
     let postID = id
     let finalSeen: String? = await context.perform(schedule: .enqueued) {
       let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
