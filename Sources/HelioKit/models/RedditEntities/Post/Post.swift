@@ -288,8 +288,8 @@ extension Post {
       let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
       fetchRequest.predicate = NSPredicate(format: "postID == %@", postID)
       fetchRequest.fetchLimit = 1
-      let foundPost = (try? context.fetch(fetchRequest))?.first
-      if let foundPost {
+      guard let results = try? context.fetch(fetchRequest) else { return nil }
+      if let foundPost = results.first {
         if shouldClearSeen {
           context.delete(foundPost)
           try? context.save()
@@ -318,11 +318,12 @@ extension Post {
   func saveCommentsCount(numComments: Int) async {
     let context = PersistenceController.shared.primaryBGContext
     let postID = id
-    let inserted: Bool = await context.perform(schedule: .enqueued) {
+    let inserted: Bool? = await context.perform(schedule: .enqueued) {
       let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
       fetchRequest.predicate = NSPredicate(format: "postID == %@", postID)
       fetchRequest.fetchLimit = 1
-      if let seenPost = (try? context.fetch(fetchRequest))?.first {
+      guard let results = try? context.fetch(fetchRequest) else { return nil }
+      if let seenPost = results.first {
         if seenPost.numComments != Int32(numComments) {
           seenPost.numComments = Int32(numComments)
           try? context.save()
@@ -336,6 +337,7 @@ extension Post {
         return true
       }
     }
+    guard let inserted else { return }
     await MainActor.run {
       if inserted, self.data?.helioSeen != true {
         self.data?.helioSeen = true
