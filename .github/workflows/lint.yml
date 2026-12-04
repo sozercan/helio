@@ -79,7 +79,12 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Test the checks
+        run: |
+          swift --version
+          swift test --package-path Tools/repo-check
+
       - name: Check
         env:
           HELIO_BASE_REF: origin/${{ github.base_ref || 'main' }}
-        run: Tools/repo-check/repo_check.py
+        run: swift run -q --package-path Tools/repo-check repo-check
