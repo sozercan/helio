@@ -50,7 +50,8 @@ private struct PaneSearchField: View {
         }
       }
       .padding(.horizontal, 14)
-      .frame(height: 44)
+      .padding(.vertical, 6)
+      .frame(minHeight: 44)
       .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
       .contentShape(Capsule())
       .onTapGesture { focused.wrappedValue = true }
