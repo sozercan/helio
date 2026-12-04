@@ -55,6 +55,8 @@ struct CommentLink: View, Equatable {
   var comment: Comment
   var commentHelioData: CommentHelioData
   var children: [Comment]
+  var collapseAutoModerator: Bool?
+  var commentSwipeActions: SwipeActionsSet?
 
   var body: some View {
     if let data = comment.data {
@@ -70,7 +72,7 @@ struct CommentLink: View, Equatable {
               CommentLinkMore(arrowKinds: arrowKinds, comment: comment, post: post, postFullname: postFullname, parentElement: parentElement, indentLines: indentLines)
             }
           } else {
-            CommentLinkContent(highlightID: highlightID, seenComments: seenComments, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: commentHelioData, avatarsURL: avatarsURL)
+            CommentLinkContent(highlightID: highlightID, seenComments: seenComments, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: commentHelioData, avatarsURL: avatarsURL, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions)
           }
         }
 
@@ -78,7 +80,7 @@ struct CommentLink: View, Equatable {
           ForEach(Array(children.enumerated()), id: \.element.id) { index, commentChild in
             let childrenCount = children.count
             if let childCommentHelioData = commentChild.helioData {
-              CommentLink(post: post, arrowKinds: arrowKinds.map(\.child) + [childrenCount - 1 == index ? ArrowKind.curve : ArrowKind.straightCurve], postFullname: postFullname, seenComments: seenComments, parentElement: .comment(comment), comment: commentChild, commentHelioData: childCommentHelioData, children: commentChild.childrenHelio)
+              CommentLink(post: post, arrowKinds: arrowKinds.map(\.child) + [childrenCount - 1 == index ? ArrowKind.curve : ArrowKind.straightCurve], postFullname: postFullname, seenComments: seenComments, parentElement: .comment(comment), comment: commentChild, commentHelioData: childCommentHelioData, children: commentChild.childrenHelio, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions)
             }
           }
         }

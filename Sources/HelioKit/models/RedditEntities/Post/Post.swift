@@ -458,11 +458,10 @@ extension Post {
     }
 
     if let data = response.comments?.data, let children = data.children {
+      let comments = Comment.initMultiple(datas: children)
       Task(priority: .background) { [weak self] in
         await self?.saveSeenComments(comments: data)
       }
-
-      let comments = Comment.initMultiple(datas: children)
       return (comments, data.after)
     }
     return nil
