@@ -14,4 +14,10 @@ struct PostPageTitleTests {
     #expect(titles.title.isEmpty)
     #expect(titles.subtitle.isEmpty)
   }
+
+  @Test func mergesSeenCommentIDsWithoutDuplicatesOrSubstringCollisions() {
+    #expect(Post.mergeSeenCommentIDs(existing: nil, adding: ["ab", "abc", "ab", ""]) == "ab,abc")
+    #expect(Post.mergeSeenCommentIDs(existing: "abc,def", adding: ["ab", "def", "ghi"]) == "abc,def,ab,ghi")
+    #expect(Post.mergeSeenCommentIDs(existing: "abc", adding: ["abc"]) == "abc")
+  }
 }

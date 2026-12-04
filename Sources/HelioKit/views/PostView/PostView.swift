@@ -81,7 +81,12 @@ struct PostView: View, Equatable {
     let commentsDefSettings = CachedDefaults[.CommentsSectionDefSettings]
 
     let sort = defSettings.perPostSort ? (defSettings.postSorts[post.id] ?? commentsDefSettings.preferredSort) : commentsDefSettings.preferredSort
-    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort)) : ScreenStates.shared.lease("post|\(highlightID ?? "")", owner: post) { PostSession(sort: sort) })
+    #if targetEnvironment(macCatalyst)
+      let startHidden = false
+    #else
+      let startHidden = true
+    #endif
+    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID ?? "")", owner: post) { PostSession(sort: sort, hideElements: startHidden) })
   }
 
   func asyncFetch(full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil) async {
@@ -157,7 +162,7 @@ struct PostView: View, Equatable {
             .listRowBackground(Color.clear)
 
             if !hideElements {
-              PostReplies(commentsLoad: commentsLoad, seenComments: seenComments, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, comments: Bindable(session).comments, session: session, retry: {
+              PostReplies(commentsLoad: commentsLoad, seenComments: seenComments, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, collapseAutoModerator: commentsSectionDefSettings.collapseAutoModerator, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, comments: Bindable(session).comments, session: session, retry: {
                 Task(priority: .userInitiated) {
                   await asyncFetch(full: post.data == nil, proxy: proxy)
                 }
@@ -239,11 +244,24 @@ struct PostView: View, Equatable {
             if handedOver, highlightID != nil, !commentsLoad.loaded {
               awaitsHighlight = true
             }
-            doThisAfter(0.5) {
+            let showsBesideFeed = nav.activeTab == .posts && navColumn == .post && nav[.posts].showsPostBesideFeed
+            if showsBesideFeed || !hideElements {
               hideElements = false
-              doThisAfter(0.1) {
-                if highlightID != nil, !scrollToHighlight(proxy) {
-                  withAnimation { proxy.scrollTo("loading-comments") }
+              if highlightID != nil, !scrollToHighlight(proxy) {
+                awaitsHighlight = !commentsLoad.loaded
+                doThisAfter(0.1) {
+                  if !scrollToHighlight(proxy) {
+                    withAnimation { proxy.scrollTo("loading-comments") }
+                  }
+                }
+              }
+            } else {
+              doThisAfter(0.5) {
+                hideElements = false
+                doThisAfter(0.1) {
+                  if highlightID != nil, !scrollToHighlight(proxy) {
+                    withAnimation { proxy.scrollTo("loading-comments") }
+                  }
                 }
               }
             }
@@ -428,8 +446,9 @@ final class PostSession {
   @ObservationIgnored private var savedRowIDs: Set<String> = []
   @ObservationIgnored private(set) var scrolled = false
 
-  init(sort: CommentSortOption) {
+  init(sort: CommentSortOption, hideElements: Bool = true) {
     self.sort = sort
+    self.hideElements = hideElements
   }
 
   func rowShown(_ id: String) {

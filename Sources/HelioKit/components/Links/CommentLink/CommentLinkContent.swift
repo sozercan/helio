@@ -43,15 +43,15 @@ struct CommentLinkContent: View {
   var helioData: CommentHelioData
   var avatarsURL: [String: String]?
   var hiddenReplyCount = 0
+  var collapseAutoModerator: Bool?
+  var commentSwipeActions: SwipeActionsSet?
 
   @SilentState private var size: CGSize = .zero
   @State private var offsetX: CGFloat = 0
   @State private var highlight = false
   @State private var showSpoiler = false
   @State private var showAbsoluteTimestamp = false
-  @State private var commentSwipeActions: SwipeActionsSet = CachedDefaults[.CommentLinkDefSettings].swipeActions
-
-  @Default(.CommentsSectionDefSettings) private var sectionDefSettings
+  @State private var fallbackSwipeActions: SwipeActionsSet?
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentTypeSize) private var dynamicTypeSize
@@ -61,6 +61,7 @@ struct CommentLinkContent: View {
 
   var body: some View {
     let theme = selectedTheme.comments
+    let resolvedSwipeActions = commentSwipeActions ?? fallbackSwipeActions ?? CachedDefaults[.CommentLinkDefSettings].swipeActions
     let selectable = (comment.data?.helioSelecting ?? false)
     let horPad = theme.theme.innerPadding.horizontal
     let bars = !theme.theme.indentColors.isEmpty
@@ -211,7 +212,7 @@ struct CommentLinkContent: View {
             controlledDragAmount: $offsetX,
             controlledIsSource: false,
             onTap: { comment.toggleCollapsed(optimistic: true) },
-            actionsSet: commentSwipeActions,
+            actionsSet: resolvedSwipeActions,
             entity: comment,
             skipAnimation: true,
           )
@@ -222,7 +223,8 @@ struct CommentLinkContent: View {
         .commentDepthBar(barDepth, theme: theme.theme, top: max(0, headerTopPad - 2), bottom: collapsed ? 8 : 0, separator: true)
         .mask(Color.black)
         .onAppear {
-          if !commentViewLoaded, sectionDefSettings.collapseAutoModerator {
+          let shouldCollapseAutoMod = collapseAutoModerator ?? CachedDefaults[.CommentsSectionDefSettings].collapseAutoModerator
+          if !commentViewLoaded, shouldCollapseAutoMod {
             if searchFocusID == nil, data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
               comment.toggleCollapsed(optimistic: true)
             }
@@ -281,7 +283,7 @@ struct CommentLinkContent: View {
                     comment.toggleCollapsed(optimistic: true)
                   }
                 },
-                actionsSet: commentSwipeActions,
+                actionsSet: resolvedSwipeActions,
                 entity: comment,
                 skipAnimation: true,
               )
@@ -306,9 +308,11 @@ struct CommentLinkContent: View {
       .background(Color.accentColor.opacity(highlight || (searchFocusID != nil && searchFocusID == comment.id) ? 0.2 : 0))
       .background(showReplies ? theme.theme.bg() : .clear)
       .onAppear {
-        let newCommentSwipeActions = Defaults[.CommentLinkDefSettings].swipeActions
-        if commentSwipeActions != newCommentSwipeActions {
-          commentSwipeActions = newCommentSwipeActions
+        if commentSwipeActions == nil {
+          let latestSwipeActions = CachedDefaults[.CommentLinkDefSettings].swipeActions
+          if fallbackSwipeActions != latestSwipeActions {
+            fallbackSwipeActions = latestSwipeActions
+          }
         }
         if var specificID = highlightID {
           specificID = specificID.hasPrefix("t1_") ? String(specificID.dropFirst(3)) : specificID

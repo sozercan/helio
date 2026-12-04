@@ -64,6 +64,8 @@ struct CommentTreeRowView: View {
   var postFullname: String
   var highlightID: String?
   var seenComments: String?
+  var collapseAutoModerator: Bool
+  var commentSwipeActions: SwipeActionsSet
   @Binding var comments: [Comment]
   @Environment(\.useTheme) private var selectedTheme
 
@@ -81,7 +83,7 @@ struct CommentTreeRowView: View {
           .clipped()
       case let .comment(hiddenReplyCount):
         if let helioData = row.comment.helioData {
-          CommentLinkContent(highlightID: highlightID, seenComments: seenComments, arrowKinds: row.arrowKinds, post: post, comment: row.comment, helioData: helioData, hiddenReplyCount: hiddenReplyCount)
+          CommentLinkContent(highlightID: highlightID, seenComments: seenComments, arrowKinds: row.arrowKinds, post: post, comment: row.comment, helioData: helioData, hiddenReplyCount: hiddenReplyCount, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions)
             .if(row.isRoot) { view in
               view.anchorPreference(key: CommentUtils.AnchorsKey.self, value: .center) { [row.comment.id: $0] }
             }
