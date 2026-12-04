@@ -265,8 +265,7 @@ private extension View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .toolbar(.hidden, for: .navigationBar)
     #else
-      searchable(text: searchText, isPresented: isPresented, prompt: "Search my subreddits")
-        .searchFocused(focused)
+      paneSearchable(text: searchText, isPresented: isPresented, focused: focused, prompt: "Search my subreddits")
         .toolbar {
           if let newMulti {
             ToolbarItem(placement: .navigationBarTrailing) {
