@@ -71,6 +71,7 @@ jobs:
             -archivePath "$RUNNER_TEMP/Helio.xcarchive" \
             -skipPackagePluginValidation \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" \
+            -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD"

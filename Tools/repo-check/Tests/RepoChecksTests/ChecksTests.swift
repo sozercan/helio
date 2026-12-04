@@ -9,7 +9,7 @@ struct ChecksTests {
 
   @Test func currentRepositoryPasses() throws {
     let repo = try Repo.current()
-    for check in Repo.checks where !["commits", "baseline-ratchet"].contains(check.name) {
+    for check in Repo.checks where !["commits", "baseline-ratchet", "history-secrets"].contains(check.name) {
       #expect(check.run(repo) == [], "\(check.name)")
     }
   }
@@ -35,34 +35,54 @@ struct ChecksTests {
     let a = "https://oauth.reddit.com/api/v1/me"
     let b = "https://gql.reddit.com/"
     let c = "https://api.mixpanel.com/track"
+    static let route = Self(host: "api.reddit.com", auth: .cookie)
+    static let other = Self(host: "gateway.reddit.com", auth: .cookie)
     """)
-    let errors = checkHosts(sources: [source], allowed: ["oauth.reddit.com"])
-    #expect(errors.count == 2)
+    let errors = checkHosts(sources: [source], allowed: ["oauth.reddit.com", "api.reddit.com"])
+    #expect(errors.count == 3)
+    #expect(errors.contains { $0.contains(":5:") && $0.contains("gateway.reddit.com") })
     #expect(errors.contains { $0.contains(":2:") && $0.contains("GraphQL") })
     #expect(errors.contains { $0.contains(":3:") && $0.contains("api.mixpanel.com") })
   }
 
-  func target(_ name: String, phase: String, files: [String]) -> String {
-    """
-    T1 /* \(name) */ = {
+  func target(_ name: String, phase: String, files: [String], settings: [String] = []) -> String {
+    let id = "\(name.count)\(phase.count)"
+    let entries = files.enumerated().map { index, file in (build: "B\(id)X\(index)", ref: "R\(id)X\(index)", file: file) }
+    let objects = entries.map { entry in
+      """
+      \(entry.build) /* \(entry.file) in \(phase) */ = {isa = PBXBuildFile; fileRef = \(entry.ref) /* \(entry.file) */; };
+      \(entry.ref) /* \(entry.file) */ = {isa = PBXFileReference; path = "dist/\(entry.file)"; sourceTree = "<group>"; };
+      """
+    }
+    return """
+    T\(id) /* \(name) */ = {
       isa = PBXNativeTarget;
-      buildConfigurationList = L1 /* Build configuration list for PBXNativeTarget "\(name)" */;
+      buildConfigurationList = L\(id) /* Build configuration list for PBXNativeTarget "\(name)" */;
       buildPhases = (
         P0 /* Frameworks */,
-        P\(name.count) /* \(phase) */,
+        P\(id) /* \(phase) */,
       );
     };
-    P\(name.count) /* \(phase) */ = {
+    P\(id) /* \(phase) */ = {
       isa = PBX\(phase)BuildPhase;
       files = (
-    \(files.map { "    F /* \($0) in \(phase) */," }.joined(separator: "\n"))
+    \(entries.map { "    \($0.build) /* \($0.file) in \(phase) */," }.joined(separator: "\n"))
       );
     };
+    L\(id) /* Build configuration list for PBXNativeTarget "\(name)" */ = {
+      isa = XCConfigurationList;
+      buildConfigurations = (
+    \(settings.indices.map { "    C\(id)X\($0) /* Config */," }.joined(separator: "\n"))
+      );
+    };
+    \(settings.enumerated().map { "C\(id)X\($0.offset) /* Config */ = {\n  isa = XCBuildConfiguration;\n  buildSettings = {\n    \($0.element)\n  };\n};" }.joined(separator: "\n"))
+    \(objects.joined(separator: "\n"))
     """
   }
 
   @Test func requiresUITestFilesInTheTarget() {
-    let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"]) + "\npath = NewUITests.swift;"
+    let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"])
+      + "\nN1 /* NewUITests.swift */ = {isa = PBXFileReference; path = NewUITests.swift; sourceTree = \"<group>\"; };"
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: project).isEmpty)
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)
     #expect(checkUITestsInProject(testFiles: [], pbxproj: "").count == 1)
@@ -77,6 +97,9 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains("gone.deadbeef.js") && $0.contains("isn't committed") })
     #expect(errors.contains { $0.contains("manifest.json") && $0.contains("isn't committed") })
     #expect(checkExtensionDist(distEntries: [], pbxproj: "").count == 1)
+    let renamed = project.replacingOccurrences(of: #"path = "dist/manifest.json""#, with: #"path = "dist/manifest.old.json""#)
+    #expect(checkExtensionDist(distEntries: ["_locales", "icon-link.ea5c3354.svg", "manifest.json", "gone.deadbeef.js"], pbxproj: renamed)
+      .contains { $0.contains("manifest.old.json") })
   }
 
   @Test func keepsMacUpdaterSelectorsInSync() {
@@ -92,11 +115,15 @@ struct ChecksTests {
     private static let automaticallyChecksKey = "automaticallyCheckForUpdates"
     for name in ["start", "checkForUpdates", "automaticallyChecksForUpdates"] where true {}
     """
-    let errors = checkMacUpdater(plugin: plugin, caller: caller, pbxproj: "INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;")
+    let principal = "INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;"
+    let project = target("HelioMacUpdater", phase: "Sources", files: [], settings: [principal, principal])
+    let errors = checkMacUpdater(plugin: plugin, caller: caller, pbxproj: project)
     #expect(errors.count == 2)
     #expect(errors.contains { $0.contains("'checkForUpdates'") })
     #expect(errors.contains { $0.contains("'automaticallyCheckForUpdates'") })
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: "").count == 1)
+    let releaseLost = target("HelioMacUpdater", phase: "Sources", files: [], settings: [principal, "SDKROOT = macosx;"])
+    #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: releaseLost).count == 1)
   }
 
   @Test func pinsTheSparklePublicKey() throws {
@@ -123,6 +150,8 @@ struct ChecksTests {
     let service = try plistData(["XPCService": ["JoinExistingSession": true]])
     #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: true]), keychainServicePlist: service).isEmpty)
     let deepWithoutRuntime = workflow.replacingOccurrences(of: "--deep $options", with: "--deep")
+    let noDeep = workflow.components(separatedBy: "\n").filter { !$0.contains("--deep") }.joined(separator: "\n")
+    #expect(try checkReleaseSigning(workflow: noDeep, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: deepWithoutRuntime, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: false]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: "options=\"\"", entitlements: plistData([photos: true, "keychain-access-groups": ["x"]]), keychainServicePlist: Data()).count == 3)
@@ -150,10 +179,42 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains(":4:") && $0.contains("session cookie") })
   }
 
+  @Test func flagsSecretsAddedAnywhereInIncomingHistory() {
+    let cookie = "reddit_session=" + String(repeating: "a1b2c3", count: 5)
+    let log = """
+    \u{1}1111111122222222
+    fix: add a fixture
+
+    Signed-off-by: Dev <dev@example.invalid>
+
+    diff --git a/Tests/T.swift b/Tests/T.swift
+    --- /dev/null
+    +++ b/Tests/T.swift
+    @@ -0,0 +1 @@
+    +let session = "\(cookie)"
+    \u{1}3333333344444444
+    fix: drop it, and the old \(cookie)
+
+    diff --git a/Tests/T.swift b/Tests/T.swift
+    --- a/Tests/T.swift
+    +++ /dev/null
+    @@ -1 +0,0 @@
+    -let session = "\(cookie)"
+    """
+    let errors = checkHistorySecrets(log: log)
+    #expect(errors.count == 2)
+    #expect(errors.contains { $0.hasPrefix("commit 11111111 adds to Tests/T.swift") })
+    #expect(errors.contains { $0.hasPrefix("commit 33333333 message") })
+    #expect(!errors.joined().contains("a1b2c3"))
+  }
+
   @Test func flagsStaleRepositoryPathsOnly() {
-    let doc = SourceFile("AGENTS.md", "See `Sources/HelioKit/Gone.swift`, `Sources/HelioKit/Here.swift`, `r/home`, `sozercan/helio` and `Tools/*.md`.")
+    let doc = SourceFile("AGENTS.md", "See `Sources/HelioKit/Gone.swift`, `Sources/HelioKit/Here.swift`, `r/home`, `sozercan/helio` and `Tools/*.md`.\n`Sources/Markdown Handling/Helio MD.swift`")
     let existing: Set = ["Sources", "Sources/HelioKit/Here.swift", "Tools"]
-    #expect(checkDocPaths(docs: [doc], exists: existing.contains) == ["AGENTS.md:1: `Sources/HelioKit/Gone.swift` doesn't exist. Fix or delete the stale reference."])
+    #expect(checkDocPaths(docs: [doc], exists: existing.contains) == [
+      "AGENTS.md:1: `Sources/HelioKit/Gone.swift` doesn't exist. Fix or delete the stale reference.",
+      "AGENTS.md:2: `Sources/Markdown Handling/Helio MD.swift` doesn't exist. Fix or delete the stale reference.",
+    ])
     let nested = SourceFile("Tools/perf/README.md", "`Sources/perf/main.swift` and `Shim/Gone.swift`")
     let errors = checkDocPaths(docs: [nested], exists: ["Sources", "Tools/perf/Sources/perf/main.swift", "Tools/perf/Shim"].contains)
     #expect(errors == ["Tools/perf/README.md:1: `Shim/Gone.swift` doesn't exist. Fix or delete the stale reference."])

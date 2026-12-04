@@ -1,9 +1,10 @@
-# Hosts that may appear in URL literals under Sources/.
+# Hosts that may appear in URL literals or `host:` arguments under Sources/.
 # Reddit: sign-in and the OAuth REST API (never gql*.reddit.com)
 reddit.com
 www.reddit.com
 old.reddit.com
 oauth.reddit.com
+api.reddit.com
 accounts.reddit.com
 # Content a post points to, fetched only while the user views it
 i.redd.it

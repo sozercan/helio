@@ -61,12 +61,34 @@ func lines(_ text: String) -> [(number: Int, line: String)] {
   text.components(separatedBy: "\n").enumerated().map { ($0.offset + 1, $0.element) }
 }
 
+func pbxObject(_ id: String, in pbxproj: String) -> String? {
+  firstMatch(#"(?s)\b\#(id) (?:/\* [^\n]*? \*/ )?= \{(.*?)\};"#, in: pbxproj)?[1]
+}
+
+func pbxTarget(_ name: String, in pbxproj: String) -> String? {
+  guard let id = firstMatch(#"(\w+) /\* \#(name) \*/ = \{\s*isa = PBXNativeTarget;"#, in: pbxproj)?[1] else { return nil }
+  return pbxObject(id, in: pbxproj)
+}
+
 func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> Set<String>? {
-  guard let phases = firstMatch(#"/\* \#(target) \*/ = \{\s*isa = PBXNativeTarget;[^}]*?buildPhases = \(([^)]*)\);"#, in: pbxproj)?[1],
+  guard let object = pbxTarget(target, in: pbxproj),
+        let phases = firstMatch(#"buildPhases = \(([^)]*)\)"#, in: object)?[1],
         let id = firstMatch(#"(\w+) /\* \#(phase) \*/"#, in: phases)?[1],
-        let files = firstMatch(#"\#(id) /\* \#(phase) \*/ = \{[^}]*?files = \(([^)]*)\);"#, in: pbxproj)?[1]
+        let files = pbxObject(id, in: pbxproj).flatMap({ firstMatch(#"files = \(([^)]*)\)"#, in: $0)?[1] })
   else { return nil }
-  return Set(matches(#"/\* (.+?) in \#(phase) \*/"#, in: files).map { $0[1] })
+  return Set(matches(#"(\w+) /\*"#, in: files).compactMap { entry -> String? in
+    guard let ref = pbxObject(entry[1], in: pbxproj).flatMap({ firstMatch(#"fileRef = (\w+)"#, in: $0)?[1] }),
+          let path = pbxObject(ref, in: pbxproj).flatMap({ firstMatch(#"\bpath = ("[^"]*"|[^;]+);"#, in: $0)?[1] })
+    else { return nil }
+    return (path.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) as NSString).lastPathComponent
+  })
+}
+
+func targetBuildSettings(_ target: String, in pbxproj: String) -> [String] {
+  guard let list = pbxTarget(target, in: pbxproj).flatMap({ firstMatch(#"buildConfigurationList = (\w+)"#, in: $0)?[1] }),
+        let configurations = pbxObject(list, in: pbxproj).flatMap({ firstMatch(#"buildConfigurations = \(([^)]*)\)"#, in: $0)?[1] })
+  else { return [] }
+  return matches(#"(\w+) /\*"#, in: configurations).compactMap { pbxObject($0[1], in: pbxproj) }
 }
 
 func normalizedLocation(_ url: String) -> String {
@@ -105,8 +127,8 @@ public func checkHosts(sources: [SourceFile], allowed: Set<String>) -> [String] 
   var errors: [String] = []
   for file in sources {
     for (number, line) in lines(file.text) {
-      for match in matches("https?://([A-Za-z0-9.-]+)", in: line) {
-        var host = match[1].lowercased()
+      for match in matches(#"https?://([A-Za-z0-9.-]+)|\bhost:\s*"([A-Za-z0-9.-]+\.[A-Za-z]+)""#, in: line) {
+        var host = (match[1].isEmpty ? match[2] : match[1]).lowercased()
         while host.hasSuffix(".") {
           host.removeLast()
         }
@@ -154,8 +176,9 @@ public func checkMacUpdater(plugin: String, caller: String, pbxproj: String) -> 
   var errors = called.subtracting(exposed).sorted().map {
     "MacUpdater calls '\($0)', which HelioMacUpdater doesn't expose with @objc. Keep the plugin's @objc names and MacUpdater in sync."
   }
-  if !plugin.contains("@objc(HelioMacUpdater)") || !pbxproj.contains("INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;") {
-    errors.append("The updater plugin's principal class must stay @objc(HelioMacUpdater), matching INFOPLIST_KEY_NSPrincipalClass in App/Helio.xcodeproj.")
+  let settings = targetBuildSettings("HelioMacUpdater", in: pbxproj)
+  if !plugin.contains("@objc(HelioMacUpdater)") || settings.isEmpty || !settings.allSatisfy({ $0.contains("INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;") }) {
+    errors.append("The updater plugin's principal class must stay @objc(HelioMacUpdater), matching INFOPLIST_KEY_NSPrincipalClass in every HelioMacUpdater build configuration in App/Helio.xcodeproj.")
   }
   return errors
 }
@@ -179,10 +202,10 @@ public func checkAppAssets(source: String, catalogSets: Set<String>) -> [String]
 public func checkReleaseSigning(workflow: String, entitlements: Data, keychainServicePlist: Data) -> [String] {
   var errors: [String] = []
   let signing = lines(workflow).map(\.line).filter { $0.contains("codesign --force") }
-  if !workflow.contains(#"options="--options runtime""#) || signing.isEmpty || !signing.allSatisfy({ $0.contains("$options") })
-    || !signing.contains(where: { $0.contains("--entitlements .github/mac-release.entitlements") })
+  if !workflow.contains(#"options="--options runtime""#) || !signing.allSatisfy({ $0.contains("$options") })
+    || !signing.contains(where: { $0.contains("--deep") }) || !signing.contains(where: { $0.contains("--entitlements .github/mac-release.entitlements") })
   {
-    errors.append(".github/workflows/release.yml must sign the Mac app and its embedded services with the hardened runtime ($options on every codesign) and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
+    errors.append(".github/workflows/release.yml must sign the embedded services (codesign --deep) and then the app with the release entitlements, with the hardened runtime ($options) on every codesign, and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
   }
   let granted = plist(entitlements)
   if Set(granted.keys) != ["com.apple.security.personal-information.photos-library"] || granted.values.first as? Bool != true {
@@ -213,25 +236,48 @@ let secretPatterns: [(pattern: String, what: String)] = [
 
 let placeholder = #"placeholder|fixture|example|dummy|fake|redacted|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"#
 
+func secrets(in line: String) -> [String] {
+  secretPatterns.flatMap { pattern, what in
+    matches(pattern, in: line).filter { firstMatch(placeholder, in: $0[0], options: .caseInsensitive) == nil }.map { _ in what }
+  }
+}
+
 public func checkSecrets(files: [SourceFile]) -> [String] {
-  var errors: [String] = []
-  for file in files {
-    for (number, line) in lines(file.text) {
-      for (pattern, what) in secretPatterns {
-        for match in matches(pattern, in: line) where firstMatch(placeholder, in: match[0], options: .caseInsensitive) == nil {
-          errors.append("\(file.path):\(number): looks like \(what). Use an obvious placeholder; real Reddit credentials never go in the repo.")
-        }
-      }
+  files.flatMap { file in
+    lines(file.text).flatMap { number, line in
+      secrets(in: line).map { "\(file.path):\(number): looks like \($0). Use an obvious placeholder; real Reddit credentials never go in the repo." }
     }
   }
-  return errors
+}
+
+/// `log` is `git log -p --diff-merges=remerge --format=%x01%H%n%B`: each commit's message, then its diff.
+public func checkHistorySecrets(log: String) -> [String] {
+  log.components(separatedBy: "\u{1}").filter { !$0.isEmpty }.flatMap { entry -> [String] in
+    let entryLines = entry.components(separatedBy: "\n")
+    let sha = String(entryLines[0].prefix(8))
+    var file: String?
+    var inDiff = false
+    var found: [String] = []
+    for line in entryLines.dropFirst() {
+      if line.hasPrefix("diff --git ") {
+        inDiff = true
+        file = nil
+      } else if inDiff, line.hasPrefix("+++ ") {
+        file = line.hasPrefix("+++ b/") ? String(line.dropFirst(6)) : nil
+      } else if !inDiff || (line.hasPrefix("+") && file != nil) {
+        let place = inDiff ? "adds to \(file ?? "")" : "message"
+        found += secrets(in: inDiff ? String(line.dropFirst()) : line).map { "commit \(sha) \(place): looks like \($0). Rewrite the commit so the value isn't in history, and rotate the credential." }
+      }
+    }
+    return found
+  }
 }
 
 public func checkDocPaths(docs: [SourceFile], exists: (String) -> Bool) -> [String] {
   var errors: [String] = []
   for doc in docs {
     for (number, line) in lines(doc.text) {
-      for match in matches(#"`((?:\.?[A-Za-z0-9_-]+/)+[A-Za-z0-9_.+-]*[A-Za-z0-9_])/?`"#, in: line) {
+      for match in matches(#"`((?:\.?[A-Za-z0-9_-][A-Za-z0-9_ -]*/)+[A-Za-z0-9_. +-]*[A-Za-z0-9_])/?`"#, in: line) {
         let ref = match[1]
         let directory = (doc.path as NSString).deletingLastPathComponent
         let sibling = (directory as NSString).appendingPathComponent(ref)

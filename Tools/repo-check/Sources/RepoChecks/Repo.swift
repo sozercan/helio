@@ -113,9 +113,14 @@ public struct Repo {
       checkBackgroundTasks(infoPlist: repo.data("App/Helio/Info.plist"), notifierSource: repo.text("Sources/HelioKit/models/Notifications/InboxNotifier.swift"))
     }),
     ("secrets", { repo in
-      let paths = repo.tracked("Sources", "Tests", "Tools", "App/Helio", "App/HelioUITests", "App/helio-everywhere", ".github", "*.md")
+      let paths = repo.tracked("Sources", "Tests", "Tools", "App", ".github", "*.md")
         .filter { !skipped.contains(($0 as NSString).pathExtension.lowercased()) }
       return checkSecrets(files: repo.files(paths))
+    }),
+    ("history-secrets", { repo in
+      repo.withBase {
+        checkHistorySecrets(log: repo.git("log", "-p", "--diff-merges=remerge", "--format=%x01%H%n%B", "\(repo.baseRef)..HEAD").output)
+      }
     }),
     ("doc-paths", { repo in
       let docs = (["AGENTS.md"] + repo.tracked("docs/*.md", "Tools/*.md")).filter(repo.exists)
