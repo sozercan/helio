@@ -15,12 +15,12 @@ public struct SourceFile {
 public struct Commit {
   public let sha: String
   public let subject: String
-  public let body: String
+  public let signOffs: [String]
 
-  public init(sha: String, subject: String, body: String) {
+  public init(sha: String, subject: String, signOffs: [String]) {
     self.sha = sha
     self.subject = subject
-    self.body = body
+    self.signOffs = signOffs
   }
 }
 
@@ -61,8 +61,20 @@ func lines(_ text: String) -> [(number: Int, line: String)] {
   text.components(separatedBy: "\n").enumerated().map { ($0.offset + 1, $0.element) }
 }
 
-func pbxprojReferences(_ name: String, in project: String) -> Bool {
-  project.contains("path = \(name);") || project.contains("path = \"\(name)\";")
+func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> Set<String>? {
+  guard let phases = firstMatch(#"/\* \#(target) \*/ = \{\s*isa = PBXNativeTarget;[^}]*?buildPhases = \(([^)]*)\);"#, in: pbxproj)?[1],
+        let id = firstMatch(#"(\w+) /\* \#(phase) \*/"#, in: phases)?[1],
+        let files = firstMatch(#"\#(id) /\* \#(phase) \*/ = \{[^}]*?files = \(([^)]*)\);"#, in: pbxproj)?[1]
+  else { return nil }
+  return Set(matches(#"/\* (.+?) in \#(phase) \*/"#, in: files).map { $0[1] })
+}
+
+func normalizedLocation(_ url: String) -> String {
+  var location = url.lowercased()
+  while location.hasSuffix("/") {
+    location.removeLast()
+  }
+  return location.hasSuffix(".git") ? String(location.dropLast(4)) : location
 }
 
 public func parseList(_ text: String) -> Set<String> {
@@ -71,11 +83,16 @@ public func parseList(_ text: String) -> Set<String> {
 
 public func checkDependencies(resolved: [SourceFile], pbxproj: String, allowed: Set<String>) -> [String] {
   var errors: [String] = []
+  let allowedLocations = Set(allowed.map(normalizedLocation))
   for file in resolved {
     let object = (try? JSONSerialization.jsonObject(with: Data(file.text.utf8))) as? [String: Any]
-    let pins = (object?["pins"] as? [[String: Any]] ?? []).compactMap { $0["identity"] as? String }
-    for identity in Set(pins).subtracting(allowed).sorted() {
-      errors.append("\(file.path): dependency '\(identity)' isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add it to the list.")
+    guard let pins = object?["pins"] as? [[String: Any]] else {
+      errors.append("\(file.path) is missing or isn't a Package.resolved file; resolve packages and commit it.")
+      continue
+    }
+    let locations = pins.map { ($0["location"] as? String).map(normalizedLocation) ?? "(no location)" }
+    for location in Set(locations).subtracting(allowedLocations).sorted() {
+      errors.append("\(file.path): dependency \(location) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
     }
   }
   if pbxproj.contains("XCRemoteSwiftPackageReference") {
@@ -105,27 +122,24 @@ public func checkHosts(sources: [SourceFile], allowed: Set<String>) -> [String] 
 }
 
 public func checkUITestsInProject(testFiles: [String], pbxproj: String) -> [String] {
-  testFiles.filter { !pbxprojReferences(($0 as NSString).lastPathComponent, in: pbxproj) }.map {
-    "\($0) isn't in App/Helio.xcodeproj. App/HelioUITests isn't a synced folder: add the file to the HelioUITests target."
+  guard let sources = targetPhaseFiles("HelioUITests", phase: "Sources", in: pbxproj) else {
+    return ["App/Helio.xcodeproj has no HelioUITests target with a Sources phase, so the UI tests can't be checked."]
   }
-}
-
-func extensionResources(_ pbxproj: String) -> Set<String>? {
-  let phases = matches(#"isa = PBXResourcesBuildPhase;[^}]*?files = \(([^)]*)\);"#, in: pbxproj).map { $0[1] }
-  guard let phase = phases.first(where: { $0.contains("/* manifest.json in Resources */") }) else { return nil }
-  return Set(matches(#"/\* (.+?) in Resources \*/"#, in: phase).map { $0[1] })
+  return testFiles.filter { !sources.contains(($0 as NSString).lastPathComponent) }.map {
+    "\($0) isn't in the HelioUITests target's Sources. App/HelioUITests isn't a synced folder: add the file to the target."
+  }
 }
 
 public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [String] {
-  guard let resources = extensionResources(pbxproj) else {
-    return ["App/Helio.xcodeproj has no Resources phase with manifest.json, so the Safari extension's resources can't be checked."]
+  guard let resources = targetPhaseFiles("helio-everywhere", phase: "Resources", in: pbxproj) else {
+    return ["App/Helio.xcodeproj has no helio-everywhere target with a Resources phase, so the Safari extension's resources can't be checked."]
   }
   let names = Set(distEntries)
   var errors = names.subtracting(resources).sorted().map {
-    "App/helio-everywhere/dist/\($0) isn't in the extension's Resources phase. Add it to the extension target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
+    "App/helio-everywhere/dist/\($0) isn't in the extension's Resources phase. Add it to the helio-everywhere target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
   }
-  errors += resources.filter { firstMatch(#"\.[0-9a-f]{8}\.[a-z]+$"#, in: $0) != nil }.subtracting(names).sorted().map {
-    "The extension's Resources phase lists dist/\($0), which isn't committed. Update the file reference to the name `npm run build` produces."
+  errors += resources.subtracting(names).sorted().map {
+    "The extension's Resources phase lists dist/\($0), which isn't committed. Commit what `npm run build` produces, or update the reference to its new name."
   }
   return errors
 }
@@ -133,6 +147,7 @@ public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [Strin
 public func checkMacUpdater(plugin: String, caller: String, pbxproj: String) -> [String] {
   let exposed = Set(matches(#"@objc\s+(?:public\s+)?(?:func|var)\s+(\w+)\s*(\(\s*_)?"#, in: plugin).map { $0[2].isEmpty ? $0[1] : $0[1] + ":" })
   var called = Set(matches(#"NSSelectorFromString\("([^"]+)"\)"#, in: caller).map { $0[1] })
+  called.formUnion(matches(#"Key\s*=\s*"(\w+)""#, in: caller).map { $0[1] })
   if let list = firstMatch(#"for name in \[([^\]]*)\]"#, in: caller) {
     called.formUnion(matches(#""(\w+:?)""#, in: list[1]).map { $0[1] })
   }
@@ -163,11 +178,15 @@ public func checkAppAssets(source: String, catalogSets: Set<String>) -> [String]
 
 public func checkReleaseSigning(workflow: String, entitlements: Data, keychainServicePlist: Data) -> [String] {
   var errors: [String] = []
-  if !workflow.contains(#"options="--options runtime""#) || !workflow.contains("--entitlements .github/mac-release.entitlements") {
-    errors.append(".github/workflows/release.yml must sign the Mac app with the hardened runtime and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
+  let signing = lines(workflow).map(\.line).filter { $0.contains("codesign --force") }
+  if !workflow.contains(#"options="--options runtime""#) || signing.isEmpty || !signing.allSatisfy({ $0.contains("$options") })
+    || !signing.contains(where: { $0.contains("--entitlements .github/mac-release.entitlements") })
+  {
+    errors.append(".github/workflows/release.yml must sign the Mac app and its embedded services with the hardened runtime ($options on every codesign) and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
   }
-  if Set(plist(entitlements).keys) != ["com.apple.security.personal-information.photos-library"] {
-    errors.append(".github/mac-release.entitlements must hold only the Photos entitlement; anything else needs a provisioning profile the free certificate can't provide (docs/adr/0006).")
+  let granted = plist(entitlements)
+  if Set(granted.keys) != ["com.apple.security.personal-information.photos-library"] || granted.values.first as? Bool != true {
+    errors.append(".github/mac-release.entitlements must hold only the Photos entitlement, set to true; anything else needs a provisioning profile the free certificate can't provide (docs/adr/0006).")
   }
   if (plist(keychainServicePlist)["XPCService"] as? [String: Any])?["JoinExistingSession"] as? Bool != true {
     errors.append("App/HelioKeychainService/Info.plist needs XPCService.JoinExistingSession = true, or the service can't reach the login keychain (docs/adr/0006).")
@@ -214,8 +233,11 @@ public func checkDocPaths(docs: [SourceFile], exists: (String) -> Bool) -> [Stri
     for (number, line) in lines(doc.text) {
       for match in matches(#"`((?:\.?[A-Za-z0-9_-]+/)+[A-Za-z0-9_.+-]*[A-Za-z0-9_])/?`"#, in: line) {
         let ref = match[1]
-        guard let top = ref.components(separatedBy: "/").first, exists(top), !ref.contains("*"), !ref.contains("<") else { continue }
-        let sibling = ((doc.path as NSString).deletingLastPathComponent as NSString).appendingPathComponent(ref)
+        let directory = (doc.path as NSString).deletingLastPathComponent
+        let sibling = (directory as NSString).appendingPathComponent(ref)
+        guard let top = ref.components(separatedBy: "/").first, !ref.contains("*"), !ref.contains("<"),
+              exists(top) || exists((directory as NSString).appendingPathComponent(top))
+        else { continue }
         if !exists(ref), !exists(sibling) {
           errors.append("\(doc.path):\(number): `\(ref)` doesn't exist. Fix or delete the stale reference.")
         }
@@ -225,20 +247,30 @@ public func checkDocPaths(docs: [SourceFile], exists: (String) -> Bool) -> [Stri
   return errors
 }
 
-func ruleCounts(_ baseline: String) -> [String: Int] {
+struct BaselineEntry: Hashable, Comparable {
+  let rule: String
+  let file: String
+  let text: String
+
+  static func < (lhs: BaselineEntry, rhs: BaselineEntry) -> Bool {
+    (lhs.rule, lhs.file, lhs.text) < (rhs.rule, rhs.file, rhs.text)
+  }
+}
+
+func baselineEntries(_ baseline: String) -> [BaselineEntry: Int] {
   let entries = (try? JSONSerialization.jsonObject(with: Data(baseline.utf8))) as? [[String: Any]] ?? []
   return entries.reduce(into: [:]) { counts, entry in
-    if let rule = (entry["violation"] as? [String: Any])?["ruleIdentifier"] as? String {
-      counts[rule, default: 0] += 1
-    }
+    let violation = entry["violation"] as? [String: Any]
+    guard let rule = violation?["ruleIdentifier"] as? String else { return }
+    let file = (violation?["location"] as? [String: Any])?["file"] as? String ?? ""
+    counts[BaselineEntry(rule: rule, file: file, text: (entry["text"] as? String ?? "").trimmingCharacters(in: .whitespaces)), default: 0] += 1
   }
 }
 
 public func checkBaselineRatchet(base: String, head: String, baseRef: String) -> [String] {
-  let before = ruleCounts(base)
-  return ruleCounts(head).sorted { $0.key < $1.key }.compactMap { rule, count in
-    let gained = count - before[rule, default: 0]
-    return gained > 0 ? ".swiftlint.baseline.json gained \(gained) '\(rule)' entries over \(baseRef). The baseline only shrinks: fix the new violations instead of recording them." : nil
+  let before = baselineEntries(base)
+  return baselineEntries(head).sorted { $0.key < $1.key }.compactMap { entry, count in
+    count > before[entry, default: 0] ? ".swiftlint.baseline.json gained a '\(entry.rule)' entry in \(entry.file) over \(baseRef): `\(entry.text)`. The baseline only shrinks: fix the new violation instead of recording it." : nil
   }
 }
 
@@ -250,7 +282,7 @@ public func checkCommits(_ commits: [Commit]) -> [String] {
     if firstMatch(conventional, in: commit.subject) == nil {
       errors.append("\(label): use a Conventional Commit subject, such as 'fix: show tall images whole'.")
     }
-    if !commit.body.contains("Signed-off-by:") {
+    if !commit.signOffs.contains(where: { firstMatch(#"^\S.* <[^@\s<>]+@[^@\s<>]+>$"#, in: $0.trimmingCharacters(in: .whitespaces)) != nil }) {
       errors.append("\(label): missing sign-off; commit with `git commit -s`.")
     }
     return errors

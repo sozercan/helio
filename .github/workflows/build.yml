@@ -49,6 +49,7 @@ jobs:
             -scheme HelioKit \
             -destination '${{ steps.simulator.outputs.destination }}' \
             -clonedSourcePackagesDirPath .spm \
+            -disableAutomaticPackageResolution \
             -resultBundlePath TestResults.xcresult \
             -enableCodeCoverage YES \
             -skipPackagePluginValidation \
@@ -107,6 +108,7 @@ jobs:
             -scheme Helio \
             -destination '${{ matrix.destination }}' \
             -clonedSourcePackagesDirPath .spm \
+            -disableAutomaticPackageResolution \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             build

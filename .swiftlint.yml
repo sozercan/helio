@@ -133,7 +133,7 @@ custom_rules:
 
   no_shared_web_state:
     name: "No shared cookie or website data store"
-    regex: "HTTPCookieStorage\\.shared|WKWebsiteDataStore\\.default\\(\\)|httpCookieStorage\\s*=\\s*\\.shared"
+    regex: "HTTPCookieStorage\\.shared|WKWebsiteDataStore\\.default\\(\\)|websiteDataStore\\s*=\\s*\\.default\\(\\)|httpCookieStorage\\s*=\\s*\\.shared"
     message: "Reddit session cookies and in-app web views keep their own stores; never use the shared cookie storage or the default website data store"
     severity: error
     excluded_match_kinds:

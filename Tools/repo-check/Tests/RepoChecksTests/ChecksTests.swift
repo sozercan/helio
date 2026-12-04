@@ -15,11 +15,19 @@ struct ChecksTests {
   }
 
   @Test func rejectsUnlistedDependenciesAndProjectPackages() {
-    let resolved = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke"},{"identity":"firebase-ios-sdk"}]}"#)
-    let errors = checkDependencies(resolved: [resolved], pbxproj: "", allowed: ["nuke"])
-    #expect(errors.count == 1)
-    #expect(errors.first?.contains("firebase-ios-sdk") == true)
+    let resolved = SourceFile("Package.resolved", """
+    {"pins":[
+      {"identity":"nuke","location":"https://github.com/kean/Nuke.git"},
+      {"identity":"nuke","location":"https://github.com/someone/Nuke.git"},
+      {"identity":"firebase-ios-sdk","location":"https://github.com/firebase/firebase-ios-sdk"}
+    ]}
+    """)
+    let errors = checkDependencies(resolved: [resolved], pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    #expect(errors.count == 2)
+    #expect(errors.contains { $0.contains("firebase-ios-sdk") })
+    #expect(errors.contains { $0.contains("someone/nuke") })
     #expect(checkDependencies(resolved: [], pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
+    #expect(checkDependencies(resolved: [SourceFile("Package.resolved", "")], pbxproj: "", allowed: []).count == 1)
   }
 
   @Test func rejectsRedditGraphQLAndUnknownHosts() {
@@ -34,32 +42,40 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains(":3:") && $0.contains("api.mixpanel.com") })
   }
 
-  @Test func requiresUITestFilesInTheProject() {
-    let project = "path = SmokeUITests.swift;"
+  func target(_ name: String, phase: String, files: [String]) -> String {
+    """
+    T1 /* \(name) */ = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = L1 /* Build configuration list for PBXNativeTarget "\(name)" */;
+      buildPhases = (
+        P0 /* Frameworks */,
+        P\(name.count) /* \(phase) */,
+      );
+    };
+    P\(name.count) /* \(phase) */ = {
+      isa = PBX\(phase)BuildPhase;
+      files = (
+    \(files.map { "    F /* \($0) in \(phase) */," }.joined(separator: "\n"))
+      );
+    };
+    """
+  }
+
+  @Test func requiresUITestFilesInTheTarget() {
+    let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"]) + "\npath = NewUITests.swift;"
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: project).isEmpty)
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)
+    #expect(checkUITestsInProject(testFiles: [], pbxproj: "").count == 1)
   }
 
   @Test func matchesDistFilesToTheExtensionResourcesPhase() {
-    let project = """
-    isa = PBXResourcesBuildPhase;
-    files = (
-      A /* Assets.xcassets in Resources */,
-      B /* popup.4386a3af.css in Resources */,
-    );
-    };
-    isa = PBXResourcesBuildPhase;
-    files = (
-      C /* manifest.json in Resources */,
-      D /* icon-link.ea5c3354.svg in Resources */,
-      E /* gone.deadbeef.js in Resources */,
-    );
-    };
-    """
-    let errors = checkExtensionDist(distEntries: ["manifest.json", "icon-link.ea5c3354.svg", "popup.4386a3af.css"], pbxproj: project)
-    #expect(errors.count == 2)
+    let project = target("Helio", phase: "Resources", files: ["Assets.xcassets", "popup.4386a3af.css"])
+      + target("helio-everywhere", phase: "Resources", files: ["manifest.json", "_locales", "icon-link.ea5c3354.svg", "gone.deadbeef.js"])
+    let errors = checkExtensionDist(distEntries: ["_locales", "icon-link.ea5c3354.svg", "popup.4386a3af.css"], pbxproj: project)
+    #expect(errors.count == 3)
     #expect(errors.contains { $0.contains("popup.4386a3af.css") && $0.contains("Resources phase") })
     #expect(errors.contains { $0.contains("gone.deadbeef.js") && $0.contains("isn't committed") })
+    #expect(errors.contains { $0.contains("manifest.json") && $0.contains("isn't committed") })
     #expect(checkExtensionDist(distEntries: [], pbxproj: "").count == 1)
   }
 
@@ -73,11 +89,13 @@ struct ChecksTests {
     let caller = """
     NSSelectorFromString("start")
     NSSelectorFromString("observeCanCheckForUpdates:")
+    private static let automaticallyChecksKey = "automaticallyCheckForUpdates"
     for name in ["start", "checkForUpdates", "automaticallyChecksForUpdates"] where true {}
     """
     let errors = checkMacUpdater(plugin: plugin, caller: caller, pbxproj: "INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;")
-    #expect(errors.count == 1)
-    #expect(errors.first?.contains("'checkForUpdates'") == true)
+    #expect(errors.count == 2)
+    #expect(errors.contains { $0.contains("'checkForUpdates'") })
+    #expect(errors.contains { $0.contains("'automaticallyCheckForUpdates'") })
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: "").count == 1)
   }
 
@@ -96,10 +114,17 @@ struct ChecksTests {
   }
 
   @Test func guardsReleaseSigning() throws {
-    let workflow = #"options="--options runtime" ... --entitlements .github/mac-release.entitlements"#
+    let workflow = """
+    options="--options runtime"
+    codesign --force --deep $options --sign "$identity" "$app"
+    codesign --force $options --entitlements .github/mac-release.entitlements --sign "$identity" "$app"
+    """
     let photos = "com.apple.security.personal-information.photos-library"
     let service = try plistData(["XPCService": ["JoinExistingSession": true]])
     #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: true]), keychainServicePlist: service).isEmpty)
+    let deepWithoutRuntime = workflow.replacingOccurrences(of: "--deep $options", with: "--deep")
+    #expect(try checkReleaseSigning(workflow: deepWithoutRuntime, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
+    #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: false]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: "options=\"\"", entitlements: plistData([photos: true, "keychain-access-groups": ["x"]]), keychainServicePlist: Data()).count == 3)
   }
 
@@ -129,23 +154,31 @@ struct ChecksTests {
     let doc = SourceFile("AGENTS.md", "See `Sources/HelioKit/Gone.swift`, `Sources/HelioKit/Here.swift`, `r/home`, `sozercan/helio` and `Tools/*.md`.")
     let existing: Set = ["Sources", "Sources/HelioKit/Here.swift", "Tools"]
     #expect(checkDocPaths(docs: [doc], exists: existing.contains) == ["AGENTS.md:1: `Sources/HelioKit/Gone.swift` doesn't exist. Fix or delete the stale reference."])
-    let nested = SourceFile("Tools/perf/README.md", "`Sources/perf/main.swift`")
-    #expect(checkDocPaths(docs: [nested], exists: ["Sources", "Tools/perf/Sources/perf/main.swift"].contains).isEmpty)
+    let nested = SourceFile("Tools/perf/README.md", "`Sources/perf/main.swift` and `Shim/Gone.swift`")
+    let errors = checkDocPaths(docs: [nested], exists: ["Sources", "Tools/perf/Sources/perf/main.swift", "Tools/perf/Shim"].contains)
+    #expect(errors == ["Tools/perf/README.md:1: `Shim/Gone.swift` doesn't exist. Fix or delete the stale reference."])
   }
 
   @Test func baselineOnlyShrinks() {
-    let entry = { (rule: String) in #"{"violation":{"ruleIdentifier":"\#(rule)"}}"# }
-    let base = "[\(entry("no_print")),\(entry("no_print"))]"
-    #expect(checkBaselineRatchet(base: base, head: "[\(entry("no_print"))]", baseRef: "origin/main").isEmpty)
-    let grown = checkBaselineRatchet(base: base, head: "[\(entry("no_print")),\(entry("no_comments"))]", baseRef: "origin/main")
-    #expect(grown.count == 1)
-    #expect(grown.first?.contains("'no_comments'") == true)
+    let entry = { (rule: String, file: String, line: Int, text: String) in
+      #"{"violation":{"ruleIdentifier":"\#(rule)","location":{"file":"\#(file)","line":\#(line)}},"text":"\#(text)"}"#
+    }
+    let a = entry("no_print", "A.swift", 3, "print(a)")
+    let base = "[\(a),\(entry("no_print", "B.swift", 9, "print(b)"))]"
+    #expect(checkBaselineRatchet(base: base, head: "[\(entry("no_print", "A.swift", 7, "  print(a)"))]", baseRef: "origin/main").isEmpty)
+    let swapped = checkBaselineRatchet(base: base, head: "[\(a),\(entry("no_print", "C.swift", 1, "print(c)"))]", baseRef: "origin/main")
+    #expect(swapped.count == 1)
+    #expect(swapped.first?.contains("C.swift") == true)
+    let duplicated = checkBaselineRatchet(base: base, head: "[\(a),\(a)]", baseRef: "origin/main")
+    #expect(duplicated.count == 1)
   }
 
   @Test func requiresConventionalSignedOffCommits() {
-    let good = Commit(sha: "1234567890", subject: "fix(mac): show tall images whole", body: "Why.\n\nSigned-off-by: Dev <dev@example.invalid>")
-    let bad = Commit(sha: "abcdef0123", subject: "Fixed stuff", body: "")
+    let good = Commit(sha: "1234567890", subject: "fix(mac): show tall images whole", signOffs: ["Dev <dev@example.invalid>"])
+    let bad = Commit(sha: "abcdef0123", subject: "Fixed stuff", signOffs: [])
+    let empty = Commit(sha: "abcdef0124", subject: "fix: x", signOffs: ["Dev"])
     #expect(checkCommits([good]).isEmpty)
     #expect(checkCommits([bad]).count == 2)
+    #expect(checkCommits([empty]).count == 1)
   }
 }

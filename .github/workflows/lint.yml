@@ -77,7 +77,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Test the checks
         run: |
@@ -86,5 +85,5 @@ jobs:
 
       - name: Check
         env:
-          HELIO_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
+          HELIO_BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before || 'origin/main' }}
         run: swift run -q --package-path Tools/repo-check repo-check

@@ -3,16 +3,19 @@ import Foundation
 public struct Repo {
   public let root: URL
   public let baseRef: String
+  public let baseRequired: Bool
 
-  public init(root: URL, baseRef: String) {
+  public init(root: URL, baseRef: String, baseRequired: Bool) {
     self.root = root
     self.baseRef = baseRef
+    self.baseRequired = baseRequired
   }
 
   public static func current() throws -> Repo {
     let top = try run(["git", "rev-parse", "--show-toplevel"], in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).output
-    let base = ProcessInfo.processInfo.environment["HELIO_BASE_REF"] ?? "origin/main"
-    return Repo(root: URL(fileURLWithPath: top.trimmingCharacters(in: .whitespacesAndNewlines)), baseRef: base)
+    let configured = ProcessInfo.processInfo.environment["HELIO_BASE_REF"] ?? ""
+    let isSet = !configured.isEmpty && configured.contains { $0 != "0" }
+    return Repo(root: URL(fileURLWithPath: top.trimmingCharacters(in: .whitespacesAndNewlines)), baseRef: isSet ? configured : "origin/main", baseRequired: isSet)
   }
 
   static func run(_ arguments: [String], in directory: URL) throws -> (status: Int32, output: String) {
@@ -58,11 +61,18 @@ public struct Repo {
   }
 
   var hasBase: Bool {
-    git("rev-parse", "--verify", "--quiet", baseRef).status == 0
+    git("rev-parse", "--verify", "--quiet", "\(baseRef)^{commit}").status == 0
+  }
+
+  func withBase(_ check: () -> [String]) -> [String] {
+    if hasBase {
+      return check()
+    }
+    return baseRequired ? ["HELIO_BASE_REF '\(baseRef)' isn't a commit in this checkout, so the baseline and commit checks can't run. Fetch it, or unset HELIO_BASE_REF to skip them locally."] : []
   }
 
   static let pbxproj = "App/Helio.xcodeproj/project.pbxproj"
-  static let skipped: Set<String> = ["png", "jpg", "pdf", "json", "lottie", "mp4", "car"]
+  static let skipped: Set<String> = ["png", "jpg", "pdf", "lottie", "mp4", "mov", "car"]
 
   public static let checks: [(name: String, run: (Repo) -> [String])] = [
     ("dependencies", { repo in
@@ -103,7 +113,7 @@ public struct Repo {
       checkBackgroundTasks(infoPlist: repo.data("App/Helio/Info.plist"), notifierSource: repo.text("Sources/HelioKit/models/Notifications/InboxNotifier.swift"))
     }),
     ("secrets", { repo in
-      let paths = repo.tracked("Sources", "Tests", "Tools", "App/Helio", "App/HelioUITests", "App/helio-everywhere/src", ".github", "*.md")
+      let paths = repo.tracked("Sources", "Tests", "Tools", "App/Helio", "App/HelioUITests", "App/helio-everywhere", ".github", "*.md")
         .filter { !skipped.contains(($0 as NSString).pathExtension.lowercased()) }
       return checkSecrets(files: repo.files(paths))
     }),
@@ -112,19 +122,23 @@ public struct Repo {
       return checkDocPaths(docs: repo.files(docs), exists: repo.exists)
     }),
     ("baseline-ratchet", { repo in
-      guard repo.hasBase else { return [] }
-      let base = repo.git("show", "\(repo.baseRef):.swiftlint.baseline.json")
-      guard base.status == 0 else { return [] }
-      return checkBaselineRatchet(base: base.output, head: repo.text(".swiftlint.baseline.json"), baseRef: repo.baseRef)
+      repo.withBase {
+        let base = repo.git("show", "\(repo.baseRef):.swiftlint.baseline.json")
+        guard base.status == 0 else { return [] }
+        return checkBaselineRatchet(base: base.output, head: repo.text(".swiftlint.baseline.json"), baseRef: repo.baseRef)
+      }
     }),
     ("commits", { repo in
-      guard repo.hasBase else { return [] }
-      let log = repo.git("log", "--no-merges", "--format=%H%x00%s%x00%b%x01", "\(repo.baseRef)..HEAD").output
-      let commits = log.components(separatedBy: "\u{1}").compactMap { entry -> Commit? in
-        let fields = entry.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\0")
-        return fields.count == 3 ? Commit(sha: fields[0], subject: fields[1], body: fields[2]) : nil
+      repo.withBase {
+        let format = "--format=%H%x00%s%x00%(trailers:key=Signed-off-by,valueonly,separator=%x02)%x01"
+        let log = repo.git("log", "--no-merges", format, "\(repo.baseRef)..HEAD").output
+        let commits = log.components(separatedBy: "\u{1}").compactMap { entry -> Commit? in
+          let fields = entry.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\0")
+          guard fields.count == 3 else { return nil }
+          return Commit(sha: fields[0], subject: fields[1], signOffs: fields[2].components(separatedBy: "\u{2}").filter { !$0.isEmpty })
+        }
+        return checkCommits(commits)
       }
-      return checkCommits(commits)
     }),
   ]
 }
