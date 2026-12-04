@@ -40,12 +40,27 @@ struct ChecksTests {
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)
   }
 
-  @Test func matchesDistFilesToTheResourcesPhase() {
-    let project = #"path = popup.4386a3af.css; path = "icon-link.ea5c3354.svg"; path = gone.deadbeef.js;"#
-    let errors = checkExtensionDist(distEntries: ["popup.4386a3af.css", "icon-link.ea5c3354.svg", "common.js.3373.9"], pbxproj: project)
+  @Test func matchesDistFilesToTheExtensionResourcesPhase() {
+    let project = """
+    isa = PBXResourcesBuildPhase;
+    files = (
+      A /* Assets.xcassets in Resources */,
+      B /* popup.4386a3af.css in Resources */,
+    );
+    };
+    isa = PBXResourcesBuildPhase;
+    files = (
+      C /* manifest.json in Resources */,
+      D /* icon-link.ea5c3354.svg in Resources */,
+      E /* gone.deadbeef.js in Resources */,
+    );
+    };
+    """
+    let errors = checkExtensionDist(distEntries: ["manifest.json", "icon-link.ea5c3354.svg", "popup.4386a3af.css"], pbxproj: project)
     #expect(errors.count == 2)
-    #expect(errors.contains { $0.contains("common.js.3373.9") && $0.contains("Resources phase") })
+    #expect(errors.contains { $0.contains("popup.4386a3af.css") && $0.contains("Resources phase") })
     #expect(errors.contains { $0.contains("gone.deadbeef.js") && $0.contains("isn't committed") })
+    #expect(checkExtensionDist(distEntries: [], pbxproj: "").count == 1)
   }
 
   @Test func keepsMacUpdaterSelectorsInSync() {

@@ -110,14 +110,22 @@ public func checkUITestsInProject(testFiles: [String], pbxproj: String) -> [Stri
   }
 }
 
+func extensionResources(_ pbxproj: String) -> Set<String>? {
+  let phases = matches(#"isa = PBXResourcesBuildPhase;[^}]*?files = \(([^)]*)\);"#, in: pbxproj).map { $0[1] }
+  guard let phase = phases.first(where: { $0.contains("/* manifest.json in Resources */") }) else { return nil }
+  return Set(matches(#"/\* (.+?) in Resources \*/"#, in: phase).map { $0[1] })
+}
+
 public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [String] {
-  let names = Set(distEntries)
-  var errors = names.sorted().filter { !pbxprojReferences($0, in: pbxproj) }.map {
-    "App/helio-everywhere/dist/\($0) isn't in the extension's Resources phase. Add it to App/Helio.xcodeproj, or delete it if the build no longer produces it."
+  guard let resources = extensionResources(pbxproj) else {
+    return ["App/Helio.xcodeproj has no Resources phase with manifest.json, so the Safari extension's resources can't be checked."]
   }
-  let referenced = Set(matches(#"path = "?([^";]+\.[0-9a-f]{8}\.[a-z]+)"?;"#, in: pbxproj).map { $0[1] })
-  errors += referenced.subtracting(names).sorted().map {
-    "App/Helio.xcodeproj references dist/\($0), which isn't committed. Update the file reference to the name `npm run build` produces."
+  let names = Set(distEntries)
+  var errors = names.subtracting(resources).sorted().map {
+    "App/helio-everywhere/dist/\($0) isn't in the extension's Resources phase. Add it to the extension target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
+  }
+  errors += resources.filter { firstMatch(#"\.[0-9a-f]{8}\.[a-z]+$"#, in: $0) != nil }.subtracting(names).sorted().map {
+    "The extension's Resources phase lists dist/\($0), which isn't committed. Update the file reference to the name `npm run build` produces."
   }
   return errors
 }
