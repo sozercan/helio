@@ -200,9 +200,20 @@ struct ChecksTests {
     +++ /dev/null
     @@ -1 +0,0 @@
     -let session = "\(cookie)"
+    \u{1}5555555566666666
+    test: odd file name
+
+    diff --git "a/Tests/odd\\tname.swift" "b/Tests/odd\\tname.swift"
+    --- /dev/null
+    +++ "b/Tests/odd\\tname.swift"
+    @@ -0,0 +2 @@
+    +let x = 1
+
+    +++ \(cookie)
     """
     let errors = checkHistorySecrets(log: log)
-    #expect(errors.count == 2)
+    #expect(errors.count == 3)
+    #expect(errors.contains { $0.hasPrefix("commit 55555555 adds to Tests/odd") })
     #expect(errors.contains { $0.hasPrefix("commit 11111111 adds to Tests/T.swift") })
     #expect(errors.contains { $0.hasPrefix("commit 33333333 message") })
     #expect(!errors.joined().contains("a1b2c3"))

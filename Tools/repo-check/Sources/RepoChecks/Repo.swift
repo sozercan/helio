@@ -119,7 +119,8 @@ public struct Repo {
     }),
     ("history-secrets", { repo in
       repo.withBase {
-        checkHistorySecrets(log: repo.git("log", "-p", "--diff-merges=remerge", "--format=%x01%H%n%B", "\(repo.baseRef)..HEAD").output)
+        let log = repo.git("-c", "diff.suppressBlankEmpty=false", "log", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=remerge", "--format=%x01%H%n%B", "\(repo.baseRef)..HEAD")
+        return log.status == 0 ? checkHistorySecrets(log: log.output) : ["git log -p \(repo.baseRef)..HEAD failed, so incoming commits weren't scanned for secrets."]
       }
     }),
     ("doc-paths", { repo in
@@ -136,8 +137,9 @@ public struct Repo {
     ("commits", { repo in
       repo.withBase {
         let format = "--format=%H%x00%s%x00%(trailers:key=Signed-off-by,valueonly,separator=%x02)%x01"
-        let log = repo.git("log", "--no-merges", format, "\(repo.baseRef)..HEAD").output
-        let commits = log.components(separatedBy: "\u{1}").compactMap { entry -> Commit? in
+        let log = repo.git("log", "--no-merges", format, "\(repo.baseRef)..HEAD")
+        guard log.status == 0 else { return ["git log \(repo.baseRef)..HEAD failed, so commit messages weren't checked."] }
+        let commits = log.output.components(separatedBy: "\u{1}").compactMap { entry -> Commit? in
           let fields = entry.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\0")
           guard fields.count == 3 else { return nil }
           return Commit(sha: fields[0], subject: fields[1], signOffs: fields[2].components(separatedBy: "\u{2}").filter { !$0.isEmpty })

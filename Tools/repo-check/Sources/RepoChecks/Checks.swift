@@ -255,19 +255,32 @@ public func checkHistorySecrets(log: String) -> [String] {
   log.components(separatedBy: "\u{1}").filter { !$0.isEmpty }.flatMap { entry -> [String] in
     let entryLines = entry.components(separatedBy: "\n")
     let sha = String(entryLines[0].prefix(8))
-    var file: String?
+    var place = "message"
     var inDiff = false
+    var inHunk = false
     var found: [String] = []
     for line in entryLines.dropFirst() {
-      if line.hasPrefix("diff --git ") {
-        inDiff = true
-        file = nil
-      } else if inDiff, line.hasPrefix("+++ ") {
-        file = line.hasPrefix("+++ b/") ? String(line.dropFirst(6)) : nil
-      } else if !inDiff || (line.hasPrefix("+") && file != nil) {
-        let place = inDiff ? "adds to \(file ?? "")" : "message"
-        found += secrets(in: inDiff ? String(line.dropFirst()) : line).map { "commit \(sha) \(place): looks like \($0). Rewrite the commit so the value isn't in history, and rotate the credential." }
+      if line.hasPrefix("diff --git ") || line.hasPrefix("diff --cc ") || line.hasPrefix("diff --combined ") {
+        (inDiff, inHunk, place) = (true, false, "adds to a file")
+        continue
       }
+      if inDiff, !inHunk {
+        if line.hasPrefix("+++ ") {
+          var name = String(line.dropFirst(4))
+          if name.hasPrefix("\""), name.hasSuffix("\"") {
+            name = String(name.dropFirst().dropLast())
+          }
+          place = "adds to \(name.hasPrefix("b/") ? String(name.dropFirst(2)) : name)"
+        }
+        inHunk = line.hasPrefix("@@")
+        continue
+      }
+      if inDiff, !(line.isEmpty || line.hasPrefix("+") || line.hasPrefix("-") || line.hasPrefix(" ") || line.hasPrefix("@@") || line.hasPrefix("\\")) {
+        inHunk = false
+        continue
+      }
+      let text = inDiff ? (line.hasPrefix("+") ? String(line.dropFirst()) : "") : line
+      found += secrets(in: text).map { "commit \(sha) \(place): looks like \($0). Rewrite the commit so the value isn't in history, and rotate the credential." }
     }
     return found
   }
