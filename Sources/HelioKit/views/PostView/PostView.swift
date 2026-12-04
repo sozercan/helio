@@ -20,7 +20,7 @@ struct PostView: View, Equatable {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.globalLoaderStart) private var globalLoaderStart
   @Environment(\.globalLoaderDismiss) private var globalLoaderDismiss
-  @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.navColumn) private var navColumn
   @Environment(\.nav) private var nav
   @Environment(\.screenStateScope) private var screenStateScope
@@ -139,161 +139,164 @@ struct PostView: View, Equatable {
   var body: some View {
     let (navTitle, navSubtitle) = Self.navigationTitles(post.data)
     let commentsHPad = selectedTheme.comments.theme.outerHPadding > 0 ? selectedTheme.comments.theme.outerHPadding : selectedTheme.comments.theme.innerPadding.horizontal
-    GeometryReader { geometryReader in
-      ScrollViewReader { proxy in
-        List {
-          Group {
-            Section {
-              if let helioData = post.helioData {
-                PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse)
-              }
-
-              if selectedTheme.posts.inlineFloatingPill, !isPreview {
-                PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio)
-                  .padding(-10)
-              }
-
-              Text("Comments")
-                .fontSize(20, .bold)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .id("comments-header")
-                .listRowInsets(EdgeInsets(top: selectedTheme.posts.commentsDistance / 2, leading: commentsHPad, bottom: 8, trailing: commentsHPad))
+    ScrollViewReader { proxy in
+      List {
+        Group {
+          Section {
+            if let helioData = post.helioData {
+              PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse)
             }
-            .listRowBackground(Color.clear)
 
-            if !hideElements {
-              PostReplies(commentsLoad: commentsLoad, seenComments: seenComments, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, collapseAutoModerator: commentsSectionDefSettings.collapseAutoModerator, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, comments: Bindable(session).comments, session: session, retry: {
+            if selectedTheme.posts.inlineFloatingPill, !isPreview {
+              PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio)
+                .padding(-10)
+            }
+
+            Text("Comments")
+              .fontSize(20, .bold)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .id("comments-header")
+              .listRowInsets(EdgeInsets(top: selectedTheme.posts.commentsDistance / 2, leading: commentsHPad, bottom: 8, trailing: commentsHPad))
+          }
+          .listRowBackground(Color.clear)
+
+          if !hideElements {
+            PostReplies(commentsLoad: commentsLoad, seenComments: seenComments, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, collapseAutoModerator: commentsSectionDefSettings.collapseAutoModerator, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, comments: Bindable(session).comments, session: session, retry: {
+              Task(priority: .userInitiated) {
+                await asyncFetch(full: post.data == nil, proxy: proxy)
+              }
+            })
+          }
+
+          if !ignoreSpecificComment, highlightID != nil {
+            Section {
+              Button {
+                globalLoaderStart("Loading full post...")
+                withAnimation {
+                  ignoreSpecificComment = true
+                }
+                withAnimation(spring) {
+                  proxy.scrollTo("post-content", anchor: .bottom)
+                }
                 Task(priority: .userInitiated) {
                   await asyncFetch(full: post.data == nil, proxy: proxy)
+                  globalLoaderDismiss()
                 }
-              })
-            }
-
-            if !ignoreSpecificComment, highlightID != nil {
-              Section {
-                Button {
-                  globalLoaderStart("Loading full post...")
-                  withAnimation {
-                    ignoreSpecificComment = true
-                  }
-                  withAnimation(spring) {
-                    proxy.scrollTo("post-content", anchor: .bottom)
-                  }
-                  Task(priority: .userInitiated) {
-                    await asyncFetch(full: post.data == nil, proxy: proxy)
-                    globalLoaderDismiss()
-                  }
-                } label: {
-                  HStack {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    Text("View full conversation")
-                  }
+              } label: {
+                HStack {
+                  Image(systemName: "arrow.up.left.and.arrow.down.right")
+                  Text("View full conversation")
                 }
               }
-              .listRowBackground(Color.primary.opacity(0.1))
             }
-          }
-          .listRowSeparator(.hidden)
-        }
-        .touchScrollIndicators(.never)
-        .themedListBG(selectedTheme.posts.bg)
-        .transition(.opacity)
-        .environment(\.defaultMinListRowHeight, 1)
-        .listStyle(.plain)
-        .refreshable {
-          await asyncFetch()
-        }
-        .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
-        .safeAreaBar(edge: .bottom) {
-          if !isPreview {
-            if findingInComments {
-              findBar(proxy: proxy)
-            } else {
-              bottomBar(proxy: proxy)
-            }
+            .listRowBackground(Color.primary.opacity(0.1))
           }
         }
-        .navigationTitle(navTitle)
-        .navigationSubtitle(navSubtitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding) }
-        .onChange(of: sort) { _ in
-          updatePost()
-        }
-        .onChange(of: commentsLoad.loaded) { _, loaded in
-          guard loaded, awaitsHighlight, !hideElements else { return }
-          awaitsHighlight = false
-          doThisAfter(0.1) { scrollToHighlight(proxy) }
-        }
-        .onScrollPhaseChange { _, phase in
-          if phase == .interacting {
-            session.readerScrolled()
-          } else if phase == .idle {
-            session.saveScrollAnchor()
+        .listRowSeparator(.hidden)
+      }
+      .touchScrollIndicators(.never)
+      .themedListBG(selectedTheme.posts.bg)
+      .transition(.opacity)
+      .environment(\.defaultMinListRowHeight, 1)
+      .listStyle(.plain)
+      .refreshable {
+        await asyncFetch()
+      }
+      .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
+      .safeAreaBar(edge: .bottom) {
+        if !isPreview {
+          if findingInComments {
+            findBar(proxy: proxy)
+          } else {
+            bottomBar(proxy: proxy)
           }
         }
-        .onAppear {
-          lease.adopt(in: screenStateScope)
-          let handedOver = lease.takeHandedOver()
-          let anchor = handedOver ? session.scrollAnchorRowID() : nil
-          if handedOver, !hideElements, anchor != nil || session.scrolled {
-            if let anchor {
-              doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
+      }
+      .navigationTitle(navTitle)
+      .navigationSubtitle(navSubtitle)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding) }
+      .onChange(of: sort) { _ in
+        updatePost()
+      }
+      .onChange(of: commentsLoad.loaded) { _, loaded in
+        guard loaded, awaitsHighlight, !hideElements else { return }
+        awaitsHighlight = false
+        doThisAfter(0.1) { scrollToHighlight(proxy) }
+      }
+      .onScrollPhaseChange { _, phase in
+        if phase == .interacting {
+          session.readerScrolled()
+        } else if phase == .idle {
+          session.saveScrollAnchor()
+        }
+      }
+      .onAppear {
+        lease.adopt(in: screenStateScope)
+        let handedOver = lease.takeHandedOver()
+        let anchor = handedOver ? session.scrollAnchorRowID() : nil
+        if handedOver, !hideElements, anchor != nil || session.scrolled {
+          if let anchor {
+            doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
+          }
+        } else {
+          if handedOver, highlightID != nil, !commentsLoad.loaded {
+            awaitsHighlight = true
+          }
+          let showsBesideFeed = nav.activeTab == .posts && navColumn == .post && nav[.posts].showsPostBesideFeed
+          if showsBesideFeed || !hideElements {
+            hideElements = false
+            if highlightID != nil, !scrollToHighlight(proxy) {
+              awaitsHighlight = !commentsLoad.loaded
+              doThisAfter(0.1) {
+                if !scrollToHighlight(proxy) {
+                  withAnimation { proxy.scrollTo("loading-comments") }
+                }
+              }
             }
           } else {
-            if handedOver, highlightID != nil, !commentsLoad.loaded {
-              awaitsHighlight = true
-            }
-            let showsBesideFeed = nav.activeTab == .posts && navColumn == .post && nav[.posts].showsPostBesideFeed
-            if showsBesideFeed || !hideElements {
+            doThisAfter(0.5) {
               hideElements = false
-              if highlightID != nil, !scrollToHighlight(proxy) {
-                awaitsHighlight = !commentsLoad.loaded
-                doThisAfter(0.1) {
-                  if !scrollToHighlight(proxy) {
-                    withAnimation { proxy.scrollTo("loading-comments") }
-                  }
-                }
-              }
-            } else {
-              doThisAfter(0.5) {
-                hideElements = false
-                doThisAfter(0.1) {
-                  if highlightID != nil, !scrollToHighlight(proxy) {
-                    withAnimation { proxy.scrollTo("loading-comments") }
-                  }
+              doThisAfter(0.1) {
+                if highlightID != nil, !scrollToHighlight(proxy) {
+                  withAnimation { proxy.scrollTo("loading-comments") }
                 }
               }
             }
           }
-          post.layoutIfNeeded(contentWidth: contentWidth)
-          if !commentsLoad.started {
-            seenComments = post.helioData?.seenComments
-            Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy) }
-          }
+        }
+        post.layoutIfNeeded(contentWidth: min(windowMetrics.contentWidth, ReadableWidth.max))
+        if !commentsLoad.started {
+          seenComments = post.helioData?.seenComments
+          Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy) }
+        }
 
-          Task(priority: .background) {
-            if let numComments = post.data?.num_comments {
-              await post.saveCommentsCount(numComments: numComments)
+        Task(priority: .background) {
+          if let numComments = post.data?.num_comments {
+            await post.saveCommentsCount(numComments: numComments)
+          }
+        }
+
+        Task(priority: .utility) {
+          await subreddit.loadIfNeeded()
+        }
+      }
+      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
+      .sheet(isPresented: $showReplyModal) {
+        ReplyModalPost(post: post, updateComments: {
+          ignoreSpecificComment = true
+          updatePost()
+        })
+      }
+      .overlayPreferenceValue(CommentUtils.AnchorsKey.self) { anchors in
+        GeometryReader { geometryReader in
+          let top = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
+          Color.clear
+            .onChange(of: top, initial: true) { _, newTop in
+              topVisibleCommentId = newTop
             }
-          }
-
-          Task(priority: .utility) {
-            await subreddit.loadIfNeeded()
-          }
         }
-        .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
-        .sheet(isPresented: $showReplyModal) {
-          ReplyModalPost(post: post, updateComments: {
-            ignoreSpecificComment = true
-            updatePost()
-          })
-        }
-        .onPreferenceChange(CommentUtils.AnchorsKey.self) { anchors in
-          Task(priority: .background) {
-            topVisibleCommentId = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
-          }
-        }
+        .allowsHitTesting(false)
       }
     }
   }

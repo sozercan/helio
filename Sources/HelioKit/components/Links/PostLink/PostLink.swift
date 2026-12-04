@@ -56,7 +56,6 @@ extension View {
       .overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: seen, badge: false), alignment: .topTrailing)
       .geometryGroup()
       .contentShape(Rectangle())
-      .compositingGroup()
       .opacity(fadeReadPosts && seen ? theme.unseenFadeOpacity : 1)
       .overlay {
         if !secondary {

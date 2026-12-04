@@ -32,18 +32,75 @@ extension EnvironmentValues {
 }
 
 private struct ColumnContentWidth: ViewModifier {
+  private final class FrameBox {
+    var frame: CGRect = .zero
+  }
+
   @Environment(\.windowMetrics) private var metrics
-  @State private var frame: CGRect = .zero
+  @State private var contentWidth: CGFloat = 0
+  @State private var readableInset: CGFloat = 0
+  @State private var pendingContentWidth: CGFloat?
+  @State private var lastFrame = FrameBox()
 
   func body(content: Content) -> some View {
-    let visible = frame.intersection(metrics.contentFrame).width
-    let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
-    let contentWidth = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : metrics.contentFrame, visibleWidth: width, division: metrics.divisionFrame)
+    let resolvedContentWidth = contentWidth > 0 ? contentWidth : min(metrics.contentWidth, ReadableWidth.max)
     content
-      .environment(\.contentWidth, contentWidth)
-      .environment(\.readableInset, ((width - contentWidth) / 2).rounded(.down))
+      .environment(\.contentWidth, resolvedContentWidth)
+      .environment(\.readableInset, readableInset)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
+        lastFrame.frame = newFrame
+        updateMetrics(for: newFrame, contentFrame: metrics.contentFrame, divisionFrame: metrics.divisionFrame)
+      }
+      .onChange(of: metrics.contentFrame) { _, newContentFrame in
+        if lastFrame.frame.width > 0 {
+          updateMetrics(for: lastFrame.frame, contentFrame: newContentFrame, divisionFrame: metrics.divisionFrame)
+        }
+      }
+      .onChange(of: metrics.divisionFrame) { _, newDivisionFrame in
+        if lastFrame.frame.width > 0 {
+          updateMetrics(for: lastFrame.frame, contentFrame: metrics.contentFrame, divisionFrame: newDivisionFrame)
+        }
+      }
+    #if targetEnvironment(macCatalyst)
+      .task(id: pendingContentWidth) {
+        guard let pending = pendingContentWidth else { return }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        if contentWidth != pending {
+          contentWidth = pending
+        }
+        pendingContentWidth = nil
+      }
+    #endif
+  }
+
+  private func updateMetrics(for frame: CGRect, contentFrame: CGRect, divisionFrame: CGRect?) {
+    let visible = frame.intersection(contentFrame).width
+    let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
+    let nextContent = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : contentFrame, visibleWidth: width, division: divisionFrame)
+    let nextInset = ((width - nextContent) / 2).rounded(.down)
+    if contentWidth == 0 {
+      contentWidth = nextContent
+      readableInset = nextInset
+    } else {
+      #if targetEnvironment(macCatalyst)
+        if nextInset != readableInset {
+          readableInset = nextInset
+        }
+        let nextPending: CGFloat? = nextContent == contentWidth ? nil : nextContent
+        if pendingContentWidth != nextPending {
+          pendingContentWidth = nextPending
+        }
+      #else
+        if contentWidth != nextContent {
+          contentWidth = nextContent
+        }
+        if readableInset != nextInset {
+          readableInset = nextInset
+        }
+      #endif
+    }
   }
 }
 

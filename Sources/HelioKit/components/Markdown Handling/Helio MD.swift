@@ -1,10 +1,36 @@
 import MarkdownUI
 import SwiftUI
+import Synchronization
+
+private struct MarkdownThemeKey: Hashable {
+  let fontSize: CGFloat
+  let lineSpacing: CGFloat
+  let textSelection: Bool
+  let quoteText: ColorSchemes<ThemeColor>
+  let linkText: ColorSchemes<ThemeColor>?
+}
+
+private let markdownThemeCache = Mutex<[MarkdownThemeKey: Theme]>([:])
 
 extension Theme {
   static func helioMarkdown(fontSize: CGFloat, lineSpacing: CGFloat = 0.2, textSelection: Bool = false, quoteText: ColorSchemes<ThemeColor> = themeQuoteText, linkText: ColorSchemes<ThemeColor>? = nil) -> Theme {
-    let quoteText = quoteText.color()
-    let theme = Theme()
+    let key = MarkdownThemeKey(fontSize: fontSize, lineSpacing: lineSpacing, textSelection: textSelection, quoteText: quoteText, linkText: linkText)
+    if let cached = markdownThemeCache.withLock({ $0[key] }) {
+      return cached
+    }
+    let theme = buildHelioMarkdown(fontSize: fontSize, lineSpacing: lineSpacing, textSelection: textSelection, quoteText: quoteText, linkText: linkText)
+    markdownThemeCache.withLock { cache in
+      if cache.count > 64 {
+        cache.removeAll()
+      }
+      cache[key] = theme
+    }
+    return theme
+  }
+
+  private static func buildHelioMarkdown(fontSize: CGFloat, lineSpacing: CGFloat, textSelection: Bool, quoteText: ColorSchemes<ThemeColor>, linkText: ColorSchemes<ThemeColor>?) -> Theme {
+    let quoteTextColor = quoteText.color()
+    var theme = Theme()
       .text {
         FontSize(fontSize)
       }
@@ -81,7 +107,7 @@ extension Theme {
             .fill(Color(rgba: 0x4244_4EFF))
             .relativeFrame(width: .em(0.2))
           configuration.label
-            .markdownTextStyle { ForegroundColor(quoteText) }
+            .markdownTextStyle { ForegroundColor(quoteTextColor) }
             .relativePadding(.horizontal, length: .em(1))
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -89,9 +115,11 @@ extension Theme {
       .image { configuration in
         MarkdownImagePadding { configuration.label }
       }
-    guard let linkText else { return theme }
-    let linkColor = linkText.color()
-    return theme.link { ForegroundColor(linkColor) }
+    if let linkText {
+      let linkColor = linkText.color()
+      theme = theme.link { ForegroundColor(linkColor) }
+    }
+    return theme
   }
 }
 

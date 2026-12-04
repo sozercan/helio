@@ -22,7 +22,6 @@ struct AppContent: View {
     }
     .whatsNewSheet()
     .logOutConfirmation()
-    .environment(\.contentWidth, window.metrics.contentWidth)
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()

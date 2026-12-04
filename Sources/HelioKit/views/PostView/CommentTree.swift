@@ -1,12 +1,27 @@
 import SwiftUI
 
-struct CommentRow: Identifiable {
-  enum Kind {
+struct CommentRow: Identifiable, Equatable {
+  enum Kind: Equatable {
     case rootTop
     case comment(hiddenReplyCount: Int)
     case more(parent: Comment?)
     case continueThread
     case rootBottom(isLastRoot: Bool)
+
+    static func == (lhs: Kind, rhs: Kind) -> Bool {
+      switch (lhs, rhs) {
+      case (.rootTop, .rootTop), (.continueThread, .continueThread):
+        true
+      case let (.comment(l), .comment(r)):
+        l == r
+      case let (.more(l), .more(r)):
+        l === r
+      case let (.rootBottom(l), .rootBottom(r)):
+        l == r
+      default:
+        false
+      }
+    }
   }
 
   let id: String
@@ -14,6 +29,14 @@ struct CommentRow: Identifiable {
   let comment: Comment
   let arrowKinds: [ArrowKind]
   let isRoot: Bool
+
+  static func == (lhs: CommentRow, rhs: CommentRow) -> Bool {
+    lhs.id == rhs.id &&
+      lhs.kind == rhs.kind &&
+      lhs.comment === rhs.comment &&
+      lhs.arrowKinds == rhs.arrowKinds &&
+      lhs.isRoot == rhs.isRoot
+  }
 }
 
 enum CommentTree {
@@ -58,7 +81,17 @@ enum CommentTree {
   }
 }
 
-struct CommentTreeRowView: View {
+struct CommentTreeRowView: View, Equatable {
+  static func == (lhs: CommentTreeRowView, rhs: CommentTreeRowView) -> Bool {
+    lhs.row == rhs.row &&
+      lhs.post === rhs.post &&
+      lhs.postFullname == rhs.postFullname &&
+      lhs.highlightID == rhs.highlightID &&
+      lhs.seenComments == rhs.seenComments &&
+      lhs.collapseAutoModerator == rhs.collapseAutoModerator &&
+      lhs.commentSwipeActions == rhs.commentSwipeActions
+  }
+
   var row: CommentRow
   var post: Post
   var postFullname: String

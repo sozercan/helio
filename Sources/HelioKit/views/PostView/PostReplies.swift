@@ -23,6 +23,7 @@ struct PostReplies: View {
   var body: some View {
     let theme = selectedTheme.comments
     let horPad = theme.theme.outerHPadding
+    let rows = CommentTree.rows(for: comments)
     Group {
       if commentsLoad.loaded, commentsLoad.failed, !comments.isEmpty {
         errorView(minHeight: 80)
@@ -30,8 +31,9 @@ struct PostReplies: View {
 
       let postFullname = post.data?.name ?? ""
       Group {
-        ForEach(CommentTree.rows(for: comments)) { row in
+        ForEach(rows) { row in
           CommentTreeRowView(row: row, post: post, postFullname: postFullname, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions, comments: $comments)
+            .equatable()
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: horPad, bottom: 0, trailing: horPad))
             .onAppear { session.rowShown(row.id) }

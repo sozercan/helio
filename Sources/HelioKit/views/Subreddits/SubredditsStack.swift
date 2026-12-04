@@ -9,7 +9,13 @@ struct SubredditsStack: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.windowMetrics) private var windowMetrics
-  @State private var frame: CGRect = .zero
+  private final class FrameBox {
+    var frame: CGRect = .zero
+  }
+
+  @State private var layout = SplitLayout(sizeClass: nil, frame: .zero, division: nil)
+  @State private var panesWidth: CGFloat = 0
+  @State private var lastFrame = FrameBox()
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -20,30 +26,51 @@ struct SubredditsStack: View {
   @AppStorage(DuoSplitDividerGeometry.defaultShareKey) private var savedDuoFeedShare: Double = 0
 
   var body: some View {
-    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
-    let _ = layoutSwitch.show(layout: layout)
+    let currentLayout = layout
+    let _ = layoutSwitch.show(layout: currentLayout)
     Group {
-      if layout.usesPanes {
-        panes(layout)
-      } else if layout.showsColumns {
-        splitView(layout)
+      if currentLayout.usesPanes {
+        panes(currentLayout)
+      } else if currentLayout.showsColumns {
+        splitView(currentLayout)
       } else {
         compactStack
       }
     }
     .environment(\.screenStateScope, layoutSwitch)
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-      frame = newFrame
+      lastFrame.frame = newFrame
+      updateLayout(for: newFrame, sizeClass: horizontalSizeClass, division: windowMetrics.divisionFrame)
       chooseLaunchFeed(in: newFrame)
     }
-    .onChange(of: layout.showsColumns, initial: true) { _, showsColumns in
+    .onChange(of: horizontalSizeClass) { _, newSizeClass in
+      if lastFrame.frame.width > 0 {
+        updateLayout(for: lastFrame.frame, sizeClass: newSizeClass, division: windowMetrics.divisionFrame)
+      }
+    }
+    .onChange(of: windowMetrics.divisionFrame) { _, newDivision in
+      if lastFrame.frame.width > 0 {
+        updateLayout(for: lastFrame.frame, sizeClass: horizontalSizeClass, division: newDivision)
+      }
+    }
+    .onChange(of: currentLayout.showsColumns, initial: true) { _, showsColumns in
       router.showsPostBesideFeed = showsColumns
     }
-    .onChange(of: layout.sidebarBesideFeed, initial: true) { _, besideFeed in
+    .onChange(of: currentLayout.sidebarBesideFeed, initial: true) { _, besideFeed in
       router.firstIsSidebarSelection = besideFeed
     }
-    .onChange(of: layout.fitsSidebar, initial: true) { _, fits in
+    .onChange(of: currentLayout.fitsSidebar, initial: true) { _, fits in
       columnVisibility = fits ? .all : .doubleColumn
+    }
+  }
+
+  private func updateLayout(for frame: CGRect, sizeClass: UserInterfaceSizeClass?, division: CGRect?) {
+    let next = SplitLayout(sizeClass: sizeClass, frame: frame, division: division)
+    if next != layout {
+      layout = next
+    }
+    if next.usesPanes, panesWidth != frame.width {
+      panesWidth = frame.width
     }
   }
 
@@ -96,7 +123,7 @@ struct SubredditsStack: View {
   private static let panesCoordinateSpace = "duo-split-panes"
 
   private func panes(_ layout: SplitLayout) -> some View {
-    let totalWidth = frame.width
+    let totalWidth = panesWidth
     let share: CGFloat? = savedDuoFeedShare > 0 ? CGFloat(savedDuoFeedShare) : nil
     let settledFeedWidth = DuoSplitDividerGeometry.resolvedFeedWidth(
       savedShare: share,

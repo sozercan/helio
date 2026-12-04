@@ -8,7 +8,11 @@ struct FeedThemingPanel: View {
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
 
-  @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.windowMetrics) private var windowMetrics
+  private var contentWidth: CGFloat {
+    windowMetrics.contentWidth
+  }
+
   @State private var panelWidth: Double = 0
   private var previewWidth: Double {
     panelWidth > 0 ? panelWidth : contentWidth
