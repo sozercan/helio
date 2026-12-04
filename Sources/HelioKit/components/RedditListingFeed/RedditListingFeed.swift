@@ -52,6 +52,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   @State private var searchPresented = false
   @FocusState private var searchFocused: Bool
+  @State private var feedMinX: CGFloat = 0
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
@@ -76,7 +77,6 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   var body: some View {
     let _ = itemsManager.contentWidth = contentWidth
-    let _ = itemsManager.windowHeight = windowMetrics.size.height
     let shallowCachedFilters = filters.map { $0.getShallow() }
     let compactPerSubreddit = feedDefSettings.compactPerSubreddit
     let postLinkSettings = postLinkDefSettings
@@ -84,281 +84,284 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     let paddingH = selectedTheme.postLinks.theme.outerHPadding
     let paddingV = selectedTheme.postLinks.spacing / (isThereDivider ? 4 : 2)
     let canvas = subreddit.map { PostLayout.isCanvas($0.settingsKey, canvasSubreddits: canvasSubreddits) } ?? false
-    GeometryReader { geo in
-      ScrollViewReader { proxy in
-        List {
-          header()
+    ScrollViewReader { proxy in
+      List {
+        header()
 
-          Group {
-            switch itemsManager.displayMode {
-            case .loading:
+        Group {
+          switch itemsManager.displayMode {
+          case .loading:
+            Section {
+              ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 300)
+                .padding(.bottom, 32)
+                .id("initial-loading-indicator")
+            }
+          case .empty:
+            Text("Nothing around here :(")
+              .frame(maxWidth: .infinity)
+          case .error, .endOfFeed, .items, .onlyHiddenPosts:
+            if canvas {
               Section {
-                ProgressView()
-                  .frame(maxWidth: .infinity, minHeight: geo.size.height)
-                  .padding(.bottom, 32)
-                  .id("initial-loading-indicator")
+                canvasRows(grid: canvasGrid(minX: feedMinX), settings: postLinkSettings)
               }
-            case .empty:
-              Text("Nothing around here :(")
-                .frame(maxWidth: .infinity)
-            case .error, .endOfFeed, .items, .onlyHiddenPosts:
-              if canvas {
-                Section {
-                  canvasRows(grid: canvasGrid(geo), settings: postLinkSettings)
-                }
-              }
-              Section {
-                ForEach(canvas ? [] : itemsManager.entities) { el in
-                  Group {
-                    switch el {
-                    case let .post(post):
-                      if let helioData = post.helioData, let sub = helioData.subreddit ?? subreddit {
-                        PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compactPerSubreddit: compactPerSubreddit[sub.settingsKey], contentWidth: contentWidth, defSettings: postLinkSettings)
-                          .environment(\.contextPost, post)
-                          .environment(\.contextSubreddit, sub)
-                          .environment(\.contextPostHelioData, helioData)
-                          .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
+            }
+            Section {
+              ForEach(canvas ? [] : itemsManager.entities) { el in
+                Group {
+                  switch el {
+                  case let .post(post):
+                    if let helioData = post.helioData, let sub = helioData.subreddit ?? subreddit {
+                      PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compactPerSubreddit: compactPerSubreddit[sub.settingsKey], contentWidth: contentWidth, defSettings: postLinkSettings)
+                        .environment(\.contextPost, post)
+                        .environment(\.contextSubreddit, sub)
+                        .environment(\.contextPostHelioData, helioData)
+                        .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
 
-                        if isThereDivider {
-                          let compact = compactPerSubreddit[sub.settingsKey] ?? postLinkSettings.compactMode.enabled
-                          Group {
-                            if compact, paddingH == 0 {
-                              selectedTheme.lists.dividersColors()
-                                .frame(height: 0.5)
-                                .padding(.leading, selectedTheme.postLinks.theme.innerPadding.horizontal)
-                                .background(selectedTheme.postLinks.theme.bg.color())
-                            } else {
-                              NiceDivider(divider: selectedTheme.postLinks.divider)
-                            }
+                      if isThereDivider {
+                        let compact = compactPerSubreddit[sub.settingsKey] ?? postLinkSettings.compactMode.enabled
+                        Group {
+                          if compact, paddingH == 0 {
+                            selectedTheme.lists.dividersColors()
+                              .frame(height: 0.5)
+                              .padding(.leading, selectedTheme.postLinks.theme.innerPadding.horizontal)
+                              .background(selectedTheme.postLinks.theme.bg.color())
+                          } else {
+                            NiceDivider(divider: selectedTheme.postLinks.divider)
                           }
-                          .id("\(post.id)-divider")
-                          .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                         }
+                        .id("\(post.id)-divider")
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                       }
-                    case let .subreddit(sub):
-                      SubredditLink(sub: sub)
-                        .listRowInsets(EdgeInsets())
-                    case .multi: EmptyView()
-                    case let .comment(comment):
-                      VStack(spacing: 8) {
-                        ShortCommentPostLink(comment: comment)
-                          .padding(.horizontal, 12)
-                        if let commentHelioData = comment.helioData {
-                          CommentLink(showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
-                        }
-                      }
-                      .padding(.vertical, 12)
-                      .background(PostLinkBG(theme: selectedTheme.postLinks.theme, stickied: false, secondary: false))
-                      .mask(RR(selectedTheme.postLinks.theme.cornerRadius, Color.black))
-                      .allowsHitTesting(false)
-                      .contentShape(Rectangle())
-                      .contextMenu {
-                        if comment.data?.can_mod_post == true {
-                          ModerationMenuItems(target: .comment(comment))
-                        }
-                      }
-                      .onTapGesture {
-                        if let data = comment.data, let link_id = data.link_id, let subID = data.subreddit {
-                          let postID = link_id.hasPrefix("t3_") ? String(link_id.dropFirst(3)) : link_id
-                          nav.to(.reddit(.postHighlighted(Post(id: postID, subID: subID), comment.id)), from: navColumn)
-                        }
-                      }
-                      .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
-                    case let .user(user):
-                      UserLink(user: user)
-                        .listRowInsets(EdgeInsets())
-                    case let .message(message):
-                      MessageLink(message: message)
-                        .listRowInsets(EdgeInsets())
                     }
-                  }
-                  .onAppear {
-                    itemsManager.elementAppeared(entity: el)
-                    itemsManager.rowShown(el.id)
-                  }
-                  .onDisappear {
-                    itemsManager.elementDisappeared(entity: el)
-                    itemsManager.rowHidden(el.id)
+                  case let .subreddit(sub):
+                    SubredditLink(sub: sub)
+                      .listRowInsets(EdgeInsets())
+                  case .multi: EmptyView()
+                  case let .comment(comment):
+                    VStack(spacing: 8) {
+                      ShortCommentPostLink(comment: comment)
+                        .padding(.horizontal, 12)
+                      if let commentHelioData = comment.helioData {
+                        CommentLink(showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+                      }
+                    }
+                    .padding(.vertical, 12)
+                    .background(PostLinkBG(theme: selectedTheme.postLinks.theme, stickied: false, secondary: false))
+                    .mask(RR(selectedTheme.postLinks.theme.cornerRadius, Color.black))
+                    .allowsHitTesting(false)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                      if comment.data?.can_mod_post == true {
+                        ModerationMenuItems(target: .comment(comment))
+                      }
+                    }
+                    .onTapGesture {
+                      if let data = comment.data, let link_id = data.link_id, let subID = data.subreddit {
+                        let postID = link_id.hasPrefix("t3_") ? String(link_id.dropFirst(3)) : link_id
+                        nav.to(.reddit(.postHighlighted(Post(id: postID, subID: subID), comment.id)), from: navColumn)
+                      }
+                    }
+                    .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
+                  case let .user(user):
+                    UserLink(user: user)
+                      .listRowInsets(EdgeInsets())
+                  case let .message(message):
+                    MessageLink(message: message)
+                      .listRowInsets(EdgeInsets())
                   }
                 }
-              }
-
-              if itemsManager.displayMode == .endOfFeed {
-                Section {
-                  EndOfFeedView()
+                .onAppear {
+                  itemsManager.elementAppeared(entity: el)
+                  itemsManager.rowShown(el.id)
                 }
-              }
-
-              if itemsManager.displayMode == .onlyHiddenPosts {
-                Section {
-                  VStack {
-                    Text("Only posts you've read or filtered out so far")
-
-                    Button("Load more", systemImage: "arrow.down") {
-                      Task { await itemsManager.loadMore() }
-                    }
-                    .buttonStyle(.actionSecondary)
-                  }
-                  .frame(maxWidth: .infinity)
-                  .compositingGroup()
-                  .opacity(0.5)
-                  .id("only-read-load-more")
-                }
-              }
-
-              if itemsManager.displayMode == .error {
-                Section {
-                  VStack {
-                    if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
-                      Text(RedditRateLimit.retryText(until: limitedUntil))
-                        .multilineTextAlignment(.center)
-                    } else {
-                      Text("There was an error")
-                    }
-
-                    Button("Manually reload", systemImage: "arrow.clockwise") {
-                      Task { await itemsManager.retry() }
-                    }
-                    .buttonStyle(.actionSecondary)
-                  }
-                  .frame(maxWidth: .infinity)
-                  .compositingGroup()
-                  .opacity(0.5)
-                  .id("error-load-more-manual")
+                .onDisappear {
+                  itemsManager.elementDisappeared(entity: el)
+                  itemsManager.rowHidden(el.id)
                 }
               }
             }
 
-            if itemsManager.isLoadingMore {
+            if itemsManager.displayMode == .endOfFeed {
               Section {
-                ProgressView()
-                  .frame(maxWidth: .infinity, minHeight: 150)
-                  .id("loading-more-indicator")
+                EndOfFeedView()
               }
             }
-          }
-          .listRowSeparator(.hidden)
-          .listRowBackground(Color.clear)
 
-          footer()
-        }
-        .themedListBG(theme)
-        .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic)) }
-        .touchScrollIndicators(.never)
-        .listStyle(.plain)
-        .navigationTitle(title)
-        .smallTitleOnMac()
-        .environment(\.defaultMinListRowHeight, 1)
-        .environment(\.feedPostsSource, itemsManager)
-        .toolbar {
-          if ScreenAction.showsInNavigationBar {
-            ForEach(extraActions) { action in
-              ToolbarItem(placement: .topBarTrailing) {
-                ScreenActionToolbarButton(action: action)
+            if itemsManager.displayMode == .onlyHiddenPosts {
+              Section {
+                VStack {
+                  Text("Only posts you've read or filtered out so far")
+
+                  Button("Load more", systemImage: "arrow.down") {
+                    Task { await itemsManager.loadMore() }
+                  }
+                  .buttonStyle(.actionSecondary)
+                }
+                .frame(maxWidth: .infinity)
+                .compositingGroup()
+                .opacity(0.5)
+                .id("only-read-load-more")
+              }
+            }
+
+            if itemsManager.displayMode == .error {
+              Section {
+                VStack {
+                  if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
+                    Text(RedditRateLimit.retryText(until: limitedUntil))
+                      .multilineTextAlignment(.center)
+                  } else {
+                    Text("There was an error")
+                  }
+
+                  Button("Manually reload", systemImage: "arrow.clockwise") {
+                    Task { await itemsManager.retry() }
+                  }
+                  .buttonStyle(.actionSecondary)
+                }
+                .frame(maxWidth: .infinity)
+                .compositingGroup()
+                .opacity(0.5)
+                .id("error-load-more-manual")
               }
             }
           }
-          if ScreenAction.showsInNavigationBar, itemsManager.sorting != nil {
-            ToolbarItem(placement: .topBarTrailing) {
-              FeedSortMenu(sorting: Bindable(itemsManager).sorting)
-            }
-          }
-          if ScreenAction.showsInNavigationBar, let subreddit {
-            ToolbarItem(placement: .topBarTrailing) {
-              FeedOptionsMenu(subId: subreddit.settingsKey, filters: shallowCachedFilters, selectedFilter: Bindable(itemsManager).selectedFilter)
-            }
-          }
-          if ScreenAction.showsInNavigationBar, let sub = subreddit, let data = sub.data {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-              Button {
-                nav.to(.reddit(.subInfo(sub)), from: navColumn)
-              } label: {
-                SubredditIcon(subredditIconKit: data.subredditIconKit)
-              }
-              .accessibilityLabel("About r/\(data.display_name ?? sub.id)")
+
+          if itemsManager.isLoadingMore {
+            Section {
+              ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 150)
+                .id("loading-more-indicator")
             }
           }
         }
-        .relayoutPosts({ itemsManager.entities.compactMap {
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+
+        footer()
+      }
+      .themedListBG(theme)
+      .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic)) }
+      .touchScrollIndicators(.never)
+      .listStyle(.plain)
+      .navigationTitle(title)
+      .smallTitleOnMac()
+      .environment(\.defaultMinListRowHeight, 1)
+      .environment(\.feedPostsSource, itemsManager)
+      .toolbar {
+        if ScreenAction.showsInNavigationBar {
+          ForEach(extraActions) { action in
+            ToolbarItem(placement: .topBarTrailing) {
+              ScreenActionToolbarButton(action: action)
+            }
+          }
+        }
+        if ScreenAction.showsInNavigationBar, itemsManager.sorting != nil {
+          ToolbarItem(placement: .topBarTrailing) {
+            FeedSortMenu(sorting: Bindable(itemsManager).sorting)
+          }
+        }
+        if ScreenAction.showsInNavigationBar, let subreddit {
+          ToolbarItem(placement: .topBarTrailing) {
+            FeedOptionsMenu(subId: subreddit.settingsKey, filters: shallowCachedFilters, selectedFilter: Bindable(itemsManager).selectedFilter)
+          }
+        }
+        if ScreenAction.showsInNavigationBar, let sub = subreddit, let data = sub.data {
+          ToolbarSpacer(.fixed, placement: .topBarTrailing)
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              nav.to(.reddit(.subInfo(sub)), from: navColumn)
+            } label: {
+              SubredditIcon(subredditIconKit: data.subredditIconKit)
+            }
+            .accessibilityLabel("About r/\(data.display_name ?? sub.id)")
+          }
+        }
+      }
+      .relayoutPosts({ itemsManager.entities.compactMap {
+        if case let .post(post) = $0 {
+          post
+        } else {
+          nil
+        }
+      } }, contentWidth: contentWidth, theme: selectedTheme)
+      .onChange(of: subreddit?.settingsKey) {
+        withAnimation {
+          for case let .post(post) in itemsManager.entities {
+            post.relayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height)
+          }
+        }
+      }
+      .refreshable { await refetch() }
+      .feedCommandTarget(CommandTargets.Target(
+        kind: .feed,
+        column: navColumn,
+        refresh: { Task { await refetch() } },
+        focusSearch: disableSearch ? nil : {
+          searchPresented = true
+          searchFocused = true
+        },
+        posts: { itemsManager.entities.compactMap {
           if case let .post(post) = $0 {
             post
           } else {
             nil
           }
-        } }, contentWidth: contentWidth, theme: selectedTheme)
-        .onChange(of: subreddit?.settingsKey) {
-          withAnimation {
-            for case let .post(post) in itemsManager.entities {
-              post.relayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height)
-            }
-          }
-        }
-        .refreshable { await refetch() }
-        .feedCommandTarget(CommandTargets.Target(
-          kind: .feed,
-          column: navColumn,
-          refresh: { Task { await refetch() } },
-          focusSearch: disableSearch ? nil : {
-            searchPresented = true
-            searchFocused = true
-          },
-          posts: { itemsManager.entities.compactMap {
-            if case let .post(post) = $0 {
-              post
-            } else {
-              nil
-            }
-          } },
-          canLoadMore: { itemsManager.canLoadMore },
-          loadMore: { await itemsManager.loadMore() },
-          actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
-        ))
-        .onChange(of: selectedAuthorization) { _, _ in
-          Task { await refetch(clearItems: true) }
-        }
-        .onChange(of: subredditFeedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
-        .modifier(DropsFilteredPosts(manager: itemsManager))
-        .onChange(of: forceRefresh?.wrappedValue) { newValue in
-          if newValue == true {
-            Task {
-              await refetch()
-              forceRefresh?.wrappedValue = false
-            }
-          }
-        }
-        .onScrollPhaseChange { oldPhase, phase in
-          if phase == .idle, oldPhase != .idle {
-            itemsManager.saveScrollAnchor()
-          }
-        }
-        .onAppear {
-          lease.adopt(in: screenStateScope)
-          if lease.takeHandedOver() {
-            itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
-            if let anchor = itemsManager.scrollAnchorID {
-              if canvas {
-                let rowID: String?? = canvasGrid(geo).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
-                if let rowID {
-                  doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
-                }
-              } else {
-                doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
-              }
-            }
-          }
+        } },
+        canLoadMore: { itemsManager.canLoadMore },
+        loadMore: { await itemsManager.loadMore() },
+        actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
+      ))
+      .onChange(of: selectedAuthorization) { _, _ in
+        Task { await refetch(clearItems: true) }
+      }
+      .onChange(of: subredditFeedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
+      .modifier(DropsFilteredPosts(manager: itemsManager))
+      .onChange(of: forceRefresh?.wrappedValue) { newValue in
+        if newValue == true {
           Task {
-            await itemsManager.loadIfNeeded()
-            await fetchFiltersIfNeeded()
+            await refetch()
+            forceRefresh?.wrappedValue = false
           }
         }
-        .onChange(of: itemsManager.revealRequest) { _, request in
-          if let request, !canvas {
-            proxy.scrollTo(request.postID, anchor: .top)
+      }
+      .onScrollPhaseChange { oldPhase, phase in
+        if phase == .idle, oldPhase != .idle {
+          itemsManager.saveScrollAnchor()
+        }
+      }
+      .onAppear {
+        lease.adopt(in: screenStateScope)
+        if lease.takeHandedOver() {
+          itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
+          if let anchor = itemsManager.scrollAnchorID {
+            if canvas {
+              let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+              if let rowID {
+                doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
+              }
+            } else {
+              doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
+            }
           }
         }
-        .onChange(of: [itemsManager.searchQuery.debounced, itemsManager.selectedFilter?.text, itemsManager.selectedFilter?.type.rawValue, itemsManager.sorting?.meta.apiValue]) {
-          Task { await refetch() }
+        Task {
+          await itemsManager.loadIfNeeded()
+          await fetchFiltersIfNeeded()
+        }
+      }
+      .onChange(of: itemsManager.revealRequest) { _, request in
+        if let request, !canvas {
+          proxy.scrollTo(request.postID, anchor: .top)
+        }
+      }
+      .onChange(of: [itemsManager.searchQuery.debounced, itemsManager.selectedFilter?.text, itemsManager.selectedFilter?.type.rawValue, itemsManager.sorting?.meta.apiValue]) {
+        Task { await refetch() }
+      }
+      .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { newMinX in
+        if canvas, feedMinX != newMinX {
+          feedMinX = newMinX
         }
       }
     }
@@ -366,10 +369,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 }
 
 extension RedditListingFeed {
-  private func canvasGrid(_ geo: GeometryProxy) -> CanvasGrid {
+  private func canvasGrid(minX: CGFloat) -> CanvasGrid {
     var division: ClosedRange<CGFloat>?
     if let frame = windowMetrics.divisionFrame, frame.height > frame.width {
-      let minX = geo.frame(in: .global).minX
       division = (frame.minX - minX) ... (frame.maxX - minX)
     }
     return CanvasGrid(width: contentWidth, division: division)

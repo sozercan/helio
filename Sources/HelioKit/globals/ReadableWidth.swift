@@ -33,17 +33,52 @@ extension EnvironmentValues {
 
 private struct ColumnContentWidth: ViewModifier {
   @Environment(\.windowMetrics) private var metrics
-  @State private var frame: CGRect = .zero
+  @State private var contentWidth: CGFloat = 0
+  @State private var readableInset: CGFloat = 0
+  @State private var pendingWidth: (content: CGFloat, inset: CGFloat)?
 
   func body(content: Content) -> some View {
-    let visible = frame.intersection(metrics.contentFrame).width
-    let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
-    let contentWidth = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : metrics.contentFrame, visibleWidth: width, division: metrics.divisionFrame)
+    let resolvedContentWidth = contentWidth > 0 ? contentWidth : min(metrics.contentWidth, ReadableWidth.max)
     content
-      .environment(\.contentWidth, contentWidth)
-      .environment(\.readableInset, ((width - contentWidth) / 2).rounded(.down))
+      .environment(\.contentWidth, resolvedContentWidth)
+      .environment(\.readableInset, readableInset)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
+        let visible = newFrame.intersection(metrics.contentFrame).width
+        let width = newFrame.width > 0 ? (visible > 0 ? visible : newFrame.width) : metrics.contentWidth
+        let nextContent = ReadableWidth.contentWidth(column: newFrame.width > 0 ? newFrame : metrics.contentFrame, visibleWidth: width, division: metrics.divisionFrame)
+        let nextInset = ((width - nextContent) / 2).rounded(.down)
+        if contentWidth == 0 {
+          contentWidth = nextContent
+          readableInset = nextInset
+        } else {
+          #if targetEnvironment(macCatalyst)
+            if nextInset != readableInset {
+              readableInset = nextInset
+            }
+            if nextContent != contentWidth {
+              pendingWidth = (nextContent, nextInset)
+            }
+          #else
+            if contentWidth != nextContent {
+              contentWidth = nextContent
+            }
+            if readableInset != nextInset {
+              readableInset = nextInset
+            }
+          #endif
+        }
+      }
+    #if targetEnvironment(macCatalyst)
+      .task(id: pendingWidth?.content) {
+        guard let pending = pendingWidth else { return }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        if contentWidth != pending.content {
+          contentWidth = pending.content
+        }
+      }
+    #endif
   }
 }
 

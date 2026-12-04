@@ -281,31 +281,32 @@ extension Post {
         }
       }
     }
-    let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
-    fetchRequest.predicate = NSPredicate(format: "postID == %@", id)
-    if let results = await (context.perform(schedule: .enqueued) { try? context.fetch(fetchRequest) }) {
-      await context.perform(schedule: .enqueued) {
-        let foundPost = results.first(where: { obj in obj.postID == self.id })
-
-        if let foundPost {
-          if seen == nil || seen == false {
-            context.delete(foundPost)
-            if !optimistic {
-              self.data?.helioSeen = false
-            }
-          }
-        } else if seen == nil || seen == true {
-          let newSeenPost = SeenPost(context: context)
-          newSeenPost.postID = self.id
+    let postID = id
+    let shouldMarkSeen = seen == nil || seen == true
+    let shouldClearSeen = seen == nil || seen == false
+    let didChange: Bool? = await context.perform(schedule: .enqueued) {
+      let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
+      fetchRequest.predicate = NSPredicate(format: "postID == %@", postID)
+      fetchRequest.fetchLimit = 1
+      let foundPost = (try? context.fetch(fetchRequest))?.first
+      if let foundPost {
+        if shouldClearSeen {
+          context.delete(foundPost)
           try? context.save()
-          if !optimistic {
-            DispatchQueue.main.async {
-              withAnimation {
-                self.data?.helioSeen = true
-              }
-            }
-          }
+          return false
         }
+        return nil
+      } else if shouldMarkSeen {
+        let newSeenPost = SeenPost(context: context)
+        newSeenPost.postID = postID
+        try? context.save()
+        return true
+      }
+      return nil
+    }
+    if !optimistic, let didChange {
+      await MainActor.run {
+        self.data?.helioSeen = didChange
       }
     }
   }
@@ -316,35 +317,31 @@ extension Post {
 
   func saveCommentsCount(numComments: Int) async {
     let context = PersistenceController.shared.primaryBGContext
-
-    let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
-    fetchRequest.predicate = NSPredicate(format: "postID == %@", id)
-    if let results = await (context.perform(schedule: .enqueued) { try? context.fetch(fetchRequest) }) {
-      await context.perform(schedule: .enqueued) {
-        let foundPost = results.first(where: { obj in obj.postID == self.id })
-
-        if let seenPost = foundPost {
+    let postID = id
+    let inserted: Bool = await context.perform(schedule: .enqueued) {
+      let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
+      fetchRequest.predicate = NSPredicate(format: "postID == %@", postID)
+      fetchRequest.fetchLimit = 1
+      if let seenPost = (try? context.fetch(fetchRequest))?.first {
+        if seenPost.numComments != Int32(numComments) {
           seenPost.numComments = Int32(numComments)
           try? context.save()
-
-          DispatchQueue.main.async {
-            withAnimation {
-              self.helioData?.seenCommentsCount = numComments
-            }
-          }
-        } else {
-          let newSeenPost = SeenPost(context: context)
-          newSeenPost.postID = self.id
-          newSeenPost.numComments = Int32(numComments)
-          try? context.save()
-
-          DispatchQueue.main.async {
-            withAnimation {
-              self.data?.helioSeen = true
-              self.helioData?.seenCommentsCount = numComments
-            }
-          }
         }
+        return false
+      } else {
+        let newSeenPost = SeenPost(context: context)
+        newSeenPost.postID = postID
+        newSeenPost.numComments = Int32(numComments)
+        try? context.save()
+        return true
+      }
+    }
+    await MainActor.run {
+      if inserted, self.data?.helioSeen != true {
+        self.data?.helioSeen = true
+      }
+      if self.helioData?.seenCommentsCount != numComments {
+        self.helioData?.seenCommentsCount = numComments
       }
     }
   }
