@@ -68,6 +68,7 @@
 
     private func itemIdentifiers() -> [NSToolbarItem.Identifier] {
       actions = [:]
+      guard !targets.showsLightbox else { return [] }
       func items(_ column: Router.Column?) -> [NSToolbarItem.Identifier] {
         targets.actions(in: column, postsTab: nav.activeTab == .posts).map { action in
           let id = NSToolbarItem.Identifier("helio.\(column.map { "\($0)" } ?? "screen").\(action.id.rawValue)")
