@@ -35,7 +35,7 @@ private struct ColumnContentWidth: ViewModifier {
   @Environment(\.windowMetrics) private var metrics
   @State private var contentWidth: CGFloat = 0
   @State private var readableInset: CGFloat = 0
-  @State private var pendingWidth: (content: CGFloat, inset: CGFloat)?
+  @State private var pendingContentWidth: CGFloat?
 
   func body(content: Content) -> some View {
     let resolvedContentWidth = contentWidth > 0 ? contentWidth : min(metrics.contentWidth, ReadableWidth.max)
@@ -56,8 +56,9 @@ private struct ColumnContentWidth: ViewModifier {
             if nextInset != readableInset {
               readableInset = nextInset
             }
-            if nextContent != contentWidth {
-              pendingWidth = (nextContent, nextInset)
+            let nextPending: CGFloat? = nextContent == contentWidth ? nil : nextContent
+            if pendingContentWidth != nextPending {
+              pendingContentWidth = nextPending
             }
           #else
             if contentWidth != nextContent {
@@ -70,13 +71,14 @@ private struct ColumnContentWidth: ViewModifier {
         }
       }
     #if targetEnvironment(macCatalyst)
-      .task(id: pendingWidth?.content) {
-        guard let pending = pendingWidth else { return }
+      .task(id: pendingContentWidth) {
+        guard let pending = pendingContentWidth else { return }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        if contentWidth != pending.content {
-          contentWidth = pending.content
+        if contentWidth != pending {
+          contentWidth = pending
         }
+        pendingContentWidth = nil
       }
     #endif
   }

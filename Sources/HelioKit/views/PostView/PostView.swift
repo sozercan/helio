@@ -290,12 +290,10 @@ struct PostView: View, Equatable {
       }
       .overlayPreferenceValue(CommentUtils.AnchorsKey.self) { anchors in
         GeometryReader { geometryReader in
+          let top = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
           Color.clear
-            .onChange(of: anchors.count) {
-              topVisibleCommentId = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
-            }
-            .onAppear {
-              topVisibleCommentId = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
+            .onChange(of: top, initial: true) { _, newTop in
+              topVisibleCommentId = newTop
             }
         }
         .allowsHitTesting(false)
