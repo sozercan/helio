@@ -66,7 +66,7 @@ Implemented in `Sources/HelioKit/models/WebExtensions/WebExtensionRuntime.swift`
 
 ### Mac Sparkle Updater Bridge
 
-Implemented in `Sources/HelioKit/globals/MacUpdater.swift` (bridging to `Sources/HelioMacUpdater` / `App/HelioMacUpdater`):
+Implemented in `Sources/HelioKit/globals/MacUpdater.swift` (bridging to `Sources/HelioMacUpdater`, built by the `HelioMacUpdater` bundle target in `App/Helio.xcodeproj`):
 
 - **AppKit plugin loaded via Objective-C runtime**: Sparkle requires AppKit, which a Mac Catalyst app cannot link. `HelioMacUpdater.bundle` wraps Sparkle as a macOS plugin loaded at runtime and called via the Objective-C runtime.
 - **Direct `IMP` call for `BOOL` return**: Because `perform(_:)` cannot return an Objective-C `BOOL`, `start` is invoked directly via `unsafeBitCast` to a typed `IMP`.

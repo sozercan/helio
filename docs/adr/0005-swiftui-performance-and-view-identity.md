@@ -44,6 +44,19 @@ Implemented in `Sources/HelioKit/globals/ContentTextScale.swift` and `Sources/He
 - **Branch on concrete `TextSelectability` types**: In `Sources/HelioKit/components/Markdown Handling/Helio MD.swift`, selectable vs. non-selectable Markdown bodies branch on SwiftUI's concrete `.enabled` and `.disabled` types instead of a dynamic conformance. SwiftUI reads `TextSelectability.allowsSelection` at the type level (`static var allowsSelection`), so a single custom conformance cannot toggle selection on and off.
 - **Size `LiveTextInteraction` to the window, not the image or screen**: In `Sources/HelioKit/components/LiveTextInteraction.swift`, `intrinsicContentSize` returns the window's bounds rather than the image's size or `UIScreen.main.bounds`. This lets SwiftUI size the view by its frame while remaining accurate when the window is smaller than the screen (iPad multitasking, Mac windows, and folded iPhone Duo).
 
+### Measured Findings (`Tools/perf`)
+
+- **XCUITest isn't a timing tool**: its accessibility snapshots took about a fifth of the main thread and added hitches, so measured scenarios are driven from inside the app (the perf shim's `open`/`scroll` commands). `simctl openurl` stops at an "Open in Helio?" prompt; the shim's `open` doesn't.
+- **Task priority**: on a busy device iOS can hold `.background` tasks for many seconds; comments took 0.5 to 30 s to load until their fetch stopped running at background priority. Work the user waits on runs at `.userInitiated`, supporting work at `.utility`, and `.background` only for work nobody waits on.
+- **Generic `@Observable` entities**: `GenericRedditEntity` builds a key path at runtime on every observed read; reading identity in `==`, `ForEach` and per-row lookups cost about a tenth of main-thread time while scrolling. Don't read observed properties of every post or comment in a main-thread loop, and don't search `entities` linearly per row.
+- **Defaults**: `Defaults[key]` and `@Default` decode JSON on every read, and each `@Default` sets up an observer per view instance, so rows read settings through `CachedDefaults` or once per `body`.
+- **Long list inserts**: an animated insert of a long `List` builds and measures every new row in one frame (a ~230 ms stall for a comment thread); insert without animation.
+- **Scrolling**: what's left is mostly SwiftUI creating and sizing `List` cells; the next wins are simpler row view trees, not app logic.
+- **Mac resize**: each resize step costs about 250 ms with a post open and 110 ms without, all in `NavigationSplitView`'s column transition updating every column's `List`; removing app-side body updates didn't move it.
+- **Image decoding**: Nuke decompresses only what its decoder returns, so the last processor's image must be display-ready. `ScaleFixer`'s redraw does that; a scale-only copy cut memory but moved format conversions, and stalls, onto the main thread. Size image requests to what's drawn: filling a square made a wide feed image about three times the pixels shown.
+- **Request batching**: Reddit requests go through the shared loaders that batch, dedupe and cache (`AvatarLoader`, `RedditInfoLoader`, `AccessTokenRefresher`), never per row or per post; retries are only for `RedditAPI.isTransient` failures.
+- **Mac timing noise**: timings drift between batches as machine load changes; measure base and head back to back and re-measure base before calling a difference real.
+
 ## Consequences
 
 - Scrolling, `ForEach` diffing, and live Mac window resizing avoid avoidable runtime key-path construction, repeated string/Markdown work, and per-frame relayout thrashing.

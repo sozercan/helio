@@ -1,0 +1,22 @@
+# Swift package identities the app may resolve. A new one must not be analytics, crash
+# reporting, ads or an app backend (AGENTS.md, Privacy).
+alamofire
+alerttoast
+defaults
+gifu
+keychainaccess
+lottie-spm
+networkimage
+nuke
+opengraph
+pow
+smoothgradient
+sparkle  # Mac updater plugin only
+swift-cmark
+swift-markdown-ui
+swiftdate
+swiftyui
+symbolpicker
+whatsnewkit
+youtubeplayerkit
+zip

@@ -39,11 +39,7 @@ final class PreviewModel: Equatable {
     return model
   }
 
-  init() {
-    self.compact = false
-  }
-
-  init(_ url: URL, compact: Bool, sharedKey: NSString? = nil, fetch: Bool = true) {
+  private init(_ url: URL, compact: Bool, sharedKey: NSString? = nil, fetch: Bool = true) {
     self.previewURL = url
     self.sharedKey = sharedKey
     self.compact = compact
