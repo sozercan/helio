@@ -5,7 +5,7 @@ final class CommandTargets {
   @ObservationIgnored weak var window: UIWindow?
 
   struct Target {
-    enum Kind { case feed, post, subs, search, profile, web, modal }
+    enum Kind { case feed, post, subs, search, profile, web, modal, lightbox }
 
     var kind: Kind
     var column: Router.Column?
@@ -145,7 +145,11 @@ final class CommandTargets {
   }
 
   var showsModal: Bool {
-    targets.contains { $0.target.kind == .modal }
+    targets.contains { $0.target.kind == .modal || $0.target.kind == .lightbox }
+  }
+
+  var showsLightbox: Bool {
+    targets.contains { $0.target.kind == .lightbox }
   }
 
   func canOpenAdjacentPost(_ offset: Int, nav: Nav) -> Bool {

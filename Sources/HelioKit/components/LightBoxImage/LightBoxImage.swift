@@ -348,7 +348,7 @@ struct LightBoxImage: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .commandTarget(CommandTargets.Target(kind: .lightbox))
     .transition(.opacity)
   }
 }

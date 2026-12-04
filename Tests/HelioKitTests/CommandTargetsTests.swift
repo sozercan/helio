@@ -75,6 +75,22 @@ struct CommandTargetsTests {
     targets.unregister(a)
     #expect(targets.openPost == nil)
   }
+
+  @Test func aLightboxCoversTheScreensLikeAModal() {
+    let targets = CommandTargets()
+    _ = targets.register(.init(kind: .feed, refresh: {}))
+    let reply = targets.register(.init(kind: .modal))
+    #expect(targets.showsModal)
+    #expect(!targets.showsLightbox)
+    targets.unregister(reply)
+    let lightbox = targets.register(.init(kind: .lightbox))
+    #expect(targets.showsModal)
+    #expect(targets.showsLightbox)
+    #expect(!targets.canRefresh(nav: Nav()))
+    targets.unregister(lightbox)
+    #expect(!targets.showsLightbox)
+    #expect(targets.canRefresh(nav: Nav()))
+  }
 }
 
 struct AdjacentPostTests {
