@@ -151,7 +151,7 @@ custom_rules:
   no_comments:
     name: "No code comments"
     regex: "(?m)(//(?![ \\t]*(?:swift-tools-version:|swiftlint:|swiftformat:))|/\\*)"
-    message: "Code comments are banned. Delete tautologies/stale notes, file an issue for excuses, or move architectural decisions to docs/adr/ (run /delete-comment)."
+    message: "Code comments are banned. Delete tautologies/stale notes, file an issue for excuses, or move architectural decisions to docs/adr/."
     severity: warning
     match_kinds:
       - comment

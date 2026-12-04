@@ -108,8 +108,7 @@ public struct Repo {
       return checkSecrets(files: repo.files(paths))
     }),
     ("doc-paths", { repo in
-      let docs = (["AGENTS.md"] + repo.tracked("docs/*.md", "Tools/*.md", ".agents/skills/*/SKILL.md"))
-        .filter { !$0.contains("autoreview") && repo.exists($0) }
+      let docs = (["AGENTS.md"] + repo.tracked("docs/*.md", "Tools/*.md")).filter(repo.exists)
       return checkDocPaths(docs: repo.files(docs), exists: repo.exists)
     }),
     ("baseline-ratchet", { repo in
