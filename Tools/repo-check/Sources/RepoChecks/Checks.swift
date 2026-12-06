@@ -75,16 +75,28 @@ func pbxTarget(_ name: String, in pbxproj: String) -> String? {
   return pbxObject(id, in: pbxproj)
 }
 
-func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> Set<String>? {
+/// Repository paths of a target phase's files, plus the names of entries that don't resolve inside the project.
+func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> (paths: Set<String>, unresolved: [String])? {
   guard let object = pbxTarget(target, in: pbxproj),
         let phases = pbxList("buildPhases", in: object),
         let id = firstMatch(#"(\w+) /\* \#(phase) \*/"#, in: phases)?[1],
         let files = pbxObject(id, in: pbxproj).flatMap({ pbxList("files", in: $0) })
   else { return nil }
   let parents = pbxGroupParents(pbxproj)
-  return Set(matches(#"(\w+) /\*"#, in: files).compactMap { entry -> String? in
-    pbxObject(entry[1], in: pbxproj).flatMap { firstMatch(#"fileRef = (\w+)"#, in: $0)?[1] }.flatMap { pbxRepoPath($0, parents: parents, in: pbxproj) }
-  })
+  var paths: Set<String> = []
+  var unresolved: [String] = []
+  for entry in matches(#"(\w+) /\* ((?:[^*]|\*(?!/))*?) \*/"#, in: files) {
+    if let path = pbxObject(entry[1], in: pbxproj).flatMap({ firstMatch(#"fileRef = (\w+)"#, in: $0)?[1] }).flatMap({ pbxRepoPath($0, parents: parents, in: pbxproj) }) {
+      paths.insert(path)
+    } else {
+      unresolved.append(entry[2])
+    }
+  }
+  return (paths, unresolved.sorted())
+}
+
+func unresolvedEntries(_ names: [String], target: String) -> [String] {
+  names.map { "App/Helio.xcodeproj: '\($0)' in the \(target) target doesn't resolve to a file in the repository (an absolute or build-relative reference?). Reference it relative to its group." }
 }
 
 func pbxValue(_ key: String, in object: String) -> String? {
@@ -184,6 +196,11 @@ public func checkDependencies(resolved: [SourceFile], manifest: String, pbxproj:
       errors.append("\(file.path): dependency \(printableLocation(location)) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
     }
   }
+  if firstMatch(#"\.package\s*\(\s*(?:name:\s*"[^"]*"\s*,\s*)?path:"#, in: manifest) != nil
+    || matches(#"isa = XCLocalSwiftPackageReference;\s*relativePath = ("[^"]*"|[^;]+);"#, in: pbxproj).contains(where: { $0[1].trimmingCharacters(in: CharacterSet(charactersIn: "\"")) != ".." })
+  {
+    errors.append("The app depends on a local package other than the repository root. Its manifest isn't checked for dependencies or remote binary targets, so fold it into Package.swift or add it as a reviewed remote package.")
+  }
   if pbxproj.contains("XCRemoteSwiftPackageReference") {
     errors.append("App/Helio.xcodeproj declares a remote Swift package. Add dependencies in Package.swift instead.")
   }
@@ -211,20 +228,20 @@ public func checkHosts(sources: [SourceFile], allowed: Set<String>) -> [String] 
 }
 
 public func checkUITestsInProject(testFiles: [String], pbxproj: String) -> [String] {
-  guard let sources = targetPhaseFiles("HelioUITests", phase: "Sources", in: pbxproj) else {
+  guard let (sources, unresolved) = targetPhaseFiles("HelioUITests", phase: "Sources", in: pbxproj) else {
     return ["App/Helio.xcodeproj has no HelioUITests target with a Sources phase, so the UI tests can't be checked."]
   }
-  return testFiles.filter { !sources.contains($0) }.map {
+  return unresolvedEntries(unresolved, target: "HelioUITests") + testFiles.filter { !sources.contains($0) }.map {
     "\($0) isn't in the HelioUITests target's Sources. App/HelioUITests isn't a synced folder: add the file to the target."
   }
 }
 
 public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [String] {
-  guard let resources = targetPhaseFiles("helio-everywhere", phase: "Resources", in: pbxproj) else {
+  guard let (resources, unresolved) = targetPhaseFiles("helio-everywhere", phase: "Resources", in: pbxproj) else {
     return ["App/Helio.xcodeproj has no helio-everywhere target with a Resources phase, so the Safari extension's resources can't be checked."]
   }
   let committed = Set(distEntries.map { "App/helio-everywhere/dist/\($0)" })
-  var errors = committed.subtracting(resources).sorted().map {
+  var errors = unresolvedEntries(unresolved, target: "helio-everywhere") + committed.subtracting(resources).sorted().map {
     "\($0) isn't in the extension's Resources phase. Add it to the helio-everywhere target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
   }
   errors += resources.subtracting(committed).sorted().map {
@@ -242,6 +259,13 @@ public func checkMacUpdater(plugin: String, caller: String, pbxproj: String) -> 
   }
   var errors = called.subtracting(exposed).sorted().map {
     "MacUpdater calls '\($0)', which HelioMacUpdater doesn't expose with @objc. Keep the plugin's @objc names and MacUpdater in sync."
+  }
+  for key in Set(matches(#"Key\s*=\s*"(\w+)""#, in: caller).map { $0[1] }).sorted() where caller.contains("setValue(") {
+    guard let declaration = firstMatch(#"(?s)@objc\s+(?:public\s+)?var\s+\#(key)\b([^\n]*)(.*?)(?=@objc|\z)"#, in: plugin) else { continue }
+    let computed = declaration[1].contains("{")
+    if computed, firstMatch(#"\bset\b"#, in: declaration[2]) == nil {
+      errors.append("MacUpdater writes '\(key)' with setValue(forKey:), but HelioMacUpdater's property has no setter, so toggling it raises an exception. Give it a set block.")
+    }
   }
   let settings = targetBuildSettings("HelioMacUpdater", in: pbxproj)
   if !plugin.contains("@objc(HelioMacUpdater)") || settings.isEmpty || !settings.allSatisfy({ $0.contains("INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;") }) {
@@ -273,7 +297,7 @@ public func checkReleaseSigning(workflow: String, entitlements: Data, keychainSe
   let deep = signing.firstIndex { $0.contains("--deep") && !$0.contains("--entitlements") }
   let app = signing.lastIndex { !$0.contains("--deep") && $0.contains("--entitlements .github/mac-release.entitlements") }
   if !active.contains(where: { $0.contains(#"options="--options runtime""#) }) || !signing.allSatisfy({ $0.contains("$options") })
-    || deep == nil || app == nil || deep! > app!
+    || deep == nil || app == nil || deep! > app! || app != signing.indices.last
   {
     errors.append(".github/workflows/release.yml must sign the embedded services (codesign --deep) and then the app with the release entitlements, with the hardened runtime ($options) on every codesign, and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
   }

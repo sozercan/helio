@@ -27,6 +27,9 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains("firebase-ios-sdk") })
     #expect(errors.contains { $0.contains("someone/nuke") })
     #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
+    #expect(checkDependencies(resolved: [], manifest: #".package(path: "../Vendor/SDK"),"#, pbxproj: "", allowed: []).count == 1)
+    #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCLocalSwiftPackageReference;\n relativePath = ..;", allowed: []).isEmpty)
+    #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCLocalSwiftPackageReference;\n relativePath = ../Vendor;", allowed: []).count == 1)
     #expect(checkDependencies(resolved: [SourceFile("Package.resolved", "")], manifest: "", pbxproj: "", allowed: []).count == 1)
     let token = String(repeating: "t0k", count: 8)
     let withCredentials = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://dev:\#(token)@github.com/kean/Nuke.git"}]}"#)
@@ -123,6 +126,9 @@ struct ChecksTests {
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: project).isEmpty)
     let parenthesized = target("HelioUITests", phase: "Sources", files: ["Login (Legacy) UITests.swift", "SmokeUITests.swift"], directory: "HelioUITests")
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/Login (Legacy) UITests.swift", "App/HelioUITests/SmokeUITests.swift"], pbxproj: parenthesized).isEmpty)
+    let absolute = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "HelioUITests")
+      .replacingOccurrences(of: #"path = "SmokeUITests.swift"; sourceTree = "<group>";"#, with: #"path = "/tmp/SmokeUITests.swift"; sourceTree = "<absolute>";"#)
+    #expect(checkUITestsInProject(testFiles: [], pbxproj: absolute).contains { $0.contains("doesn't resolve") && $0.contains("SmokeUITests.swift") })
     let elsewhere = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "Helio")
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: elsewhere).count == 1)
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)
@@ -167,6 +173,21 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains("'checkForUpdates'") })
     #expect(errors.contains { $0.contains("'automaticallyCheckForUpdates'") })
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: "").count == 1)
+    let readOnly = """
+    @objc(HelioMacUpdater)
+    @objc public var automaticallyChecksForUpdates: Bool {
+      get { true }
+    }
+    """
+    let writer = """
+    private static let automaticallyChecksKey = "automaticallyChecksForUpdates"
+    updater?.setValue(newValue, forKey: Self.automaticallyChecksKey)
+    """
+    #expect(checkMacUpdater(plugin: readOnly, caller: writer, pbxproj: project).contains { $0.contains("no setter") })
+    let readWrite = readOnly.replacingOccurrences(of: "get { true }", with: "get { true }\n  set { _ = newValue }")
+    #expect(checkMacUpdater(plugin: readWrite, caller: writer, pbxproj: project).isEmpty)
+    let labeled = "@objc(HelioMacUpdater)\n@objc public func observeCanCheckForUpdates(handler: @escaping (Bool) -> Void)"
+    #expect(checkMacUpdater(plugin: labeled, caller: #"NSSelectorFromString("observeCanCheckForUpdates:")"#, pbxproj: project).count == 1)
     let releaseLost = target("HelioMacUpdater", phase: "Sources", files: [], directory: "HelioMacUpdater", settings: [principal, "SDKROOT = macosx;"])
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: releaseLost).count == 1)
   }
@@ -201,6 +222,8 @@ struct ChecksTests {
     #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: false]), keychainServicePlist: service).count == 1)
     let commented = workflow.replacingOccurrences(of: "codesign --force $options --entitlements", with: "# codesign --force $options --entitlements")
     #expect(try checkReleaseSigning(workflow: commented, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
+    let resigned = workflow + "\ncodesign --force $options --sign \"$identity\" \"$app\""
+    #expect(try checkReleaseSigning(workflow: resigned, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     let reversed = workflow.components(separatedBy: "\n").reversed().joined(separator: "\n")
     #expect(try checkReleaseSigning(workflow: reversed, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: "options=\"\"", entitlements: plistData([photos: true, "keychain-access-groups": ["x"]]), keychainServicePlist: Data()).count == 3)
