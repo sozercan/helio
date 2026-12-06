@@ -40,8 +40,15 @@ class MarkdownUtil {
 
   private static func resolvedProcessingImageURL(id: String, mediaMetadata: [String: MediaMetadataItem?]?) -> String {
     if case let .some(item?) = mediaMetadata?[id] {
-      if let rawURL = (item.s?.gif ?? item.s?.u)?.escape, !rawURL.isEmpty {
-        return rawURL
+      if let gifURL = item.s?.gif?.escape, !gifURL.isEmpty {
+        return gifURL
+      }
+      let isAnimated = item.e == "AnimatedImage" || item.m?.lowercased().contains("gif") == true || item.s?.mp4 != nil
+      if isAnimated, let recovered = recoveredFailedGalleryImageURL(mediaID: id, itemMeta: item, thumbnail: nil) {
+        return recovered.absoluteString
+      }
+      if let staticURL = item.s?.u?.escape, !staticURL.isEmpty {
+        return staticURL
       }
       if let recovered = recoveredFailedGalleryImageURL(mediaID: id, itemMeta: item, thumbnail: nil) {
         return recovered.absoluteString
