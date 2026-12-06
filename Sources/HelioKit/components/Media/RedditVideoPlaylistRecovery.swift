@@ -68,7 +68,13 @@ enum RedditVideoPlaylistRecovery {
     return fallbackURL.map(RecoveredSource.directURL)
   }
 
-  static func bestExportTracks(fromDASHData data: Data, baseURL: URL) -> (videoURL: URL, audioURL: URL?)? {
+  struct DASHExportTracks: Equatable, Sendable {
+    let videoURL: URL
+    let audioURL: URL?
+    let expectsAudio: Bool
+  }
+
+  static func bestExportTracks(fromDASHData data: Data, baseURL: URL) -> DASHExportTracks? {
     let parser = DASHParser()
     guard let parsed = parser.parse(data), !parsed.videos.isEmpty else { return nil }
     let bestVideo = parsed.videos.max { ($0.bandwidth ?? 0) < ($1.bandwidth ?? 0) }
@@ -77,10 +83,11 @@ enum RedditVideoPlaylistRecovery {
           videoURL.scheme?.lowercased() == "https",
           videoURL.host?.lowercased() == "v.redd.it"
     else { return nil }
+    let expectsAudio = !parsed.audios.isEmpty
     let bestAudio = parsed.audios.max { ($0.bandwidth ?? 0) < ($1.bandwidth ?? 0) }
     let audioURL = bestAudio.flatMap { URL(string: $0.baseURL, relativeTo: baseURL)?.absoluteURL }
       .flatMap { $0.scheme?.lowercased() == "https" && $0.host?.lowercased() == "v.redd.it" ? $0 : nil }
-    return (videoURL, audioURL)
+    return DASHExportTracks(videoURL: videoURL, audioURL: audioURL, expectsAudio: expectsAudio)
   }
 
   static func buildMultivariantPlaylist(fromDASHData data: Data, baseURL: URL) -> String? {

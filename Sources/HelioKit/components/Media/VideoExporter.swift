@@ -6,13 +6,20 @@ enum VideoExporter {
   struct ExportTracks: Equatable, Sendable {
     let videoURL: URL
     let audioURL: URL?
+    let expectsAudio: Bool
+
+    init(videoURL: URL, audioURL: URL?, expectsAudio: Bool = false) {
+      self.videoURL = videoURL
+      self.audioURL = audioURL
+      self.expectsAudio = expectsAudio || audioURL != nil
+    }
   }
 
   static func bestDASHTracks(fromDASHData data: Data, baseURL: URL) -> ExportTracks? {
     guard let tracks = RedditVideoPlaylistRecovery.bestExportTracks(fromDASHData: data, baseURL: baseURL) else {
       return nil
     }
-    return ExportTracks(videoURL: tracks.videoURL, audioURL: tracks.audioURL)
+    return ExportTracks(videoURL: tracks.videoURL, audioURL: tracks.audioURL, expectsAudio: tracks.expectsAudio)
   }
 
   static func exportToTemporaryMP4(
@@ -24,7 +31,6 @@ enum VideoExporter {
     let shouldTryDASH = RedditVideoPlaylistRecovery.isRedditHLSPlaylist(url)
       || (dashURL != nil && url.host()?.lowercased() == "v.redd.it")
     if shouldTryDASH {
-      let baseURL = (dashURL ?? url).deletingLastPathComponent()
       var dashCandidates: [URL] = []
       if let dashURL {
         dashCandidates.append(dashURL)
@@ -32,16 +38,28 @@ enum VideoExporter {
       if let derived = RedditVideoPlaylistRecovery.dashURL(for: url), !dashCandidates.contains(derived) {
         dashCandidates.append(derived)
       }
+      var audioExportFailed = false
       for candidate in dashCandidates {
+        let candidateBaseURL = candidate.deletingLastPathComponent()
         if let (data, response) = try? await session.data(from: candidate),
            let http = response as? HTTPURLResponse,
            (200 ... 299).contains(http.statusCode),
-           let tracks = bestDASHTracks(fromDASHData: data, baseURL: baseURL)
+           let tracks = bestDASHTracks(fromDASHData: data, baseURL: candidateBaseURL)
         {
+          if tracks.expectsAudio, tracks.audioURL == nil {
+            audioExportFailed = true
+            continue
+          }
           if let muxed = await downloadAndMux(tracks: tracks, session: session) {
             return muxed
           }
+          if tracks.expectsAudio {
+            audioExportFailed = true
+          }
         }
+      }
+      if audioExportFailed {
+        return nil
       }
       if let fallbackURL {
         return await downloadDirectMP4(from: fallbackURL, session: session)
@@ -64,6 +82,7 @@ enum VideoExporter {
       return false
     }
     defer { try? FileManager.default.removeItem(at: fileURL) }
+    guard !Task.isCancelled else { return false }
     do {
       try await PHPhotoLibrary.shared().performChanges {
         PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: fileURL)
@@ -76,12 +95,18 @@ enum VideoExporter {
 
   private static func preferredVideoExtension(from remoteURL: URL, response: HTTPURLResponse) -> String {
     let urlExt = remoteURL.pathExtension.lowercased()
-    if ["mp4", "mov", "m4v"].contains(urlExt) {
+    if ["mp4", "mov", "m4v", "webm", "mpeg", "mpg", "avi", "mkv", "flv", "wmv"].contains(urlExt) {
       return urlExt
     }
     let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
     if contentType.contains("quicktime") {
       return "mov"
+    }
+    if contentType.contains("webm") {
+      return "webm"
+    }
+    if contentType.contains("mpeg") {
+      return "mpeg"
     }
     return "mp4"
   }
