@@ -38,9 +38,68 @@ struct MediaUploadAndMarkdownEdgeTests {
     #expect(prepared.data == gif)
   }
 
-  @Test func rewritesProcessingImgPlaceholderToRedditImage() {
-    let formatted = MarkdownUtil.formatForMarkdown("Look at this: *Processing img abc123xyz...*")
+  @Test func rewritesProcessingImgPlaceholderToRedditImage() throws {
+    let text = "Look at this: *Processing img abc123xyz...*"
+    let formatted = MarkdownUtil.formatForMarkdown(text)
     #expect(formatted.contains("![image](https://i.redd.it/abc123xyz.jpeg)"))
+
+    let pngMetaJSON = #"{"abc123xyz":{"status":"valid","e":"Image","m":"image/png","s":{"y":100,"x":100,"u":"https://preview.redd.it/abc123xyz.png?width=100&amp;auto=webp"}}}"#
+    let pngMeta = try JSONDecoder().decode([String: MediaMetadataItem?].self, from: Data(pngMetaJSON.utf8))
+    let pngFormatted = MarkdownUtil.formatForMarkdown(text, mediaMetadata: pngMeta)
+    #expect(pngFormatted.contains("![image](https://preview.redd.it/abc123xyz.png?width=100&auto=webp)"))
+
+    let gifMetaJSON = #"{"abc123xyz":{"status":"valid","e":"AnimatedImage","m":"image/gif","s":{"y":100,"x":100,"gif":"https://i.redd.it/abc123xyz.gif?a=1&amp;b=2","u":"https://preview.redd.it/abc123xyz.png"}}}"#
+    let gifMeta = try JSONDecoder().decode([String: MediaMetadataItem?].self, from: Data(gifMetaJSON.utf8))
+    let gifFormatted = MarkdownUtil.formatForMarkdown(text, mediaMetadata: gifMeta)
+    #expect(gifFormatted.contains("![image](https://i.redd.it/abc123xyz.gif?a=1&b=2)"))
+
+    let contentPNG = MarkdownUtil.markdownContent(text, mediaMetadata: pngMeta)
+    let contentGIF = MarkdownUtil.markdownContent(text, mediaMetadata: gifMeta)
+    #expect(contentPNG != contentGIF)
+  }
+
+  @MainActor
+  @Test func extractsYouTubeStartTimestampsAndPreservesAcrossRelayoutAndPagePlayer() throws {
+    let cases: [(url: String, expectedStart: Int?)] = [
+      ("https://youtu.be/dQw4w9WgXcQ?t=90", 90),
+      ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=45", 45),
+      ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1h2m3s", 3723),
+      ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3000000000000000h", nil),
+    ]
+    for item in cases {
+      var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+      json["url"] = item.url
+      json["domain"] = "youtube.com"
+      json["is_self"] = false
+      json["media"] = NSNull()
+      let post = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+      let extracted = mediaExtractor(compact: false, contentWidth: 360, post)
+      guard case let .yt(yt) = extracted else {
+        Issue.record("Expected .yt for \(item.url)")
+        continue
+      }
+      #expect(yt.startSeconds == item.expectedStart)
+      #expect(yt.sourceURL?.absoluteString == item.url)
+      #expect(yt.player.configuration.startTime == item.expectedStart)
+
+      let relaid = MediaExtractedType.yt(yt).relayoutingParts(contentWidth: 500, theme: defaultTheme)
+      guard case let .yt(relaidYT) = relaid else {
+        Issue.record("Expected relaid .yt")
+        continue
+      }
+      #expect(relaidYT.startSeconds == item.expectedStart)
+      #expect(relaidYT.sourceURL?.absoluteString == item.url)
+
+      let pagePlayer = PageYouTubePlayer()
+      let owned = pagePlayer.owning(relaid)
+      guard case let .yt(ownedYT) = owned else {
+        Issue.record("Expected owned .yt")
+        continue
+      }
+      #expect(ownedYT.startSeconds == item.expectedStart)
+      #expect(ownedYT.sourceURL?.absoluteString == item.url)
+      #expect(ownedYT.player.configuration.startTime == item.expectedStart)
+    }
   }
 
   @Test(arguments: [
