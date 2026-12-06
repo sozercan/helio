@@ -4,17 +4,21 @@ import Foundation
 enum WebHTMLMetadata {
   static let maxReadBytes = 262_144
 
-  private static let blockedTitles: [String] = [
+  private static let blockedTitles: Set<String> = [
     "just a moment",
+    "just a moment...",
     "attention required",
+    "attention required!",
     "access denied",
     "client challenge",
     "please wait for verification",
     "verify you are human",
+    "are you a robot?",
     "are you a robot",
     "bot check",
     "ddos-guard",
     "checking your browser",
+    "checking your browser...",
   ]
 
   static func decodeHTML(_ data: Data, contentType: String?) -> String? {
@@ -86,17 +90,24 @@ enum WebHTMLMetadata {
 
   static func prescanHTMLCharset(in data: Data) -> String? {
     guard let ascii = String(data: data, encoding: .isoLatin1) else { return nil }
-    let patterns = [
-      #"(?i)<meta[^>]+charset\s*=\s*["']?([^"'\s/>;]+)"#,
-      #"(?i)<\?xml[^>]+encoding\s*=\s*["']([^"'\s]+)"#,
-    ]
-    for pattern in patterns {
-      if let regex = try? NSRegularExpression(pattern: pattern),
-         let match = regex.firstMatch(in: ascii, range: NSRange(ascii.startIndex..., in: ascii)),
-         let range = Range(match.range(at: 1), in: ascii)
-      {
-        return String(ascii[range])
+    let cleaned = stripCommentsAndRawText(ascii)
+    for attrs in parseAllMetaAttributes(in: cleaned) {
+      if let charset = attrs["charset"], !charset.isEmpty {
+        return charset
       }
+      if attrs["http-equiv"]?.lowercased() == "content-type",
+         let content = attrs["content"],
+         let charset = charsetFromContentType(content)
+      {
+        return charset
+      }
+    }
+    let xmlPattern = #"(?i)<\?xml[^>]+encoding\s*=\s*["']([^"'\s]+)"#
+    if let regex = try? NSRegularExpression(pattern: xmlPattern),
+       let match = regex.firstMatch(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned)),
+       let range = Range(match.range(at: 1), in: cleaned)
+    {
+      return String(cleaned[range])
     }
     return nil
   }
@@ -128,15 +139,20 @@ enum WebHTMLMetadata {
   }
 
   static func isAntiBotTitle(_ title: String?) -> Bool {
-    guard let normalized = title?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !normalized.isEmpty else {
+    guard let raw = title?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !raw.isEmpty else {
       return false
     }
-    return blockedTitles.contains { normalized.contains($0) }
+    if blockedTitles.contains(raw) {
+      return true
+    }
+    let head = raw.split(separator: "|", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? raw
+    return blockedTitles.contains(head)
   }
 
   static func extract(from html: String, baseURL: URL) -> LinkMetadataLoader.Metadata? {
-    let meta = parseMetaTags(in: html)
-    let rawTitle = firstNonEmpty(meta["og:title"], meta["twitter:title"], extractTitleTag(in: html))
+    let cleaned = stripCommentsAndRawText(html)
+    let meta = parseMetaTags(in: cleaned)
+    let rawTitle = firstNonEmpty(meta["og:title"], meta["twitter:title"], extractTitleTag(in: cleaned))
     guard !isAntiBotTitle(rawTitle) else { return nil }
     let title = rawTitle.map(decodeHTMLEntities)
     let description = firstNonEmpty(meta["og:description"], meta["twitter:description"], meta["description"]).map(decodeHTMLEntities)
@@ -145,6 +161,20 @@ enum WebHTMLMetadata {
     let canonicalURL = firstNonEmpty(meta["og:url"]).flatMap { URL(string: decodeHTMLEntities($0), relativeTo: baseURL)?.absoluteURL.absoluteString } ?? baseURL.absoluteString
     guard title != nil || description != nil || resolvedImage != nil else { return nil }
     return LinkMetadataLoader.Metadata(title: title, description: description, image: resolvedImage, url: canonicalURL)
+  }
+
+  private static func stripCommentsAndRawText(_ html: String) -> String {
+    var result = html
+    let patterns = [
+      #"(?is)<!--.*?-->"#,
+      #"(?is)<script\b[^>]*>.*?</script>"#,
+      #"(?is)<style\b[^>]*>.*?</style>"#,
+      #"(?is)<noscript\b[^>]*>.*?</noscript>"#,
+    ]
+    for pattern in patterns {
+      result = result.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+    }
+    return result
   }
 
   private static func firstNonEmpty(_ values: String?...) -> String? {
@@ -156,12 +186,12 @@ enum WebHTMLMetadata {
     return nil
   }
 
-  private static func parseMetaTags(in html: String) -> [String: String] {
-    var result: [String: String] = [:]
+  private static func parseAllMetaAttributes(in html: String) -> [[String: String]] {
+    var results: [[String: String]] = []
     guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#),
           let attrRegex = try? NSRegularExpression(pattern: #"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
     else {
-      return result
+      return results
     }
     let fullRange = NSRange(html.startIndex..., in: html)
     for tagMatch in tagRegex.matches(in: html, range: fullRange) {
@@ -177,6 +207,14 @@ enum WebHTMLMetadata {
           attrs[name] = String(tag[valueRange])
         }
       }
+      results.append(attrs)
+    }
+    return results
+  }
+
+  private static func parseMetaTags(in html: String) -> [String: String] {
+    var result: [String: String] = [:]
+    for attrs in parseAllMetaAttributes(in: html) {
       if let key = attrs["property"] ?? attrs["name"],
          let content = attrs["content"],
          !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -202,49 +240,8 @@ enum WebHTMLMetadata {
   }
 
   static func decodeHTMLEntities(_ text: String) -> String {
-    guard text.contains("&"),
-          let entityRegex = try? NSRegularExpression(pattern: #"&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z]+));"#)
-    else { return text }
-    let named: [String: String] = [
-      "amp": "&",
-      "lt": "<",
-      "gt": ">",
-      "quot": "\"",
-      "apos": "'",
-      "nbsp": " ",
-      "ndash": "–",
-      "mdash": "—",
-      "hellip": "…",
-      "lsquo": "‘",
-      "rsquo": "’",
-      "ldquo": "“",
-      "rdquo": "”",
-    ]
-    let matches = entityRegex.matches(in: text, range: NSRange(text.startIndex..., in: text))
-    guard !matches.isEmpty else { return text }
-    var output = ""
-    var cursor = text.startIndex
-    for match in matches {
-      guard let fullRange = Range(match.range, in: text) else { continue }
-      output.append(contentsOf: text[cursor ..< fullRange.lowerBound])
-      let replacement: String? = if let hexRange = Range(match.range(at: 1), in: text),
-                                    let scalar = UInt32(text[hexRange], radix: 16).flatMap(UnicodeScalar.init)
-      {
-        String(scalar)
-      } else if let decRange = Range(match.range(at: 2), in: text),
-                let scalar = UInt32(text[decRange], radix: 10).flatMap(UnicodeScalar.init)
-      {
-        String(scalar)
-      } else if let nameRange = Range(match.range(at: 3), in: text) {
-        named[text[nameRange].lowercased()]
-      } else {
-        nil
-      }
-      output.append(replacement ?? String(text[fullRange]))
-      cursor = fullRange.upperBound
-    }
-    output.append(contentsOf: text[cursor...])
-    return output
+    guard text.contains("&") else { return text }
+    return text.escape
   }
 
   static func fetchBounded(url: URL, session: URLSession = .shared) async -> LinkMetadataLoader.Metadata? {

@@ -43,6 +43,10 @@ struct WebHTMLMetadataTests {
     let cloudflare = #"<html><head><meta property="og:title" content="Just a moment..."></head></html>"#
     let baseURL = try #require(URL(string: "https://example.com/"))
     #expect(WebHTMLMetadata.extract(from: cloudflare, baseURL: baseURL) == nil)
+
+    let normalArticle = #"<html><head><!-- <meta property="og:title" content="Draft"> --><meta property="og:title" content="How to fix Access Denied errors &amp; Caf&eacute;"></head></html>"#
+    let meta = try #require(WebHTMLMetadata.extract(from: normalArticle, baseURL: baseURL))
+    #expect(meta.title == "How to fix Access Denied errors & Café")
   }
 
   @Test func galleryGIFItemPopulatesPosterURLFromPreview() throws {
