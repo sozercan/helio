@@ -59,7 +59,7 @@ struct LightBoxOverlay: View {
       HStack(spacing: 12) {
         if let video {
           if !video.failed {
-            LightBoxVideoButtons(video: video)
+            LightBoxVideoButtons(video: video, loading: $loading, done: $done)
           }
         } else if let img {
           LightBoxButton(icon: "square.and.arrow.down", label: "Save Image") {
@@ -170,6 +170,14 @@ struct LightBoxOverlay: View {
 
 private struct LightBoxVideoButtons: View {
   let video: LightBoxVideo
+  @Binding var loading: Bool
+  @Binding var done: Bool
+  @Environment(\.nav) private var nav
+  @State private var exportTask: Task<Void, Never>?
+
+  private func speedLabel(_ rate: Float) -> String {
+    rate == floor(rate) ? "\(Int(rate))×" : "\(rate)×"
+  }
 
   var body: some View {
     LightBoxButton(icon: video.isPlaying ? "pause.fill" : "play.fill", label: video.isPlaying ? "Pause" : "Play") {
@@ -177,6 +185,68 @@ private struct LightBoxVideoButtons: View {
     }
     LightBoxButton(icon: video.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: video.isMuted ? "Unmute" : "Mute") {
       video.isMuted.toggle()
+    }
+    Menu {
+      ForEach(LightBoxVideo.supportedRates, id: \.self) { rate in
+        Button {
+          video.playbackRate = rate
+        } label: {
+          if video.playbackRate == rate {
+            Label(speedLabel(rate), systemImage: "checkmark")
+          } else {
+            Text(speedLabel(rate))
+          }
+        }
+      }
+    } label: {
+      Text(speedLabel(video.playbackRate))
+        .font(.system(size: 13, weight: .semibold))
+        .frame(width: 44, height: 44)
+        .background(Circle().fill(.ultraThinMaterial))
+        .accessibilityLabel("Playback Speed \(speedLabel(video.playbackRate))")
+    }
+    .buttonStyle(.plain)
+    LightBoxButton(icon: "square.and.arrow.down", label: "Save Video") {
+      withAnimation(spring) {
+        loading = true
+      }
+      exportTask?.cancel()
+      exportTask = Task {
+        let saved = await VideoExporter.saveVideoToPhotos(
+          url: video.videoURL,
+          dashURL: video.dashURL,
+          fallbackURL: video.fallbackURL,
+        )
+        guard !Task.isCancelled else { return }
+        withAnimation(spring) {
+          if saved {
+            done = true
+          } else {
+            loading = false
+          }
+        }
+      }
+    }
+    LightBoxButton(icon: "square.and.arrow.up", label: "Share Video") {
+      exportTask?.cancel()
+      let window = nav.window ?? UIApplication.shared.firstKeyWindow
+      withAnimation(spring) {
+        loading = true
+      }
+      exportTask = Task { [weak window] in
+        let fileURL = await VideoExporter.exportToTemporaryMP4(
+          url: video.videoURL,
+          dashURL: video.dashURL,
+          fallbackURL: video.fallbackURL,
+        )
+        guard !Task.isCancelled else { return }
+        withAnimation(spring) {
+          loading = false
+        }
+        if let fileURL, let window {
+          ShareUtils.shareFile(fileURL, in: window)
+        }
+      }
     }
     if video.canPictureInPicture {
       LightBoxButton(icon: "pip.enter", label: "Picture in Picture") {
