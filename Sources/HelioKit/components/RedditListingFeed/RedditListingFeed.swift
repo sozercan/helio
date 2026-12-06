@@ -91,6 +91,15 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     subreddit?.supportsShowAllParameter ?? false
   }
 
+  private struct ReloadKey: Equatable {
+    let authorization: RedditCredential.AuthorizationID?
+    let showHidden: Bool
+  }
+
+  private var reloadKey: ReloadKey {
+    ReloadKey(authorization: selectedAuthorization, showHidden: effectiveShowHidden)
+  }
+
   private var effectiveShowHidden: Bool {
     guard supportsShowHiddenForCurrentAccount, let subreddit else { return false }
     return feedDefSettings.showHiddenEnabled(for: subreddit.settingsLookupKeys)
@@ -381,10 +390,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
       ))
-      .onChange(of: selectedAuthorization) { _, _ in
-        Task { await refetch(clearItems: true) }
-      }
-      .onChange(of: effectiveShowHidden) { _, _ in
+      .onChange(of: reloadKey) { _, _ in
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }

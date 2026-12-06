@@ -79,7 +79,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   func mediaPiece() -> some View {
     if let extractedMedia = post.helioData?.extractedMedia {
       if case let .repost(repost) = extractedMedia, let repostData = repost.data, let url = URL(string: "https://reddit.com/r/\(repostData.subreddit)/comments/\(repost.id)") {
+        let thumbSize = scaledCompactModeThumbSize()
+        let repostNSFW = over18 || (repostData.over_18 ?? false)
         PreviewLink(url: url, compact: true, previewModel: .shared(url, compact: true))
+          .nsfw(repostNSFW && defSettings.blurNSFW, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
       } else {
         mediaComponentCall()
       }
