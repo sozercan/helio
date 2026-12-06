@@ -76,6 +76,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @Default(.canvasSubreddits) private var canvasSubreddits
 
   func refetch(clearItems: Bool = false) async {
+    restoreAnchorGeneration &+= 1
     await itemsManager.reload(clearItems: clearItems)
     await fetchFiltersIfNeeded()
   }
