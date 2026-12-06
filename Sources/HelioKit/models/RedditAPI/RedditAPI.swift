@@ -136,13 +136,16 @@ class RedditAPI {
     authorization: RedditCredential.AuthorizationID?,
   ) -> AttemptOutcome<D> {
     let result = RedditRateLimit.shared.recording(response, account: account, authorization: authorization)
-    if case .success = result, let sub = GatedSubredditStore.subredditName(from: requestURL) {
-      GatedSubredditStore.shared.clear(subreddit: sub)
+    if case .success = result,
+       GatedSubredditStore.isListingOrSearchURL(requestURL),
+       let sub = GatedSubredditStore.subredditName(from: requestURL)
+    {
+      GatedSubredditStore.shared.clear(subreddit: sub, authorization: authorization)
     } else if response.response?.statusCode == 403,
               let sub = GatedSubredditStore.subredditName(from: requestURL),
               let warning = GatedSubredditStore.parse(from: response.data, subreddit: sub)
     {
-      GatedSubredditStore.shared.record(warning)
+      GatedSubredditStore.shared.record(warning, authorization: authorization)
     }
     let isRefusal = WebSessionRouteHealth.isRouteRefusal(response: response.response, data: response.data)
     return AttemptOutcome(result: result, isRouteRefusal: isRefusal)
@@ -259,7 +262,11 @@ class RedditAPI {
         guard outcome.isRouteRefusal else {
           return outcome.result
         }
-        blockedRoutes.append(route)
+        if routeHealth.wasPreviouslyCooledDown(account: credential.id, authorization: authorization, pattern: pattern, route: route) {
+          routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: route)
+        } else {
+          blockedRoutes.append(route)
+        }
       }
     }
     return lastResult ?? .failure(.explicitlyCancelled)

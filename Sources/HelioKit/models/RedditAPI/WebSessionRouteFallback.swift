@@ -178,23 +178,28 @@ final class WebSessionRouteHealth: Sendable {
     guard let response else { return false }
     let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
     let isHTML = contentType.contains("text/html") || contentType.contains("application/xhtml")
+    let trimmedPrefix = data.flatMap {
+      String(data: $0.prefix(256), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     if response.statusCode == 403 {
-      if isHTML {
-        return true
-      }
-      if contentType.contains("json") {
+      if let data, !data.isEmpty,
+         (try? JSONSerialization.jsonObject(with: data)) != nil
+      {
         return false
       }
-      if let data, let prefix = String(data: data.prefix(256), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) {
-        if prefix.hasPrefix("{") || prefix.hasPrefix("[") {
+      if let trimmedPrefix {
+        if trimmedPrefix.hasPrefix("{") || trimmedPrefix.hasPrefix("[") {
           return false
         }
-        let lower = prefix.lowercased()
+        let lower = trimmedPrefix.lowercased()
         if lower.hasPrefix("<!doctype") || lower.hasPrefix("<html") {
           return true
         }
       }
-      return data == nil || data?.isEmpty == true
+      if isHTML {
+        return true
+      }
+      return false
     }
     if response.statusCode == 200, isHTML, let path = response.url?.path.lowercased(), path == "/login" || path.hasPrefix("/login/") {
       return true
@@ -224,6 +229,18 @@ final class WebSessionRouteHealth: Sendable {
         }
         return until <= currentTime
       }
+    }
+  }
+
+  func wasPreviouslyCooledDown(
+    account: UUID?,
+    authorization: RedditCredential.AuthorizationID? = nil,
+    pattern: String,
+    route: WebSessionRoute,
+  ) -> Bool {
+    guard let account else { return false }
+    return entries.withLock { store in
+      store[RouteKey(account: account, authorization: authorization, pattern: pattern, route: route)]?.cooledDownUntil != nil
     }
   }
 

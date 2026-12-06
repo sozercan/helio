@@ -10,7 +10,12 @@ struct GatedSubredditWarning: Equatable, Sendable {
 final class GatedSubredditStore: Sendable {
   static let shared = GatedSubredditStore()
 
-  private let warnings = Mutex<[String: GatedSubredditWarning]>([:])
+  private struct WarningKey: Hashable, Sendable {
+    let authorization: RedditCredential.AuthorizationID?
+    let subreddit: String
+  }
+
+  private let warnings = Mutex<[WarningKey: GatedSubredditWarning]>([:])
 
   private struct GatedPayload: Decodable {
     let reason: String?
@@ -46,17 +51,18 @@ final class GatedSubredditStore: Sendable {
     return value.lowercased()
   }
 
-  func record(_ warning: GatedSubredditWarning) {
-    warnings.withLock { $0[warning.subreddit] = warning }
+  func record(_ warning: GatedSubredditWarning, authorization: RedditCredential.AuthorizationID? = nil) {
+    let key = WarningKey(authorization: authorization, subreddit: warning.subreddit)
+    warnings.withLock { $0[key] = warning }
   }
 
-  func clear(subreddit: String) {
-    let key = Self.normalize(subreddit)
+  func clear(subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) {
+    let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
     warnings.withLock { _ = $0.removeValue(forKey: key) }
   }
 
-  func warning(for subreddit: String) -> GatedSubredditWarning? {
-    let key = Self.normalize(subreddit)
+  func warning(for subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
+    let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
     return warnings.withLock { $0[key] }
   }
 
@@ -67,5 +73,21 @@ final class GatedSubredditStore: Sendable {
     let sub = segments[1].lowercased()
     guard !sub.isEmpty, sub != "all", sub != "popular", !sub.contains("+") else { return nil }
     return sub
+  }
+
+  static func isListingOrSearchURL(_ url: String) -> Bool {
+    guard let path = URLComponents(string: url)?.path else { return false }
+    let segments = path.split(separator: "/").map { String($0).lowercased() }
+    guard segments.count >= 2, segments[0] == "r" else { return false }
+    if segments.count == 2 {
+      return true
+    }
+    let tail = segments[2]
+    let listingSegments: Set = [
+      "best", "best.json", "hot", "hot.json", "new", "new.json",
+      "rising", "rising.json", "top", "top.json", "controversial", "controversial.json",
+      "search", "search.json",
+    ]
+    return listingSegments.contains(tail)
   }
 }

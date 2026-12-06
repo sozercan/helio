@@ -76,7 +76,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   @ViewBuilder
   private var feedErrorSection: some View {
-    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName) }
+    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName, authorization: selectedAuthorization) }
     Section {
       VStack(spacing: 10) {
         if let warning = gatedWarning {

@@ -124,26 +124,53 @@ struct RouteRefusalAndGatedTests {
     #expect(health.isCoolingDown(account: account, pattern: pattern, route: .oauthBearer))
   }
 
-  @Test func gatedSubredditWarningIsRecordedAndClearedOnSuccess() async {
-    GatedSubredditStore.shared.clear(subreddit: "gatedtest")
+  @Test func json403WithHTMLHeaderAndBodyless403DoNotFallback() async {
     let account = webAccount()
+    let jsonWithHTMLHeader = makeSession { _ in
+      .init(
+        statusCode: 403,
+        contentType: "text/html; charset=UTF-8",
+        body: Data(#"{"reason":"private","message":"Forbidden","error":403}"#.utf8),
+      )
+    }
+    let api1 = RedditAPI(session: jsonWithHTMLHeader, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    #expect(await api1.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot) == nil)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
+
+    let bodyless403 = makeSession { _ in
+      .init(statusCode: 403, contentType: "text/plain", body: Data())
+    }
+    let api2 = RedditAPI(session: bodyless403, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    #expect(await api2.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot) == nil)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
+  }
+
+  @Test func gatedSubredditWarningIsAccountScopedAndClearedOnlyByListing() async {
+    let accountA = webAccount()
+    let accountB = webAccount()
+    GatedSubredditStore.shared.clear(subreddit: "gatedtest", authorization: accountA.authorizationID)
+    GatedSubredditStore.shared.clear(subreddit: "gatedtest", authorization: accountB.authorizationID)
+
     let gatedPayload = Data(#"{"reason":"gated","message":"Forbidden","interstitial_warning_message":"This community requires age verification."}"#.utf8)
     let deniedSession = makeSession { _ in
       .init(statusCode: 403, contentType: "application/json", body: gatedPayload)
     }
-    let deniedAPI = RedditAPI(session: deniedSession, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let deniedAPI = RedditAPI(session: deniedSession, routeHealth: WebSessionRouteHealth(), currentAccount: { accountA })
     let denied = await deniedAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
     #expect(denied == nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
-    #expect(GatedSubredditStore.shared.warning(for: "gatedtest")?.message == "This community requires age verification.")
+    #expect(GatedSubredditStore.shared.warning(for: "gatedtest", authorization: accountA.authorizationID)?.message == "This community requires age verification.")
+    #expect(GatedSubredditStore.shared.warning(for: "gatedtest", authorization: accountB.authorizationID) == nil)
+    #expect(!GatedSubredditStore.isListingOrSearchURL("https://oauth.reddit.com/r/gatedtest/api/link_flair_v2"))
+    #expect(GatedSubredditStore.isListingOrSearchURL("https://oauth.reddit.com/r/gatedtest/hot.json"))
 
     let okSession = makeSession { _ in
       .init(statusCode: 200, contentType: "application/json", body: Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8))
     }
-    let okAPI = RedditAPI(session: okSession, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let okAPI = RedditAPI(session: okSession, routeHealth: WebSessionRouteHealth(), currentAccount: { accountA })
     let ok = await okAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
     #expect(ok != nil)
-    #expect(GatedSubredditStore.shared.warning(for: "gatedtest") == nil)
+    #expect(GatedSubredditStore.shared.warning(for: "gatedtest", authorization: accountA.authorizationID) == nil)
   }
 
   @Test func userDataDecodesSuspensionExpiration() throws {
