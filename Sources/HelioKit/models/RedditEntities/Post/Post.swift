@@ -248,15 +248,15 @@ extension Post {
     if streamable.provider == .redgifs {
       return await RedgifsResolver.shared.video(id: streamable.shortCode)
     }
+    guard !streamable.shortCode.isEmpty else { return nil }
     let response = await AF.request(
       "https://api.streamable.com/videos/\(streamable.shortCode)",
-    ).serializingDecodable(StreamableAPIResponse.self).response
+    ).validate().serializingDecodable(StreamableAPIResponse.self).response
 
     switch response.result {
     case let .success(data):
-      if let mp4 = data.files?.mp4Mobile ?? data.files?.mp4, let videoURL = URL(string: mp4.url) {
-        let size = CGSize(width: mp4.width, height: mp4.height)
-        return SharedVideo.get(url: videoURL, size: size)
+      if let playable = data.playableVideo {
+        return SharedVideo.get(url: playable.url, size: playable.size)
       }
     case .failure:
       return nil

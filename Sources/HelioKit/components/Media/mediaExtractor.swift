@@ -57,7 +57,25 @@ struct StreamableExtracted: Equatable {
   var provider = Provider.streamable
 
   init(url: String) {
-    self.shortCode = String(url[url.index(url.lastIndex(of: "/") ?? url.startIndex, offsetBy: 1)...])
+    self.shortCode = Self.streamableShortCode(from: url)
+  }
+
+  static func streamableShortCode(from urlString: String) -> String {
+    guard let components = URLComponents(string: urlString) else {
+      return String(urlString[urlString.index(urlString.lastIndex(of: "/") ?? urlString.startIndex, offsetBy: 1)...])
+    }
+    var parts = components.path.split(separator: "/").map(String.init)
+    let ignoredPrefixes: Set = ["e", "o", "s", "edit", "m"]
+    while let first = parts.first, ignoredPrefixes.contains(first.lowercased()), parts.count > 1 {
+      parts.removeFirst()
+    }
+    if let candidate = parts.first {
+      let withoutExt = (candidate as NSString).deletingPathExtension
+      if !withoutExt.isEmpty {
+        return withoutExt
+      }
+    }
+    return ""
   }
 
   init(redgifsID: String) {
@@ -71,14 +89,28 @@ struct StreamableExtracted: Equatable {
 
   static func redgifsID(from urlString: String) -> String? {
     guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "redgifs.com" || host.hasSuffix(".redgifs.com") else { return nil }
-    let parts = url.pathComponents.filter { $0 != "/" }
-    let raw: String? = switch parts.first?.lowercased() {
-    case "watch", "ifr": parts.count > 1 ? parts[1] : nil
-    case "i": parts.count > 1 ? (parts[1] as NSString).deletingPathExtension : nil
-    default: nil
+    var parts = url.pathComponents.filter { $0 != "/" }
+    if parts.count > 1, parts[0].count == 2, parts[0].allSatisfy(\.isLetter) {
+      parts.removeFirst()
     }
-    guard let raw, !raw.isEmpty, raw.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
-    return raw.lowercased()
+    let raw: String? = switch parts.first?.lowercased() {
+    case "watch", "ifr":
+      parts.count > 1 ? parts[1] : nil
+    case "i":
+      parts.count > 1 ? (parts[1] as NSString).deletingPathExtension : nil
+    case "gifs":
+      if parts.count > 2, parts[1].lowercased() == "detail" {
+        parts[2]
+      } else {
+        nil
+      }
+    default:
+      parts.count == 1 && !parts[0].contains(".") ? parts[0] : nil
+    }
+    guard let raw, !raw.isEmpty else { return nil }
+    let leadingID = raw.split(separator: "-", maxSplits: 1).first.map(String.init) ?? raw
+    guard !leadingID.isEmpty, leadingID.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
+    return leadingID.lowercased()
   }
 }
 
@@ -463,7 +495,15 @@ private func extractYoutubeIdFromOEmbed(_ text: String) -> String? {
 }
 
 struct StreamableAPIResponse: Codable {
+  let status: Int?
   let files: StreamableAPIFiles?
+
+  var playableVideo: (url: URL, size: CGSize)? {
+    guard status == 2, let mp4 = files?.mp4 ?? files?.mp4Mobile else { return nil }
+    let normalized = mp4.url.hasPrefix("//") ? "https:\(mp4.url)" : mp4.url
+    guard let url = URL(string: normalized), url.scheme?.lowercased() == "https" else { return nil }
+    return (url, CGSize(width: mp4.width, height: mp4.height))
+  }
 }
 
 struct StreamableAPIFiles: Codable {
