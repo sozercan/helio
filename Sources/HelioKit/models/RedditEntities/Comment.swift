@@ -182,54 +182,54 @@ extension Comment {
     }
   }
 
-  func reply(_ text: String) async -> Bool {
-    if let fullname = data?.name {
-      let result = await RedditAPI.shared.newReply(text, fullname) ?? false
-      if result, let data {
-        var newComment = CommentData(id: UUID().uuidString)
-        newComment.subreddit_id = data.subreddit_id
-        newComment.subreddit = data.subreddit
-        newComment.likes = true
-        newComment.saved = false
-        newComment.archived = false
-        newComment.count = 0
-        let author = await MainActor.run { RedditCredentialsManager.profile.user?.data }
-        newComment.author = author?.name ?? ""
-        newComment.created_utc = nil
-        newComment.send_replies = nil
-        newComment.parent_id = id
-        newComment.score = nil
-        newComment.author_fullname = "t2_\(author?.id ?? "")"
-        newComment.approved_by = nil
-        newComment.mod_note = nil
-        newComment.collapsed = nil
-        newComment.body = text
-        newComment.top_awarded_type = nil
-        newComment.name = nil
-        newComment.is_submitter = nil
-        newComment.downs = 0
-        newComment.children = nil
-        newComment.body_html = nil
-        newComment.permalink = nil
-        newComment.created = Double(Int(Date().timeIntervalSince1970))
-        newComment.link_id = data.link_id
-        newComment.link_title = data.link_title
-        newComment.subreddit_name_prefixed = data.subreddit_name_prefixed
-        newComment.depth = (data.depth ?? 0) + 1
-        newComment.author_flair_background_color = nil
-        newComment.collapsed_because_crowd_control = nil
-        newComment.mod_reports = nil
-        newComment.num_reports = nil
-        newComment.ups = 1
-        await MainActor.run { [newComment] in
-          withAnimation {
-            childrenHelio.append(Comment(data: newComment))
-          }
+  private static func mergedReplyData(
+    serverComment: CommentData?,
+    parentData: CommentData,
+    parentID: String,
+    author: UserData?,
+    text: String,
+  ) -> CommentData {
+    let now = Double(Int(Date().timeIntervalSince1970))
+    var newComment = serverComment ?? CommentData(id: UUID().uuidString)
+    newComment.subreddit_id = newComment.subreddit_id ?? parentData.subreddit_id
+    newComment.subreddit = newComment.subreddit ?? parentData.subreddit
+    newComment.likes = newComment.likes ?? true
+    newComment.saved = newComment.saved ?? false
+    newComment.archived = newComment.archived ?? false
+    newComment.count = newComment.count ?? 0
+    if newComment.author?.isEmpty != false {
+      newComment.author = author?.name ?? ""
+    }
+    newComment.parent_id = newComment.parent_id ?? parentData.name ?? parentID
+    newComment.author_fullname = newComment.author_fullname ?? author.map { "t2_\($0.id)" }
+    newComment.body = newComment.body ?? text
+    newComment.downs = newComment.downs ?? 0
+    newComment.created = newComment.created ?? now
+    newComment.created_utc = newComment.created_utc ?? now
+    newComment.link_id = newComment.link_id ?? parentData.link_id
+    newComment.link_title = newComment.link_title ?? parentData.link_title
+    newComment.subreddit_name_prefixed = newComment.subreddit_name_prefixed ?? parentData.subreddit_name_prefixed
+    newComment.depth = newComment.depth ?? (parentData.depth ?? 0) + 1
+    newComment.ups = newComment.ups ?? 1
+    if newComment.name == nil, let serverID = serverComment?.id, !serverID.isEmpty {
+      newComment.name = "t1_\(serverID)"
+    }
+    return newComment
+  }
+
+  func reply(_ text: String) async -> RedditAPI.CommentWriteResult {
+    guard let fullname = data?.name else { return .failed }
+    let result = await RedditAPI.shared.newReply(text, fullname)
+    if case let .submitted(serverComment) = result, let data {
+      let author = await MainActor.run { RedditCredentialsManager.profile.user?.data }
+      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: author, text: text)
+      await MainActor.run {
+        withAnimation {
+          childrenHelio.append(Comment(data: newComment))
         }
       }
-      return result
     }
-    return false
+    return result
   }
 
   func saveToggle() async -> Bool {
@@ -277,19 +277,17 @@ extension Comment {
     return result
   }
 
-  func edit(_ newBody: String) async -> Bool? {
-    if let data, let name = data.name {
-      let result = await RedditAPI.shared.edit(fullname: name, newText: newBody)
-      if result ?? false {
-        await MainActor.run {
-          withAnimation {
-            self.data?.body = newBody
-          }
+  func edit(_ newBody: String) async -> RedditAPI.CommentWriteResult {
+    guard let name = data?.name else { return .failed }
+    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody)
+    if case let .submitted(serverComment) = result {
+      await MainActor.run {
+        withAnimation {
+          self.data?.body = serverComment?.body ?? newBody
         }
       }
-      return result
     }
-    return nil
+    return result
   }
 
   func del() async -> Bool? {

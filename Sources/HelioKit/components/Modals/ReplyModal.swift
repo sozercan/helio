@@ -5,17 +5,9 @@ import SwiftUI
 struct EditReplyModalComment: View {
   var comment: Comment
 
-  func action(_ endLoading: @escaping (Bool) -> Void, text: String) {
-    if let _ = comment.typePrefix {
-      Task(priority: .background) {
-        let result = await (comment.edit(text)) ?? false
-        await MainActor.run {
-          withAnimation(spring) {
-            endLoading(result)
-          }
-        }
-      }
-    }
+  func action(text: String) async -> RedditAPI.CommentWriteResult {
+    guard comment.typePrefix != nil else { return .failed }
+    return await comment.edit(text)
   }
 
   var body: some View {
@@ -28,17 +20,9 @@ struct EditReplyModalComment: View {
 struct ReplyModalComment: View {
   var comment: Comment
 
-  func action(_ endLoading: @escaping (Bool) -> Void, text: String) {
-    if let _ = comment.typePrefix {
-      Task(priority: .background) {
-        let result = await comment.reply(text)
-        await MainActor.run {
-          withAnimation(spring) {
-            endLoading(result)
-          }
-        }
-      }
-    }
+  func action(text: String) async -> RedditAPI.CommentWriteResult {
+    guard comment.typePrefix != nil else { return .failed }
+    return await comment.reply(text)
   }
 
   var body: some View {
@@ -56,15 +40,8 @@ struct ReplyModalPost: View {
   var post: Post
   var updateComments: (() -> Void)?
 
-  func action(_ endLoading: @escaping (Bool) -> Void, text: String) {
-    Task(priority: .background) {
-      let result = await post.reply(text, updateComments: updateComments)
-      await MainActor.run {
-        withAnimation(spring) {
-          endLoading(result)
-        }
-      }
-    }
+  func action(text: String) async -> RedditAPI.CommentWriteResult {
+    await post.reply(text, updateComments: updateComments)
   }
 
   var body: some View {
@@ -79,7 +56,7 @@ struct ReplyModal<Content: View>: View {
   var submitBtnLabel: String
   var thingFullname: String
   var title: String
-  var action: (@escaping (Bool) -> Void, String) -> Void
+  var action: (String) async -> RedditAPI.CommentWriteResult
   let content: (() -> Content)?
 
   @State private var alertExit = false
@@ -89,13 +66,12 @@ struct ReplyModal<Content: View>: View {
   @State private var currentDraft: ReplyDraft?
   @State private var discardDraft = false
   @State private var loading = false
+  @State private var submitError: String?
   @State private var selection: PresentationDetent = .medium
   @Environment(\.useTheme) private var selectedTheme
   @FetchRequest(sortDescriptors: []) var drafts: FetchedResults<ReplyDraft>
-  @Environment(\.globalLoaderStart) private var globalLoaderStart
-  @Environment(\.globalLoaderDismiss) private var globalLoaderDismiss
 
-  init(title: String = "Replying", loadingLabel: String = "Commenting...", submitBtnLabel: String = "Send", thingFullname: String, action: @escaping (@escaping (Bool) -> Void, String) -> Void, text: String? = nil, content: (() -> Content)?) {
+  init(title: String = "Replying", loadingLabel: String = "Commenting...", submitBtnLabel: String = "Send", thingFullname: String, action: @escaping (String) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
     self.title = title
     self.loadingLabel = loadingLabel
     self.submitBtnLabel = submitBtnLabel
@@ -105,10 +81,53 @@ struct ReplyModal<Content: View>: View {
     self._replyText = State(initialValue: text ?? "")
   }
 
+  private func submit() {
+    guard !loading else { return }
+    let trimmed = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    submitError = nil
+    loading = true
+    let textToSend = replyText
+    Task {
+      let result = await action(textToSend)
+      await MainActor.run {
+        loading = false
+        switch result {
+        case .submitted:
+          if let currentDraft {
+            discardDraft = true
+            Task {
+              await viewContext.perform(schedule: .enqueued) {
+                guard !currentDraft.isDeleted else { return }
+                viewContext.delete(currentDraft)
+                try? viewContext.save()
+              }
+            }
+          }
+          withAnimation(spring) {
+            dismiss()
+          }
+        case let .rejected(message):
+          submitError = message
+        case .failed:
+          submitError = "Could not confirm with Reddit. Your draft is preserved—check before retrying."
+        }
+      }
+    }
+  }
+
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 12) {
+          if let submitError {
+            Label(submitError, systemImage: "exclamationmark.triangle.fill")
+              .font(.footnote)
+              .foregroundStyle(.red)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(10)
+              .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+          }
           if PersistenceController.shared.storeLoadStatus == .inMemoryFallback {
             Label("Local storage is temporarily unavailable; drafts will not be saved after relaunch.", systemImage: "exclamationmark.triangle.fill")
               .font(.footnote)
@@ -132,8 +151,13 @@ struct ReplyModal<Content: View>: View {
           .overlay(
             !loading
               ? nil
-              : ProgressView()
-              .progressViewStyle(.circular),
+              : VStack(spacing: 8) {
+                ProgressView()
+                  .progressViewStyle(.circular)
+                Text(loadingLabel)
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+              },
           )
 
           if let content {
@@ -145,23 +169,9 @@ struct ReplyModal<Content: View>: View {
       }
       .overlay(
         MasterButton(icon: "paperplane.fill", label: submitBtnLabel, height: 48, fullWidth: true, cornerRadius: 16) {
-          withAnimation(spring) {
-            dismiss()
-          }
-          globalLoaderStart(loadingLabel)
-          action({ result in
-            globalLoaderDismiss()
-            if result, let currentDraft {
-              discardDraft = true
-              Task {
-                await viewContext.perform(schedule: .enqueued) {
-                  viewContext.delete(currentDraft)
-                  try? viewContext.save()
-                }
-              }
-            }
-          }, replyText)
+          submit()
         }
+        .disabled(loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .shrinkOnTap()
         .offset(y: loading || selection == collapsedPresentation ? 90 : 0)
         .animation(spring, value: selection)
@@ -217,13 +227,14 @@ struct ReplyModal<Content: View>: View {
               dismiss()
             }
           }
+          .disabled(loading)
         }
 
         ToolbarItem(placement: .topBarTrailing) {
           Button("Discard draft", systemImage: "trash", role: .destructive) {
             alertExit = true
           }
-          .disabled(replyText.isEmpty)
+          .disabled(loading || replyText.isEmpty)
           .confirmationDialog("Discard this draft?", isPresented: $alertExit, titleVisibility: .visible) {
             Button("Discard", role: .destructive) {
               discardDraft = true
@@ -245,6 +256,7 @@ struct ReplyModal<Content: View>: View {
       .navigationBarTitleDisplayMode(.inline)
       .navigationTitle(title)
     }
+    .interactiveDismissDisabled(loading)
     .commandTarget(CommandTargets.Target(kind: .modal))
     .if(!selectedTheme.general.modalsBG.blurry) { $0.presentationBackground(selectedTheme.general.modalsBG.color()) }
     .presentationDetents([.large, .fraction(0.75), .medium, collapsedPresentation], selection: $selection)

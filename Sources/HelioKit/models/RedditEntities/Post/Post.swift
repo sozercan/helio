@@ -421,21 +421,17 @@ extension Post {
     return ids
   }
 
-  func reply(_ text: String, updateComments: (() -> Void)? = nil) async -> Bool {
-    if let fullname = data?.name {
-      let result = await RedditAPI.shared.newReply(text, fullname) ?? false
-      if result {
-        if let updateComments {
-          await MainActor.run {
-            withAnimation {
-              updateComments()
-            }
-          }
+  func reply(_ text: String, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
+    guard let fullname = data?.name else { return .failed }
+    let result = await RedditAPI.shared.newReply(text, fullname)
+    if case .submitted = result, let updateComments {
+      await MainActor.run {
+        withAnimation {
+          updateComments()
         }
       }
-      return result
     }
-    return false
+    return result
   }
 
   func refreshPost(commentID: String? = nil, sort: CommentSortOption = .confidence, subreddit: String? = nil, full: Bool = true, appliesDetails: @MainActor @escaping () -> Bool = { true }) async -> ([Comment]?, String?)? {
