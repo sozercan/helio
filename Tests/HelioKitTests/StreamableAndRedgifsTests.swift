@@ -27,6 +27,8 @@ struct StreamableAndRedgifsTests {
     #expect(StreamableExtracted.redgifsID(from: "https://www.redgifs.com/gifs/detail/CleverFox") == "cleverfox")
     #expect(StreamableExtracted.redgifsID(from: "https://www.redgifs.com/en/watch/CleverFox") == "cleverfox")
     #expect(StreamableExtracted.redgifsID(from: "https://v3.redgifs.com/CleverFox") == "cleverfox")
+    #expect(StreamableExtracted.redgifsID(from: "https://media.redgifs.com/Abc.mp4") == nil)
+    #expect(StreamableExtracted.redgifsID(from: "https://thumbs.redgifs.com/Abc.jpg") == nil)
   }
 
   @Test func classifiesRedgifsFailureReasons() throws {

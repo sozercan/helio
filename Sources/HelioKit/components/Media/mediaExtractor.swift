@@ -105,7 +105,7 @@ struct StreamableExtracted: Equatable {
         nil
       }
     default:
-      parts.count == 1 ? (parts[0] as NSString).deletingPathExtension : nil
+      parts.count == 1 && !parts[0].contains(".") ? parts[0] : nil
     }
     guard let raw, !raw.isEmpty else { return nil }
     let leadingID = raw.split(separator: "-", maxSplits: 1).first.map(String.init) ?? raw
