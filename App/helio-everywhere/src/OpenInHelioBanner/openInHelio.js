@@ -1,3 +1,38 @@
+const BANNER_EXCLUDED_SUBDOMAINS = new Set([
+  'accounts',
+  'ads',
+  'api',
+  'business',
+  'chat',
+  'events',
+  'gql',
+  'gql-fed',
+  'i',
+  'mod',
+  'oauth',
+  'out',
+  'preview',
+  'sh',
+  'ssl',
+  'support',
+  'v',
+])
+
+function isBannerEligibleLocation(locationObj) {
+  const host = (locationObj.hostname || '').toLowerCase()
+  if (!host) {
+    return true
+  }
+  if (host === 'reddit.com') {
+    return true
+  }
+  if (!host.endsWith('.reddit.com')) {
+    return false
+  }
+  const sub = host.slice(0, -'.reddit.com'.length)
+  return Boolean(sub) && !sub.includes('.') && !BANNER_EXCLUDED_SUBDOMAINS.has(sub)
+}
+
 function buildBannerHref(locationObj) {
   const path = locationObj.pathname || '/'
   const search = locationObj.search || ''
@@ -13,6 +48,9 @@ function updateBannerHref() {
 }
 
 function mountOpenInHelioBanner() {
+  if (!isBannerEligibleLocation(window.location)) {
+    return
+  }
   if (!document.body || document.getElementById('helioBanner')) {
     updateBannerHref()
     return

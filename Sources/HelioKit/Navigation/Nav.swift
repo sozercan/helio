@@ -8,10 +8,12 @@ import UIKit
 @Observable
 class Nav: Identifiable, Equatable {
   func back() {
+    cancelPendingShareLinkResolution()
     activeRouter.goBack()
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
+    cancelPendingShareLinkResolution()
     activeRouter.navigateTo(dest, reset, from: column)
   }
 
@@ -158,6 +160,7 @@ class Nav: Identifiable, Equatable {
   }
 
   func navigateTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = true) {
+    cancelPendingShareLinkResolution()
     if tab != activeTab {
       switchTab(to: tab)
     }
@@ -165,6 +168,7 @@ class Nav: Identifiable, Equatable {
   }
 
   func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {
+    cancelPendingShareLinkResolution()
     if activeTab != .posts {
       switchTab(to: .posts)
     }
@@ -195,7 +199,6 @@ class Nav: Identifiable, Equatable {
   @ObservationIgnored private var shareLinkTask: Task<Void, Never>?
   @ObservationIgnored private var shareLinkGeneration: UInt64 = 0
 
-  @MainActor
   func cancelPendingShareLinkResolution() {
     shareLinkTask?.cancel()
     shareLinkTask = nil
