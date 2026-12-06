@@ -406,6 +406,13 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
       .onScrollPhaseChange { oldPhase, phase in
         if phase == .idle, oldPhase != .idle {
           itemsManager.saveScrollAnchor()
+          if Defaults[.BehaviorDefSettings].restoreReadingSession,
+             let subreddit,
+             let feedName = ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(subreddit))),
+             let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+          {
+            ReadingSessionStore.updateScrollAnchor(itemsManager.scrollAnchorID, forFeed: feedName, accountID: accountID)
+          }
         }
       }
       .onAppear {

@@ -155,7 +155,8 @@ class Nav: Identifiable, Equatable {
     lastVisitedFeedByAccount[accountID] = feedName
     lastVisitedFeedByTab[tab] = (accountID, feedName)
     guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
-    ReadingSessionStore.save(feedName: feedName, accountID: accountID)
+    let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
+    ReadingSessionStore.save(feedName: feedName, accountID: accountID, openPost: openPost)
   }
 
   func currentFeedName(for accountID: UUID?) -> String? {

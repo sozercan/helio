@@ -53,4 +53,5 @@ func resetCoreData(keeping: Set<String> = [], container: NSPersistentContainer =
 
 func clearReadHistory() {
   resetCoreData(keeping: Set(PersistenceController.shared.container.managedObjectModel.entities.compactMap(\.name)).subtracting(["SeenPost"]))
+  RecentlyReadStore.shared.clearAll()
 }

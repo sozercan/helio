@@ -2,10 +2,31 @@ import CoreData
 import Defaults
 import Foundation
 
+struct ReadingSessionPostRef: Equatable, Codable, Sendable {
+  let postID: String
+  let subreddit: String
+}
+
 struct ReadingSessionSnapshot: Equatable, Codable, Sendable {
   let accountID: UUID
   let feedName: String
   let savedAt: Date
+  let openPost: ReadingSessionPostRef?
+  let scrollAnchorID: String?
+
+  init(
+    accountID: UUID,
+    feedName: String,
+    savedAt: Date,
+    openPost: ReadingSessionPostRef? = nil,
+    scrollAnchorID: String? = nil,
+  ) {
+    self.accountID = accountID
+    self.feedName = feedName
+    self.savedAt = savedAt
+    self.openPost = openPost
+    self.scrollAnchorID = scrollAnchorID
+  }
 }
 
 enum ReadingSessionStore {
@@ -16,13 +37,49 @@ enum ReadingSessionStore {
   static func save(
     feedName: String,
     accountID: UUID,
+    openPost: ReadingSessionPostRef? = nil,
+    scrollAnchorID: String? = nil,
     defaults: UserDefaults = .standard,
     now: Date = Date(),
   ) {
     let normalized = feedName.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !normalized.isEmpty else { return }
     var snapshots = loadAll(defaults: defaults)
-    snapshots[accountID.uuidString] = ReadingSessionSnapshot(accountID: accountID, feedName: normalized, savedAt: now)
+    let existing = snapshots[accountID.uuidString]
+    let resolvedAnchor = scrollAnchorID ?? (existing?.feedName == normalized ? existing?.scrollAnchorID : nil)
+    snapshots[accountID.uuidString] = ReadingSessionSnapshot(
+      accountID: accountID,
+      feedName: normalized,
+      savedAt: now,
+      openPost: openPost,
+      scrollAnchorID: resolvedAnchor,
+    )
+    if let data = try? JSONEncoder().encode(snapshots) {
+      defaults.set(data, forKey: storageKey)
+    }
+  }
+
+  static func updateScrollAnchor(
+    _ anchorID: String?,
+    forFeed feedName: String,
+    accountID: UUID?,
+    defaults: UserDefaults = .standard,
+    now: Date = Date(),
+  ) {
+    guard let accountID else { return }
+    let normalized = feedName.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !normalized.isEmpty else { return }
+    var snapshots = loadAll(defaults: defaults)
+    guard let existing = snapshots[accountID.uuidString], existing.feedName == normalized else {
+      return
+    }
+    snapshots[accountID.uuidString] = ReadingSessionSnapshot(
+      accountID: accountID,
+      feedName: existing.feedName,
+      savedAt: now,
+      openPost: existing.openPost,
+      scrollAnchorID: anchorID,
+    )
     if let data = try? JSONEncoder().encode(snapshots) {
       defaults.set(data, forKey: storageKey)
     }
@@ -50,6 +107,21 @@ enum ReadingSessionStore {
     }
   }
 
+  static func postReference(for dest: Router.NavDest) -> ReadingSessionPostRef? {
+    switch dest {
+    case let .reddit(.post(post)), let .reddit(.postHighlighted(post, _)):
+      let sub = post.data?.subreddit ?? post.helioData?.subreddit?.rawSubredditName ?? ""
+      guard !post.id.isEmpty, !sub.isEmpty else { return nil }
+      return ReadingSessionPostRef(postID: post.id, subreddit: sub)
+    default:
+      return nil
+    }
+  }
+
+  static func latestPostReference(in path: [Router.NavDest]) -> ReadingSessionPostRef? {
+    path.last(where: { postReference(for: $0) != nil }).flatMap(postReference(for:))
+  }
+
   static func latestFeedName(in path: [Router.NavDest]) -> String? {
     path.last(where: { feedIdentifier(for: $0) != nil }).flatMap(feedIdentifier(for:))
   }
@@ -61,7 +133,20 @@ enum ReadingSessionStore {
     now: Date = Date(),
   ) {
     guard let accountID, let feedName = latestFeedName(in: path) else { return }
-    save(feedName: feedName, accountID: accountID, defaults: defaults, now: now)
+    save(
+      feedName: feedName,
+      accountID: accountID,
+      openPost: latestPostReference(in: path),
+      defaults: defaults,
+      now: now,
+    )
+  }
+
+  static func postDestination(for ref: ReadingSessionPostRef) -> Router.NavDest? {
+    guard !ref.postID.isEmpty, !ref.subreddit.isEmpty else { return nil }
+    let sub = Subreddit(id: ref.subreddit)
+    let post = Post(id: ref.postID, sub: sub)
+    return .reddit(.post(post))
   }
 
   static func destination(

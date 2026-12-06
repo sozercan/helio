@@ -309,6 +309,16 @@ extension Post {
         self.data?.helioSeen = didChange
       }
     }
+    if shouldMarkSeen, didChange == true || (self.data?.helioSeen == true && !shouldClearSeen), let postData = self.data {
+      RecentlyReadStore.shared.record(
+        postID: postID,
+        subreddit: postData.subreddit,
+        title: postData.title,
+        author: postData.author,
+      )
+    } else if didChange == false {
+      RecentlyReadStore.shared.remove(postID: postID)
+    }
   }
 
   func toggleFilterSubreddit(_ subreddit: String) async {
