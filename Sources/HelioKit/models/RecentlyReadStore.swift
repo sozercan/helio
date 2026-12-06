@@ -62,7 +62,7 @@ final class RecentlyReadStore: @unchecked Sendable {
       author: author,
       readAt: now,
     )
-    let snapshot: [String: [RecentlyReadEntry]] = lock.withLock { store in
+    lock.withLock { store in
       var list = store[accountID.uuidString] ?? []
       list.removeAll { $0.postID == postID }
       list.insert(entry, at: 0)
@@ -70,44 +70,42 @@ final class RecentlyReadStore: @unchecked Sendable {
         list = Array(list.prefix(Self.maxEntriesPerAccount))
       }
       store[accountID.uuidString] = list
-      return store
+      persistLocked(store)
     }
     bumpRevision()
-    persist(snapshot)
   }
 
   func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
     guard let accountID else { return }
-    let snapshot: [String: [RecentlyReadEntry]]? = lock.withLock { store in
-      guard var list = store[accountID.uuidString] else { return nil }
+    let didChange = lock.withLock { store -> Bool in
+      guard var list = store[accountID.uuidString] else { return false }
       let originalCount = list.count
       list.removeAll { $0.postID == postID }
-      guard list.count != originalCount else { return nil }
+      guard list.count != originalCount else { return false }
       store[accountID.uuidString] = list
-      return store
+      persistLocked(store)
+      return true
     }
-    guard let snapshot else { return }
-    bumpRevision()
-    persist(snapshot)
+    if didChange {
+      bumpRevision()
+    }
   }
 
   func clear(accountID: UUID?) {
     guard let accountID else { return }
-    let snapshot: [String: [RecentlyReadEntry]] = lock.withLock { store in
+    lock.withLock { store in
       store.removeValue(forKey: accountID.uuidString)
-      return store
+      persistLocked(store)
     }
     bumpRevision()
-    persist(snapshot)
   }
 
   func clearAll() {
-    let snapshot: [String: [RecentlyReadEntry]] = lock.withLock { store in
+    lock.withLock { store in
       store.removeAll()
-      return store
+      persistLocked(store)
     }
     bumpRevision()
-    persist(snapshot)
   }
 
   private func bumpRevision() {
@@ -120,7 +118,7 @@ final class RecentlyReadStore: @unchecked Sendable {
     }
   }
 
-  private func persist(_ snapshot: [String: [RecentlyReadEntry]]) {
+  private func persistLocked(_ snapshot: [String: [RecentlyReadEntry]]) {
     let url = fileURL
     do {
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -166,8 +164,7 @@ struct RecentlyReadView: View {
         List {
           ForEach(entries) { entry in
             Button {
-              let sub = Subreddit(id: entry.subreddit)
-              let post = Post(id: entry.postID, sub: sub)
+              let post = Post(id: entry.postID, subID: entry.subreddit)
               nav.to(.reddit(.post(post)), from: navColumn)
             } label: {
               VStack(alignment: .leading, spacing: 4) {

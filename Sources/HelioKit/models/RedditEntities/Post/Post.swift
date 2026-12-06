@@ -267,6 +267,18 @@ extension Post {
 
   func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false) async {
     let context = PersistenceController.shared.primaryBGContext
+    let capturedAccountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    let postID = id
+    let postDataSnapshot = self.data
+    if seen == true, let postDataSnapshot {
+      RecentlyReadStore.shared.record(
+        postID: postID,
+        subreddit: postDataSnapshot.subreddit,
+        title: postDataSnapshot.title,
+        author: postDataSnapshot.author,
+        accountID: capturedAccountID,
+      )
+    }
     if (self.data?.helioSeen ?? false) == seen {
       return
     }
@@ -281,7 +293,6 @@ extension Post {
         }
       }
     }
-    let postID = id
     let shouldMarkSeen = seen == nil || seen == true
     let shouldClearSeen = seen == nil || seen == false
     let didChange: Bool? = await context.perform(schedule: .enqueued) {
@@ -309,15 +320,16 @@ extension Post {
         self.data?.helioSeen = didChange
       }
     }
-    if shouldMarkSeen, didChange == true || (self.data?.helioSeen == true && !shouldClearSeen), let postData = self.data {
+    if didChange == true, seen != true, let postData = postDataSnapshot ?? self.data {
       RecentlyReadStore.shared.record(
         postID: postID,
         subreddit: postData.subreddit,
         title: postData.title,
         author: postData.author,
+        accountID: capturedAccountID,
       )
     } else if didChange == false {
-      RecentlyReadStore.shared.remove(postID: postID)
+      RecentlyReadStore.shared.remove(postID: postID, accountID: capturedAccountID)
     }
   }
 

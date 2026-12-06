@@ -60,6 +60,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @State private var searchPresented = false
   @FocusState private var searchFocused: Bool
   @State private var feedMinX: CGFloat = 0
+  @State private var restoredPersistedAnchor = false
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
@@ -433,6 +434,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         Task {
           await itemsManager.loadIfNeeded()
           await fetchFiltersIfNeeded()
+          await restorePersistedScrollAnchorIfNeeded(proxy: proxy, canvas: canvas)
         }
       }
       .onChange(of: itemsManager.revealRequest) { _, request in
@@ -466,6 +468,38 @@ private struct FeedWindowHeightSync<S>: View {
 }
 
 extension RedditListingFeed {
+  private func restorePersistedScrollAnchorIfNeeded(proxy: ScrollViewProxy, canvas: Bool) async {
+    guard !restoredPersistedAnchor else { return }
+    restoredPersistedAnchor = true
+    guard Defaults[.BehaviorDefSettings].restoreReadingSession,
+          let subreddit,
+          let feedName = ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(subreddit))),
+          let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+          let snapshot = ReadingSessionStore.load(accountID: accountID),
+          snapshot.feedName == feedName,
+          let anchor = snapshot.scrollAnchorID,
+          !anchor.isEmpty
+    else { return }
+
+    var attempts = 0
+    while !itemsManager.entities.contains(where: { $0.id == anchor }),
+          itemsManager.canLoadMore,
+          attempts < 3
+    {
+      attempts += 1
+      await itemsManager.loadMore()
+    }
+    guard itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
+    if canvas {
+      let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+      if let rowID {
+        doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
+      }
+    } else {
+      doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
+    }
+  }
+
   private func canvasGrid(minX: CGFloat) -> CanvasGrid {
     var division: ClosedRange<CGFloat>?
     if let frame = windowMetrics.divisionFrame, frame.height > frame.width {

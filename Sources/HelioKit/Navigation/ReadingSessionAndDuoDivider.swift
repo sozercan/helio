@@ -144,8 +144,7 @@ enum ReadingSessionStore {
 
   static func postDestination(for ref: ReadingSessionPostRef) -> Router.NavDest? {
     guard !ref.postID.isEmpty, !ref.subreddit.isEmpty else { return nil }
-    let sub = Subreddit(id: ref.subreddit)
-    let post = Post(id: ref.postID, sub: sub)
+    let post = Post(id: ref.postID, subID: ref.subreddit)
     return .reddit(.post(post))
   }
 
