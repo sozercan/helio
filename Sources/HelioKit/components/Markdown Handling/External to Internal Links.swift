@@ -34,7 +34,7 @@ class MarkdownUtil {
   private static func mediaMetadataFingerprint(_ metadata: [String: MediaMetadataItem?]) -> String {
     metadata.keys.sorted().compactMap { key in
       guard case let .some(item?) = metadata[key] else { return nil }
-      return "\(key)=\(item.m ?? "")|\(item.s?.u ?? item.s?.gif ?? "")"
+      return "\(key)=\(item.e ?? "")|\(item.m ?? "")|\(item.s?.gif ?? "")|\(item.s?.u ?? "")|\(item.s?.mp4 ?? "")"
     }.joined(separator: ";")
   }
 
@@ -42,6 +42,9 @@ class MarkdownUtil {
     if case let .some(item?) = mediaMetadata?[id] {
       if let rawURL = (item.s?.gif ?? item.s?.u)?.escape, !rawURL.isEmpty {
         return rawURL
+      }
+      if let recovered = recoveredFailedGalleryImageURL(mediaID: id, itemMeta: item, thumbnail: nil) {
+        return recovered.absoluteString
       }
       if let mime = item.m?.lowercased() {
         if mime.contains("png") {

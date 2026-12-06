@@ -238,12 +238,26 @@ private func parseYouTubeStartSeconds(from rawURL: String) -> Int? {
   else {
     return nil
   }
-  func intGroup(_ idx: Int) -> Int {
-    guard let range = Range(match.range(at: idx), in: raw) else { return 0 }
-    return Int(raw[range]) ?? 0
+  func intGroup(_ idx: Int) -> Int? {
+    let range = match.range(at: idx)
+    guard range.location != NSNotFound else { return 0 }
+    guard let swiftRange = Range(range, in: raw) else { return nil }
+    return Int(raw[swiftRange])
   }
-  let total = intGroup(1) * 3600 + intGroup(2) * 60 + intGroup(3)
-  return total > 0 ? total : nil
+  guard let hours = intGroup(1),
+        let minutes = intGroup(2),
+        let seconds = intGroup(3)
+  else {
+    return nil
+  }
+  let (hourSec, hOverflow) = hours.multipliedReportingOverflow(by: 3600)
+  let (minSec, mOverflow) = minutes.multipliedReportingOverflow(by: 60)
+  let (hmSec, hmOverflow) = hourSec.addingReportingOverflow(minSec)
+  let (total, totalOverflow) = hmSec.addingReportingOverflow(seconds)
+  guard !hOverflow, !mOverflow, !hmOverflow, !totalOverflow, total > 0 else {
+    return nil
+  }
+  return total
 }
 
 private func makeYouTubePlayer(videoID: String, startSeconds: Int?) -> YouTubePlayer {
@@ -254,9 +268,6 @@ private func makeYouTubePlayer(videoID: String, startSeconds: Int?) -> YouTubePl
 }
 
 private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: HelioTheme?) -> YTMediaExtracted? {
-  let originalURL = URL(string: data.url)
-  let startSeconds = parseYouTubeStartSeconds(from: data.url)
-
   if data.media?.type == "youtube.com",
      let oembed = data.media?.oembed,
      let html = oembed.html,
@@ -264,6 +275,8 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
      let thumbURL = oembed.thumbnail_url.flatMap(URL.init(string:)) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
      let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
   {
+    let originalURL = URL(string: data.url)
+    let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
     let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
     return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
@@ -275,6 +288,8 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
      let thumbURL = previewPosterURL(data) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
      let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
   {
+    let originalURL = URL(string: data.url)
+    let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
     return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
