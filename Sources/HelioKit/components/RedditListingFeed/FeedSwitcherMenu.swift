@@ -80,21 +80,23 @@ struct FeedTitleRow: View {
 
 extension View {
   @ViewBuilder
-  func feedTitleBar(title: String, feedID: String?, rowVisible: Bool) -> some View {
+  func feedTitleBar(title: String, feedID: String?, rowVisible: Bool, inBar: Bool) -> some View {
     if let feedID {
       navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .principal) {
+            let shown = inBar || !rowVisible
             Menu {
               FeedSwitcherMenu(currentID: feedID)
             } label: {
-              FeedTitleMenuLabel(title: title)
+              FeedTitleMenuLabel(title: title, large: inBar)
             }
             .buttonStyle(.plain)
-            .opacity(rowVisible ? 0 : 1)
-            .allowsHitTesting(!rowVisible)
-            .accessibilityHidden(rowVisible)
-            .animation(.easeInOut(duration: 0.2), value: rowVisible)
+            .frame(maxWidth: inBar ? .infinity : nil, alignment: .leading)
+            .opacity(shown ? 1 : 0)
+            .allowsHitTesting(shown)
+            .accessibilityHidden(!shown)
+            .animation(.easeInOut(duration: 0.2), value: shown)
           }
         }
     } else {

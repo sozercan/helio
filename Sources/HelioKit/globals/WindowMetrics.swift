@@ -18,6 +18,7 @@ final class WindowMetrics: @unchecked Sendable {
   @ObservationIgnored private var _isWide: Bool
   @ObservationIgnored private var _displayScale: CGFloat
   @ObservationIgnored private var _divisionFrame: CGRect?
+  @ObservationIgnored private var _usesVerticalBar = false
 
   var size: CGSize {
     access(keyPath: \.size)
@@ -49,6 +50,11 @@ final class WindowMetrics: @unchecked Sendable {
     return lock.withLock { _divisionFrame }
   }
 
+  var usesVerticalBar: Bool {
+    access(keyPath: \.usesVerticalBar)
+    return lock.withLock { _usesVerticalBar }
+  }
+
   init() {
     let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen
     _size = screen?.bounds.size ?? CGSize(width: 390, height: 844)
@@ -58,7 +64,7 @@ final class WindowMetrics: @unchecked Sendable {
     _displayScale = screen?.scale ?? 3
   }
 
-  func update(size: CGSize? = nil, contentWidth: CGFloat? = nil, contentFrame: CGRect? = nil, divisionFrame: CGRect?? = nil, horizontalSizeClass: UserInterfaceSizeClass? = nil, displayScale: CGFloat? = nil) {
+  func update(size: CGSize? = nil, contentWidth: CGFloat? = nil, contentFrame: CGRect? = nil, divisionFrame: CGRect?? = nil, horizontalSizeClass: UserInterfaceSizeClass? = nil, displayScale: CGFloat? = nil, usesVerticalBar: Bool? = nil) {
     if let divisionFrame, divisionFrame != self.divisionFrame {
       withMutation(keyPath: \.divisionFrame) { lock.withLock { _divisionFrame = divisionFrame } }
     }
@@ -79,6 +85,9 @@ final class WindowMetrics: @unchecked Sendable {
     }
     if let displayScale, displayScale > 0, displayScale != self.displayScale {
       withMutation(keyPath: \.displayScale) { lock.withLock { _displayScale = displayScale } }
+    }
+    if let usesVerticalBar, usesVerticalBar != self.usesVerticalBar {
+      withMutation(keyPath: \.usesVerticalBar) { lock.withLock { _usesVerticalBar = usesVerticalBar } }
     }
   }
 }
@@ -121,6 +130,54 @@ private struct WindowMetricsReader: ViewModifier {
       .onChange(of: displayScale, initial: true) { _, scale in
         metrics.update(displayScale: scale)
       }
+      .background(VerticalBarProbe { metrics.update(usesVerticalBar: $0) })
+  }
+}
+
+private struct VerticalBarProbe: UIViewRepresentable {
+  let report: (Bool) -> Void
+
+  func makeUIView(context _: Context) -> ProbeView {
+    let view = ProbeView()
+    view.report = report
+    view.isUserInteractionEnabled = false
+    return view
+  }
+
+  func updateUIView(_ view: ProbeView, context _: Context) {
+    view.report = report
+  }
+
+  final class ProbeView: UIView {
+    var report: ((Bool) -> Void)?
+    private var last: Bool?
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      publish()
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      publish()
+    }
+
+    private func publish() {
+      guard window != nil else { return }
+      let uses = Self.usesVerticalBar(traitCollection)
+      guard uses != last else { return }
+      last = uses
+      report?(uses)
+    }
+
+    private static func usesVerticalBar(_ traits: UITraitCollection) -> Bool {
+      #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+          return traits.verticalBarEdge != .unspecified
+        }
+      #endif
+      return false
+    }
   }
 }
 
