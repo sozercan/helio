@@ -413,6 +413,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         }
       }
       .onScrollPhaseChange { oldPhase, phase in
+        if phase == .interacting || phase == .decelerating {
+          restoreAnchorGeneration &+= 1
+        }
         if phase == .idle, oldPhase != .idle {
           itemsManager.saveScrollAnchor()
           if Defaults[.BehaviorDefSettings].restoreReadingSession,

@@ -23,7 +23,7 @@ class Nav: Identifiable, Equatable {
 
   @ObservationIgnored weak var window: UIWindow?
 
-  @ObservationIgnored private var lastVisitedFeedByAccount: [UUID: String] = [:]
+  @ObservationIgnored private var lastVisitedFeedByAccount: [UUID: (tab: TabIdentifier, feedName: String)] = [:]
   @ObservationIgnored private var lastVisitedFeedByTab: [TabIdentifier: (accountID: UUID, feedName: String)] = [:]
 
   private static func newRouterForTab(_ tab: TabIdentifier, _ id: UUID) -> Router {
@@ -152,7 +152,7 @@ class Nav: Identifiable, Equatable {
     if !isExplicitSelection, lastVisitedFeedByTab[tab]?.accountID != accountID {
       return
     }
-    lastVisitedFeedByAccount[accountID] = feedName
+    lastVisitedFeedByAccount[accountID] = (tab, feedName)
     lastVisitedFeedByTab[tab] = (accountID, feedName)
     guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
     let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
@@ -161,7 +161,13 @@ class Nav: Identifiable, Equatable {
 
   func currentFeedName(for accountID: UUID?) -> String? {
     guard let accountID else { return nil }
-    return lastVisitedFeedByAccount[accountID]
+    return lastVisitedFeedByAccount[accountID]?.feedName
+  }
+
+  func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: ReadingSessionPostRef?)? {
+    guard let accountID, let entry = lastVisitedFeedByAccount[accountID] else { return nil }
+    let openPost = ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
+    return (entry.feedName, openPost)
   }
 
   func navigateTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = true) {
