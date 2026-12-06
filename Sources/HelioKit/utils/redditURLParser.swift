@@ -1,59 +1,238 @@
 import Foundation
+import Synchronization
 
 enum RedditURLType: Equatable, Hashable {
   case post(id: String, subreddit: String)
   case comment(id: String, postID: String, subreddit: String)
   case subreddit(name: String)
   case user(username: String)
+  case shareLink(url: URL)
   case youtube(videoId: String)
   case other(link: String)
 }
 
 private let appLinkHost = "app.helio.local"
 
+func unwrapRedirectWrapperURL(_ rawUrlString: String) -> String {
+  guard let components = URLComponents(string: rawUrlString),
+        let host = components.host?.lowercased()
+  else {
+    return rawUrlString
+  }
+
+  let queryItems = components.queryItems ?? []
+
+  if host == "google.com" || host.hasSuffix(".google.com") || host.contains(".google.") {
+    if components.path == "/url",
+       let target = queryItems.first(where: { $0.name == "q" || $0.name == "url" })?.value,
+       target.hasPrefix("http://") || target.hasPrefix("https://")
+    {
+      return target
+    }
+    if components.path.hasPrefix("/amp/s/") {
+      return "https://" + String(components.path.dropFirst("/amp/s/".count))
+    }
+    if components.path.hasPrefix("/amp/") {
+      return "https://" + String(components.path.dropFirst("/amp/".count))
+    }
+  }
+
+  if host == "duckduckgo.com" || host.hasSuffix(".duckduckgo.com"),
+     components.path == "/l/",
+     let target = queryItems.first(where: { $0.name == "uddg" })?.value,
+     target.hasPrefix("http://") || target.hasPrefix("https://")
+  {
+    return target
+  }
+
+  if host == "bing.com" || host.hasSuffix(".bing.com"),
+     components.path.hasPrefix("/ck/a"),
+     let encoded = queryItems.first(where: { $0.name == "u" })?.value,
+     encoded.hasPrefix("a1")
+  {
+    let base64 = String(encoded.dropFirst(2))
+      .replacingOccurrences(of: "-", with: "+")
+      .replacingOccurrences(of: "_", with: "/")
+    let padded = base64 + String(repeating: "=", count: (4 - base64.count % 4) % 4)
+    if let data = Data(base64Encoded: padded),
+       let decoded = String(data: data, encoding: .utf8),
+       decoded.hasPrefix("http://") || decoded.hasPrefix("https://")
+    {
+      return decoded
+    }
+  }
+
+  if host == "click.redditmail.com",
+     components.percentEncodedPath.hasPrefix("/CL0/")
+  {
+    let remainder = String(components.percentEncodedPath.dropFirst("/CL0/".count))
+    let encodedTarget = remainder.firstIndex(of: "/").map { String(remainder[..<$0]) } ?? remainder
+    if let decoded = encodedTarget.removingPercentEncoding,
+       decoded.hasPrefix("http://") || decoded.hasPrefix("https://")
+    {
+      return decoded
+    }
+  }
+
+  return rawUrlString
+}
+
+private func canonicalRedditShareURL(pathComponents: [String], query: String?) -> URL? {
+  var components = URLComponents()
+  components.scheme = "https"
+  components.host = "www.reddit.com"
+  components.path = "/" + pathComponents.joined(separator: "/")
+  components.percentEncodedQuery = query
+  return components.url
+}
+
+private func isRedditHost(_ host: String) -> Bool {
+  let lower = host.lowercased()
+  return lower == "reddit.com" || lower.hasSuffix(".reddit.com") || lower == appLinkHost
+}
+
+private func parseRedditHostURL(pathComponents: [String], query: String?, fallback: String) -> RedditURLType {
+  if pathComponents.count >= 2, pathComponents[0].lowercased() == "gallery" {
+    let postID = pathComponents[1]
+    if !postID.isEmpty, postID.allSatisfy({ $0.isLetter || $0.isNumber }) {
+      return .post(id: postID, subreddit: "all")
+    }
+  }
+
+  if pathComponents.count >= 2, pathComponents[0].lowercased() == "comments" {
+    let postID = pathComponents[1]
+    return pathComponents.count >= 4
+      ? .comment(id: pathComponents[3], postID: postID, subreddit: "all")
+      : .post(id: postID, subreddit: "all")
+  }
+
+  guard pathComponents.count > 1 else { return .other(link: fallback) }
+  switch pathComponents[0].lowercased() {
+  case "r":
+    return parseSubredditPath(pathComponents: pathComponents, query: query, fallback: fallback)
+  case "user", "u":
+    if pathComponents.count >= 4, pathComponents[2].lowercased() == "s",
+       let shareURL = canonicalRedditShareURL(pathComponents: pathComponents, query: query)
+    {
+      return .shareLink(url: shareURL)
+    }
+    return .user(username: pathComponents[1])
+  default:
+    return .other(link: fallback)
+  }
+}
+
+private func parseSubredditPath(pathComponents: [String], query: String?, fallback: String) -> RedditURLType {
+  let subredditName = pathComponents[1]
+  if pathComponents.count >= 4, pathComponents[2].lowercased() == "s" {
+    if let shareURL = canonicalRedditShareURL(pathComponents: pathComponents, query: query) {
+      return .shareLink(url: shareURL)
+    }
+    return .other(link: fallback)
+  }
+  if pathComponents.count > 2, pathComponents[2].lowercased() == "comments" {
+    guard pathComponents.count > 3 else { return .other(link: fallback) }
+    let postID = pathComponents[3]
+    return pathComponents.count >= 6
+      ? .comment(id: pathComponents[5], postID: postID, subreddit: subredditName)
+      : .post(id: postID, subreddit: subredditName)
+  }
+  if pathComponents.count > 2, pathComponents[2].lowercased() == "wiki" {
+    return .other(link: fallback)
+  }
+  return .subreddit(name: subredditName)
+}
+
 func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
-  let urlString = rawUrlString
+  let unwrapped = unwrapRedirectWrapperURL(rawUrlString)
+  let normalized = unwrapped
+    .replacingOccurrences(of: "helioapp://reddit.com/", with: "https://\(appLinkHost)/")
+    .replacingOccurrences(of: "helioapp://redd.it/", with: "https://redd.it/")
     .replacingOccurrences(of: "helioapp://", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: #"(www\.|old\.)?reddit\.com\/"#, with: "", options: .regularExpression)
-  guard let urlComponents = URLComponents(string: urlString) else {
-    return .other(link: urlString)
+
+  guard let urlComponents = URLComponents(string: normalized),
+        let rawHost = urlComponents.host?.lowercased()
+  else {
+    return .other(link: normalized)
   }
 
   let pathComponents = urlComponents.path.components(separatedBy: "/").filter { !$0.isEmpty }
 
-  if urlComponents.host?.hasSuffix("reddit.com") == true || urlComponents.host?.hasSuffix(appLinkHost) == true, pathComponents.count > 1 {
-    switch pathComponents[0] {
-    case "r":
-      let subredditName = pathComponents[1]
-      if pathComponents.count > 2, pathComponents[2] == "comments" {
-        guard pathComponents.count > 3 else { return .other(link: urlString) }
-        let postId = pathComponents[3]
-        if pathComponents.count >= 6 {
-          let commentId = pathComponents[5]
-          return .comment(id: commentId, postID: postId, subreddit: subredditName)
-        }
-        return .post(id: postId, subreddit: subredditName)
-      } else if pathComponents.count > 2, pathComponents[2] == "wiki" {
-        return .other(link: urlString)
-      }
-      return .subreddit(name: subredditName)
-
-    case "user", "u":
-      let username = pathComponents[1]
-      return .user(username: username)
-
-    default:
-      return .other(link: urlString)
+  if rawHost == "redd.it" || rawHost == "www.redd.it" {
+    if pathComponents.count == 1,
+       !pathComponents[0].contains("."),
+       pathComponents[0].allSatisfy({ $0.isLetter || $0.isNumber })
+    {
+      return .post(id: pathComponents[0], subreddit: "all")
     }
-  } else if urlComponents.host?.contains("youtube.com") == true,
-            let queryItems = urlComponents.queryItems,
-            let videoId = queryItems.first(where: { $0.name == "v" })?.value
-  {
-    return .youtube(videoId: videoId)
-  } else if urlComponents.host?.contains("youtu.be") == true, !pathComponents.isEmpty {
-    let videoId = pathComponents[0]
-    return .youtube(videoId: videoId)
-  } else {
-    return .other(link: urlString)
+    return .other(link: normalized)
+  }
+
+  if isRedditHost(rawHost) {
+    return parseRedditHostURL(pathComponents: pathComponents, query: urlComponents.percentEncodedQuery, fallback: normalized)
+  }
+
+  if rawHost.contains("youtube.com") {
+    if let videoId = urlComponents.queryItems?.first(where: { $0.name == "v" })?.value, !videoId.isEmpty {
+      return .youtube(videoId: videoId)
+    }
+    if pathComponents.count >= 2, pathComponents[0].lowercased() == "shorts" {
+      return .youtube(videoId: pathComponents[1])
+    }
+  } else if rawHost.contains("youtu.be"), !pathComponents.isEmpty {
+    return .youtube(videoId: pathComponents[0])
+  }
+
+  return .other(link: normalized)
+}
+
+final class RedditShareLinkResolver: Sendable {
+  static let shared = RedditShareLinkResolver()
+
+  private enum CacheEntry: Sendable {
+    case resolved(URL)
+    case failed(Date)
+  }
+
+  private let cache = Mutex<[URL: CacheEntry]>([:])
+  private let failureTTL: TimeInterval = 60
+
+  func resolve(_ shareURL: URL) async -> URL? {
+    let now = Date()
+    let cached: CacheEntry? = cache.withLock { store in
+      guard let entry = store[shareURL] else { return nil }
+      if case let .failed(at) = entry, now.timeIntervalSince(at) >= failureTTL {
+        store.removeValue(forKey: shareURL)
+        return nil
+      }
+      return entry
+    }
+    if case let .resolved(destination) = cached {
+      return destination
+    }
+    if case .failed = cached {
+      return nil
+    }
+
+    var request = URLRequest(url: shareURL)
+    request.httpMethod = "HEAD"
+    request.httpShouldHandleCookies = false
+    request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+
+    let configuration = URLSessionConfiguration.ephemeral
+    let session = URLSession(configuration: configuration)
+    defer { session.finishTasksAndInvalidate() }
+
+    guard let (_, response) = try? await session.data(for: request),
+          let finalURL = (response as? HTTPURLResponse)?.url,
+          let host = finalURL.host?.lowercased(),
+          host == "reddit.com" || host.hasSuffix(".reddit.com"),
+          finalURL != shareURL
+    else {
+      cache.withLock { $0[shareURL] = .failed(now) }
+      return nil
+    }
+    cache.withLock { $0[shareURL] = .resolved(finalURL) }
+    return finalURL
   }
 }

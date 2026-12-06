@@ -46,9 +46,6 @@ function isRedirectableRedditHost(hostname) {
 
 function isExcludedPath(pathname) {
   const lowerPath = (pathname || '').toLowerCase()
-  if (/^\/r\/[^/]+\/s\/[^/]+(?:\/.*)?$/.test(lowerPath)) {
-    return true
-  }
   return EXCLUDED_PATH_PREFIXES.some(
     (prefix) => lowerPath === prefix || lowerPath.startsWith(`${prefix}/`) || lowerPath.startsWith(`${prefix}.`),
   )
@@ -67,6 +64,15 @@ function buildHelioRedirectURL(rawUrl) {
   }
 
   if (url.username || url.password || url.port) {
+    return null
+  }
+
+  const host = url.hostname.toLowerCase()
+  if (host === 'redd.it' || host === 'www.redd.it') {
+    const cleanPath = url.pathname.replace(/^\/+|\/+$/g, '')
+    if (cleanPath && !cleanPath.includes('/') && !cleanPath.includes('.')) {
+      return `helioapp://redd.it/${cleanPath}${url.search}${url.hash}`
+    }
     return null
   }
 
