@@ -138,9 +138,9 @@ struct SubmitPostSheet: View {
       imageData = nil
       guard let photo else { return }
       let data = try? await photo.loadTransferable(type: Data.self)
-      let jpeg = data.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.9) }
+      let prepared = data.flatMap { RedditAPI.prepareUploadImage($0)?.data }
       guard !Task.isCancelled else { return }
-      imageData = jpeg
+      imageData = prepared
     }
     .task(id: submission) {
       try? await Task.sleep(for: .milliseconds(500))

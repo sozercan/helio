@@ -91,6 +91,12 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
+    processedText = processedText.replacingOccurrences(
+      of: #"\*Processing img ([A-Za-z0-9]+)\.\.\.\*"#,
+      with: "![image](https://i.redd.it/$1.jpeg)",
+      options: .regularExpression,
+    )
+
     if containsSpoiler(processedText) {
       if showSpoiler {
         processedText = processedText.replacingOccurrences(

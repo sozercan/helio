@@ -188,6 +188,30 @@ func singleImageProcessing(compact: Bool, contentWidth: Double, url: URL, knownS
   return (processors, [.thumbnailKey: ImageRequest.ThumbnailOptions(size: square, unit: .points, contentMode: .aspectFill)])
 }
 
+private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: HelioTheme?) -> YTMediaExtracted? {
+  if data.media?.type == "youtube.com",
+     let oembed = data.media?.oembed,
+     let html = oembed.html,
+     let ytID = extractYoutubeIdFromOEmbed(html),
+     let thumbURL = oembed.thumbnail_url.flatMap(URL.init(string:)) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
+     let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
+  {
+    let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
+    let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
+    return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL)
+  }
+
+  if case let .youtube(ytID) = parseRedditURL(data.url),
+     !ytID.isEmpty,
+     let thumbURL = previewPosterURL(data) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
+     let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
+  {
+    let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
+    return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL)
+  }
+  return nil
+}
+
 func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
   guard !data.is_self else { return nil }
 
@@ -209,11 +233,8 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .video(SharedVideo.get(url: videoURL, size: videoSize(data, width: redditVideo.width.map(Double.init), height: redditVideo.height.map(Double.init)), posterURL: previewPosterURL(data), dashURL: redditVideo.dash_url.flatMap(URL.init(string:)), fallbackURL: redditVideo.fallback_url.flatMap(URL.init(string:))))
   }
 
-  if data.media?.type == "youtube.com", let oembed = data.media?.oembed, let html = oembed.html, let ytID = extractYoutubeIdFromOEmbed(html), let thumbURL = oembed.thumbnail_url.flatMap(URL.init(string:)) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"), let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)") {
-    let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
-    let newExtracted = YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL)
-    return .yt(newExtracted)
+  if let yt = extractYouTubeMedia(data, contentWidth: contentWidth, theme: theme) {
+    return .yt(yt)
   }
 
   if let mp4 = imgurGifvVideoURL(data.url) {

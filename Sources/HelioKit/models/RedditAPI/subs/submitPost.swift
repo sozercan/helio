@@ -1,5 +1,6 @@
 import Alamofire
 import Foundation
+import UIKit
 
 extension RedditAPI {
   enum SubmitKind: String, CaseIterable, Identifiable {
@@ -219,8 +220,25 @@ extension RedditAPI {
     let mimetype: String
   }
 
-  func uploadImage(_ jpeg: Data, altCredential: RedditCredential? = nil) async -> String? {
-    let payload = MediaLeasePayload(filepath: "image.jpg", mimetype: "image/jpeg")
+  struct PreparedUploadImage: Equatable {
+    let data: Data
+    let filename: String
+    let mimeType: String
+  }
+
+  static func prepareUploadImage(_ rawData: Data) -> PreparedUploadImage? {
+    if OriginalMediaFormat.detectedUTType(for: rawData) == .gif {
+      return PreparedUploadImage(data: rawData, filename: "image.gif", mimeType: "image/gif")
+    }
+    guard let jpeg = UIImage(data: rawData)?.jpegData(compressionQuality: 0.9) else { return nil }
+    return PreparedUploadImage(data: jpeg, filename: "image.jpg", mimeType: "image/jpeg")
+  }
+
+  func uploadImage(_ data: Data, altCredential: RedditCredential? = nil) async -> String? {
+    let isGIF = OriginalMediaFormat.detectedUTType(for: data) == .gif
+    let filename = isGIF ? "image.gif" : "image.jpg"
+    let mimeType = isGIF ? "image/gif" : "image/jpeg"
+    let payload = MediaLeasePayload(filepath: filename, mimetype: mimeType)
     guard case let .success(lease) = await doRequest("\(RedditAPI.redditApiURLBase)/api/media/asset.json", method: .post, params: payload, decodable: MediaLease.self, altCredential: altCredential),
           let uploadURL = lease.uploadURL, let mediaURL = lease.mediaURL, Self.isRedditUploadHost(uploadURL)
     else { return nil }
@@ -228,7 +246,7 @@ extension RedditAPI {
       for field in lease.args.fields {
         form.append(Data(field.value.utf8), withName: field.name)
       }
-      form.append(jpeg, withName: "file", fileName: "image.jpg", mimeType: "image/jpeg")
+      form.append(data, withName: "file", fileName: filename, mimeType: mimeType)
     }, to: uploadURL).validate().serializingData().response
     return response.error == nil ? mediaURL : nil
   }

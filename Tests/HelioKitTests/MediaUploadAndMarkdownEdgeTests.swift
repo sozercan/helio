@@ -1,0 +1,58 @@
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import HelioKit
+
+struct MediaUploadAndMarkdownEdgeTests {
+  private func makeAnimatedGIF() throws -> Data {
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, 2, nil))
+    let colorSpace = CGColorSpaceCreateDeviceRGB()
+    for shade: UInt8 in [50, 220] {
+      var pixels: [UInt8] = [shade, shade, shade, 255]
+      let context = try #require(CGContext(
+        data: &pixels,
+        width: 1,
+        height: 1,
+        bitsPerComponent: 8,
+        bytesPerRow: 4,
+        space: colorSpace,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+      ))
+      let image = try #require(context.makeImage())
+      let frameProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.1]] as CFDictionary
+      CGImageDestinationAddImage(destination, image, frameProps)
+    }
+    #expect(CGImageDestinationFinalize(destination))
+    return data as Data
+  }
+
+  @Test func prepareUploadImagePreservesAnimatedGIF() throws {
+    let gif = try makeAnimatedGIF()
+    let prepared = try #require(RedditAPI.prepareUploadImage(gif))
+    #expect(prepared.filename == "image.gif")
+    #expect(prepared.mimeType == "image/gif")
+    #expect(prepared.data == gif)
+  }
+
+  @Test func rewritesProcessingImgPlaceholderToRedditImage() {
+    let formatted = MarkdownUtil.formatForMarkdown("Look at this: *Processing img abc123xyz...*")
+    #expect(formatted.contains("![image](https://i.redd.it/abc123xyz.jpeg)"))
+  }
+
+  @Test func extractsPlainYouTubeShortsAndYoutuBeWithoutOEmbed() throws {
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["url"] = "https://www.youtube.com/shorts/dQw4w9WgXcQ"
+    json["domain"] = "youtube.com"
+    json["is_self"] = false
+    json["media"] = NSNull()
+    let post = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let extracted = mediaExtractor(compact: false, contentWidth: 360, post)
+    guard case let .yt(yt) = extracted else {
+      Issue.record("Expected .yt, got \(String(describing: extracted))")
+      return
+    }
+    #expect(yt.videoID == "dQw4w9WgXcQ")
+  }
+}
