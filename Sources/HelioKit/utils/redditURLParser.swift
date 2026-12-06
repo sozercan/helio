@@ -238,14 +238,23 @@ final class RedditShareLinkResolver: Sendable {
           let finalURL = (response as? HTTPURLResponse)?.url,
           let host = finalURL.host?.lowercased(),
           host == "reddit.com" || host.hasSuffix(".reddit.com"),
-          finalURL != shareURL
+          finalURL != shareURL,
+          !isShareLinkDestination(finalURL)
     else {
       if !Task.isCancelled {
-        cache.withLock { $0[shareURL] = .failed(now) }
+        let failedAt = Date()
+        cache.withLock { $0[shareURL] = .failed(failedAt) }
       }
       return nil
     }
     cache.withLock { $0[shareURL] = .resolved(finalURL) }
     return finalURL
+  }
+
+  private func isShareLinkDestination(_ url: URL) -> Bool {
+    if case .shareLink = parseRedditURL(url.absoluteString) {
+      return true
+    }
+    return false
   }
 }
