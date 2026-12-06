@@ -45,6 +45,14 @@ struct SessionHistoryAndDiagnosticsTests {
     #expect(legacy.feedName == "iosprogramming")
     #expect(legacy.openPost == nil)
     #expect(legacy.scrollAnchorID == nil)
+
+    let path: [Router.NavDest] = [
+      .reddit(.subFeed(Subreddit(id: "swift"))),
+      .reddit(.post(Post(id: "oldpost", subID: "swift"))),
+      .reddit(.subFeed(Subreddit(id: "apple"))),
+    ]
+    #expect(ReadingSessionStore.latestFeedName(in: path) == "apple")
+    #expect(ReadingSessionStore.latestPostReference(in: path) == nil)
   }
 
   @Test("RecentlyReadStore isolates accounts, deduplicates in recency order, and enforces cap")

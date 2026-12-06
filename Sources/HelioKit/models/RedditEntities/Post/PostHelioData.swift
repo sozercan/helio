@@ -32,6 +32,7 @@ class PostHelioData: Hashable {
   @ObservationIgnored var fetchesLinkMetadata = true
   @ObservationIgnored var deferredMedia: (() -> Void)?
   @ObservationIgnored var deferredMediaShown = false
+  @ObservationIgnored var pendingRecentlyReadAccountID: UUID?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
   var postBodyAttr: NSAttributedString?

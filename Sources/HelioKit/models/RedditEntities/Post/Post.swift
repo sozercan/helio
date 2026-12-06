@@ -270,14 +270,20 @@ extension Post {
     let capturedAccountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
     let postID = id
     let postDataSnapshot = self.data
-    if seen == true, let postDataSnapshot {
-      RecentlyReadStore.shared.record(
-        postID: postID,
-        subreddit: postDataSnapshot.subreddit,
-        title: postDataSnapshot.title,
-        author: postDataSnapshot.author,
-        accountID: capturedAccountID,
-      )
+    if seen == true {
+      if let postDataSnapshot {
+        RecentlyReadStore.shared.record(
+          postID: postID,
+          subreddit: postDataSnapshot.subreddit,
+          title: postDataSnapshot.title,
+          author: postDataSnapshot.author,
+          accountID: capturedAccountID,
+        )
+      } else if let capturedAccountID {
+        await MainActor.run {
+          self.helioData?.pendingRecentlyReadAccountID = capturedAccountID
+        }
+      }
     }
     if (self.data?.helioSeen ?? false) == seen {
       return
@@ -470,6 +476,16 @@ extension Post {
         }
         self.data = newData
         setupHelioData(data: newData, secondary: false, theme: InMemoryTheme.shared.currentTheme)
+        if let newData, let pendingAccountID = self.helioData?.pendingRecentlyReadAccountID {
+          self.helioData?.pendingRecentlyReadAccountID = nil
+          RecentlyReadStore.shared.record(
+            postID: self.id,
+            subreddit: newData.subreddit,
+            title: newData.title,
+            author: newData.author,
+            accountID: pendingAccountID,
+          )
+        }
       }
     }
 

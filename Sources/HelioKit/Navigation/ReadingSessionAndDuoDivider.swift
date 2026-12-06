@@ -119,7 +119,12 @@ enum ReadingSessionStore {
   }
 
   static func latestPostReference(in path: [Router.NavDest]) -> ReadingSessionPostRef? {
-    path.last(where: { postReference(for: $0) != nil }).flatMap(postReference(for:))
+    let tail: ArraySlice<Router.NavDest> = if let lastFeedIndex = path.lastIndex(where: { feedIdentifier(for: $0) != nil }) {
+      path[(lastFeedIndex + 1)...]
+    } else {
+      path[...]
+    }
+    return tail.last(where: { postReference(for: $0) != nil }).flatMap(postReference(for:))
   }
 
   static func latestFeedName(in path: [Router.NavDest]) -> String? {
