@@ -166,10 +166,10 @@ enum WebHTMLMetadata {
   private static func stripCommentsAndRawText(_ html: String) -> String {
     var result = html
     let patterns = [
-      #"(?is)<!--.*?-->"#,
-      #"(?is)<script\b[^>]*>.*?</script>"#,
-      #"(?is)<style\b[^>]*>.*?</style>"#,
-      #"(?is)<noscript\b[^>]*>.*?</noscript>"#,
+      #"(?is)<!--(?:.*?-->|.*$)"#,
+      #"(?is)<script\b[^>]*>(?:.*?</script>|.*$)"#,
+      #"(?is)<style\b[^>]*>(?:.*?</style>|.*$)"#,
+      #"(?is)<noscript\b[^>]*>(?:.*?</noscript>|.*$)"#,
     ]
     for pattern in patterns {
       result = result.replacingOccurrences(of: pattern, with: "", options: .regularExpression)

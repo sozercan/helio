@@ -47,6 +47,10 @@ struct WebHTMLMetadataTests {
     let normalArticle = #"<html><head><!-- <meta property="og:title" content="Draft"> --><meta property="og:title" content="How to fix Access Denied errors &amp; Caf&eacute;"></head></html>"#
     let meta = try #require(WebHTMLMetadata.extract(from: normalArticle, baseURL: baseURL))
     #expect(meta.title == "How to fix Access Denied errors & Café")
+
+    let unterminatedScript = #"<html><head><title>Real article</title></head><body><script>var s = '<meta property="og:title" content="Draft">';"#
+    let cappedMeta = try #require(WebHTMLMetadata.extract(from: unterminatedScript, baseURL: baseURL))
+    #expect(cappedMeta.title == "Real article")
   }
 
   @Test func galleryGIFItemPopulatesPosterURLFromPreview() throws {

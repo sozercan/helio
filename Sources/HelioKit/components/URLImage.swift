@@ -5,6 +5,34 @@ import NukeUI
 import SwiftUI
 import VisionKit
 
+@MainActor
+@Observable
+final class GIFAutoplayPolicy {
+  static let shared = GIFAutoplayPolicy()
+
+  private(set) var enabled: Bool
+  @ObservationIgnored private var defaultsTask: Task<Void, Never>?
+  @ObservationIgnored private var accessibilityObserver: NSObjectProtocol?
+
+  private init() {
+    enabled = UIAccessibility.isVideoAutoplayEnabled && Defaults[.VideoDefSettings].autoPlay
+    defaultsTask = Task { @MainActor [weak self] in
+      for await settings in Defaults.updates(.VideoDefSettings) {
+        self?.enabled = UIAccessibility.isVideoAutoplayEnabled && settings.autoPlay
+      }
+    }
+    accessibilityObserver = NotificationCenter.default.addObserver(
+      forName: UIAccessibility.videoAutoplayStatusDidChangeNotification,
+      object: nil,
+      queue: .main,
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.enabled = UIAccessibility.isVideoAutoplayEnabled && Defaults[.VideoDefSettings].autoPlay
+      }
+    }
+  }
+}
+
 struct URLImage: View, Equatable {
   static func == (lhs: URLImage, rhs: URLImage) -> Bool {
     lhs.url == rhs.url && lhs.imgRequest?.url == rhs.imgRequest?.url && lhs.showOverlay == rhs.showOverlay && lhs.gifScrubber === rhs.gifScrubber
@@ -18,19 +46,13 @@ struct URLImage: View, Equatable {
   var size: CGSize?
   var posterURL: URL?
   var gifScrubber: GIFScrubber?
-  @Default(.VideoDefSettings) private var videoSettings
-  @State private var systemAutoplayEnabled = UIAccessibility.isVideoAutoplayEnabled
 
   var body: some View {
-    image
-      .accessibilityIgnoresInvertColors()
-      .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
-        systemAutoplayEnabled = UIAccessibility.isVideoAutoplayEnabled
-      }
+    image.accessibilityIgnoresInvertColors()
   }
 
   private var shouldAutoplayGIF: Bool {
-    gifScrubber != nil || (systemAutoplayEnabled && videoSettings.autoPlay)
+    gifScrubber != nil || GIFAutoplayPolicy.shared.enabled
   }
 
   @ViewBuilder
