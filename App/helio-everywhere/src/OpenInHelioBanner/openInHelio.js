@@ -25,7 +25,10 @@ function mountOpenInHelioBanner() {
   const closeButton = document.getElementById('closeBannerButton')
   if (closeButton) {
     closeButton.addEventListener('click', function () {
-      removeElementByQuery('#helioBanner')
+      const banner = document.getElementById('helioBanner')
+      if (banner) {
+        banner.remove()
+      }
     })
   }
 }
