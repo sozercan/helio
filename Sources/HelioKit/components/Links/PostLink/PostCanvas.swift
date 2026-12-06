@@ -55,6 +55,9 @@ enum CanvasThumbnail {
       if let url = smallest(sizes.map { (min($0.x, $0.y), $0.u) }, covering: pixelWidth) {
         return url
       }
+      if let recovered = recoveredFailedGalleryImageURL(mediaID: first.media_id, itemMeta: item, thumbnail: data.thumbnail) {
+        return recovered
+      }
     }
     if let image = data.preview?.images?.first {
       let sizes = (image.resolutions ?? []) + [image.source].compactMap(\.self)

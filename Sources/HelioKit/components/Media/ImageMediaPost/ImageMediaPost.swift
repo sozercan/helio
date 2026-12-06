@@ -80,12 +80,12 @@ struct ImageMediaPost: View, Equatable {
         let height = width
         VStack(spacing: ImageMediaPost.gallerySpacing) {
           HStack(spacing: ImageMediaPost.gallerySpacing) {
-            GalleryThumb(cornerRadius: cornerRadius, width: compact ? scaledCompactModeThumbSize() : width, height: compact ? scaledCompactModeThumbSize() : height, url: images[0].url, imgRequest: !images.isEmpty ? images[0].request : nil)
+            GalleryThumb(cornerRadius: cornerRadius, width: compact ? scaledCompactModeThumbSize() : width, height: compact ? scaledCompactModeThumbSize() : height, url: images[0].url, imgRequest: !images.isEmpty ? images[0].request : nil, posterURL: images[0].posterURL)
               .equatable()
               .onTapGesture { open(0) }
               .mediaImageAccessibility(postTitle, index: 0, count: images.count)
 
-            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[1].url, imgRequest: images.count > 1 ? images[1].request : nil)
+            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[1].url, imgRequest: images.count > 1 ? images[1].request : nil, posterURL: images[1].posterURL)
               .equatable()
               .onTapGesture { open(1) }
               .mediaImageAccessibility(postTitle, index: 1, count: images.count)
@@ -93,12 +93,12 @@ struct ImageMediaPost: View, Equatable {
 
           if images.count > 2 {
             HStack(spacing: ImageMediaPost.gallerySpacing) {
-              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, url: images[2].url, imgRequest: images.count > 2 ? images[2].request : nil)
+              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, url: images[2].url, imgRequest: images.count > 2 ? images[2].request : nil, posterURL: images[2].posterURL)
                 .equatable()
                 .onTapGesture { open(2) }
                 .mediaImageAccessibility(postTitle, index: 2, count: images.count)
               if images.count == 4 {
-                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[3].url, imgRequest: images.count > 3 ? images[3].request : nil)
+                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[3].url, imgRequest: images.count > 3 ? images[3].request : nil, posterURL: images[3].posterURL)
                   .equatable()
                   .onTapGesture { open(3) }
                   .mediaImageAccessibility(postTitle, index: 3, count: images.count)

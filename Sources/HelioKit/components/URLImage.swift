@@ -22,38 +22,57 @@ struct URLImage: View, Equatable {
     image.accessibilityIgnoresInvertColors()
   }
 
+  private var shouldAutoplayGIF: Bool {
+    gifScrubber != nil || (UIAccessibility.isVideoAutoplayEnabled && CachedDefaults[.VideoDefSettings].autoPlay)
+  }
+
   @ViewBuilder
   private var image: some View {
     if url.isGIF {
-      LazyImageOpt(url: url) { state in
-        if let imageData = state.imageContainer?.data {
-          if let gifScrubber {
-            ScrubbableGIF(data: imageData, scrubber: gifScrubber)
-              .scaledToFit()
+      if !shouldAutoplayGIF, let posterURL {
+        LazyImageOpt(url: posterURL) { posterState in
+          if let image = posterState.image {
+            image
+              .resizable()
+              .scaledToFill()
               .frame(width: size?.width, height: size?.height)
           } else {
-            GIFImage(data: imageData, size: size)
-              .scaledToFit()
-              .frame(width: size?.width, height: size?.height)
-          }
-        } else if state.error != nil {
-          Color.red.opacity(0.1)
-            .overlay(Image(systemName: "xmark.circle.fill").foregroundColor(.red))
-        } else {
-          ZStack {
-            if let posterURL {
-              LazyImageOpt(url: posterURL) { posterState in
-                posterState.image?
-                  .resizable()
-                  .scaledToFill()
-              }
-            }
             URLImageLoader(size: 50).scaledToFit()
           }
         }
+        .onDisappear(.cancel)
+        .processors(processors)
+      } else {
+        LazyImageOpt(url: url) { state in
+          if let imageData = state.imageContainer?.data {
+            if let gifScrubber {
+              ScrubbableGIF(data: imageData, scrubber: gifScrubber)
+                .scaledToFit()
+                .frame(width: size?.width, height: size?.height)
+            } else {
+              GIFImage(data: imageData, size: size)
+                .scaledToFit()
+                .frame(width: size?.width, height: size?.height)
+            }
+          } else if state.error != nil {
+            Color.red.opacity(0.1)
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
+          } else {
+            ZStack {
+              if let posterURL {
+                LazyImageOpt(url: posterURL) { posterState in
+                  posterState.image?
+                    .resizable()
+                    .scaledToFill()
+                }
+              }
+              URLImageLoader(size: 50).scaledToFit()
+            }
+          }
+        }
+        .onDisappear(.cancel)
+        .processors(processors)
       }
-      .onDisappear(.cancel)
-      .processors(processors)
     } else {
       if let imgRequest {
         LazyImageOpt(request: imgRequest, transaction: .init(animation: .default)) { state in
@@ -87,7 +106,7 @@ struct URLImage: View, Equatable {
             }
           } else if state.error != nil {
             Color.red.opacity(0.1)
-              .overlay(Image(systemName: "xmark.circle.fill").foregroundColor(.red))
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
           } else {
             URLImageLoader(size: 50).scaledToFit()
           }
