@@ -22,7 +22,13 @@ final class AccountTabAvatar {
     guard url != loadedURL else { return }
     loadedURL = url
     image = nil
-    guard let url, let source = try? await ImagePipeline.shared.image(for: ImageRequest(url: url)), loadedURL == url else { return }
+    guard let url else { return }
+    let source = try? await ImagePipeline.shared.image(for: ImageRequest(url: url))
+    guard loadedURL == url else { return }
+    guard let source else {
+      loadedURL = nil
+      return
+    }
     image = Self.circular(source, side: Self.side)
   }
 
