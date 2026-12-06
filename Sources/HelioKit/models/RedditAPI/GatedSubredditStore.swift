@@ -17,8 +17,16 @@ final class GatedSubredditStore: @unchecked Sendable {
     let subreddit: String
   }
 
-  @ObservationIgnored private let warnings = Mutex<[WarningKey: GatedSubredditWarning]>([:])
-  private(set) var revision: UInt64 = 0
+  @ObservationIgnored private let state = Mutex<State>(State())
+  private struct State {
+    var warnings: [WarningKey: GatedSubredditWarning] = [:]
+    var revision: UInt64 = 0
+  }
+
+  var revision: UInt64 {
+    access(keyPath: \.revision)
+    return state.withLock { $0.revision }
+  }
 
   private struct GatedPayload: Decodable {
     let reason: String?
@@ -56,9 +64,9 @@ final class GatedSubredditStore: @unchecked Sendable {
 
   func record(_ warning: GatedSubredditWarning, authorization: RedditCredential.AuthorizationID? = nil) {
     let key = WarningKey(authorization: authorization, subreddit: warning.subreddit)
-    let changed = warnings.withLock { store -> Bool in
-      guard store[key] != warning else { return false }
-      store[key] = warning
+    let changed = state.withLock { store -> Bool in
+      guard store.warnings[key] != warning else { return false }
+      store.warnings[key] = warning
       return true
     }
     if changed {
@@ -68,7 +76,7 @@ final class GatedSubredditStore: @unchecked Sendable {
 
   func clear(subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) {
     let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
-    let changed = warnings.withLock { $0.removeValue(forKey: key) != nil }
+    let changed = state.withLock { $0.warnings.removeValue(forKey: key) != nil }
     if changed {
       bumpRevision()
     }
@@ -77,15 +85,20 @@ final class GatedSubredditStore: @unchecked Sendable {
   func warning(for subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
     _ = revision
     let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
-    return warnings.withLock { $0[key] }
+    return state.withLock { $0.warnings[key] }
   }
 
   private func bumpRevision() {
     if Thread.isMainThread {
-      revision &+= 1
+      withMutation(keyPath: \.revision) {
+        state.withLock { $0.revision &+= 1 }
+      }
     } else {
       Task { @MainActor [weak self] in
-        self?.revision &+= 1
+        guard let self else { return }
+        self.withMutation(keyPath: \.revision) {
+          self.state.withLock { $0.revision &+= 1 }
+        }
       }
     }
   }
