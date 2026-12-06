@@ -10,6 +10,7 @@ struct GeneralPanel: View {
   @Default(.GeneralDefSettings) var generalDefSettings
   @State private var totalCacheSize: String = ""
   @Environment(\.useTheme) private var theme
+  @Environment(\.nav) private var nav
   @State var isMoving: Bool = false
   @State var settingsFileURL: String = ""
   @State var doImport: Bool = false
@@ -179,6 +180,7 @@ struct GeneralPanel: View {
 
   func exportRedactedDiagnostics() {
     exportingDiagnostics = true
+    let window = nav.window
     Task {
       let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
         Result { try DiagnosticLogRedactor.exportRedactedLogFile() }
@@ -187,7 +189,7 @@ struct GeneralPanel: View {
         exportingDiagnostics = false
         switch result {
         case let .success(url):
-          ShareUtils.shareFile(url, deleteOnComplete: true)
+          ShareUtils.shareFile(url, in: window, deleteOnComplete: true)
         case let .failure(error):
           diagnosticsError = error.localizedDescription
         }
