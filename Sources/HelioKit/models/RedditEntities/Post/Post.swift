@@ -357,7 +357,12 @@ extension Post {
         expectedClearGeneration: clearGeneration,
       )
     } else if didChange == false {
-      RecentlyReadStore.shared.remove(postID: postID, accountID: capturedAccountID)
+      RecentlyReadStore.shared.remove(
+        postID: postID,
+        accountID: capturedAccountID,
+        expectedClearGeneration: clearGeneration,
+        onlyIfNotNewerThan: visitDate,
+      )
     }
   }
 

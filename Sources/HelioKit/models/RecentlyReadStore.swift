@@ -155,11 +155,29 @@ final class RecentlyReadStore: @unchecked Sendable {
     }
   }
 
-  func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID, now: Date = Date()) {
+  func remove(
+    postID: String,
+    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    now: Date = Date(),
+    expectedClearGeneration: UInt64? = nil,
+    onlyIfNotNewerThan: Date? = nil,
+  ) {
     guard let accountID else { return }
     let didChange: Bool = lock.withLock { state in
       let accountKey = accountID.uuidString
-      state.removedPostAt[accountKey, default: [:]][postID] = now
+      if let expectedClearGeneration {
+        let currentGen = state.clearGeneration &+ (state.accountClearGenerations[accountKey] ?? 0)
+        guard currentGen == expectedClearGeneration else { return false }
+      }
+      if let onlyIfNotNewerThan,
+         let existing = state.entries[accountKey]?.first(where: { $0.postID == postID }),
+         existing.readAt > onlyIfNotNewerThan
+      {
+        return false
+      }
+      if onlyIfNotNewerThan == nil {
+        state.removedPostAt[accountKey, default: [:]][postID] = now
+      }
       guard var list = state.entries[accountKey] else { return false }
       let originalCount = list.count
       list.removeAll { $0.postID == postID }
