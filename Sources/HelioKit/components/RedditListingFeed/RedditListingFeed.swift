@@ -88,14 +88,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   }
 
   private func effectiveBlurNSFW(for post: Post, sub: Subreddit, feedSnapshot: SubredditFeedDefSettings, globalDefault: Bool) -> Bool {
-    let postKeys = SubredditFeedDefSettings.postSubredditLookupKeys(
-      subredditID: post.data?.subreddit_id,
-      subredditName: post.data?.subreddit,
-    )
-    if let subreddit, subreddit.supportsShowAllParameter {
-      return feedSnapshot.effectiveBlurNSFW(for: postKeys + subreddit.settingsLookupKeys, globalDefault: globalDefault)
-    }
-    return feedSnapshot.effectiveBlurNSFW(for: postKeys + sub.settingsLookupKeys, globalDefault: globalDefault)
+    let fallbackKeys = (subreddit?.supportsShowAllParameter == true ? subreddit?.settingsLookupKeys : sub.settingsLookupKeys) ?? []
+    return feedSnapshot.effectiveBlurNSFW(for: post.data, fallbackKeys: fallbackKeys, globalDefault: globalDefault)
   }
 
   private func rowSettings(for post: Post, sub: Subreddit, feedSnapshot: SubredditFeedDefSettings, base: PostLinkDefSettings) -> PostLinkDefSettings {

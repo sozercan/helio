@@ -90,6 +90,23 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     Self.lookupBool(in: blurNSFWPerSubreddit, for: subKeys) ?? globalDefault
   }
 
+  func effectiveBlurNSFW(for data: PostData?, fallbackKeys: [String] = [], globalDefault: Bool) -> Bool {
+    let outerKeys = Self.postSubredditLookupKeys(
+      subredditID: data?.subreddit_id,
+      subredditName: data?.subreddit,
+    ) + fallbackKeys
+    let outerBlur = effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
+    if let original = data?.crosspost_parent_list?.first {
+      let originalKeys = Self.postSubredditLookupKeys(
+        subredditID: original.subreddit_id,
+        subredditName: original.subreddit,
+      )
+      let originalBlur = effectiveBlurNSFW(for: originalKeys, globalDefault: globalDefault)
+      return outerBlur || originalBlur
+    }
+    return outerBlur
+  }
+
   mutating func setBlurNSFW(_ value: Bool, canonicalKey: String, aliases: [String]) {
     Self.setBool(value, in: &blurNSFWPerSubreddit, canonicalKey: canonicalKey, aliases: aliases)
   }

@@ -213,12 +213,8 @@ struct Search: View {
                 let postLinkSnapshot = postLinkDefSettings
                 ForEach(resultPosts) { post in
                   if let helioData = post.helioData {
-                    let postKeys = SubredditFeedDefSettings.postSubredditLookupKeys(
-                      subredditID: post.data?.subreddit_id,
-                      subredditName: post.data?.subreddit,
-                    )
                     let effectiveBlur = feedSnapshot.effectiveBlurNSFW(
-                      for: postKeys,
+                      for: post.data,
                       globalDefault: postLinkSnapshot.blurNSFW,
                     )
                     let rowSettings = Self.postLinkSettings(postLinkSnapshot, blurNSFW: effectiveBlur)
