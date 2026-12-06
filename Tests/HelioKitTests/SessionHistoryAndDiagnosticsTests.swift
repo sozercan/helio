@@ -129,6 +129,26 @@ struct SessionHistoryAndDiagnosticsTests {
       expectedClearGeneration: genAfterClear,
     )
     #expect(store.entries(for: accountA).map(\.title) == ["Reopened Visit"])
+
+    let totalVisits = RecentlyReadStore.maxEntriesPerAccount + 10
+    for index in 0 ..< totalVisits {
+      store.record(
+        postID: "cap-\(index)",
+        subreddit: "swift",
+        title: "Post \(index)",
+        author: "alice",
+        accountID: accountA,
+        now: Date(timeIntervalSince1970: Double(1000 + index)),
+      )
+    }
+    await store.flushPersistenceForTesting()
+    let capReloaded = RecentlyReadStore(fileURL: fileURL)
+    let cappedEntries = capReloaded.entries(for: accountA)
+    #expect(cappedEntries.count == RecentlyReadStore.maxEntriesPerAccount)
+    #expect(cappedEntries.first?.postID == "cap-\(totalVisits - 1)")
+    #expect(cappedEntries.last?.postID == "cap-10")
+    #expect(!cappedEntries.contains { $0.postID == "cap-0" || $0.postID == "p3" })
+    #expect(capReloaded.entries(for: accountB).map(\.postID) == ["p9"])
   }
 
   @Test("DiagnosticLogRedactor scrubs tokens, cookies, emails, paths, and usernames")
