@@ -59,10 +59,17 @@ struct PreviewLinkContentRaw: View, Equatable {
       if !compact {
         VStack(alignment: .leading, spacing: 2) {
           VStack(alignment: .leading, spacing: 0) {
-            Text(title ?? "No title detected")
-              .contentFont(17, .medium, relativeTo: .title)
-              .lineLimit(1)
-              .truncationMode(.tail)
+            if let title, !title.isEmpty {
+              Text(title)
+                .contentFont(17, .medium, relativeTo: .title)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            } else {
+              Text(url.host() ?? cleanURL(url: url))
+                .contentFont(17, .medium, relativeTo: .title)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            }
 
             Text(cleanURL(url: url))
               .contentFont(13, relativeTo: .meta)
@@ -71,10 +78,12 @@ struct PreviewLinkContentRaw: View, Equatable {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
 
-          Text(description ?? "No description detected")
-            .contentFont(14, relativeTo: .detail)
-            .lineLimit(2)
-            .opacity(0.75)
+          if let description, !description.isEmpty {
+            Text(description)
+              .contentFont(14, relativeTo: .detail)
+              .lineLimit(2)
+              .opacity(0.75)
+          }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .multilineTextAlignment(.leading)

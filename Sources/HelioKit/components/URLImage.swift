@@ -1,8 +1,37 @@
+import Defaults
 import Nuke
 import NukeExtensions
 import NukeUI
 import SwiftUI
 import VisionKit
+
+@MainActor
+@Observable
+final class GIFAutoplayPolicy {
+  static let shared = GIFAutoplayPolicy()
+
+  private(set) var enabled: Bool
+  @ObservationIgnored private var defaultsTask: Task<Void, Never>?
+  @ObservationIgnored private var accessibilityObserver: NSObjectProtocol?
+
+  private init() {
+    enabled = UIAccessibility.isVideoAutoplayEnabled && Defaults[.VideoDefSettings].autoPlay
+    defaultsTask = Task { @MainActor [weak self] in
+      for await settings in Defaults.updates(.VideoDefSettings) {
+        self?.enabled = UIAccessibility.isVideoAutoplayEnabled && settings.autoPlay
+      }
+    }
+    accessibilityObserver = NotificationCenter.default.addObserver(
+      forName: UIAccessibility.videoAutoplayStatusDidChangeNotification,
+      object: nil,
+      queue: .main,
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        self?.enabled = UIAccessibility.isVideoAutoplayEnabled && Defaults[.VideoDefSettings].autoPlay
+      }
+    }
+  }
+}
 
 struct URLImage: View, Equatable {
   static func == (lhs: URLImage, rhs: URLImage) -> Bool {
@@ -22,38 +51,60 @@ struct URLImage: View, Equatable {
     image.accessibilityIgnoresInvertColors()
   }
 
+  private var shouldAutoplayGIF: Bool {
+    gifScrubber != nil || GIFAutoplayPolicy.shared.enabled
+  }
+
   @ViewBuilder
   private var image: some View {
     if url.isGIF {
-      LazyImageOpt(url: url) { state in
-        if let imageData = state.imageContainer?.data {
-          if let gifScrubber {
-            ScrubbableGIF(data: imageData, scrubber: gifScrubber)
-              .scaledToFit()
+      if !shouldAutoplayGIF {
+        LazyImageOpt(url: posterURL ?? url) { posterState in
+          if let image = posterState.image {
+            image
+              .resizable()
+              .scaledToFill()
               .frame(width: size?.width, height: size?.height)
+          } else if posterState.error != nil {
+            Color.red.opacity(0.1)
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
           } else {
-            GIFImage(data: imageData, size: size)
-              .scaledToFit()
-              .frame(width: size?.width, height: size?.height)
-          }
-        } else if state.error != nil {
-          Color.red.opacity(0.1)
-            .overlay(Image(systemName: "xmark.circle.fill").foregroundColor(.red))
-        } else {
-          ZStack {
-            if let posterURL {
-              LazyImageOpt(url: posterURL) { posterState in
-                posterState.image?
-                  .resizable()
-                  .scaledToFill()
-              }
-            }
             URLImageLoader(size: 50).scaledToFit()
           }
         }
+        .onDisappear(.cancel)
+        .processors(processors)
+      } else {
+        LazyImageOpt(url: url) { state in
+          if let imageData = state.imageContainer?.data {
+            if let gifScrubber {
+              ScrubbableGIF(data: imageData, scrubber: gifScrubber)
+                .scaledToFit()
+                .frame(width: size?.width, height: size?.height)
+            } else {
+              GIFImage(data: imageData, size: size)
+                .scaledToFit()
+                .frame(width: size?.width, height: size?.height)
+            }
+          } else if state.error != nil {
+            Color.red.opacity(0.1)
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
+          } else {
+            ZStack {
+              if let posterURL {
+                LazyImageOpt(url: posterURL) { posterState in
+                  posterState.image?
+                    .resizable()
+                    .scaledToFill()
+                }
+              }
+              URLImageLoader(size: 50).scaledToFit()
+            }
+          }
+        }
+        .onDisappear(.cancel)
+        .processors(processors)
       }
-      .onDisappear(.cancel)
-      .processors(processors)
     } else {
       if let imgRequest {
         LazyImageOpt(request: imgRequest, transaction: .init(animation: .default)) { state in
@@ -87,7 +138,7 @@ struct URLImage: View, Equatable {
             }
           } else if state.error != nil {
             Color.red.opacity(0.1)
-              .overlay(Image(systemName: "xmark.circle.fill").foregroundColor(.red))
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
           } else {
             URLImageLoader(size: 50).scaledToFit()
           }

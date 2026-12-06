@@ -80,8 +80,8 @@ final class PreviewModel: Equatable {
       }
       await MainActor.run { [newImageReq] in
         imageReq = newImageReq
-        title = og.title?.escape
-        description = og.description?.escape
+        title = og.title
+        description = og.description
         url = URL(string: og.url ?? "")
         loading = false
       }
@@ -114,9 +114,7 @@ actor LinkMetadataLoader {
   private var inFlight: [URL: Task<Metadata?, Never>] = [:]
 
   init(fetch: @escaping @Sendable (URL) async -> Metadata? = { url in
-    let headers = ["User-Agent": "facebookexternalhit/1.1", "charset": "UTF-8"]
-    guard let og = try? await OpenGraph.fetch(url: url, headers: headers) else { return nil }
-    return Metadata(title: og[.title], description: og[.description], image: og[.image], url: og[.url])
+    await WebHTMLMetadata.fetchBounded(url: url)
   }) {
     self.fetch = fetch
   }

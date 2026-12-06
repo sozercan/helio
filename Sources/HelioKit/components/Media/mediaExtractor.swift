@@ -316,7 +316,12 @@ private func extractGalleryImages(_ data: PostData, compact: Bool, contentWidth:
     } else if contentWidth != 0, !resolved.url.isGIF {
       userInfo[.thumbnailKey] = decodingFilling(sizeSimple)
     }
-    return ImgExtracted(url: resolved.url, size: resolved.size, request: ImageRequest(url: resolved.url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
+    let posterURL: URL? = if resolved.url.isGIF {
+      itemMeta.p?.last?.u.flatMap { URL(string: $0.escape) }
+    } else {
+      nil
+    }
+    return ImgExtracted(url: resolved.url, size: resolved.size, request: ImageRequest(url: resolved.url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
   }
   return galleryArr.isEmpty ? nil : galleryArr
 }
@@ -370,6 +375,17 @@ private func mimeExtension(from mime: String?) -> String? {
   guard let parts = mime?.split(separator: "/"), parts.count == 2 else { return nil }
   let subtype = String(parts[1]).lowercased()
   return galleryImageExtensions.contains(subtype) ? subtype : nil
+}
+
+func recoveredFailedGalleryImageURL(mediaID: String, itemMeta: MediaMetadataItem, thumbnail: String?) -> URL? {
+  let thumbnailInfo = galleryThumbnailInfo(from: thumbnail)
+  let fallbackExtension = thumbnailInfo.flatMap { $0.extension == "gif" ? nil : $0.extension } ?? "jpeg"
+  return resolvedGalleryImage(
+    mediaID: mediaID,
+    itemMeta: itemMeta,
+    thumbnailInfo: thumbnailInfo,
+    fallbackExtension: fallbackExtension,
+  )?.url
 }
 
 private func resolvedGalleryImage(
