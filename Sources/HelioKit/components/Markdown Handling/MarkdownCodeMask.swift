@@ -9,11 +9,11 @@ struct MarkdownCodeMask {
   private var reserved: Set<UInt32> = []
   private var nextPlaceholder = firstPlaceholder
 
-  static func mask(_ text: String) -> (text: String, mask: MarkdownCodeMask) {
+  static func mask(_ text: String, maskIndentedCode: Bool = false) -> (text: String, mask: MarkdownCodeMask) {
     var mask = MarkdownCodeMask()
-    guard text.contains("`") || text.contains("~") else { return (text, mask) }
+    guard maskIndentedCode || text.contains("`") || text.contains("~") else { return (text, mask) }
     mask.reserved = Set(text.unicodeScalars.lazy.map(\.value).filter { $0 >= firstPlaceholder })
-    return (mask.maskBlocks(text), mask)
+    return (mask.maskBlocks(text, maskIndentedCode: maskIndentedCode), mask)
   }
 
   func restore(_ text: String) -> String {
@@ -85,12 +85,31 @@ struct MarkdownCodeMask {
     }
   }
 
-  private mutating func maskBlocks(_ text: String) -> String {
+  private static func isIndentedCodeLine(_ linePrefix: LinePrefix, container: Int, canStart: Bool, inBlock: Bool) -> Bool {
+    if linePrefix.indent - container >= 4, canStart || inBlock {
+      return true
+    }
+    if linePrefix.listItem {
+      return linePrefix.gap >= 5
+    }
+    return false
+  }
+
+  private mutating func maskBlocks(_ text: String, maskIndentedCode: Bool) -> String {
     var output: [String] = []
     var prose: [String] = []
     var block: [String] = []
     var fence: Fence?
     var lists = ListContext()
+    var canStartIndentedCode = true
+    var inIndentedCode = false
+    var previousQuoteDepth: Int?
+
+    func flushProse() {
+      guard !prose.isEmpty else { return }
+      output.append(maskSpans(prose))
+      prose = []
+    }
 
     for line in text.components(separatedBy: "\n") {
       if let open = fence {
@@ -100,35 +119,61 @@ struct MarkdownCodeMask {
             output.append(token(for: block.joined(separator: "\n")))
             block = []
             fence = nil
+            canStartIndentedCode = true
+            inIndentedCode = false
           }
           continue
         }
         output.append(token(for: block.joined(separator: "\n")))
         block = []
         fence = nil
+        canStartIndentedCode = true
+        inIndentedCode = false
       }
       let linePrefix = Self.prefix(of: line)
+      if linePrefix.quoteDepth != previousQuoteDepth {
+        canStartIndentedCode = true
+        inIndentedCode = false
+        previousQuoteDepth = linePrefix.quoteDepth
+      }
       lists.update(with: linePrefix)
-      if let open = Self.opening(linePrefix, container: lists.columns.last ?? linePrefix.base) {
-        if !prose.isEmpty {
-          output.append(maskSpans(prose))
-          prose = []
-        }
+      let container = lists.columns.last ?? linePrefix.base
+      if let open = Self.opening(linePrefix, container: container) {
+        flushProse()
         fence = open
         block = [line]
-      } else {
+        canStartIndentedCode = true
+        inIndentedCode = false
+        if linePrefix.listItem {
+          lists.columns.append(linePrefix.contentColumn)
+        }
+      } else if linePrefix.isBlank {
         prose.append(line)
-      }
-      if linePrefix.listItem {
-        lists.columns.append(linePrefix.contentColumn)
+        canStartIndentedCode = true
+        if linePrefix.listItem, linePrefix.indent - container < 4 {
+          lists.columns.append(linePrefix.contentColumn)
+        }
+      } else if maskIndentedCode, Self.isIndentedCodeLine(linePrefix, container: container, canStart: canStartIndentedCode, inBlock: inIndentedCode) {
+        flushProse()
+        output.append(token(for: line))
+        inIndentedCode = true
+        canStartIndentedCode = false
+        if linePrefix.listItem, linePrefix.indent - container < 4 {
+          lists.columns.append(linePrefix.contentColumn)
+        }
+      } else {
+        inIndentedCode = false
+        canStartIndentedCode = Self.endsParagraph(linePrefix.rest)
+        prose.append(line)
+        if linePrefix.listItem {
+          lists.columns.append(linePrefix.contentColumn)
+        }
       }
     }
     if !block.isEmpty {
       output.append(token(for: block.joined(separator: "\n")))
     }
-    if !prose.isEmpty {
-      output.append(maskSpans(prose))
-    }
+    flushProse()
     return output.joined(separator: "\n")
   }
 

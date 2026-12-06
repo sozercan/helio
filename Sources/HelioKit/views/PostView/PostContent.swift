@@ -77,7 +77,8 @@ struct PostContent: View, Equatable {
 
                 if !(data.selftext?.isEmpty ?? true) {
                   HStack {
-                    Markdown(MarkdownUtil.markdownContent(data.selftext ?? "", showSpoiler: showSpoiler))
+                    Markdown(MarkdownUtil.markdownContent(data.selftext ?? "", showSpoiler: showSpoiler, mediaMetadata: data.media_metadata))
+                      .markdownImageProvider(.helio)
                       .opensLinksInItsColumn()
                       .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(selectedTheme.posts.bodyText.size, dynamicTypeSize: contentTypeSize), lineSpacing: selectedTheme.posts.linespacing, textSelection: true, quoteText: selectedTheme.posts.quoteText, linkText: selectedTheme.posts.linkText))
                       .fixedSize(horizontal: false, vertical: true)

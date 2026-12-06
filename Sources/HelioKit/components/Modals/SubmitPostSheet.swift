@@ -81,7 +81,7 @@ struct SubmitPostSheet: View {
               }
             }
           } footer: {
-            Text("The photo is re-encoded before upload, which removes its location and other metadata.")
+            Text("Photos are re-encoded before upload to remove location and other metadata. Animated GIFs are uploaded unchanged to preserve animation.")
           }
         }
 
@@ -138,9 +138,9 @@ struct SubmitPostSheet: View {
       imageData = nil
       guard let photo else { return }
       let data = try? await photo.loadTransferable(type: Data.self)
-      let jpeg = data.flatMap { UIImage(data: $0)?.jpegData(compressionQuality: 0.9) }
+      let prepared = data.flatMap { RedditAPI.prepareUploadImage($0)?.data }
       guard !Task.isCancelled else { return }
-      imageData = jpeg
+      imageData = prepared
     }
     .task(id: submission) {
       try? await Task.sleep(for: .milliseconds(500))
