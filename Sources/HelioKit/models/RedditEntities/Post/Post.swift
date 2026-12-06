@@ -268,6 +268,8 @@ extension Post {
   func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false) async {
     let context = PersistenceController.shared.primaryBGContext
     let capturedAccountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    let visitDate = Date()
+    let clearGeneration = RecentlyReadStore.shared.currentClearGeneration(for: capturedAccountID)
     let postID = id
     let postDataSnapshot = self.data
     if seen == true {
@@ -278,10 +280,28 @@ extension Post {
           title: postDataSnapshot.title,
           author: postDataSnapshot.author,
           accountID: capturedAccountID,
+          now: visitDate,
+          expectedClearGeneration: clearGeneration,
         )
       } else if let capturedAccountID {
         await MainActor.run {
-          self.helioData?.pendingRecentlyReadAccountID = capturedAccountID
+          if let liveData = self.data {
+            RecentlyReadStore.shared.record(
+              postID: postID,
+              subreddit: liveData.subreddit,
+              title: liveData.title,
+              author: liveData.author,
+              accountID: capturedAccountID,
+              now: visitDate,
+              expectedClearGeneration: clearGeneration,
+            )
+          } else {
+            self.helioData?.pendingRecentlyReadVisit = PostHelioData.PendingRecentlyReadVisit(
+              accountID: capturedAccountID,
+              visitedAt: visitDate,
+              clearGeneration: clearGeneration,
+            )
+          }
         }
       }
     }
@@ -476,14 +496,16 @@ extension Post {
         }
         self.data = newData
         setupHelioData(data: newData, secondary: false, theme: InMemoryTheme.shared.currentTheme)
-        if let newData, let pendingAccountID = self.helioData?.pendingRecentlyReadAccountID {
-          self.helioData?.pendingRecentlyReadAccountID = nil
+        if let newData, let pendingVisit = self.helioData?.pendingRecentlyReadVisit {
+          self.helioData?.pendingRecentlyReadVisit = nil
           RecentlyReadStore.shared.record(
             postID: self.id,
             subreddit: newData.subreddit,
             title: newData.title,
             author: newData.author,
-            accountID: pendingAccountID,
+            accountID: pendingVisit.accountID,
+            now: pendingVisit.visitedAt,
+            expectedClearGeneration: pendingVisit.clearGeneration,
           )
         }
       }

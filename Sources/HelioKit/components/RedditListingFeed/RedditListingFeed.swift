@@ -63,6 +63,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @FocusState private var searchFocused: Bool
   @State private var feedMinX: CGFloat = 0
   @State private var restoredPersistedAnchor = false
+  @State private var restoreAnchorGeneration: UInt64 = 0
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
@@ -393,7 +394,11 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
       ))
-      .onChange(of: reloadKey) { _, _ in
+      .onChange(of: reloadKey) { oldValue, newValue in
+        if oldValue.authorization != newValue.authorization {
+          restoreAnchorGeneration &+= 1
+          restoredPersistedAnchor = false
+        }
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
@@ -478,6 +483,7 @@ private struct FeedWindowHeightSync<S>: View {
 extension RedditListingFeed {
   private func restorePersistedScrollAnchorIfNeeded(proxy: ScrollViewProxy, canvas: Bool) async {
     guard !restoredPersistedAnchor else { return }
+    let generation = restoreAnchorGeneration
     guard Defaults[.BehaviorDefSettings].restoreReadingSession,
           let feedName = sessionFeedName,
           let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
@@ -500,19 +506,35 @@ extension RedditListingFeed {
     {
       attempts += 1
       await itemsManager.loadMore()
+      guard restoreAnchorGeneration == generation,
+            Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+      else { return }
       if itemsManager.displayMode == .error {
         return
       }
     }
+    guard restoreAnchorGeneration == generation,
+          Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+    else { return }
     restoredPersistedAnchor = true
     guard itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
     if canvas {
       let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
       if let rowID {
-        doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
+        doThisAfter(0.1) {
+          guard restoreAnchorGeneration == generation,
+                Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+          else { return }
+          proxy.scrollTo(rowID, anchor: .top)
+        }
       }
     } else {
-      doThisAfter(0.1) { proxy.scrollTo(anchor, anchor: .top) }
+      doThisAfter(0.1) {
+        guard restoreAnchorGeneration == generation,
+              Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+        else { return }
+        proxy.scrollTo(anchor, anchor: .top)
+      }
     }
   }
 

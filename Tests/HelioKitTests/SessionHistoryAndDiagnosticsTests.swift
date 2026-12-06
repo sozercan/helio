@@ -56,7 +56,7 @@ struct SessionHistoryAndDiagnosticsTests {
   }
 
   @Test("RecentlyReadStore isolates accounts, deduplicates in recency order, and enforces cap")
-  func recentlyReadStoreIsolationAndOrdering() {
+  func recentlyReadStoreIsolationAndOrdering() async {
     let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("helio-recent-\(UUID().uuidString)", isDirectory: true)
     let fileURL = tempDir.appendingPathComponent("recentlyRead.json")
     defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -65,25 +65,37 @@ struct SessionHistoryAndDiagnosticsTests {
     let accountA = UUID()
     let accountB = UUID()
 
+    let genBeforeClear = store.currentClearGeneration(for: accountA)
     store.record(postID: "p1", subreddit: "swift", title: "First", author: "alice", accountID: accountA, now: Date(timeIntervalSince1970: 100))
     store.record(postID: "p2", subreddit: "swift", title: "Second", author: "bob", accountID: accountA, now: Date(timeIntervalSince1970: 200))
     store.record(postID: "p1", subreddit: "swift", title: "First Revisited", author: "alice", accountID: accountA, now: Date(timeIntervalSince1970: 300))
+    store.record(postID: "p0", subreddit: "swift", title: "Older Deferred", author: "dan", accountID: accountA, now: Date(timeIntervalSince1970: 150))
     store.record(postID: "p9", subreddit: "rust", title: "Other Account", author: "carol", accountID: accountB, now: Date(timeIntervalSince1970: 400))
 
     let entriesA = store.entries(for: accountA)
-    #expect(entriesA.map(\.postID) == ["p1", "p2"])
+    #expect(entriesA.map(\.postID) == ["p1", "p2", "p0"])
     #expect(entriesA.first?.title == "First Revisited")
 
     let entriesB = store.entries(for: accountB)
     #expect(entriesB.map(\.postID) == ["p9"])
 
+    await store.flushPersistenceForTesting()
     let reloaded = RecentlyReadStore(fileURL: fileURL)
-    #expect(reloaded.entries(for: accountA).map(\.postID) == ["p1", "p2"])
+    #expect(reloaded.entries(for: accountA).map(\.postID) == ["p1", "p2", "p0"])
     #expect(reloaded.entries(for: accountB).map(\.postID) == ["p9"])
 
-    reloaded.clear(accountID: accountA)
-    #expect(reloaded.entries(for: accountA).isEmpty)
-    #expect(reloaded.entries(for: accountB).map(\.postID) == ["p9"])
+    store.clear(accountID: accountA)
+    store.record(
+      postID: "stale",
+      subreddit: "swift",
+      title: "Stale Deferred",
+      author: "alice",
+      accountID: accountA,
+      now: Date(timeIntervalSince1970: 120),
+      expectedClearGeneration: genBeforeClear,
+    )
+    #expect(store.entries(for: accountA).isEmpty)
+    #expect(store.entries(for: accountB).map(\.postID) == ["p9"])
   }
 
   @Test("DiagnosticLogRedactor scrubs tokens, cookies, emails, paths, and usernames")

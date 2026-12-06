@@ -24,9 +24,42 @@ final class RecentlyReadStore: @unchecked Sendable {
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "RecentlyReadStore")
   private static let fileName = "recentlyRead.json"
 
+  private struct State {
+    var entries: [String: [RecentlyReadEntry]] = [:]
+    var revision: UInt64 = 0
+    var clearGeneration: UInt64 = 0
+    var accountClearGenerations: [String: UInt64] = [:]
+  }
+
+  private actor PersistenceWriter {
+    private let fileURL: URL
+    private let logger: Logger
+
+    init(fileURL: URL, logger: Logger) {
+      self.fileURL = fileURL
+      self.logger = logger
+    }
+
+    func write(_ snapshot: [String: [RecentlyReadEntry]]) {
+      do {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(snapshot)
+        try data.write(to: fileURL, options: [.atomic])
+      } catch {
+        logger.error("Failed to save recently read history: \(error.localizedDescription, privacy: .public)")
+      }
+    }
+  }
+
   @ObservationIgnored private let fileURL: URL
-  @ObservationIgnored private let lock = Mutex<[String: [RecentlyReadEntry]]>([:])
-  private(set) var revision: UInt64 = 0
+  @ObservationIgnored private let lock = Mutex<State>(State())
+  @ObservationIgnored private let writer: PersistenceWriter
+  @ObservationIgnored private let persistContinuation: AsyncStream<[String: [RecentlyReadEntry]]>.Continuation
+
+  var revision: UInt64 {
+    access(keyPath: \.revision)
+    return lock.withLock { $0.revision }
+  }
 
   nonisolated static var defaultFileURL: URL {
     URL.applicationSupportDirectory
@@ -36,14 +69,34 @@ final class RecentlyReadStore: @unchecked Sendable {
 
   init(fileURL: URL = RecentlyReadStore.defaultFileURL) {
     self.fileURL = fileURL
+    let writer = PersistenceWriter(fileURL: fileURL, logger: Self.logger)
+    self.writer = writer
+    let (stream, continuation) = AsyncStream.makeStream(of: [String: [RecentlyReadEntry]].self)
+    self.persistContinuation = continuation
     let loaded = Self.loadFromDisk(at: fileURL)
-    lock.withLock { $0 = loaded }
+    lock.withLock { $0.entries = loaded }
+    Task.detached(priority: .utility) {
+      for await snapshot in stream {
+        await writer.write(snapshot)
+      }
+    }
+  }
+
+  deinit {
+    persistContinuation.finish()
+  }
+
+  func currentClearGeneration(for accountID: UUID?) -> UInt64 {
+    lock.withLock { state in
+      guard let accountID else { return state.clearGeneration }
+      return state.clearGeneration &+ (state.accountClearGenerations[accountID.uuidString] ?? 0)
+    }
   }
 
   func entries(for accountID: UUID?) -> [RecentlyReadEntry] {
     _ = revision
     guard let accountID else { return [] }
-    return lock.withLock { $0[accountID.uuidString] ?? [] }
+    return lock.withLock { $0.entries[accountID.uuidString] ?? [] }
   }
 
   func record(
@@ -53,6 +106,7 @@ final class RecentlyReadStore: @unchecked Sendable {
     author: String,
     accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
     now: Date = Date(),
+    expectedClearGeneration: UInt64? = nil,
   ) {
     guard let accountID, !postID.isEmpty, !subreddit.isEmpty else { return }
     let entry = RecentlyReadEntry(
@@ -62,71 +116,85 @@ final class RecentlyReadStore: @unchecked Sendable {
       author: author,
       readAt: now,
     )
-    lock.withLock { store in
-      var list = store[accountID.uuidString] ?? []
+    let snapshotToPersist: [String: [RecentlyReadEntry]]? = lock.withLock { state in
+      let accountKey = accountID.uuidString
+      if let expectedClearGeneration {
+        let currentGen = state.clearGeneration &+ (state.accountClearGenerations[accountKey] ?? 0)
+        guard currentGen == expectedClearGeneration else { return nil }
+      }
+      var list = state.entries[accountKey] ?? []
       list.removeAll { $0.postID == postID }
-      list.insert(entry, at: 0)
+      let insertIndex = list.firstIndex { $0.readAt <= entry.readAt } ?? list.endIndex
+      list.insert(entry, at: insertIndex)
       if list.count > Self.maxEntriesPerAccount {
         list = Array(list.prefix(Self.maxEntriesPerAccount))
       }
-      store[accountID.uuidString] = list
-      persistLocked(store)
+      state.entries[accountKey] = list
+      return state.entries
     }
-    bumpRevision()
+    if let snapshotToPersist {
+      persistContinuation.yield(snapshotToPersist)
+      bumpRevision()
+    }
   }
 
   func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
     guard let accountID else { return }
-    let didChange = lock.withLock { store -> Bool in
-      guard var list = store[accountID.uuidString] else { return false }
+    let snapshotToPersist: [String: [RecentlyReadEntry]]? = lock.withLock { state in
+      let accountKey = accountID.uuidString
+      guard var list = state.entries[accountKey] else { return nil }
       let originalCount = list.count
       list.removeAll { $0.postID == postID }
-      guard list.count != originalCount else { return false }
-      store[accountID.uuidString] = list
-      persistLocked(store)
-      return true
+      guard list.count != originalCount else { return nil }
+      state.entries[accountKey] = list
+      return state.entries
     }
-    if didChange {
+    if let snapshotToPersist {
+      persistContinuation.yield(snapshotToPersist)
       bumpRevision()
     }
   }
 
   func clear(accountID: UUID?) {
     guard let accountID else { return }
-    lock.withLock { store in
-      store.removeValue(forKey: accountID.uuidString)
-      persistLocked(store)
+    let snapshotToPersist = lock.withLock { state -> [String: [RecentlyReadEntry]] in
+      let accountKey = accountID.uuidString
+      state.entries.removeValue(forKey: accountKey)
+      state.accountClearGenerations[accountKey, default: 0] &+= 1
+      return state.entries
     }
+    persistContinuation.yield(snapshotToPersist)
     bumpRevision()
   }
 
   func clearAll() {
-    lock.withLock { store in
-      store.removeAll()
-      persistLocked(store)
+    let snapshotToPersist = lock.withLock { state -> [String: [RecentlyReadEntry]] in
+      state.entries.removeAll()
+      state.clearGeneration &+= 1
+      return state.entries
     }
+    persistContinuation.yield(snapshotToPersist)
     bumpRevision()
   }
 
   private func bumpRevision() {
     if Thread.isMainThread {
-      revision &+= 1
+      withMutation(keyPath: \.revision) {
+        lock.withLock { $0.revision &+= 1 }
+      }
     } else {
       Task { @MainActor [weak self] in
-        self?.revision &+= 1
+        guard let self else { return }
+        self.withMutation(keyPath: \.revision) {
+          self.lock.withLock { $0.revision &+= 1 }
+        }
       }
     }
   }
 
-  private func persistLocked(_ snapshot: [String: [RecentlyReadEntry]]) {
-    let url = fileURL
-    do {
-      try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-      let data = try JSONEncoder().encode(snapshot)
-      try data.write(to: url, options: [.atomic])
-    } catch {
-      Self.logger.error("Failed to save recently read history: \(error.localizedDescription, privacy: .public)")
-    }
+  func flushPersistenceForTesting() async {
+    let snapshot = lock.withLock { $0.entries }
+    await writer.write(snapshot)
   }
 
   private static func loadFromDisk(at url: URL) -> [String: [RecentlyReadEntry]] {

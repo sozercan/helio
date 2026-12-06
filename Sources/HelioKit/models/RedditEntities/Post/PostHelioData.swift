@@ -32,7 +32,13 @@ class PostHelioData: Hashable {
   @ObservationIgnored var fetchesLinkMetadata = true
   @ObservationIgnored var deferredMedia: (() -> Void)?
   @ObservationIgnored var deferredMediaShown = false
-  @ObservationIgnored var pendingRecentlyReadAccountID: UUID?
+  struct PendingRecentlyReadVisit: Sendable {
+    let accountID: UUID
+    let visitedAt: Date
+    let clearGeneration: UInt64
+  }
+
+  @ObservationIgnored var pendingRecentlyReadVisit: PendingRecentlyReadVisit?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
   var postBodyAttr: NSAttributedString?
