@@ -166,7 +166,12 @@ class Nav: Identifiable, Equatable {
 
   func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: ReadingSessionPostRef?)? {
     guard let accountID, let entry = lastVisitedFeedByAccount[accountID] else { return nil }
-    let openPost = ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
+    let tabEntry = lastVisitedFeedByTab[entry.tab]
+    let openPost: ReadingSessionPostRef? = if tabEntry?.accountID == accountID, tabEntry?.feedName == entry.feedName {
+      ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
+    } else {
+      nil
+    }
     return (entry.feedName, openPost)
   }
 
