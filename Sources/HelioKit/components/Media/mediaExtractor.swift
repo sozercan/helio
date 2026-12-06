@@ -379,7 +379,7 @@ private func mimeExtension(from mime: String?) -> String? {
 
 func recoveredFailedGalleryImageURL(mediaID: String, itemMeta: MediaMetadataItem, thumbnail: String?) -> URL? {
   let thumbnailInfo = galleryThumbnailInfo(from: thumbnail)
-  let fallbackExtension = thumbnailInfo?.extension ?? "jpeg"
+  let fallbackExtension = thumbnailInfo.flatMap { $0.extension == "gif" ? nil : $0.extension } ?? "jpeg"
   return resolvedGalleryImage(
     mediaID: mediaID,
     itemMeta: itemMeta,

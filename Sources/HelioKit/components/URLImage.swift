@@ -1,3 +1,4 @@
+import Defaults
 import Nuke
 import NukeExtensions
 import NukeUI
@@ -17,25 +18,34 @@ struct URLImage: View, Equatable {
   var size: CGSize?
   var posterURL: URL?
   var gifScrubber: GIFScrubber?
+  @Default(.VideoDefSettings) private var videoSettings
+  @State private var systemAutoplayEnabled = UIAccessibility.isVideoAutoplayEnabled
 
   var body: some View {
-    image.accessibilityIgnoresInvertColors()
+    image
+      .accessibilityIgnoresInvertColors()
+      .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
+        systemAutoplayEnabled = UIAccessibility.isVideoAutoplayEnabled
+      }
   }
 
   private var shouldAutoplayGIF: Bool {
-    gifScrubber != nil || (UIAccessibility.isVideoAutoplayEnabled && CachedDefaults[.VideoDefSettings].autoPlay)
+    gifScrubber != nil || (systemAutoplayEnabled && videoSettings.autoPlay)
   }
 
   @ViewBuilder
   private var image: some View {
     if url.isGIF {
-      if !shouldAutoplayGIF, let posterURL {
-        LazyImageOpt(url: posterURL) { posterState in
+      if !shouldAutoplayGIF {
+        LazyImageOpt(url: posterURL ?? url) { posterState in
           if let image = posterState.image {
             image
               .resizable()
               .scaledToFill()
               .frame(width: size?.width, height: size?.height)
+          } else if posterState.error != nil {
+            Color.red.opacity(0.1)
+              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
           } else {
             URLImageLoader(size: 50).scaledToFit()
           }

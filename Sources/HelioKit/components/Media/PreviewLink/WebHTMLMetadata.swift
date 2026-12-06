@@ -20,18 +20,42 @@ enum WebHTMLMetadata {
   static func decodeHTML(_ data: Data, contentType: String?) -> String? {
     guard !data.isEmpty else { return nil }
     if let (bomEncoding, offset) = detectBOM(in: data) {
-      return String(data: data.dropFirst(offset), encoding: bomEncoding)
+      return decodeLossy(data.dropFirst(offset), encoding: bomEncoding)
     }
-    if let label = charsetFromContentType(contentType), let encoding = whatwgEncoding(for: label), let decoded = String(data: data, encoding: encoding) {
-      return decoded
+    if let label = charsetFromContentType(contentType), let encoding = whatwgEncoding(for: label) {
+      return decodeLossy(data, encoding: encoding)
     }
-    if let label = prescanHTMLCharset(in: data.prefix(65_536)), let encoding = whatwgEncoding(for: label), let decoded = String(data: data, encoding: encoding) {
-      return decoded
+    if let label = prescanHTMLCharset(in: data.prefix(65_536)), let encoding = whatwgEncoding(for: label) {
+      return decodeLossy(data, encoding: encoding)
     }
-    if let utf8 = String(data: data, encoding: .utf8) {
+    if let utf8 = decodeLossyUTF8(data) {
       return utf8
     }
     return String(data: data, encoding: .windowsCP1252) ?? String(data: data, encoding: .isoLatin1)
+  }
+
+  private static func decodeLossy(_ data: Data, encoding: String.Encoding) -> String? {
+    if let strict = String(data: data, encoding: encoding) {
+      return strict
+    }
+    for trim in 1 ... min(4, data.count) {
+      if let trimmed = String(data: data.dropLast(trim), encoding: encoding) {
+        return trimmed
+      }
+    }
+    return nil
+  }
+
+  private static func decodeLossyUTF8(_ data: Data) -> String? {
+    if let strict = String(data: data, encoding: .utf8) {
+      return strict
+    }
+    for trim in 1 ... min(3, data.count) {
+      if let trimmed = String(data: data.dropLast(trim), encoding: .utf8) {
+        return trimmed
+      }
+    }
+    return nil
   }
 
   private static func detectBOM(in data: Data) -> (String.Encoding, Int)? {
@@ -134,7 +158,7 @@ enum WebHTMLMetadata {
 
   private static func parseMetaTags(in html: String) -> [String: String] {
     var result: [String: String] = [:]
-    guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<meta\b[^>]*>"#),
+    guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#),
           let attrRegex = try? NSRegularExpression(pattern: #"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
     else {
       return result
@@ -178,43 +202,48 @@ enum WebHTMLMetadata {
   }
 
   static func decodeHTMLEntities(_ text: String) -> String {
-    guard text.contains("&") else { return text }
-    var output = text
-    let named: [(String, String)] = [
-      ("&amp;", "&"),
-      ("&lt;", "<"),
-      ("&gt;", ">"),
-      ("&quot;", "\""),
-      ("&apos;", "'"),
-      ("&#39;", "'"),
-      ("&nbsp;", " "),
-      ("&ndash;", "–"),
-      ("&mdash;", "—"),
-      ("&hellip;", "…"),
-      ("&lsquo;", "‘"),
-      ("&rsquo;", "’"),
-      ("&ldquo;", "“"),
-      ("&rdquo;", "”"),
+    guard text.contains("&"),
+          let entityRegex = try? NSRegularExpression(pattern: #"&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z]+));"#)
+    else { return text }
+    let named: [String: String] = [
+      "amp": "&",
+      "lt": "<",
+      "gt": ">",
+      "quot": "\"",
+      "apos": "'",
+      "nbsp": " ",
+      "ndash": "–",
+      "mdash": "—",
+      "hellip": "…",
+      "lsquo": "‘",
+      "rsquo": "’",
+      "ldquo": "“",
+      "rdquo": "”",
     ]
-    for (entity, replacement) in named {
-      output = output.replacingOccurrences(of: entity, with: replacement)
-    }
-    if let numericRegex = try? NSRegularExpression(pattern: #"&#(?:x([0-9a-fA-F]+)|([0-9]+));"#) {
-      let matches = numericRegex.matches(in: output, range: NSRange(output.startIndex..., in: output)).reversed()
-      for match in matches {
-        guard let fullRange = Range(match.range, in: output) else { continue }
-        let scalarValue: UInt32? = if let hexRange = Range(match.range(at: 1), in: output) {
-          UInt32(output[hexRange], radix: 16)
-        } else if let decRange = Range(match.range(at: 2), in: output) {
-          UInt32(output[decRange], radix: 10)
-        } else {
-          nil
-        }
-        if let scalarValue, let scalar = UnicodeScalar(scalarValue) {
-          output.replaceSubrange(fullRange, with: String(scalar))
-        }
+    let matches = entityRegex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    guard !matches.isEmpty else { return text }
+    var output = ""
+    var cursor = text.startIndex
+    for match in matches {
+      guard let fullRange = Range(match.range, in: text) else { continue }
+      output.append(contentsOf: text[cursor ..< fullRange.lowerBound])
+      let replacement: String? = if let hexRange = Range(match.range(at: 1), in: text),
+                                    let scalar = UInt32(text[hexRange], radix: 16).flatMap(UnicodeScalar.init)
+      {
+        String(scalar)
+      } else if let decRange = Range(match.range(at: 2), in: text),
+                let scalar = UInt32(text[decRange], radix: 10).flatMap(UnicodeScalar.init)
+      {
+        String(scalar)
+      } else if let nameRange = Range(match.range(at: 3), in: text) {
+        named[text[nameRange].lowercased()]
+      } else {
+        nil
       }
+      output.append(replacement ?? String(text[fullRange]))
+      cursor = fullRange.upperBound
     }
+    output.append(contentsOf: text[cursor...])
     return output
   }
 
@@ -225,8 +254,11 @@ enum WebHTMLMetadata {
     request.setValue("bytes=0-\(maxReadBytes - 1)", forHTTPHeaderField: "Range")
     request.timeoutInterval = 15
 
-    guard let (bytes, response) = try? await session.bytes(for: request),
-          let http = response as? HTTPURLResponse,
+    guard let (bytes, response) = try? await session.bytes(for: request) else {
+      return nil
+    }
+    defer { bytes.task.cancel() }
+    guard let http = response as? HTTPURLResponse,
           (200 ... 299).contains(http.statusCode)
     else {
       return nil

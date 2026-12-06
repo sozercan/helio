@@ -8,8 +8,18 @@ struct WebHTMLMetadataTests {
     let html = #"<html><head><meta charset="shift_jis"><title>テスト記事</title></head><body></body></html>"#
     let data = try #require(html.data(using: shiftJIS))
     let decoded = try #require(WebHTMLMetadata.decodeHTML(data, contentType: "text/html"))
-    let meta = try #require(WebHTMLMetadata.extract(from: decoded, baseURL: URL(string: "https://example.jp/article")!))
+    let baseURL = try #require(URL(string: "https://example.jp/article"))
+    let meta = try #require(WebHTMLMetadata.extract(from: decoded, baseURL: baseURL))
     #expect(meta.title == "テスト記事")
+  }
+
+  @Test func toleratesTruncatedMultibyteUTF8AndQuotedGreaterThanAndSinglePassEntities() throws {
+    var truncated = Data("<html><head><meta property=\"og:title\" content=\"Café A > B &amp;lt;\"></head><body>".utf8)
+    truncated.append(contentsOf: [0xE2, 0x82])
+    let decoded = try #require(WebHTMLMetadata.decodeHTML(truncated, contentType: "text/html; charset=utf-8"))
+    let baseURL = try #require(URL(string: "https://example.com/post"))
+    let meta = try #require(WebHTMLMetadata.extract(from: decoded, baseURL: baseURL))
+    #expect(meta.title == "Café A > B &lt;")
   }
 
   @Test func fallsBackToTwitterCardsAndTitleTagAndDecodesEntities() throws {
@@ -22,7 +32,8 @@ struct WebHTMLMetadataTests {
       </head>
     </html>
     """
-    let meta = try #require(WebHTMLMetadata.extract(from: html, baseURL: URL(string: "https://example.com/post")!))
+    let baseURL = try #require(URL(string: "https://example.com/post"))
+    let meta = try #require(WebHTMLMetadata.extract(from: html, baseURL: baseURL))
     #expect(meta.title == "Swift & Helio — News")
     #expect(meta.description == #"Fast "privacy-first" client"#)
     #expect(meta.image == "https://example.com/hero.png")
@@ -30,7 +41,8 @@ struct WebHTMLMetadataTests {
 
   @Test func rejectsAntiBotChallengePages() throws {
     let cloudflare = #"<html><head><meta property="og:title" content="Just a moment..."></head></html>"#
-    #expect(try WebHTMLMetadata.extract(from: cloudflare, baseURL: #require(URL(string: "https://example.com/"))) == nil)
+    let baseURL = try #require(URL(string: "https://example.com/"))
+    #expect(WebHTMLMetadata.extract(from: cloudflare, baseURL: baseURL) == nil)
   }
 
   @Test func galleryGIFItemPopulatesPosterURLFromPreview() throws {

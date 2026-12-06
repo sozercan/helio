@@ -80,8 +80,8 @@ final class PreviewModel: Equatable {
       }
       await MainActor.run { [newImageReq] in
         imageReq = newImageReq
-        title = og.title?.escape
-        description = og.description?.escape
+        title = og.title
+        description = og.description
         url = URL(string: og.url ?? "")
         loading = false
       }
