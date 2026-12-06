@@ -29,7 +29,8 @@ enum WebHTMLMetadata {
     if let label = charsetFromContentType(contentType), let encoding = whatwgEncoding(for: label) {
       return decodeLossy(data, encoding: encoding)
     }
-    if let label = prescanHTMLCharset(in: data.prefix(65_536)), let encoding = whatwgEncoding(for: label) {
+    if let label = prescanHTMLCharset(in: data.prefix(65_536)), let rawEncoding = whatwgEncoding(for: label) {
+      let encoding = (rawEncoding == .utf16LittleEndian || rawEncoding == .utf16BigEndian) ? .utf8 : rawEncoding
       return decodeLossy(data, encoding: encoding)
     }
     if let utf8 = decodeLossyUTF8(data) {
@@ -164,17 +165,34 @@ enum WebHTMLMetadata {
   }
 
   private static func stripCommentsAndRawText(_ html: String) -> String {
-    var result = html
-    let patterns = [
-      #"(?is)<!--(?:.*?-->|.*$)"#,
-      #"(?is)<script\b[^>]*>(?:.*?</script>|.*$)"#,
-      #"(?is)<style\b[^>]*>(?:.*?</style>|.*$)"#,
-      #"(?is)<noscript\b[^>]*>(?:.*?</noscript>|.*$)"#,
-    ]
-    for pattern in patterns {
-      result = result.replacingOccurrences(of: pattern, with: "", options: .regularExpression)
+    let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<[^>"']*(?:"[^"]*"|'[^']*')*[^>"']*>"#
+    guard let regex = try? NSRegularExpression(pattern: pattern) else { return html }
+    let ns = html as NSString
+    let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
+    guard !matches.isEmpty else { return html }
+    var out = ""
+    out.reserveCapacity(html.count)
+    var cursor = 0
+    for match in matches {
+      let range = match.range
+      if range.location > cursor {
+        out.append(ns.substring(with: NSRange(location: cursor, length: range.location - cursor)))
+      }
+      let token = ns.substring(with: range)
+      let lower = token.lowercased()
+      if !lower.hasPrefix("<!--"),
+         !lower.hasPrefix("<script"),
+         !lower.hasPrefix("<style"),
+         !lower.hasPrefix("<noscript")
+      {
+        out.append(token)
+      }
+      cursor = range.location + range.length
     }
-    return result
+    if cursor < ns.length {
+      out.append(ns.substring(from: cursor))
+    }
+    return out
   }
 
   private static func firstNonEmpty(_ values: String?...) -> String? {
