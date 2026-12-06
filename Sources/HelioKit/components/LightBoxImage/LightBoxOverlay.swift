@@ -113,8 +113,11 @@ struct LightBoxOverlay: View {
               }
               if let fileURL {
                 ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
-              } else if let uiimg = UIImage(data: data) {
-                ShareUtils.shareImage(uiimg, in: window)
+              } else {
+                let utType = OriginalMediaFormat.detectedUTType(for: data, fallbackURL: imageURL)
+                if utType != .gif, let uiimg = UIImage(data: data) {
+                  ShareUtils.shareImage(uiimg, in: window)
+                }
               }
             }
           }
