@@ -27,6 +27,18 @@ extension RedditAPI {
     var comment: CommentData? {
       json?.data?.things?.first?.data
     }
+
+    var validatedWriteResult: CommentWriteResult {
+      if let message = errorMessage {
+        return .rejected(message)
+      }
+      guard let errors = json?.errors, errors.isEmpty,
+            let comment, !comment.id.isEmpty
+      else {
+        return .failed
+      }
+      return .submitted(comment)
+    }
   }
 
   func newReply(_ message: String, _ destinationID: String, altCredential: RedditCredential? = nil) async -> CommentWriteResult {
@@ -40,10 +52,7 @@ extension RedditAPI {
       attempt: Self.withoutTransientRetries,
     ) {
     case let .success(response):
-      if let message = response.errorMessage {
-        return .rejected(message)
-      }
-      return .submitted(response.comment)
+      return response.validatedWriteResult
     case .failure:
       return .failed
     }

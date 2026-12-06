@@ -146,6 +146,7 @@ struct ReplyModal<Content: View>: View {
           .padding(.vertical, 8)
           .frame(maxWidth: .infinity, minHeight: 200)
           .background(RR(16, Color.secondary.opacity(0.1)))
+          .disabled(loading)
           .allowsHitTesting(!loading)
           .blur(radius: loading ? 24 : 0)
           .overlay(

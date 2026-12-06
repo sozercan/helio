@@ -225,7 +225,7 @@ extension Comment {
       let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: author, text: text)
       await MainActor.run {
         withAnimation {
-          childrenHelio.append(Comment(data: newComment))
+          childrenHelio.append(Comment(data: newComment, kind: "t1"))
         }
       }
     }

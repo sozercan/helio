@@ -148,6 +148,20 @@ struct CommentWriteIntegrityTests {
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
 
+  @Test func replyAndEditFailWhenResponseLacksConfirmedComment() async {
+    let emptyObject = Data("{}".utf8)
+    let emptyThings = Data(#"{"json":{"errors":[],"data":{"things":[]}}}"#.utf8)
+
+    let (api1, cred1) = makeAPI(stub: .init(statusCode: 200, body: emptyObject))
+    #expect(await api1.newReply("Hi", "t3_post1", altCredential: cred1) == .failed)
+
+    let (api2, cred2) = makeAPI(stub: .init(statusCode: 200, body: emptyThings))
+    #expect(await api2.newReply("Hi", "t3_post1", altCredential: cred2) == .failed)
+
+    let (api3, cred3) = makeAPI(stub: .init(statusCode: 200, body: emptyThings))
+    #expect(await api3.edit(fullname: "t1_abc123", newText: "Updated", altCredential: cred3) == .failed)
+  }
+
   @Test func stringDoRequestForwardsAttemptWithoutRetrying() async {
     let (api, credential) = makeAPI(stub: .init(statusCode: 503, body: Data()))
     let result = await api.doRequest(

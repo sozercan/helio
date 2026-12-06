@@ -13,10 +13,7 @@ extension RedditAPI {
       attempt: Self.withoutTransientRetries,
     ) {
     case let .success(response):
-      if let message = response.errorMessage {
-        return .rejected(message)
-      }
-      return .submitted(response.comment)
+      return response.validatedWriteResult
     case .failure:
       return .failed
     }
