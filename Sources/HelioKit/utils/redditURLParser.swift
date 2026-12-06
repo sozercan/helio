@@ -233,7 +233,9 @@ final class RedditShareLinkResolver: Sendable {
           host == "reddit.com" || host.hasSuffix(".reddit.com"),
           finalURL != shareURL
     else {
-      cache.withLock { $0[shareURL] = .failed(now) }
+      if !Task.isCancelled {
+        cache.withLock { $0[shareURL] = .failed(now) }
+      }
       return nil
     }
     cache.withLock { $0[shareURL] = .resolved(finalURL) }
