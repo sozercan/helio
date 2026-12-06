@@ -68,41 +68,6 @@ class MarkdownUtil {
     return "https://i.redd.it/\(id).jpeg"
   }
 
-  private static func leadingColumnWidth(_ line: String) -> (columns: Int, rest: Substring) {
-    var index = line.startIndex
-    var column = 0
-    while index < line.endIndex, line[index] == " " || line[index] == "\t" {
-      column = line[index] == "\t" ? (column / 4 + 1) * 4 : column + 1
-      index = line.index(after: index)
-    }
-    return (column, line[index...])
-  }
-
-  private static func listItemContentColumn(_ rest: Substring, baseColumn: Int) -> Int? {
-    var index = rest.startIndex
-    var column = baseColumn
-    let digits = rest.prefix { ("0" ... "9").contains($0) }
-    if digits.isEmpty {
-      guard let first = rest.first, "-*+".contains(first) else { return nil }
-      index = rest.index(after: index)
-      column += 1
-    } else {
-      guard digits.count <= 9, digits.endIndex < rest.endIndex,
-            rest[digits.endIndex] == "." || rest[digits.endIndex] == ")"
-      else { return nil }
-      index = rest.index(after: digits.endIndex)
-      column += digits.count + 1
-    }
-    guard index < rest.endIndex, rest[index] == " " || rest[index] == "\t" else { return nil }
-    let gapStart = column
-    while index < rest.endIndex, rest[index] == " " || rest[index] == "\t" {
-      column = rest[index] == "\t" ? (column / 4 + 1) * 4 : column + 1
-      index = rest.index(after: index)
-    }
-    let gap = column - gapStart
-    return gap <= 4 ? column : gapStart + 1
-  }
-
   private static func rewriteProcessingImagePlaceholders(
     in text: String,
     mediaMetadata: [String: MediaMetadataItem?]?,
@@ -112,49 +77,16 @@ class MarkdownUtil {
     else {
       return text
     }
-    let lines = text.components(separatedBy: "\n")
-    var updatedLines: [String] = []
-    updatedLines.reserveCapacity(lines.count)
-    var previousLineWasBlank = true
-    var inIndentedCodeBlock = false
-    var listColumns: [Int] = []
-    for line in lines {
-      if line.allSatisfy(\.isWhitespace) {
-        previousLineWasBlank = true
-        updatedLines.append(line)
-        continue
-      }
-      let (indent, rest) = leadingColumnWidth(line)
-      while let last = listColumns.last, indent < last {
-        listColumns.removeLast()
-      }
-      let containerColumn = listColumns.last ?? 0
-      if indent >= containerColumn + 4, previousLineWasBlank || inIndentedCodeBlock {
-        inIndentedCodeBlock = true
-        previousLineWasBlank = false
-        updatedLines.append(line)
-        continue
-      }
-      inIndentedCodeBlock = false
-      previousLineWasBlank = false
-      if let contentCol = listItemContentColumn(rest, baseColumn: indent) {
-        listColumns.append(contentCol)
-      }
-      let nsLine = line as NSString
-      let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
-      if matches.isEmpty {
-        updatedLines.append(line)
-      } else {
-        let mutable = NSMutableString(string: line)
-        for match in matches.reversed() {
-          let imageID = nsLine.substring(with: match.range(at: 1))
-          let resolvedURL = resolvedProcessingImageURL(id: imageID, mediaMetadata: mediaMetadata)
-          mutable.replaceCharacters(in: match.range, with: "![image](\(resolvedURL))")
-        }
-        updatedLines.append(mutable as String)
-      }
+    let nsText = text as NSString
+    let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+    guard !matches.isEmpty else { return text }
+    let mutable = NSMutableString(string: text)
+    for match in matches.reversed() {
+      let imageID = nsText.substring(with: match.range(at: 1))
+      let resolvedURL = resolvedProcessingImageURL(id: imageID, mediaMetadata: mediaMetadata)
+      mutable.replaceCharacters(in: match.range, with: "![image](\(resolvedURL))")
     }
-    return updatedLines.joined(separator: "\n")
+    return mutable as String
   }
 
   static func formatForMarkdown(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> String {
@@ -218,8 +150,6 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
-    processedText = rewriteProcessingImagePlaceholders(in: processedText, mediaMetadata: mediaMetadata)
-
     if containsSpoiler(processedText) {
       if showSpoiler {
         processedText = processedText.replacingOccurrences(
@@ -240,6 +170,13 @@ class MarkdownUtil {
       }
     }
 
-    return masked.mask.restore(processedText)
+    var restored = masked.mask.restore(processedText)
+    if restored.contains("Processing img ") {
+      let codeMasked = MarkdownCodeMask.mask(restored, maskIndentedCode: true)
+      restored = codeMasked.mask.restore(
+        rewriteProcessingImagePlaceholders(in: codeMasked.text, mediaMetadata: mediaMetadata),
+      )
+    }
+    return restored
   }
 }
