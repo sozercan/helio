@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Apollo for Reddit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root { --canvas: #e9e9ec; --canvas-ink: #6e6e73; }
+  :root {
+    --taste-ground: #ffffff;
+    --taste-band: #f2f3f7;
+    --taste-ink: #000000;
+    --taste-ink-soft: #666666;
+    --taste-ink-faint: #6e6f75;
+    --taste-line: #e3e3e6;
+    --taste-accent: #007aff;
+    --taste-up: #ff5d00;
+    --taste-down: #565fe3;
+    --taste-dim-ground: #191c22;
+    --taste-dim-ink: #f5f7fd;
+    --taste-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", sans-serif;
+    --taste-ease: cubic-bezier(.25, .8, .3, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Apollo for Reddit (iOS)
+Source:   Apollo for Reddit, App Store iPhone 6.5" screenshots (Wayback snapshot 2023-05-21), plus exact values Helio read
+          from the Apollo 1.15 binary (Sources/HelioKit/globals/defaultTheme.swift, VoteButton.swift) · captured 2026-12-06
+Scale:    every piece is at 1pt = 1px; the column is an iPhone's 375pt. source.png is the reference: not committed, remove it before sharing.
+Feels:    a dense, quiet, iOS-native list; white cells on a grey band, one system blue, colour only for votes and thread depth
+Rules:    - SF at 400 for titles and body, 500 for names, 600 for nav titles; titles 17/20.5, comments 15/18, meta 13 to 14
+          - Ink #000 / #666 / #6E6F75 on #FFF; an 8pt #F2F3F7 band between cards; hairlines 1px #E3E3E6 inset to the text
+          - One accent #007AFF for every control, link and "more replies"; vote colour only once voted: up #FF5D00, down #565FE3
+          - Thread depth steps 12pt; a 2.5pt rounded rail per level, red F24336, orange, yellow, green, blue; text 15pt past it
+          - Large cards: 16pt sides, picture bleeds edge to edge at 0 radius; compact rows: 55pt thumb at 5 radius, votes stacked right
+          - Dark is a blue-grey Dim, not black: #191C22 cells, #F5F7FD titles, #878990 meta, #323740 hairlines, #4F5058 idle arrows
+Swaps:    SF Pro is Apple's system face and not licensed for the web: -apple-system renders it on Apple devices, Inter elsewhere
+Avoid:    rounded or shadowed cards in the feed, bold titles, coloured meta text, a second accent, pure black in Dim, gaps over 8pt between cards
+-->
+
+<template id="source" data-name="Source · App Store screenshots, May 2023" data-w="720">
+  <style>
+    :host { display: block; background: #f2f3f7; font: 13px/18px var(--taste-sans); color: #666; }
+    .wrap { padding: 20px; }
+    img { display: block; width: 100%; height: auto; border-radius: 8px; }
+    p { margin: 12px 2px 0; }
+  </style>
+  <div class="wrap">
+    <img src="source.png" alt="Four Apollo screenshots: large-card feed, comment thread mid-swipe, compact feed in dark mode, media viewer">
+    <p>Apollo for Reddit · App Store iPhone 6.5″ set, 1242×2688 each (4 of 8 shown, 2484×1344 here) · web.archive.org snapshot of 2023-05-21</p>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · white cells on a grey band, one blue, and a blue-grey Dim" data-w="700">
+  <style>
+    :host { display: block; background: #ffffff; color: #000; font: 12px/16px var(--taste-sans); }
+    .wrap { padding: 24px; }
+    .strip { display: flex; height: 96px; border-radius: 8px; overflow: hidden; outline: 1px solid #e3e3e6; }
+    h3 { font: 600 13px/18px var(--taste-sans); margin: 22px 0 10px; color: #000; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 14px; }
+    .keys i { display: block; height: 28px; border-radius: 5px; margin-bottom: 6px; outline: 1px solid rgb(0 0 0 / .08); outline-offset: -1px; }
+    .role { color: #666; }
+    .rail { display: flex; gap: 4px; height: 28px; margin-bottom: 6px; }
+    .rail b { flex: 1; border-radius: 5px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:40;background:#ffffff"></div><div style="flex:7;background:#f2f3f7"></div><div style="flex:7;background:#000000"></div><div style="flex:4;background:#666666"></div><div style="flex:2;background:#6e6f75"></div><div style="flex:1;background:#e3e3e6"></div><div style="flex:3;background:#007aff"></div><div style="flex:1;background:#ff5d00"></div><div style="flex:.7;background:#565fe3"></div><div style="flex:.3;background:#f24336"></div><div style="flex:.3;background:#ff922e"></div><div style="flex:.3;background:#f9d141"></div><div style="flex:.3;background:#2d704c"></div><div style="flex:.3;background:#0d74dc"></div><div style="flex:26;background:#191c22"></div><div style="flex:3;background:#f5f7fd"></div><div style="flex:2;background:#878990"></div><div style="flex:1;background:#323740"></div><div style="flex:1;background:#4f5058"></div>
+    </div>
+    <h3>Light</h3>
+    <div class="keys">
+      <div><i style="background:#ffffff"></i>#FFFFFF<div class="role">cell · every card and row</div></div>
+      <div><i style="background:#f2f3f7"></i>#F2F3F7<div class="role">band · 8pt between cards, link cards</div></div>
+      <div><i style="background:#f7f7f8"></i>#F7F7F8<div class="role">bars · nav and tab, translucent</div></div>
+      <div><i style="background:#000000"></i>#000000<div class="role">ink · titles, body, names</div></div>
+      <div><i style="background:#666666"></i>#666666<div class="role">ink soft · subreddit, counts</div></div>
+      <div><i style="background:#6e6f75"></i>#6E6F75<div class="role">ink faint · scores, ages, idle arrows</div></div>
+      <div><i style="background:#e3e3e6"></i>#E3E3E6<div class="role">hairline · between comments</div></div>
+      <div><i style="background:#007aff"></i>#007AFF<div class="role">accent · controls, links, swipe</div></div>
+      <div><i style="background:#ff5d00"></i>#FF5D00<div class="role">upvoted · arrow</div></div>
+      <div><i style="background:#c84300"></i>#C84300<div class="role">upvoted score text</div></div>
+      <div><i style="background:#565fe3"></i>#565FE3<div class="role">downvoted · arrow and score</div></div>
+      <div><div class="rail"><b style="background:#f24336"></b><b style="background:#ff922e"></b><b style="background:#f9d141"></b><b style="background:#2d704c"></b><b style="background:#0d74dc"></b><b style="background:#224688"></b><b style="background:#643b95"></b></div>depth rails<div class="role">F24336 → 643B95, one per level</div></div>
+    </div>
+    <h3>Dim (dark)</h3>
+    <div class="keys">
+      <div><i style="background:#191c22"></i>#191C22<div class="role">cell · rows and page</div></div>
+      <div><i style="background:#181a20"></i>#181A20<div class="role">bars · nav and tab</div></div>
+      <div><i style="background:#21242a"></i>#21242A<div class="role">placeholder · text-post thumb</div></div>
+      <div><i style="background:#f5f7fd"></i>#F5F7FD<div class="role">ink · titles</div></div>
+      <div><i style="background:#878990"></i>#878990<div class="role">ink soft · subreddit, counts</div></div>
+      <div><i style="background:#4f5058"></i>#4F5058<div class="role">idle vote arrows</div></div>
+      <div><i style="background:#323740"></i>#323740<div class="role">hairline · between rows</div></div>
+      <div><i style="background:#2399ff"></i>#2399FF<div class="role">accent in dark</div></div>
+      <div><i style="background:#f36700"></i>#F36700<div class="role">upvoted in dark, viewer square</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · San Francisco, three weights" data-w="580">
+  <style>
+    :host { display: block; background: #ffffff; color: #000; font-family: var(--taste-sans); }
+    .card { padding: 26px; display: grid; grid-template-columns: auto 1fr; gap: 6px 26px; align-items: end; }
+    .aa { font-size: 104px; line-height: .8; font-weight: 400; }
+    .set { font-size: 15px; line-height: 20px; color: #666; word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 22px; border-top: 1px solid #e3e3e6; }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; border-bottom: 1px solid #e3e3e6; font-size: 20px; }
+    .weights span { font-size: 12px; font-weight: 400; color: #666; text-align: right; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 12px; line-height: 17px; color: #666; }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 ↑ 48.3K · 2h</div>
+    <div class="weights">
+      <div style="font-weight:600">Popular <span>600 · nav titles</span></div>
+      <div style="font-weight:500">cedarandcanvas <span>500 · usernames, post page title</span></div>
+      <div style="font-weight:400">Restored a 1950s canoe <span>400 · feed titles, body, meta, controls</span></div>
+    </div>
+    <div class="name">SF Pro Text (the iOS system face, with its own optical tracking) → Inter where SF is unavailable</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · post page title to tab label" data-w="720">
+  <style>
+    :host { display: block; background: #ffffff; color: #000; font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 20px; padding: 11px 26px; border-top: 1px solid #e3e3e6; }
+    .row:first-child { border-top: 0; padding-top: 24px; }
+    .row:last-child { padding-bottom: 24px; }
+    .label { font-size: 12px; line-height: 16px; color: #666; font-variant-numeric: tabular-nums; }
+  </style>
+  <div class="row"><span style="font: 500 19px/23px var(--taste-sans)">Restored a 1950s cedar canoe over two winters</span><span class="label">post page title · 500 · 19/23 · 0</span></div>
+  <div class="row"><span style="font: 600 17px/22px var(--taste-sans)">412 Comments</span><span class="label">nav title · 600 · 17/22 · 0</span></div>
+  <div class="row"><span style="font: 400 17px/20.5px var(--taste-sans)">First paddle of the year, and the lake was glass</span><span class="label">feed title, large · 400 · 17/20.5 · 0</span></div>
+  <div class="row"><span style="font: 400 17px/22px var(--taste-sans); color: #007aff">Subreddits</span><span class="label">back and bar controls · 400 · 17/22 · accent</span></div>
+  <div class="row"><span style="font: 500 15px/18px var(--taste-sans)">lowtide_lou</span><span class="label">comment author · 500 · 15/18 · 0</span></div>
+  <div class="row"><span style="font: 400 15px/18px var(--taste-sans)">Forty minutes in the steam box per inch of thickness.</span><span class="label">comment body, compact title · 400 · 15/18</span></div>
+  <div class="row"><span style="font: 400 14px/17px var(--taste-sans); color: #666">Paddling · ↑ 48.3K · 1.2K · 3h</span><span class="label">meta, large card · 400 · 14/17 · #666</span></div>
+  <div class="row"><span style="font: 400 13px/16px var(--taste-sans); color: #666">Woodworking · ↑ 9.4K · 2h</span><span class="label">meta, compact row · 400 · 13/16 · #666</span></div>
+  <div class="row"><span style="font: 500 10px/12px var(--taste-sans); color: #8e8e93">Inbox</span><span class="label">tab label · 500 · 10/12 · #8E8E93</span></div>
+</template>
+
+<template id="signature" data-name="Signature · rainbow depth rails and swipe to collapse a thread" data-w="440">
+  <style>
+    :host { display: block; background: #f2f3f7; font-family: var(--taste-sans); color: #000; }
+    .col { width: 375px; margin: 24px auto 0; background: #fff; overflow: hidden; }
+    .c { position: relative; }
+    .row { position: relative; overflow: hidden; }
+    .act { position: absolute; inset: 0; background: #007aff; display: flex; justify-content: flex-end; align-items: center; padding-right: 30px; }
+    .act svg { width: 28px; height: 28px; }
+    .slide { position: relative; background: #fff; padding: 10px 15px 10px calc(var(--d) * 12px + 17px); transition: transform 380ms cubic-bezier(.34, 1.25, .5, 1); }
+    .d0 > .row .slide { padding-left: 15px; }
+    .slide::before { content: ""; position: absolute; top: 0; right: 0; left: calc(var(--d) * 12px); height: 1px; background: #e3e3e6; }
+    .first > .row .slide::before { display: none; }
+    .rail { position: absolute; left: calc(var(--d) * 12px); top: 10px; bottom: 10px; width: 2.5px; border-radius: 2px; background: var(--rail); }
+    .head { display: flex; align-items: baseline; gap: 8px; font: 400 15px/18px var(--taste-sans); color: #6e6f75; }
+    .head b { font-weight: 500; color: #000; }
+    .head .sc { display: inline-flex; align-items: baseline; gap: 2px; }
+    .head svg { width: 14px; height: 14px; align-self: center; }
+    .head .sp { flex: 1; }
+    .dots { display: inline-flex; gap: 3px; align-self: center; }
+    .dots i { width: 4px; height: 4px; border-radius: 50%; background: #a8a8ad; }
+    .body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 300ms var(--taste-ease); }
+    .body > p { margin: 0; min-height: 0; overflow: hidden; font: 400 15px/18px var(--taste-sans); }
+    .body > p span { display: block; padding-top: 6px; }
+    .kids { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 300ms var(--taste-ease); }
+    .kids > div { min-height: 0; overflow: hidden; }
+    .more .slide { display: flex; align-items: center; justify-content: space-between; color: #007aff; font: 400 15px/18px var(--taste-sans); padding-top: 13px; padding-bottom: 13px; }
+    .more .rail { top: 12px; bottom: 12px; }
+    .more svg { width: 16px; height: 16px; }
+    .swiping > .row .slide { transform: translateX(-92px); transition: transform 420ms var(--taste-ease); }
+    .collapsed > .row .body, .collapsed > .kids { grid-template-rows: 0fr; }
+    a { color: #007aff; text-decoration: none; }
+    .foot { display: flex; justify-content: flex-end; width: 375px; margin: 0 auto; padding: 8px 0 14px; }
+    .pause { font: 12px var(--taste-sans); background: none; border: 0; color: #6e6f75; cursor: pointer; padding: 4px 6px; }
+    .pause:focus-visible { outline: 2px solid #007aff; outline-offset: 2px; border-radius: 4px; }
+    @media (prefers-reduced-motion: reduce) { .slide, .body, .kids, .swiping > .row .slide { transition: none; } }
+  </style>
+  <div class="col">
+    <div class="c d0 first thread" style="--d:0">
+      <div class="row">
+        <div class="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M6 15l6-6 6 6"/></svg></div>
+        <div class="slide">
+          <div class="head"><b>pinecone_pilot</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>2.1K</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>5h</span></div>
+          <div class="body"><p><span>Did you steam-bend the ribs yourself? That's the part that always scares me off a build like this.</span></p></div>
+        </div>
+      </div>
+      <div class="kids"><div>
+        <div class="c" style="--d:1;--rail:#f24336">
+          <div class="row"><div class="slide"><i class="rail"></i>
+            <div class="head"><b>cedarandcanvas</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>864</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>4h</span></div>
+            <div class="body"><p><span>Yep, a wallpaper steamer and a length of <a href="#downspout">downspout pipe</a>. Took a weekend of cracked ribs to get the timing right.</span></p></div>
+          </div></div>
+          <div class="c" style="--d:2;--rail:#ff922e">
+            <div class="row"><div class="slide"><i class="rail"></i>
+              <div class="head"><b>lowtide_lou</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>212</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>4h</span></div>
+              <div class="body"><p><span>"Downspout steam box" is the most woodworking sentence I've read all year.</span></p></div>
+            </div></div>
+            <div class="c" style="--d:3;--rail:#f9d141">
+              <div class="row"><div class="slide"><i class="rail"></i>
+                <div class="head"><b>cedarandcanvas</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>97</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>3h</span></div>
+                <div class="body"><p><span>It works though! Forty minutes per inch of thickness.</span></p></div>
+              </div></div>
+              <div class="c more" style="--d:4;--rail:#2d704c">
+                <div class="row"><div class="slide"><i class="rail"></i><span>2 more replies</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="c" style="--d:2;--rail:#ff922e">
+            <div class="row"><div class="slide"><i class="rail"></i>
+              <div class="head"><b>marsh_wren</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>58</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>3h</span></div>
+              <div class="body"><p><span>How did you keep the canvas from wrinkling at the stems?</span></p></div>
+            </div></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="c d0" style="--d:0">
+      <div class="row"><div class="slide">
+        <div class="head"><b>quietkeel</b><span class="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>640</span><span class="sp"></span><span class="dots"><i></i><i></i><i></i></span><span>5h</span></div>
+        <div class="body"><p><span>This is the kind of post that makes me want to quit and live by a lake.</span></p></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="foot"><button class="pause" type="button">Pause</button></div>
+</template>
+<script>
+  taste.setup('signature', (root) => {
+    const t = root.querySelector('.thread'), btn = root.querySelector('.pause')
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t.classList.add('swiping'); btn.hidden = true; return }
+    let paused = false, step = 0, timer
+    const steps = [
+      [900, () => { t.classList.remove('collapsed'); t.classList.remove('swiping') }],
+      [1000, () => t.classList.add('swiping')],
+      [1900, () => { t.classList.remove('swiping'); t.classList.add('collapsed') }],
+      [1400, () => t.classList.remove('collapsed')],
+    ]
+    const run = () => { if (!paused) { steps[step][1](); step = (step + 1) % steps.length } timer = setTimeout(run, steps[step][0]) }
+    timer = setTimeout(run, 600)
+    btn.addEventListener('click', () => { paused = !paused; btn.textContent = paused ? 'Play' : 'Pause' })
+    return () => clearTimeout(timer)
+  })
+</script>
+
+<template id="post-card" data-name="Card · large post, picture bleeding edge to edge" data-w="420">
+  <style>
+    :host { display: block; background: #f2f3f7; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 22px 0; }
+    .card { background: #fff; }
+    .card + .card { margin-top: 8px; }
+    h4 { margin: 0; padding: 14px 16px 12px; font: 400 17px/20.5px var(--taste-sans); color: #000; }
+    .pic { display: block; width: 375px; height: 211px; }
+    .meta { display: flex; align-items: center; padding: 12px 16px 14px; gap: 12px; }
+    .txt { flex: 1; font: 400 14px/17px var(--taste-sans); color: #666; }
+    .stats { display: flex; gap: 10px; margin-top: 6px; }
+    .stats span { display: inline-flex; align-items: center; gap: 3px; }
+    .stats svg { width: 15px; height: 15px; }
+    .acts { display: flex; gap: 18px; color: #6e6f75; }
+    .acts svg { width: 22px; height: 22px; display: block; }
+    .self { padding: 0 16px; margin: -4px 0 0; font: 400 15px/18px var(--taste-sans); color: #666; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+  <div class="col">
+    <div class="card">
+      <h4>First paddle of the year, and the lake was glass all the way to the far ridge</h4>
+      <svg class="pic" viewBox="0 0 375 211" role="img" aria-label="Drawn dusk over layered blue ridges and a still lake">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4f7a"/><stop offset=".45" stop-color="#b8708a"/><stop offset=".8" stop-color="#f2a66a"/><stop offset="1" stop-color="#f8cf8c"/></linearGradient>
+          <radialGradient id="sun" cx="0.62" cy="0.5" r="0.32"><stop offset="0" stop-color="#fff2c8"/><stop offset=".25" stop-color="#ffd38a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+          <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a77b"/><stop offset=".35" stop-color="#8b6f8f"/><stop offset="1" stop-color="#26324f"/></linearGradient>
+        </defs>
+        <rect width="375" height="211" fill="url(#sky)"/>
+        <rect width="375" height="140" fill="url(#sun)"/>
+        <circle cx="232" cy="112" r="11" fill="#fff6dc"/>
+        <path d="M0 104 L40 88 L78 98 L120 76 L165 96 L205 84 L250 100 L300 80 L340 94 L375 86 V140 H0Z" fill="#9a7aa0" opacity=".75"/>
+        <path d="M0 116 L30 104 L70 112 L112 96 L150 110 L196 100 L236 114 L282 98 L330 112 L375 104 V140 H0Z" fill="#6f5f8c"/>
+        <path d="M0 128 L46 114 L92 124 L140 110 L186 124 L230 116 L276 128 L322 114 L375 124 V140 H0Z" fill="#46466e"/>
+        <rect y="138" width="375" height="73" fill="url(#lake)"/>
+        <rect x="200" y="140" width="64" height="2" fill="#fff1cf" opacity=".8"/>
+        <rect x="212" y="148" width="40" height="1.5" fill="#ffe7b8" opacity=".6"/>
+        <rect x="220" y="157" width="24" height="1.2" fill="#ffe0a8" opacity=".45"/>
+        <path d="M0 140 L0 96 L8 112 L10 100 L16 116 L20 92 L27 118 L32 104 L38 140Z" fill="#1d2338"/>
+        <path d="M375 140 L375 90 L366 110 L362 98 L356 116 L350 100 L344 120 L338 106 L330 140Z" fill="#1d2338"/>
+        <path d="M120 176 q40 6 80 0 q-6 6 -40 7 q-34 -1 -40 -7z" fill="#a8472b"/>
+        <path d="M150 176 l6 -12" stroke="#2a2018" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="157" cy="161" r="3.5" fill="#2a2018"/>
+      </svg>
+      <div class="meta">
+        <div class="txt">Paddling
+          <div class="stats">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>48.3K</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>1.2K</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>3h</span>
+          </div>
+        </div>
+        <div class="acts">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h4>What small repair made your old boat feel new again?</h4>
+      <p class="self">Mine was re-caning the seats. Two evenings, a spool of cane and a lot of patience, and it sits like a different canoe.</p>
+      <div class="meta">
+        <div class="txt">Canoeing
+          <div class="stats">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>3.9K</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>287</span>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>5h</span>
+          </div>
+        </div>
+        <div class="acts">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="compact-row" data-name="List row · compact posts on the Dim dark" data-w="420">
+  <style>
+    :host { display: block; background: #191c22; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 14px 0 18px; }
+    .r { position: relative; display: grid; grid-template-columns: 55px 1fr 44px; gap: 13px; padding: 12px 0 12px 12px; }
+    .r + .r::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: 1px; background: #323740; }
+    .th { position: relative; width: 55px; height: 55px; border-radius: 5px; overflow: hidden; }
+    .th svg { display: block; width: 55px; height: 55px; }
+    .gif { position: absolute; right: 3px; bottom: 3px; background: #f2f2f2; color: #000; font: 700 11px/13px var(--taste-sans); padding: 1px 4px; border-radius: 4px; }
+    .ph { background: #21242a; display: grid; place-items: center; }
+    .ph svg { width: 30px; height: 30px; }
+    h4 { margin: 0; font: 400 15px/18px var(--taste-sans); color: #f5f7fd; }
+    .m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 6px; font: 400 13px/16px var(--taste-sans); color: #878990; }
+    .m span { display: inline-flex; align-items: center; gap: 3px; }
+    .m svg { width: 14px; height: 14px; }
+    .v { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #4f5058; padding-top: 0; }
+    .v svg { width: 24px; height: 24px; }
+    .v .on { color: #f36700; }
+  </style>
+  <div class="col">
+    <div class="r">
+      <div class="th"><svg viewBox="0 0 55 55" role="img" aria-label="Drawn canoe on a lake at dawn"><defs><linearGradient id="cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c9a0"/><stop offset="1" stop-color="#a9cbd9"/></linearGradient></defs><rect width="55" height="55" fill="url(#cs)"/><path d="M0 30 L14 22 L26 28 L40 18 L55 26 V34 H0Z" fill="#6c8aa6"/><rect y="33" width="55" height="22" fill="#5e8fa8"/><path d="M14 41 q13 4 27 0 q-3 4 -13.5 4.5 q-10.5 -.5 -13.5 -4.5z" fill="#c0532f"/><rect x="18" y="47" width="20" height="1" fill="#cfe6ee" opacity=".7"/></svg></div>
+      <div><h4>Two winters, one cedar canoe: the full restoration, ribs to varnish</h4><div class="m"><span>Woodworking</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>9.4K</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>412</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>2h</span></div></div>
+      <div class="v"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
+    </div>
+    <div class="r">
+      <div class="th"><svg viewBox="0 0 55 55" role="img" aria-label="Drawn koi pond with lily pads"><rect width="55" height="55" fill="#2f6f73"/><circle cx="12" cy="14" r="8" fill="#3f8a5a"/><path d="M12 14 L20 10 L19 16Z" fill="#2f6f73"/><circle cx="44" cy="40" r="9" fill="#4a9a60"/><path d="M44 40 L53 38 L50 45Z" fill="#2f6f73"/><ellipse cx="30" cy="26" rx="9" ry="3.6" fill="#f08a3c" transform="rotate(-20 30 26)"/><path d="M21 30 l-5 3 1-6z" fill="#f08a3c"/><ellipse cx="22" cy="42" rx="6" ry="2.6" fill="#f4f1e8" transform="rotate(15 22 42)"/><circle cx="20" cy="41.5" r="1.4" fill="#e2552c"/></svg><span class="gif">GIF</span></div>
+      <div><h4>The koi figured out the feeder schedule</h4><div class="m"><span>AnimalGIFs</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>6.1K</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>203</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>2h</span></div></div>
+      <div class="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
+    </div>
+    <div class="r">
+      <div class="th ph"><svg viewBox="0 0 24 24" fill="none" stroke="#64676f" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h11"/></svg></div>
+      <div><h4>Which knot do you trust for tying a boat to a cleat overnight?</h4><div class="m"><span>AskOutdoors</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>1.8K</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>930</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>4h</span></div></div>
+      <div class="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
+    </div>
+  </div>
+</template>
+
+<template id="nav-bar" data-name="Navigation bar · back, title menu, sort and more, rest and press" data-w="420">
+  <style>
+    :host { display: block; background: #f2f3f7; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 22px 0; display: grid; gap: 14px; }
+    .lab { font: 400 12px/16px var(--taste-sans); color: #6e6f75; margin: 0 4px -8px; }
+    .bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; padding: 0 8px; background: rgb(247 247 248 / .94); box-shadow: 0 .5px 0 rgb(0 0 0 / .3); color: #007aff; }
+    .bar.dim { background: #181a20; box-shadow: 0 .5px 0 #323740; color: #2399ff; }
+    button { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; border-radius: 6px; transition: opacity 120ms ease-out; }
+    button:hover { opacity: .6; }
+    button:active, button.is-press { opacity: .2; }
+    button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    .back { font: 400 17px/22px var(--taste-sans); gap: 5px; justify-self: start; }
+    .back svg { width: 13px; height: 22px; }
+    .title { font: 600 17px/22px var(--taste-sans); color: #000; gap: 5px; }
+    .dim .title { color: #f3f3fa; }
+    .title svg { width: 12px; height: 12px; }
+    .right { justify-self: end; display: flex; gap: 18px; align-items: center; padding-right: 6px; }
+    .right svg { width: 26px; height: 26px; display: block; }
+    .right .more svg { width: 30px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="col">
+    <div class="lab">rest</div>
+    <div class="bar">
+      <button class="back" type="button"><svg viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 2 11l9 9"/></svg>Subreddits</button>
+      <button class="title" type="button">Popular<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+      <div class="right">
+        <button type="button" aria-label="Sort"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 3c1.2 3.6 6.5 6.2 6.5 12a6.5 6.5 0 0 1-13 0c0-2.8 1.3-4.7 3-6.2.3 2 1.3 3.3 2.6 3.8C12 9.2 12.4 6 13 3z"/><path d="M13 22.5a2.6 2.6 0 0 1-2.6-2.6c0-1.6 1.6-2.7 2.6-4.4 1 1.7 2.6 2.8 2.6 4.4a2.6 2.6 0 0 1-2.6 2.6z"/></svg></button>
+        <button class="more" type="button" aria-label="More"><svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><circle cx="24" cy="13" r="3"/></svg></button>
+      </div>
+    </div>
+    <div class="lab">back pressed</div>
+    <div class="bar">
+      <button class="back is-press" type="button"><svg viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 2 11l9 9"/></svg>Subreddits</button>
+      <button class="title" type="button">Popular<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+      <div class="right">
+        <button type="button" aria-label="Sort"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 3c1.2 3.6 6.5 6.2 6.5 12a6.5 6.5 0 0 1-13 0c0-2.8 1.3-4.7 3-6.2.3 2 1.3 3.3 2.6 3.8C12 9.2 12.4 6 13 3z"/><path d="M13 22.5a2.6 2.6 0 0 1-2.6-2.6c0-1.6 1.6-2.7 2.6-4.4 1 1.7 2.6 2.8 2.6 4.4a2.6 2.6 0 0 1-2.6 2.6z"/></svg></button>
+        <button class="more" type="button" aria-label="More"><svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><circle cx="24" cy="13" r="3"/></svg></button>
+      </div>
+    </div>
+    <div class="lab">Dim</div>
+    <div class="bar dim">
+      <button class="back" type="button"><svg viewBox="0 0 13 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 2 11l9 9"/></svg>Subreddits</button>
+      <button class="title" type="button">Popular<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button>
+      <div class="right">
+        <button type="button" aria-label="Sort"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 3c1.2 3.6 6.5 6.2 6.5 12a6.5 6.5 0 0 1-13 0c0-2.8 1.3-4.7 3-6.2.3 2 1.3 3.3 2.6 3.8C12 9.2 12.4 6 13 3z"/><path d="M13 22.5a2.6 2.6 0 0 1-2.6-2.6c0-1.6 1.6-2.7 2.6-4.4 1 1.7 2.6 2.8 2.6 4.4a2.6 2.6 0 0 1-2.6 2.6z"/></svg></button>
+        <button class="more" type="button" aria-label="More"><svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><circle cx="24" cy="13" r="3"/></svg></button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="vote" data-name="Vote · arrows and score idle, up and down, and the viewer's filled square" data-w="440">
+  <style>
+    :host { display: block; background: #f2f3f7; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 22px 0; }
+    .states { background: #fff; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .s { display: grid; justify-items: center; gap: 10px; padding: 16px 0 14px; }
+    .s + .s { box-shadow: inset 1px 0 0 #e3e3e6; }
+    .lab { font: 400 12px/16px var(--taste-sans); color: #6e6f75; }
+    .ctl { display: flex; align-items: center; gap: 6px; }
+    button { all: unset; cursor: pointer; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: #6e6f75; transition: transform 120ms ease-out; }
+    button svg { width: 22px; height: 22px; }
+    button:active { transform: scale(.88); }
+    button:focus-visible { outline: 2px solid #007aff; outline-offset: 1px; }
+    .score { font: 400 14px/17px var(--taste-sans); color: #6e6f75; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+    .up button.u { color: #ff5d00; } .up .score { color: #c84300; }
+    .down button.d { color: #565fe3; } .down .score { color: #565fe3; }
+    .viewer { margin-top: 14px; background: #000; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; color: #fff; }
+    .viewer svg { width: 26px; height: 26px; display: block; }
+    .grp { display: flex; align-items: center; gap: 10px; font: 400 17px/22px var(--taste-sans); }
+    .sq { width: 34px; height: 34px; border-radius: 6px; background: #f36700; display: grid; place-items: center; color: #fff; }
+    .sq svg { width: 22px; height: 22px; }
+    .viewer button { color: #fff; width: auto; height: auto; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="col">
+    <div class="states">
+      <div class="s"><span class="lab">idle</span><div class="ctl"><button class="u" type="button" aria-label="Upvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button class="d" type="button" aria-label="Downvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button></div><span class="score">48.3K</span></div>
+      <div class="s up"><span class="lab">upvoted</span><div class="ctl"><button class="u" type="button" aria-label="Upvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button class="d" type="button" aria-label="Downvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button></div><span class="score">48.3K</span></div>
+      <div class="s down"><span class="lab">downvoted</span><div class="ctl"><button class="u" type="button" aria-label="Upvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button class="d" type="button" aria-label="Downvote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button></div><span class="score">48.3K</span></div>
+    </div>
+    <div class="viewer">
+      <button type="button" aria-label="Back"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M11 6 4 12.5l7 6.5v-4c5 0 8.5 1.4 11 5-1-5.6-4.5-9.6-11-10.5z"/></svg></button>
+      <div class="grp"><span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></span>21.6K<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;margin-left:6px"><path d="M12 4v16M5 13l7 7 7-7"/></svg></div>
+      <div class="grp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 11.5C4 7.4 7.6 4.5 12 4.5s8 2.9 8 7-3.6 7-8 7c-1 0-2-.15-2.9-.45L5 19.5l1.2-3.3C4.8 14.9 4 13.3 4 11.5z"/></svg>742</div>
+      <button type="button" aria-label="More"><svg viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="13" r="3"/><circle cx="15" cy="13" r="3"/><circle cx="24" cy="13" r="3"/></svg></button>
+    </div>
+  </div>
+</template>
+
+<template id="link-card" data-name="Link card · inline preview inside a comment, rest and press" data-w="420">
+  <style>
+    :host { display: block; background: #ffffff; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 18px 0 20px; }
+    .cm { position: relative; padding: 10px 15px 10px 29px; }
+    .cm + .cm::before { content: ""; position: absolute; top: 0; left: 12px; right: 0; height: 1px; background: #e3e3e6; }
+    .rail { position: absolute; left: 12px; top: 10px; bottom: 10px; width: 2.5px; border-radius: 2px; background: #f24336; }
+    p { margin: 0 0 8px; font: 400 15px/18px var(--taste-sans); color: #000; }
+    a.card { display: grid; grid-template-columns: 50px 1fr 16px; align-items: center; gap: 12px; height: 52px; padding-right: 12px; background: #f2f3f7; border-radius: 6px; overflow: hidden; text-decoration: none; transition: background-color 120ms ease-out; }
+    a.card:hover { background: #ebecf1; }
+    a.card:active, a.card.is-press { background: #e1e2e8; }
+    a.card:focus-visible { outline: 2px solid #007aff; outline-offset: 2px; }
+    .thumb { position: relative; width: 50px; height: 52px; }
+    .thumb svg { display: block; width: 50px; height: 52px; }
+    .t { min-width: 0; }
+    .t b { display: block; font: 400 15px/18px var(--taste-sans); color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t span { display: block; font: 400 15px/18px var(--taste-sans); color: #9a9a9f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .t span em { font-style: normal; color: #424242; }
+    .chev { width: 16px; height: 16px; color: #c4c4c7; }
+    @media (prefers-reduced-motion: reduce) { a.card { transition: none; } }
+  </style>
+  <div class="col">
+    <div class="cm"><i class="rail"></i>
+      <p>This walkthrough is how I learned to fair the hull.</p>
+      <a class="card" href="#video">
+        <span class="thumb"><svg viewBox="0 0 50 52" role="img" aria-label="Drawn video frame of a workbench with a play button"><defs><linearGradient id="wb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b5236"/><stop offset="1" stop-color="#3a2618"/></linearGradient></defs><rect width="50" height="52" fill="url(#wb)"/><rect y="34" width="50" height="18" fill="#c99560"/><rect y="34" width="50" height="2" fill="#e2b783"/><path d="M6 30 q19 -10 38 0" stroke="#e9c79a" stroke-width="3" fill="none"/><circle cx="25" cy="26" r="11" fill="#fff" opacity=".94"/><path d="M22 20.5v11l9-5.5z" fill="#111"/></svg></span>
+        <span class="t"><b>Fairing a cedar strip hull by hand</b><span><em>youtube.com</em>/watch?v=placeholder</span></span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+      </a>
+    </div>
+    <div class="cm"><i class="rail"></i>
+      <p>Here's the varnish after the third coat.</p>
+      <a class="card is-press" href="#photo">
+        <span class="thumb"><svg viewBox="0 0 50 52" role="img" aria-label="Drawn close-up of varnished cedar strips"><rect width="50" height="52" fill="#b5652f"/><g opacity=".9"><rect y="0" width="50" height="6" fill="#c97a3e"/><rect y="12" width="50" height="5" fill="#9d5426"/><rect y="22" width="50" height="7" fill="#d48a4c"/><rect y="34" width="50" height="5" fill="#a65a2a"/><rect y="44" width="50" height="6" fill="#c46f36"/></g><path d="M0 8 L50 4 L50 9 L0 13Z" fill="#fff" opacity=".22"/></svg></span>
+        <span class="t"><b>Third coat of spar varnish</b><span><em>i.redd.it</em>/placeholder.jpg</span></span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+      </a>
+    </div>
+  </div>
+</template>
+
+<template id="tab-bar" data-name="Tab bar · five tabs, account selected, inbox badge" data-w="420">
+  <style>
+    :host { display: block; background: #ffffff; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 22px 0 0; }
+    .bar { background: rgb(247 247 247 / .94); box-shadow: 0 -.5px 0 rgb(0 0 0 / .3); height: 83px; position: relative; }
+    .tabs { display: grid; grid-template-columns: repeat(5, 1fr); height: 49px; }
+    button { all: unset; cursor: pointer; display: grid; justify-items: center; align-content: center; gap: 2px; color: #8e8e93; font: 500 10px/12px var(--taste-sans); position: relative; border-radius: 8px; }
+    button svg { width: 28px; height: 28px; display: block; }
+    button[aria-current] { color: #007aff; }
+    button:active { opacity: .5; }
+    button:focus-visible { outline: 2px solid #007aff; outline-offset: -2px; }
+    .badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #ff3b30; color: #fff; font: 500 13px/18px var(--taste-sans); text-align: center; }
+    .home { position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #000; }
+  </style>
+  <div class="col">
+    <div class="bar">
+      <div class="tabs">
+        <button type="button"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="16" height="20" rx="3"/><rect x="9" y="7" width="10" height="9" rx="1.5" fill="currentColor" stroke="none"/></svg>Posts</button>
+        <button type="button"><svg viewBox="0 0 28 28" fill="currentColor"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h17A2.5 2.5 0 0 1 25 7.5v.3l-11 7.4L3 7.8z"/><path d="M3 10.2l11 7.3 11-7.3v10.3a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 3 20.5z"/></svg><span class="badge">3</span>Inbox</button>
+        <button type="button" aria-current="page"><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="11" stroke="currentColor" stroke-width="1.8"/><circle cx="14" cy="11" r="4.2" fill="currentColor"/><path d="M6.6 21.4c1.6-3 4.3-4.6 7.4-4.6s5.8 1.6 7.4 4.6A10 10 0 0 1 14 25a10 10 0 0 1-7.4-3.6z" fill="currentColor"/></svg>trailmix_ed</button>
+        <button type="button"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><path d="M17.5 17.5 24 24"/></svg>Search</button>
+        <button type="button"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor"><circle cx="14" cy="14" r="8.5" stroke-width="3.4" stroke-dasharray="3.34 3.34"/><circle cx="14" cy="14" r="6.6" stroke-width="2"/><circle cx="14" cy="14" r="2.6" stroke-width="1.8"/></svg>Settings</button>
+      </div>
+      <span class="home"></span>
+    </div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · a closed poll inside a post" data-w="420">
+  <style>
+    :host { display: block; background: #f2f3f7; font-family: var(--taste-sans); }
+    .col { width: 375px; margin: 0 auto; padding: 22px 0; }
+    .card { background: #fff; padding: 14px 16px 14px; }
+    h4 { margin: 0 0 12px; font: 400 17px/20.5px var(--taste-sans); color: #000; }
+    .opts { display: grid; gap: 8px; }
+    button { all: unset; box-sizing: border-box; position: relative; display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 12px; border-radius: 6px; background: #f2f3f7; overflow: hidden; cursor: pointer; font: 400 15px/18px var(--taste-sans); color: #000; transition: background-color 120ms ease-out; }
+    button i { position: absolute; inset: 0 auto 0 0; width: var(--p); background: rgb(0 122 255 / .14); }
+    button span { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+    button .pc { color: #666; font-variant-numeric: tabular-nums; }
+    button.win { font-weight: 500; }
+    button.win .pc { color: #007aff; }
+    button svg { width: 16px; height: 16px; color: #007aff; }
+    button:hover { background: #ebecf1; }
+    button:active { background: #e1e2e8; }
+    button:focus-visible { outline: 2px solid #007aff; outline-offset: 2px; }
+    .meta { margin-top: 12px; font: 400 14px/17px var(--taste-sans); color: #666; display: flex; gap: 10px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="col">
+    <div class="card">
+      <h4>Which finish holds up best on a canoe that lives outside all summer?</h4>
+      <div class="opts">
+        <button class="win" type="button" style="--p:54%"><i></i><span>Spar varnish<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="pc">54%</span></button>
+        <button type="button" style="--p:27%"><i></i><span>Marine epoxy, then varnish</span><span class="pc">27%</span></button>
+        <button type="button" style="--p:12%"><i></i><span>Oil and wax every spring</span><span class="pc">12%</span></button>
+        <button type="button" style="--p:7%"><i></i><span>Paint it and stop worrying</span><span class="pc">7%</span></button>
+      </div>
+      <div class="meta"><span>2,431 votes</span><span>Voting closed 2d ago</span></div>
+    </div>
+  </div>
+</template>
+</body>
+</html>
