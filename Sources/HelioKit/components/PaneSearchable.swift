@@ -17,10 +17,12 @@ private struct PaneSearchable: ViewModifier {
   func body(content: Content) -> some View {
     if paneHingeEdges.contains(.trailing) {
       content
-        .safeAreaBar(edge: .top, spacing: 0) {
-          PaneSearchField(text: $text, isPresented: $isPresented, focused: focused, prompt: prompt ?? "Search")
+        .onChange(of: isPresented) { _, presented in
+          if presented {
+            focused.wrappedValue = true
+            isPresented = false
+          }
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
     } else {
       content
         .searchable(text: $text, isPresented: $isPresented, placement: placement, prompt: prompt.map { Text($0) })
@@ -29,11 +31,29 @@ private struct PaneSearchable: ViewModifier {
   }
 }
 
+struct PaneSearchRow: View {
+  @Binding var text: String
+  var focused: FocusState<Bool>.Binding
+  var prompt: LocalizedStringKey = "Search"
+  var horizontalPadding: CGFloat = 16
+  @Environment(\.paneHingeEdges) private var paneHingeEdges
+
+  var body: some View {
+    if paneHingeEdges.contains(.trailing) {
+      PaneSearchField(text: $text, focused: focused, prompt: prompt, horizontalPadding: horizontalPadding)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .selectionDisabled()
+    }
+  }
+}
+
 private struct PaneSearchField: View {
   @Binding var text: String
-  @Binding var isPresented: Bool
   var focused: FocusState<Bool>.Binding
   let prompt: LocalizedStringKey
+  let horizontalPadding: CGFloat
 
   var body: some View {
     HStack(spacing: 8) {
@@ -70,13 +90,7 @@ private struct PaneSearchField: View {
       }
     }
     .animation(.default, value: focused.wrappedValue)
-    .padding(.horizontal, 16)
+    .padding(.horizontal, horizontalPadding)
     .padding(.bottom, 10)
-    .onChange(of: isPresented) { _, presented in
-      if presented {
-        focused.wrappedValue = true
-        isPresented = false
-      }
-    }
   }
 }

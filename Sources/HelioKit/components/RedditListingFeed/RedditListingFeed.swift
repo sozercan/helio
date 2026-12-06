@@ -179,6 +179,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     let canvas = subreddit.map { PostLayout.isCanvas($0.settingsKey, canvasSubreddits: canvasSubreddits) } ?? false
     ScrollViewReader { proxy in
       List {
+        if !disableSearch {
+          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, focused: $searchFocused)
+        }
         header()
 
         Group {
