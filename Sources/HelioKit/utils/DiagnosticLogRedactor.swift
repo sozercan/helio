@@ -15,7 +15,7 @@ enum DiagnosticLogRedactor {
     pattern: #"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#,
   )
   private static let homePathRegex = try? NSRegularExpression(
-    pattern: #"(?:/Users/[^/\s]+|/var/mobile/Containers/Data/Application/[A-Fa-f0-9-]+)"#,
+    pattern: #"(?:/Users/[^/\s]+/Library/Developer/CoreSimulator/Devices/[A-Fa-f0-9-]+/data/Containers/Data/Application/[A-Fa-f0-9-]+|/Users/[^/\s]+/Library/Developer/CoreSimulator/Devices/[A-Fa-f0-9-]+|/Users/[^/\s]+|/var/mobile/Containers/Data/Application/[A-Fa-f0-9-]+)"#,
   )
   private static let userPrefixRegex = try? NSRegularExpression(
     pattern: #"(?i)((?<![A-Za-z0-9_])u/|/user/)([A-Za-z0-9_-]{3,24})"#,
