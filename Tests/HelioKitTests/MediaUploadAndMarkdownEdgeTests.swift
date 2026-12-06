@@ -56,6 +56,9 @@ struct MediaUploadAndMarkdownEdgeTests {
     let contentPNG = MarkdownUtil.markdownContent(text, mediaMetadata: pngMeta)
     let contentGIF = MarkdownUtil.markdownContent(text, mediaMetadata: gifMeta)
     #expect(contentPNG != contentGIF)
+
+    let indentedCode = "    *Processing img abc123xyz...*"
+    #expect(MarkdownUtil.formatForMarkdown(indentedCode) == indentedCode)
   }
 
   @MainActor

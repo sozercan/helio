@@ -61,6 +61,51 @@ class MarkdownUtil {
     return "https://i.redd.it/\(id).jpeg"
   }
 
+  private static func rewriteProcessingImagePlaceholders(
+    in text: String,
+    mediaMetadata: [String: MediaMetadataItem?]?,
+  ) -> String {
+    guard text.contains("Processing img "),
+          let regex = try? NSRegularExpression(pattern: #"\*Processing img ([A-Za-z0-9]+)\.\.\.\*"#)
+    else {
+      return text
+    }
+    let lines = text.components(separatedBy: "\n")
+    var updatedLines: [String] = []
+    updatedLines.reserveCapacity(lines.count)
+    var previousLineWasBlank = true
+    var inIndentedCodeBlock = false
+    for line in lines {
+      if line.allSatisfy(\.isWhitespace) {
+        previousLineWasBlank = true
+        updatedLines.append(line)
+        continue
+      }
+      if line.hasPrefix("    ") || line.hasPrefix("\t"), previousLineWasBlank || inIndentedCodeBlock {
+        inIndentedCodeBlock = true
+        previousLineWasBlank = false
+        updatedLines.append(line)
+        continue
+      }
+      inIndentedCodeBlock = false
+      previousLineWasBlank = false
+      let nsLine = line as NSString
+      let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
+      if matches.isEmpty {
+        updatedLines.append(line)
+      } else {
+        let mutable = NSMutableString(string: line)
+        for match in matches.reversed() {
+          let imageID = nsLine.substring(with: match.range(at: 1))
+          let resolvedURL = resolvedProcessingImageURL(id: imageID, mediaMetadata: mediaMetadata)
+          mutable.replaceCharacters(in: match.range, with: "![image](\(resolvedURL))")
+        }
+        updatedLines.append(mutable as String)
+      }
+    }
+    return updatedLines.joined(separator: "\n")
+  }
+
   static func formatForMarkdown(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> String {
     let masked = MarkdownCodeMask.mask(text)
     var processedText = masked.text
@@ -122,21 +167,7 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
-    if processedText.contains("Processing img "),
-       let regex = try? NSRegularExpression(pattern: #"\*Processing img ([A-Za-z0-9]+)\.\.\.\*"#)
-    {
-      let nsText = processedText as NSString
-      let matches = regex.matches(in: processedText, range: NSRange(location: 0, length: nsText.length))
-      if !matches.isEmpty {
-        let mutable = NSMutableString(string: processedText)
-        for match in matches.reversed() {
-          let imageID = nsText.substring(with: match.range(at: 1))
-          let resolvedURL = resolvedProcessingImageURL(id: imageID, mediaMetadata: mediaMetadata)
-          mutable.replaceCharacters(in: match.range, with: "![image](\(resolvedURL))")
-        }
-        processedText = mutable as String
-      }
-    }
+    processedText = rewriteProcessingImagePlaceholders(in: processedText, mediaMetadata: mediaMetadata)
 
     if containsSpoiler(processedText) {
       if showSpoiler {
