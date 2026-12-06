@@ -4,8 +4,22 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   var preferredSort: SubListingSortOption = .best
   var preferredSearchSort: SubListingSortOption = .best
   var compactPerSubreddit: [String: Bool] = .init()
-  var blurNSFWPerSubreddit: [String: Bool] = .init()
-  var showHiddenPerSubreddit: [String: Bool] = .init()
+  var blurNSFWPerSubreddit: [String: Bool] = .init() {
+    didSet {
+      if blurNSFWPerSubreddit.keys.contains(where: { $0 != $0.lowercased() }) {
+        blurNSFWPerSubreddit = Self.normalizedMap(blurNSFWPerSubreddit)
+      }
+    }
+  }
+
+  var showHiddenPerSubreddit: [String: Bool] = .init() {
+    didSet {
+      if showHiddenPerSubreddit.keys.contains(where: { $0 != $0.lowercased() }) {
+        showHiddenPerSubreddit = Self.normalizedMap(showHiddenPerSubreddit)
+      }
+    }
+  }
+
   var chunkLoadSize: Int = 25
   var perSubredditSort: Bool = false
   var showPrefixOnFeedTitle: Bool = true
@@ -52,19 +66,12 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
 
   private static func lookupBool(in map: [String: Bool], for subKeys: [String]) -> Bool? {
     guard !map.isEmpty else { return nil }
-    var loweredCache: [String: Bool]?
     for key in subKeys where !key.isEmpty {
       if let value = map[key] {
         return value
       }
       let lowered = key.lowercased()
       if let value = map[lowered] {
-        return value
-      }
-      if loweredCache == nil {
-        loweredCache = normalizedMap(map)
-      }
-      if let value = loweredCache?[lowered] {
         return value
       }
     }

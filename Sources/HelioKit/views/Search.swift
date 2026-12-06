@@ -210,6 +210,7 @@ struct Search: View {
             case .post:
               if let dummyAllSub {
                 let feedSnapshot = feedDefSettings
+                let postLinkSnapshot = postLinkDefSettings
                 ForEach(resultPosts) { post in
                   if let helioData = post.helioData {
                     let postKeys = SubredditFeedDefSettings.postSubredditLookupKeys(
@@ -218,9 +219,9 @@ struct Search: View {
                     )
                     let effectiveBlur = feedSnapshot.effectiveBlurNSFW(
                       for: postKeys,
-                      globalDefault: postLinkDefSettings.blurNSFW,
+                      globalDefault: postLinkSnapshot.blurNSFW,
                     )
-                    let rowSettings = Self.postLinkSettings(postLinkDefSettings, blurNSFW: effectiveBlur)
+                    let rowSettings = Self.postLinkSettings(postLinkSnapshot, blurNSFW: effectiveBlur)
                     PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: rowSettings)
                       .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                       .simultaneousGesture(TapGesture().onEnded { rememberSearch() })

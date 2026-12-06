@@ -138,11 +138,7 @@ struct PostPollCard: View {
 
         if !poll.isClosed(now: now), let url = pollURL {
           Button {
-            if nav.opensWebPageInApp(from: navColumn) {
-              nav.to(.web(url), from: navColumn)
-            } else {
-              openURL(url)
-            }
+            nav.to(.web(url), from: navColumn)
           } label: {
             Label("Vote on Reddit", systemImage: "safari")
               .font(.footnote.weight(.medium))
