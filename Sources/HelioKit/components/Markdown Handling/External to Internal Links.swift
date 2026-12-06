@@ -20,17 +20,45 @@ class MarkdownUtil {
     return cache
   }()
 
-  static func markdownContent(_ text: String, showSpoiler: Bool = false) -> MarkdownContent {
-    let key = "\(showSpoiler ? "s" : "h")\(text)" as NSString
+  static func markdownContent(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> MarkdownContent {
+    let mediaFingerprint = mediaMetadata.map { Self.mediaMetadataFingerprint($0) } ?? ""
+    let key = "\(showSpoiler ? "s" : "h")|\(mediaFingerprint)|\(text)" as NSString
     if let cached = parsed.object(forKey: key) {
       return cached.content
     }
-    let content = MarkdownContent(formatForMarkdown(text, showSpoiler: showSpoiler))
+    let content = MarkdownContent(formatForMarkdown(text, showSpoiler: showSpoiler, mediaMetadata: mediaMetadata))
     parsed.setObject(ParsedMarkdown(content), forKey: key)
     return content
   }
 
-  static func formatForMarkdown(_ text: String, showSpoiler: Bool = false) -> String {
+  private static func mediaMetadataFingerprint(_ metadata: [String: MediaMetadataItem?]) -> String {
+    metadata.keys.sorted().compactMap { key in
+      guard case let .some(item?) = metadata[key] else { return nil }
+      return "\(key)=\(item.m ?? "")|\(item.s?.u ?? item.s?.gif ?? "")"
+    }.joined(separator: ";")
+  }
+
+  private static func resolvedProcessingImageURL(id: String, mediaMetadata: [String: MediaMetadataItem?]?) -> String {
+    if case let .some(item?) = mediaMetadata?[id] {
+      if let rawURL = (item.s?.gif ?? item.s?.u)?.escape, !rawURL.isEmpty {
+        return rawURL
+      }
+      if let mime = item.m?.lowercased() {
+        if mime.contains("png") {
+          return "https://i.redd.it/\(id).png"
+        }
+        if mime.contains("gif") {
+          return "https://i.redd.it/\(id).gif"
+        }
+        if mime.contains("webp") {
+          return "https://i.redd.it/\(id).webp"
+        }
+      }
+    }
+    return "https://i.redd.it/\(id).jpeg"
+  }
+
+  static func formatForMarkdown(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> String {
     let masked = MarkdownCodeMask.mask(text)
     var processedText = masked.text
 
@@ -91,11 +119,21 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
-    processedText = processedText.replacingOccurrences(
-      of: #"\*Processing img ([A-Za-z0-9]+)\.\.\.\*"#,
-      with: "![image](https://i.redd.it/$1.jpeg)",
-      options: .regularExpression,
-    )
+    if processedText.contains("Processing img "),
+       let regex = try? NSRegularExpression(pattern: #"\*Processing img ([A-Za-z0-9]+)\.\.\.\*"#)
+    {
+      let nsText = processedText as NSString
+      let matches = regex.matches(in: processedText, range: NSRange(location: 0, length: nsText.length))
+      if !matches.isEmpty {
+        let mutable = NSMutableString(string: processedText)
+        for match in matches.reversed() {
+          let imageID = nsText.substring(with: match.range(at: 1))
+          let resolvedURL = resolvedProcessingImageURL(id: imageID, mediaMetadata: mediaMetadata)
+          mutable.replaceCharacters(in: match.range, with: "![image](\(resolvedURL))")
+        }
+        processedText = mutable as String
+      }
+    }
 
     if containsSpoiler(processedText) {
       if showSpoiler {
