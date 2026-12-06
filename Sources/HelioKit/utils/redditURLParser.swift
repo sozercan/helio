@@ -146,6 +146,10 @@ private func parseSubredditPath(pathComponents: [String], query: String?, fallba
 func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
   let unwrapped = unwrapRedirectWrapperURL(rawUrlString)
   let normalized = unwrapped
+    .replacingOccurrences(of: "helioapp://www.reddit.com/", with: "https://\(appLinkHost)/")
+    .replacingOccurrences(of: "helioapp://old.reddit.com/", with: "https://\(appLinkHost)/")
+    .replacingOccurrences(of: "helioapp://new.reddit.com/", with: "https://\(appLinkHost)/")
+    .replacingOccurrences(of: "helioapp://m.reddit.com/", with: "https://\(appLinkHost)/")
     .replacingOccurrences(of: "helioapp://reddit.com/", with: "https://\(appLinkHost)/")
     .replacingOccurrences(of: "helioapp://redd.it/", with: "https://redd.it/")
     .replacingOccurrences(of: "helioapp://", with: "https://\(appLinkHost)/")

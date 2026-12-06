@@ -39,4 +39,9 @@ struct RedditURLParserTests {
     let mail = "https://click.redditmail.com/CL0/https:%2F%2Fwww.reddit.com%2Fr%2Fswift%2Fcomments%2Fp1%2Fslug%2Fc1%2F/1/abc"
     #expect(parseRedditURL(mail) == .comment(id: "c1", postID: "p1", subreddit: "swift"))
   }
+
+  @Test func preservesWwwAndOldHelioAppLinks() {
+    #expect(parseRedditURL("helioapp://www.reddit.com/r/swift/comments/abc123/title/") == .post(id: "abc123", subreddit: "swift"))
+    #expect(parseRedditURL("helioapp://old.reddit.com/r/swift/") == .subreddit(name: "swift"))
+  }
 }

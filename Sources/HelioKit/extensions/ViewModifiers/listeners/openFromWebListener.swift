@@ -8,8 +8,11 @@ extension View {
 
 private struct OpenFromWebListener: ViewModifier {
   @Environment(\.nav) private var nav
+  @State private var shareResolutionTask: Task<Void, Never>?
+  @State private var openGeneration: UInt64 = 0
 
-  private func routeParsed(_ parsed: RedditURLType, originalURL: URL, reset: Bool) {
+  private func routeParsed(_ parsed: RedditURLType, originalURL: URL, generation: UInt64) {
+    let reset = nav.activeTab != .posts
     withAnimation {
       switch parsed {
       case let .post(postID, subID):
@@ -21,18 +24,20 @@ private struct OpenFromWebListener: ViewModifier {
       case let .user(username):
         nav.navigateTo(.posts, .reddit(.user(User(id: username))), reset)
       case let .shareLink(shareURL):
-        Task {
-          if let resolved = await RedditShareLinkResolver.shared.resolve(shareURL) {
-            let resolvedParsed = parseRedditURL(resolved.absoluteString)
-            await MainActor.run {
+        shareResolutionTask?.cancel()
+        shareResolutionTask = Task {
+          let resolved = await RedditShareLinkResolver.shared.resolve(shareURL)
+          guard !Task.isCancelled else { return }
+          await MainActor.run {
+            guard openGeneration == generation else { return }
+            if let resolved {
+              let resolvedParsed = parseRedditURL(resolved.absoluteString)
               if case .shareLink = resolvedParsed {
                 nav.openURL(shareURL)
               } else {
-                routeParsed(resolvedParsed, originalURL: resolved, reset: reset)
+                routeParsed(resolvedParsed, originalURL: resolved, generation: generation)
               }
-            }
-          } else {
-            await MainActor.run {
+            } else {
               nav.openURL(shareURL)
             }
           }
@@ -59,9 +64,14 @@ private struct OpenFromWebListener: ViewModifier {
   func body(content: Content) -> some View {
     content
       .onOpenURL { url in
+        shareResolutionTask?.cancel()
+        openGeneration &+= 1
+        let generation = openGeneration
         let parsed = parseRedditURL(url.absoluteString)
-        let reset = nav.activeTab != .posts
-        routeParsed(parsed, originalURL: url, reset: reset)
+        routeParsed(parsed, originalURL: url, generation: generation)
+      }
+      .onDisappear {
+        shareResolutionTask?.cancel()
       }
   }
 }

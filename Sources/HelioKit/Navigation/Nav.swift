@@ -192,8 +192,33 @@ class Nav: Identifiable, Equatable {
     lhs.id == rhs.id
   }
 
+  @ObservationIgnored private var shareLinkTask: Task<Void, Never>?
+  @ObservationIgnored private var shareLinkGeneration: UInt64 = 0
+
   @MainActor
   func openLink(_ url: URL, from column: Router.Column?) {
+    shareLinkTask?.cancel()
+    shareLinkGeneration &+= 1
+    let generation = shareLinkGeneration
+    let parsed = parseRedditURL(Self.appLink(for: url))
+    if case let .shareLink(shareURL) = parsed {
+      shareLinkTask = Task { @MainActor [weak self] in
+        let resolved = await RedditShareLinkResolver.shared.resolve(shareURL)
+        guard !Task.isCancelled, let self, self.shareLinkGeneration == generation else { return }
+        if let resolved, let dest = Self.linkDestination(for: resolved) {
+          if self.activeTab == .posts {
+            withAnimation { self.to(dest, from: column) }
+          } else {
+            withAnimation { self.navigateTo(.posts, dest, true) }
+          }
+        } else if self.opensWebPageInApp(from: column), shareURL.scheme?.lowercased().contains(/^https?$/) == true {
+          withAnimation { self.to(.web(shareURL), from: column) }
+        } else {
+          self.openURL(shareURL)
+        }
+      }
+      return
+    }
     let dest = Self.linkDestination(for: url)
     if let dest, activeTab == .posts {
       withAnimation { to(dest, from: column) }
