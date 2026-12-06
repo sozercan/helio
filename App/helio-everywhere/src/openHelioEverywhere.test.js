@@ -37,6 +37,7 @@ test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA
   const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')
   let insertedHTML = ''
   const linkAttrs = {}
+  const linkListeners = {}
   const listeners = {}
   const ctx = {
     window: {
@@ -69,6 +70,9 @@ test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA
             setAttribute(k, v) {
               linkAttrs[k] = v
             },
+            addEventListener(event, fn) {
+              linkListeners[event] = fn
+            },
           }
         }
         return null
@@ -83,6 +87,17 @@ test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA
   ctx.window.location.search = '?sort=new'
   listeners.popstate()
   assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/apple/?sort=new')
+
+  ctx.window.location.pathname = '/r/ios/'
+  ctx.window.location.search = ''
+  ctx.window.location.hash = '#top'
+  listeners.hashchange()
+  assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/ios/#top')
+
+  ctx.window.location.pathname = '/r/mac/'
+  ctx.window.location.hash = ''
+  linkListeners.click()
+  assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/mac/')
 })
 
 test('rejects excluded auth/API/media hosts, suffix tricks, credentials, custom ports, and auth paths', () => {

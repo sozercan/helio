@@ -116,6 +116,12 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
     {
       return .shareLink(url: shareURL)
     }
+    if pathComponents.count >= 4, pathComponents[2].lowercased() == "comments" {
+      let postID = pathComponents[3]
+      return pathComponents.count >= 6
+        ? .comment(id: pathComponents[5], postID: postID, subreddit: "u_\(pathComponents[1])")
+        : .post(id: postID, subreddit: "u_\(pathComponents[1])")
+    }
     return .user(username: pathComponents[1])
   default:
     return .other(link: fallback)
@@ -151,6 +157,7 @@ func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
     .replacingOccurrences(of: "helioapp://new.reddit.com/", with: "https://\(appLinkHost)/")
     .replacingOccurrences(of: "helioapp://m.reddit.com/", with: "https://\(appLinkHost)/")
     .replacingOccurrences(of: "helioapp://reddit.com/", with: "https://\(appLinkHost)/")
+    .replacingOccurrences(of: "helioapp://www.redd.it/", with: "https://redd.it/")
     .replacingOccurrences(of: "helioapp://redd.it/", with: "https://redd.it/")
     .replacingOccurrences(of: "helioapp://", with: "https://\(appLinkHost)/")
 
