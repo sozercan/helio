@@ -20,6 +20,10 @@ struct StreamableAndRedgifsTests {
     let processingJSON = #"{"status":1,"files":{"mp4":{"url":"//cdn.streamable.com/video/mp4/abc.mp4","width":1280,"height":720}}}"#
     let processing = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(processingJSON.utf8))
     #expect(processing.playableVideo == nil)
+
+    let missingStatusJSON = #"{"files":{"mp4":{"url":"//cdn.streamable.com/video/mp4/abc.mp4","width":1280,"height":720}}}"#
+    let missingStatus = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(missingStatusJSON.utf8))
+    #expect(missingStatus.playableVideo == nil)
   }
 
   @Test func parsesExtendedRedgifsURLForms() {

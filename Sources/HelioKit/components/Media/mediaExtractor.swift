@@ -499,10 +499,7 @@ struct StreamableAPIResponse: Codable {
   let files: StreamableAPIFiles?
 
   var playableVideo: (url: URL, size: CGSize)? {
-    if let status, status != 2 {
-      return nil
-    }
-    guard let mp4 = files?.mp4 ?? files?.mp4Mobile else { return nil }
+    guard status == 2, let mp4 = files?.mp4 ?? files?.mp4Mobile else { return nil }
     let normalized = mp4.url.hasPrefix("//") ? "https:\(mp4.url)" : mp4.url
     guard let url = URL(string: normalized), url.scheme?.lowercased() == "https" else { return nil }
     return (url, CGSize(width: mp4.width, height: mp4.height))

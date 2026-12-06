@@ -1,8 +1,10 @@
 import Alamofire
 import Foundation
+import os
 
 actor RedgifsResolver {
   static let shared = RedgifsResolver()
+  private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "RedgifsResolver")
 
   private static let requestHeaders: HTTPHeaders = [
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
@@ -91,20 +93,38 @@ actor RedgifsResolver {
     return (url, CGSize(width: response.gif.width ?? 0, height: response.gif.height ?? 0))
   }
 
-  func video(id: String) async -> SharedVideo? {
+  enum ResolutionResult {
+    case video(SharedVideo)
+    case failed(FailureReason)
+  }
+
+  func resolve(id: String) async -> ResolutionResult {
     for attempt in 0 ..< 2 {
-      guard let token = await validToken() else { return nil }
+      guard let token = await validToken() else { return .failed(.transport) }
       var headers = Self.requestHeaders
       headers.add(name: "Authorization", value: "Bearer \(token)")
       let response = await session.request("https://api.redgifs.com/v2/gifs/\(id)", headers: headers).validate().serializingDecodable(GifResponse.self).response
-      if response.response?.statusCode == 401, attempt == 0 {
+      let statusCode = response.response?.statusCode
+      if statusCode == 401, attempt == 0 {
         if self.token?.value == token {
           self.token = nil
         }
         continue
       }
-      guard let value = response.value, let video = Self.video(from: value) else { return nil }
-      return await MainActor.run { SharedVideo.get(url: video.url, size: video.size) }
+      if let value = response.value, let video = Self.video(from: value) {
+        let sharedVideo = await MainActor.run { SharedVideo.get(url: video.url, size: video.size) }
+        return .video(sharedVideo)
+      }
+      let reason = Self.classifyFailure(statusCode: statusCode, response: response.value)
+      Self.logger.info("RedGIFs resolution failed (\(String(describing: reason), privacy: .public))")
+      return .failed(reason)
+    }
+    return .failed(.transport)
+  }
+
+  func video(id: String) async -> SharedVideo? {
+    if case let .video(sharedVideo) = await resolve(id: id) {
+      return sharedVideo
     }
     return nil
   }
