@@ -76,6 +76,7 @@ struct PollsAndFeedPreferencesTests {
     #expect(RedditAPI.resolvedShowParameter(subredditPath: "all", showAll: true, isWebSession: false) == nil)
     #expect(RedditAPI.resolvedShowParameter(subredditPath: "popular", showAll: true, isWebSession: false) == nil)
     #expect(RedditAPI.resolvedShowParameter(subredditPath: "saved", showAll: true, isWebSession: false) == nil)
+    #expect(RedditAPI.resolvedShowParameter(subredditPath: savedKeyword, showAll: true, isWebSession: false) == nil)
     #expect(RedditAPI.resolvedShowParameter(subredditPath: "swift+iosprogramming", showAll: true, isWebSession: false) == nil)
   }
 

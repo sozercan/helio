@@ -68,82 +68,85 @@ struct PostPollCard: View {
     return URL(string: "https://www.reddit.com\(normalized)")
   }
 
-  private var statusText: String {
+  private func statusText(at now: Date) -> String {
     let votesLabel = poll.totalVotes == 1 ? "1 vote" : "\(poll.totalVotes.formatted()) votes"
-    if poll.isClosed() {
+    if poll.isClosed(now: now) {
       return "\(votesLabel) · Poll closed"
     }
     if let endDate = poll.endDate {
       let formatter = RelativeDateTimeFormatter()
       formatter.unitsStyle = .abbreviated
-      let remaining = formatter.localizedString(for: endDate, relativeTo: Date())
+      let remaining = formatter.localizedString(for: endDate, relativeTo: now)
       return "\(votesLabel) · Closes \(remaining)"
     }
     return votesLabel
   }
 
   var body: some View {
-    let showBreakdown = poll.showsVoteBreakdown()
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 6) {
-        Image(systemName: "chart.bar.xaxis")
-          .foregroundStyle(.secondary)
-        Text(poll.is_prediction == true ? "Prediction" : "Poll")
-          .font(.subheadline.weight(.semibold))
-        Spacer()
-        Text(statusText)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
+    TimelineView(.periodic(from: .now, by: 30)) { context in
+      let now = context.date
+      let showBreakdown = poll.showsVoteBreakdown(now: now)
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 6) {
+          Image(systemName: "chart.bar.xaxis")
+            .foregroundStyle(.secondary)
+          Text(poll.is_prediction == true ? "Prediction" : "Poll")
+            .font(.subheadline.weight(.semibold))
+          Spacer()
+          Text(statusText(at: now))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
 
-      VStack(alignment: .leading, spacing: 8) {
-        ForEach(poll.normalizedOptions) { option in
-          let selected = poll.user_selection == option.id
-          let frac = poll.fraction(for: option)
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-              if selected {
-                Image(systemName: "checkmark.circle.fill")
-                  .font(.caption)
-                  .foregroundStyle(Color.accentColor)
-              }
-              Text(option.text)
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-              if showBreakdown, let count = option.vote_count {
-                Text("\(poll.percentage(for: option))% (\(count.formatted()))")
-                  .font(.caption.monospacedDigit())
-                  .foregroundStyle(.secondary)
-              }
-            }
-            if showBreakdown {
-              GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                  Capsule()
-                    .fill(Color.secondary.opacity(0.16))
-                  Capsule()
-                    .fill(selected ? Color.accentColor : Color.accentColor.opacity(0.55))
-                    .frame(width: max(0, geo.size.width * frac))
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(poll.normalizedOptions) { option in
+            let selected = poll.user_selection == option.id
+            let frac = poll.fraction(for: option)
+            VStack(alignment: .leading, spacing: 4) {
+              HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if selected {
+                  Image(systemName: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                }
+                Text(option.text)
+                  .font(.subheadline)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                if showBreakdown, let count = option.vote_count {
+                  Text("\(poll.percentage(for: option))% (\(count.formatted()))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
                 }
               }
-              .frame(height: 6)
+              if showBreakdown {
+                GeometryReader { geo in
+                  ZStack(alignment: .leading) {
+                    Capsule()
+                      .fill(Color.secondary.opacity(0.16))
+                    Capsule()
+                      .fill(selected ? Color.accentColor : Color.accentColor.opacity(0.55))
+                      .frame(width: max(0, geo.size.width * frac))
+                  }
+                }
+                .frame(height: 6)
+              }
             }
           }
         }
-      }
 
-      if !poll.isClosed(), let url = pollURL {
-        Button {
-          openURL(url)
-        } label: {
-          Label("Vote on Reddit", systemImage: "safari")
-            .font(.footnote.weight(.medium))
+        if !poll.isClosed(now: now), let url = pollURL {
+          Button {
+            openURL(url)
+          } label: {
+            Label("Vote on Reddit", systemImage: "safari")
+              .font(.footnote.weight(.medium))
+          }
+          .buttonStyle(.bordered)
+          .controlSize(.small)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
       }
+      .padding(12)
+      .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
-    .padding(12)
-    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
   }
 }

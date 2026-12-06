@@ -50,6 +50,24 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     return globalDefault
   }
 
+  static func postSubredditLookupKeys(subredditID: String?, subredditName: String?) -> [String] {
+    var keys: [String] = []
+    if let subID = subredditID, !subID.isEmpty {
+      keys.append(subID)
+      if subID.hasPrefix("t5_") {
+        let bare = String(subID.dropFirst(3))
+        if !bare.isEmpty {
+          keys.append(bare)
+        }
+      }
+    }
+    if let name = subredditName, !name.isEmpty {
+      keys.append(name)
+      keys.append(name.lowercased())
+    }
+    return keys
+  }
+
   func showHiddenEnabled(for subKeys: [String]) -> Bool {
     for key in subKeys where !key.isEmpty {
       if let enabled = showHiddenPerSubreddit[key] {

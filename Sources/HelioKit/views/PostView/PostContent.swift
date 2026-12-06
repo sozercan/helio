@@ -36,8 +36,9 @@ struct PostContent: View, Equatable {
     let isCollapsed = forceCollapse || collapsed
     let data = post.data ?? emptyPostData
     let over18 = data.over_18 ?? false
-    let subLookupKeys = [data.subreddit_id, data.subreddit].compactMap(\.self).filter { !$0.isEmpty }
+    let subLookupKeys = SubredditFeedDefSettings.postSubredditLookupKeys(subredditID: data.subreddit_id, subredditName: data.subreddit)
     let effectiveBlur = feedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: defSettings.blurNSFW)
+    let hasHiddenSpoiler = !showSpoiler && MarkdownUtil.containsSpoiler(data.selftext ?? "")
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
       if post.data == nil {
@@ -96,8 +97,9 @@ struct PostContent: View, Equatable {
                   .collapsesOnTap($collapsed)
                 }
 
-                if OnDeviceTranslation.shouldOfferInlineTranslation(for: translationSource) {
+                if !hasHiddenSpoiler, OnDeviceTranslation.shouldOfferInlineTranslation(for: translationSource) {
                   InlineTranslationView(sourceText: translationSource)
+                    .id(translationSource)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
               }

@@ -151,10 +151,15 @@ struct InlineTranslationView: View {
     }
     #if canImport(Translation)
       isTranslating = true
-      configuration = TranslationSession.Configuration(
+      let targetConfig = TranslationSession.Configuration(
         source: OnDeviceTranslation.makeLanguage(detected),
         target: OnDeviceTranslation.makeLanguage(targetCode),
       )
+      if configuration == targetConfig {
+        configuration?.invalidate()
+      } else {
+        configuration = targetConfig
+      }
     #else
       errorMessage = "On-device translation is unavailable on this platform."
     #endif
@@ -272,10 +277,15 @@ struct TranslationSheet: View {
 
     #if canImport(Translation)
       isTranslating = true
-      configuration = TranslationSession.Configuration(
+      let targetConfig = TranslationSession.Configuration(
         source: OnDeviceTranslation.makeLanguage(detected),
         target: OnDeviceTranslation.makeLanguage(targetCode),
       )
+      if configuration == targetConfig {
+        configuration?.invalidate()
+      } else {
+        configuration = targetConfig
+      }
     #else
       errorMessage = "On-device translation is unavailable on this platform."
     #endif
