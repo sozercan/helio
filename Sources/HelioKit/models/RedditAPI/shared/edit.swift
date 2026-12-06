@@ -2,13 +2,20 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func edit(fullname: String, newText: String) async -> Bool? {
+  func edit(fullname: String, newText: String, altCredential: RedditCredential? = nil) async -> CommentWriteResult {
     let params = EditUserTextPayload(text: newText, thing_id: fullname)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/editusertext?raw_json=1", method: .post, params: params) {
-    case .success:
-      return true
+    switch await self.doRequest(
+      "\(RedditAPI.redditApiURLBase)/api/editusertext?raw_json=1",
+      method: .post,
+      params: params,
+      decodable: CommentWriteResponse.self,
+      altCredential: altCredential,
+      attempt: Self.withoutTransientRetries,
+    ) {
+    case let .success(response):
+      return response.validatedWriteResult
     case .failure:
-      return nil
+      return .failed
     }
   }
 

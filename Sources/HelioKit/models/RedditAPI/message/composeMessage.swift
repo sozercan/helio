@@ -10,7 +10,7 @@ extension RedditAPI {
 
   func composeMessage(to recipient: String, subject: String, text: String, altCredential: RedditCredential? = nil) async -> ComposeResult {
     let params = ComposePayload(to: recipient, subject: subject, text: text)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/compose", method: .post, params: params, decodable: RedditJSONResponse.self, altCredential: altCredential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/compose", method: .post, params: params, decodable: RedditJSONResponse.self, altCredential: altCredential, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)
@@ -23,7 +23,7 @@ extension RedditAPI {
 
   func replyToMessage(_ fullname: String, text: String, altCredential: RedditCredential? = nil) async -> ComposeResult {
     let params = NewReplyPayload(text: text, thing_id: fullname)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/comment", method: .post, params: params, decodable: RedditJSONResponse.self, altCredential: altCredential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/comment", method: .post, params: params, decodable: RedditJSONResponse.self, altCredential: altCredential, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)
