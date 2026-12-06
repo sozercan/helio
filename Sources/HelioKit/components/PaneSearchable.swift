@@ -17,13 +17,14 @@ private struct PaneSearchable: ViewModifier {
 
   func body(content: Content) -> some View {
     if inList || paneHingeEdges.contains(.trailing) {
-      content
-        .onChange(of: isPresented) { _, presented in
-          if presented {
-            focused.wrappedValue = true
-            isPresented = false
+      ScrollViewReader { proxy in
+        content
+          .onChange(of: isPresented) { _, presented in
+            if presented {
+              withAnimation { proxy.scrollTo(PaneSearchRow.rowID, anchor: .top) }
+            }
           }
-        }
+      }
     } else {
       content
         .searchable(text: $text, isPresented: $isPresented, placement: placement, prompt: prompt.map { Text($0) })
@@ -33,7 +34,10 @@ private struct PaneSearchable: ViewModifier {
 }
 
 struct PaneSearchRow: View {
+  static let rowID = "pane-search-row"
+
   @Binding var text: String
+  @Binding var isPresented: Bool
   var focused: FocusState<Bool>.Binding
   var prompt: LocalizedStringKey = "Search"
   var horizontalPadding: CGFloat = 16
@@ -43,11 +47,20 @@ struct PaneSearchRow: View {
   var body: some View {
     if inList || paneHingeEdges.contains(.trailing) {
       PaneSearchField(text: $text, focused: focused, prompt: prompt, horizontalPadding: horizontalPadding)
+        .onAppear(perform: focusIfRequested)
+        .onChange(of: isPresented) { focusIfRequested() }
+        .id(Self.rowID)
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0))
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
         .selectionDisabled()
     }
+  }
+
+  private func focusIfRequested() {
+    guard isPresented else { return }
+    isPresented = false
+    Task { @MainActor in focused.wrappedValue = true }
   }
 }
 

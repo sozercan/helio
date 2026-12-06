@@ -123,7 +123,7 @@ struct Subreddits: View, Equatable {
   var body: some View {
     let selectedRow = selection.wrappedValue
     List(selection: selection) {
-      PaneSearchRow(text: $searchText, focused: $searchFocused, prompt: "Search my subreddits", horizontalPadding: 0)
+      PaneSearchRow(text: $searchText, isPresented: $searchPresented, focused: $searchFocused, prompt: "Search my subreddits", horizontalPadding: 0)
       if searchText.isEmpty {
         VStack(spacing: 12) {
           HStack(spacing: 12) {

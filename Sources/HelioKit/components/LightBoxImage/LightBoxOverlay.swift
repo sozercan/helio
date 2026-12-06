@@ -57,88 +57,24 @@ struct LightBoxOverlay: View {
           .padding(.bottom, 8)
       }
 
-      HStack(spacing: 12) {
-        if let entity, let data = entity.data {
-          VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
-            .environment(\.glassVoteButtons, true)
-          HStack(spacing: 4) {
-            Image(systemName: "bubble.left")
-            Text(formatBigNumber(data.num_comments))
-          }
-          .fontSize(17)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel("\(data.num_comments) comments")
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 12) {
+          voteGroup
+          actionButtons
         }
-        if let video {
-          if !video.failed {
-            LightBoxVideoButtons(video: video, loading: $loading, done: $done)
+        .padding(.leading, entity?.data == nil ? 0 : 8)
+        .glassEffect(.regular, in: Capsule(style: .continuous))
+        VStack(spacing: 8) {
+          if entity?.data != nil {
+            HStack(spacing: 12) { voteGroup }
+              .padding(.horizontal, 8)
+              .frame(minHeight: 56)
+              .glassEffect(.regular, in: Capsule(style: .continuous))
           }
-        } else if let img {
-          LightBoxButton(icon: "square.and.arrow.down", label: "Save Image") {
-            withAnimation(spring) {
-              loading = true
-            }
-            let imageURL = img.url
-            Task {
-              let saved = await saveImage(imageURL)
-              withAnimation(spring) {
-                if saved {
-                  done = true
-                } else {
-                  loading = false
-                }
-              }
-            }
-          }
-          if gallery.count > 1 {
-            LightBoxButton(icon: "square.and.arrow.down.on.square", label: String(localized: "Save All \(gallery.count) Images")) {
-              withAnimation(spring) {
-                loading = true
-              }
-              let urls = gallery.map(\.url)
-              Task {
-                let saved = await saveImages(urls)
-                withAnimation(spring) {
-                  if saved == urls.count {
-                    done = true
-                  } else {
-                    loading = false
-                  }
-                }
-              }
-            }
-          }
-          LightBoxButton(icon: "square.and.arrow.up", label: "Share Image") {
-            shareTask?.cancel()
-            let window = nav.window ?? UIApplication.shared.firstKeyWindow
-            let imageURL = img.url
-            shareTask = Task { [weak window] in
-              guard let data = await downloadOriginalImageData(url: imageURL), !Task.isCancelled else { return }
-              let fileURL = await Task.detached(priority: .userInitiated) {
-                writeTemporaryShareFile(data: data, sourceURL: imageURL)
-              }.value
-              guard !Task.isCancelled, let window else {
-                if let fileURL {
-                  try? FileManager.default.removeItem(at: fileURL)
-                }
-                return
-              }
-              if let fileURL {
-                ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
-              } else {
-                let utType = OriginalMediaFormat.detectedUTType(for: data, fallbackURL: imageURL)
-                if utType != .gif, let uiimg = UIImage(data: data) {
-                  ShareUtils.shareImage(uiimg, in: window)
-                }
-              }
-            }
-          }
-          .contentShape(Circle())
-          .onDisappear { shareTask?.cancel() }
+          HStack(spacing: 12) { actionButtons }
+            .glassEffect(.regular, in: Capsule(style: .continuous))
         }
       }
-      .padding(.leading, entity?.data == nil ? 0 : 8)
-      .glassEffect(.regular, in: Capsule(style: .continuous))
       .environment(\.colorScheme, .dark)
       .compositingGroup()
       .frame(maxWidth: .infinity)
@@ -180,6 +116,92 @@ struct LightBoxOverlay: View {
     .compositingGroup()
     .opacity(opacity)
     .allowsHitTesting(opacity != 0)
+  }
+
+  @ViewBuilder
+  private var voteGroup: some View {
+    if let entity, let data = entity.data {
+      VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
+        .environment(\.glassVoteButtons, true)
+      HStack(spacing: 4) {
+        Image(systemName: "bubble.left")
+        Text(formatBigNumber(data.num_comments))
+      }
+      .fontSize(17)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(data.num_comments) comments")
+    }
+  }
+
+  @ViewBuilder
+  private var actionButtons: some View {
+    if let video {
+      if !video.failed {
+        LightBoxVideoButtons(video: video, loading: $loading, done: $done)
+      }
+    } else if let img {
+      LightBoxButton(icon: "square.and.arrow.down", label: "Save Image") {
+        withAnimation(spring) {
+          loading = true
+        }
+        let imageURL = img.url
+        Task {
+          let saved = await saveImage(imageURL)
+          withAnimation(spring) {
+            if saved {
+              done = true
+            } else {
+              loading = false
+            }
+          }
+        }
+      }
+      if gallery.count > 1 {
+        LightBoxButton(icon: "square.and.arrow.down.on.square", label: String(localized: "Save All \(gallery.count) Images")) {
+          withAnimation(spring) {
+            loading = true
+          }
+          let urls = gallery.map(\.url)
+          Task {
+            let saved = await saveImages(urls)
+            withAnimation(spring) {
+              if saved == urls.count {
+                done = true
+              } else {
+                loading = false
+              }
+            }
+          }
+        }
+      }
+      LightBoxButton(icon: "square.and.arrow.up", label: "Share Image") {
+        shareTask?.cancel()
+        let window = nav.window ?? UIApplication.shared.firstKeyWindow
+        let imageURL = img.url
+        shareTask = Task { [weak window] in
+          guard let data = await downloadOriginalImageData(url: imageURL), !Task.isCancelled else { return }
+          let fileURL = await Task.detached(priority: .userInitiated) {
+            writeTemporaryShareFile(data: data, sourceURL: imageURL)
+          }.value
+          guard !Task.isCancelled, let window else {
+            if let fileURL {
+              try? FileManager.default.removeItem(at: fileURL)
+            }
+            return
+          }
+          if let fileURL {
+            ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
+          } else {
+            let utType = OriginalMediaFormat.detectedUTType(for: data, fallbackURL: imageURL)
+            if utType != .gif, let uiimg = UIImage(data: data) {
+              ShareUtils.shareImage(uiimg, in: window)
+            }
+          }
+        }
+      }
+      .contentShape(Circle())
+      .onDisappear { shareTask?.cancel() }
+    }
   }
 }
 

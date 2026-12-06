@@ -188,7 +188,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
           FeedTitleRow(title: title, currentID: switcherFeedID, isVisible: $titleRowVisible)
         }
         if !disableSearch {
-          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, focused: $searchFocused, inList: switcherRow)
+          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, inList: switcherRow)
         }
         header()
 
