@@ -67,8 +67,12 @@ struct URLImage: View, Equatable {
               .scaledToFill()
               .frame(width: size?.width, height: size?.height)
           } else if posterState.error != nil {
-            Color.red.opacity(0.1)
-              .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
+            if hideErrorOverlay {
+              Color.clear
+            } else {
+              Color.red.opacity(0.1)
+                .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
+            }
           } else {
             URLImageLoader(size: 50).scaledToFit()
           }
