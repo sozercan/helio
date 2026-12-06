@@ -22,16 +22,34 @@ struct ChecksTests {
       {"identity":"firebase-ios-sdk","location":"https://github.com/firebase/firebase-ios-sdk"}
     ]}
     """)
-    let errors = checkDependencies(resolved: [resolved], pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    let errors = checkDependencies(resolved: [resolved], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
     #expect(errors.count == 2)
     #expect(errors.contains { $0.contains("firebase-ios-sdk") })
     #expect(errors.contains { $0.contains("someone/nuke") })
-    #expect(checkDependencies(resolved: [], pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
-    #expect(checkDependencies(resolved: [SourceFile("Package.resolved", "")], pbxproj: "", allowed: []).count == 1)
+    #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
+    #expect(checkDependencies(resolved: [SourceFile("Package.resolved", "")], manifest: "", pbxproj: "", allowed: []).count == 1)
     let token = String(repeating: "t0k", count: 8)
     let withCredentials = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://dev:\#(token)@github.com/kean/Nuke.git"}]}"#)
-    let leaked = checkDependencies(resolved: [withCredentials], pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    let leaked = checkDependencies(resolved: [withCredentials], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
     #expect(leaked.count == 1 && !leaked.joined().contains(token) && leaked.joined().contains("github.com/kean/nuke"))
+    let inQuery = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://github.com/kean/Nuke.git?token=\#(token)"}]}"#)
+    let queried = checkDependencies(resolved: [inQuery], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    #expect(queried.count == 1 && !queried.joined().contains(token))
+    let manifest = """
+    .binaryTarget(name: "Tracker", url: "https://cdn.example.net/Tracker.xcframework.zip?sig=\(token)", checksum: "00"),
+    .binaryTarget(name: "Nuke", url: "https://github.com/kean/Nuke", checksum: "00"),
+    .binaryTarget(name: "Nested", url: helper(base(of: ("x"))), checksum: "00"),
+    .binaryTarget(name: "Local", path: "Local.xcframework"),
+    .binaryTarget /* odd */ (name: "Commented", url: "https://cdn.example.net/C.zip", checksum: "00"),
+    .binaryTarget(name: "Label", url /* odd */ : "https://cdn.example.net/L.zip", checksum: "00"),
+    let make: (String, String, String) -> Target = Target.binaryTarget
+    .target(name: "Uses", dependencies: [])
+    .target(name: "App", dependencies: [.product(name: "X", package: "x")]),
+    """
+    let binary = checkDependencies(resolved: [], manifest: manifest, pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    #expect(binary.count == 6 && binary.allSatisfy { $0.contains("remote binary target") } && !binary.joined().contains(token))
+    let emailInQuery = checkDependencies(resolved: [SourceFile("Package.resolved", #"{"pins":[{"identity":"x","location":"https://cdn.example.net?user=dev@example.invalid&token=\#(token)"}]}"#)], manifest: "", pbxproj: "", allowed: [])
+    #expect(emailInQuery.count == 1 && !emailInQuery.joined().contains(token))
   }
 
   @Test func rejectsRedditGraphQLAndUnknownHosts() {
@@ -103,6 +121,8 @@ struct ChecksTests {
     let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "HelioUITests")
       + "\nN1 /* NewUITests.swift */ = {isa = PBXFileReference; path = NewUITests.swift; sourceTree = \"<group>\"; };"
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: project).isEmpty)
+    let parenthesized = target("HelioUITests", phase: "Sources", files: ["Login (Legacy) UITests.swift", "SmokeUITests.swift"], directory: "HelioUITests")
+    #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/Login (Legacy) UITests.swift", "App/HelioUITests/SmokeUITests.swift"], pbxproj: parenthesized).isEmpty)
     let elsewhere = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "Helio")
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: elsewhere).count == 1)
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)

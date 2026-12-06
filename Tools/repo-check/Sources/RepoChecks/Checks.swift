@@ -65,6 +65,11 @@ func pbxObject(_ id: String, in pbxproj: String) -> String? {
   firstMatch(#"(?s)\b\#(id) (?:/\* (?:[^*\n]|\*(?!/))* \*/ )?= \{(.*?)\};"#, in: pbxproj)?[1]
 }
 
+/// The body of a `key = ( … );` list; comments may contain parentheses.
+func pbxList(_ key: String, in object: String) -> String? {
+  firstMatch(#"\b\#(key) = \(((?:/\*(?:[^*]|\*(?!/))*\*/|"[^"]*"|[^)])*)\);"#, in: object)?[1]
+}
+
 func pbxTarget(_ name: String, in pbxproj: String) -> String? {
   guard let id = firstMatch(#"(\w+) /\* \#(name) \*/ = \{\s*isa = PBXNativeTarget;"#, in: pbxproj)?[1] else { return nil }
   return pbxObject(id, in: pbxproj)
@@ -72,9 +77,9 @@ func pbxTarget(_ name: String, in pbxproj: String) -> String? {
 
 func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> Set<String>? {
   guard let object = pbxTarget(target, in: pbxproj),
-        let phases = firstMatch(#"buildPhases = \(([^)]*)\)"#, in: object)?[1],
+        let phases = pbxList("buildPhases", in: object),
         let id = firstMatch(#"(\w+) /\* \#(phase) \*/"#, in: phases)?[1],
-        let files = pbxObject(id, in: pbxproj).flatMap({ firstMatch(#"files = \(([^)]*)\)"#, in: $0)?[1] })
+        let files = pbxObject(id, in: pbxproj).flatMap({ pbxList("files", in: $0) })
   else { return nil }
   let parents = pbxGroupParents(pbxproj)
   return Set(matches(#"(\w+) /\*"#, in: files).compactMap { entry -> String? in
@@ -89,7 +94,7 @@ func pbxValue(_ key: String, in object: String) -> String? {
 func pbxGroupParents(_ pbxproj: String) -> [String: String] {
   var parents: [String: String] = [:]
   for group in matches(#"(?s)(\w+) (?:/\* (?:[^*\n]|\*(?!/))* \*/ )?= \{\s*isa = (?:PBXGroup|PBXVariantGroup);(.*?)\};"#, in: pbxproj) {
-    for child in matches(#"(\w+) /\*"#, in: firstMatch(#"children = \(([^)]*)\)"#, in: group[2])?[1] ?? "") {
+    for child in matches(#"(\w+) /\*"#, in: pbxList("children", in: group[2]) ?? "") {
       parents[child[1]] = group[1]
     }
   }
@@ -124,7 +129,7 @@ func pbxRepoPath(_ ref: String, parents: [String: String], in pbxproj: String) -
 
 func targetBuildSettings(_ target: String, in pbxproj: String) -> [String] {
   guard let list = pbxTarget(target, in: pbxproj).flatMap({ firstMatch(#"buildConfigurationList = (\w+)"#, in: $0)?[1] }),
-        let configurations = pbxObject(list, in: pbxproj).flatMap({ firstMatch(#"buildConfigurations = \(([^)]*)\)"#, in: $0)?[1] })
+        let configurations = pbxObject(list, in: pbxproj).flatMap({ pbxList("buildConfigurations", in: $0) })
   else { return [] }
   return matches(#"(\w+) /\*"#, in: configurations).compactMap { pbxObject($0[1], in: pbxproj) }
 }
@@ -141,9 +146,33 @@ public func parseList(_ text: String) -> Set<String> {
   Set(text.components(separatedBy: "\n").map { $0.components(separatedBy: "#")[0].trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
 }
 
-public func checkDependencies(resolved: [SourceFile], pbxproj: String, allowed: Set<String>) -> [String] {
+/// A package location without its scheme, userinfo, query or fragment, safe to print.
+func printableLocation(_ location: String) -> String {
+  var shown = location
+  for pattern in [#"[?#].*$"#, #"^[A-Za-z][A-Za-z0-9+.-]*://"#, #"^[^/@]*@"#] {
+    shown = RegexCache.shared.regex(pattern, [])?.stringByReplacingMatches(in: shown, range: NSRange(location: 0, length: (shown as NSString).length), withTemplate: "") ?? ""
+  }
+  return shown
+}
+
+/// The raw manifest text from each mention of `binaryTarget`, comments included, up to the next one or the next target declaration.
+func binaryTargetDeclarations(_ manifest: String) -> [String] {
+  let source = manifest
+  let ns = source as NSString
+  let starts = (RegexCache.shared.regex(#"\bbinaryTarget\b"#, [])?.matches(in: source, range: NSRange(location: 0, length: ns.length)) ?? []).map(\.range.location)
+  let bounds = (RegexCache.shared.regex(#"\bbinaryTarget\b|\.(?:target|executableTarget|testTarget|plugin|macro|systemLibrary)\s*\("#, [])?.matches(in: source, range: NSRange(location: 0, length: ns.length)) ?? []).map(\.range.location)
+  return starts.map { start in
+    let end = bounds.first { $0 > start } ?? ns.length
+    return ns.substring(with: NSRange(location: start, length: end - start))
+  }
+}
+
+public func checkDependencies(resolved: [SourceFile], manifest: String, pbxproj: String, allowed: Set<String>) -> [String] {
   var errors: [String] = []
   let allowedLocations = Set(allowed.map(normalizedLocation))
+  for target in binaryTargetDeclarations(manifest) where firstMatch(#"\burl\b"#, in: target) != nil || firstMatch(#"\bpath\s*:"#, in: target) == nil {
+    errors.append("A package manifest (Package.swift or Package@swift-*.swift) declares, or may declare, a remote binary target; only the local `path:` form is allowed. Binary artifacts download outside Package.resolved and can't be reviewed like source, so the app doesn't use them: depend on a source package instead, or change Tools/repo-check deliberately if one is unavoidable.")
+  }
   for file in resolved {
     let object = (try? JSONSerialization.jsonObject(with: Data(file.text.utf8))) as? [String: Any]
     guard let pins = object?["pins"] as? [[String: Any]] else {
@@ -152,8 +181,7 @@ public func checkDependencies(resolved: [SourceFile], pbxproj: String, allowed: 
     }
     let locations = pins.map { ($0["location"] as? String).map(normalizedLocation) ?? "(no location)" }
     for location in Set(locations).subtracting(allowedLocations).sorted() {
-      let shown = matches(#"://[^/@\s]*@"#, in: location).isEmpty ? location : (RegexCache.shared.regex(#"://[^/@\s]*@"#, [])?.stringByReplacingMatches(in: location, range: NSRange(location: 0, length: (location as NSString).length), withTemplate: "://[credentials removed]@") ?? "(redacted)")
-      errors.append("\(file.path): dependency \(shown) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
+      errors.append("\(file.path): dependency \(printableLocation(location)) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
     }
   }
   if pbxproj.contains("XCRemoteSwiftPackageReference") {

@@ -78,6 +78,7 @@ public struct Repo {
     ("dependencies", { repo in
       checkDependencies(
         resolved: repo.files(["Package.resolved", "App/Helio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"]),
+        manifest: repo.tracked("Package.swift", "Package@*.swift").map(repo.text).joined(separator: "\n"),
         pbxproj: repo.text(pbxproj),
         allowed: parseList(repo.text("Tools/repo-check/allowed-dependencies.txt")),
       )
