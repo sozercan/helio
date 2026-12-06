@@ -104,12 +104,12 @@ enum CanvasThumbnail {
     return parts.joined(separator: ", ")
   }
 
-  static func veil(for data: PostData) -> Veil? {
+  static func veil(for data: PostData, blurNSFW: Bool = true, blurSpoiler: Bool = true) -> Veil? {
     let posts = [data] + (data.crosspost_parent_list?.prefix(1) ?? [])
-    if posts.contains(where: { $0.over_18 == true }) {
+    if blurNSFW, posts.contains(where: { $0.over_18 == true }) {
       return .nsfw
     }
-    if posts.contains(where: { $0.spoiler == true }) {
+    if blurSpoiler, posts.contains(where: { $0.spoiler == true }) {
       return .spoiler
     }
     return nil
@@ -184,12 +184,7 @@ struct CanvasTile: View, Equatable {
 
   private func picture(_ url: URL, data: PostData) -> some View {
     let request = ImageRequest(url: url, processors: [ImageProcessors.Resize(size: CGSize(width: size, height: size), unit: .points, contentMode: .aspectFill, crop: true)])
-    let rawVeil = CanvasThumbnail.veil(for: data)
-    let veil: CanvasThumbnail.Veil? = switch rawVeil {
-    case .nsfw: blurNSFW ? .nsfw : nil
-    case .spoiler: blurSpoiler ? .spoiler : nil
-    case nil: nil
-    }
+    let veil = CanvasThumbnail.veil(for: data, blurNSFW: blurNSFW, blurSpoiler: blurSpoiler)
     let hidden = veil != nil
     return LazyImageOpt(request: request, transaction: .init(animation: .default)) { state in
       if let image = state.image {
