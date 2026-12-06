@@ -14,8 +14,19 @@ struct Me: View {
     NavigationStack(path: $router.fullPath) {
       Group {
         if let user = RedditCredentialsManager.profile.user {
-          UserView(user: user, isOwnProfile: true)
-            .id("me-user-view-\(user.id)")
+          VStack(spacing: 0) {
+            if let suspension = RedditCredentialsManager.profile.suspensionMessage {
+              Label(suspension, systemImage: "exclamationmark.octagon.fill")
+                .font(.footnote)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.red)
+            }
+            UserView(user: user, isOwnProfile: true)
+              .id("me-user-view-\(user.id)")
+          }
 
         } else if RedditCredentialsManager.profile.state == .error {
           ContentUnavailableView {

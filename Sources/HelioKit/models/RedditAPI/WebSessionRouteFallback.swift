@@ -174,6 +174,39 @@ final class WebSessionRouteHealth: Sendable {
     var cooledDownUntil: Date?
   }
 
+  static func isRouteRefusal(response: HTTPURLResponse?, data: Data?) -> Bool {
+    guard let response else { return false }
+    let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+    let isHTML = contentType.contains("text/html") || contentType.contains("application/xhtml")
+    let trimmedPrefix = data.flatMap {
+      String(data: $0.prefix(256), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    if response.statusCode == 403 {
+      if let data, !data.isEmpty,
+         (try? JSONSerialization.jsonObject(with: data)) != nil
+      {
+        return false
+      }
+      if let trimmedPrefix {
+        if trimmedPrefix.hasPrefix("{") || trimmedPrefix.hasPrefix("[") {
+          return false
+        }
+        let lower = trimmedPrefix.lowercased()
+        if lower.hasPrefix("<!doctype") || lower.hasPrefix("<html") {
+          return true
+        }
+      }
+      if isHTML {
+        return true
+      }
+      return false
+    }
+    if response.statusCode == 200, isHTML, let path = response.url?.path.lowercased(), path == "/login" || path.hasPrefix("/login/") {
+      return true
+    }
+    return false
+  }
+
   private let now: @Sendable () -> Date
   private let entries = Mutex<[RouteKey: Entry]>([:])
 
@@ -199,6 +232,18 @@ final class WebSessionRouteHealth: Sendable {
     }
   }
 
+  func wasPreviouslyCooledDown(
+    account: UUID?,
+    authorization: RedditCredential.AuthorizationID? = nil,
+    pattern: String,
+    route: WebSessionRoute,
+  ) -> Bool {
+    guard let account else { return false }
+    return entries.withLock { store in
+      store[RouteKey(account: account, authorization: authorization, pattern: pattern, route: route)]?.cooledDownUntil != nil
+    }
+  }
+
   func recordBlock(
     account: UUID?,
     authorization: RedditCredential.AuthorizationID? = nil,
@@ -210,8 +255,9 @@ final class WebSessionRouteHealth: Sendable {
     entries.withLock { store in
       let key = RouteKey(account: account, authorization: authorization, pattern: pattern, route: route)
       var entry = store[key] ?? Entry()
+      let wasCooling = entry.cooledDownUntil != nil
       entry.consecutiveBlocks += 1
-      if entry.consecutiveBlocks >= Self.blockThreshold {
+      if wasCooling || entry.consecutiveBlocks >= Self.blockThreshold {
         let multiplier = pow(2.0, Double(entry.cooldownExponent))
         let duration = min(Self.baseCooldown * multiplier, Self.maxCooldown)
         entry.cooledDownUntil = currentTime.addingTimeInterval(duration)

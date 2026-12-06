@@ -124,6 +124,33 @@ class RedditAPI {
     urlReq.httpShouldHandleCookies = false
   }
 
+  private struct AttemptOutcome<D> {
+    let result: Result<D, AFError>
+    let isRouteRefusal: Bool
+  }
+
+  private func recordOutcome<D>(
+    _ response: DataResponse<D, AFError>,
+    requestURL: String,
+    account: UUID?,
+    authorization: RedditCredential.AuthorizationID?,
+  ) -> AttemptOutcome<D> {
+    let result = RedditRateLimit.shared.recording(response, account: account, authorization: authorization)
+    if case .success = result,
+       GatedSubredditStore.isListingOrSearchURL(requestURL),
+       let sub = GatedSubredditStore.subredditName(from: requestURL)
+    {
+      GatedSubredditStore.shared.clear(subreddit: sub, authorization: authorization)
+    } else if response.response?.statusCode == 403,
+              let sub = GatedSubredditStore.subredditName(from: requestURL),
+              let warning = GatedSubredditStore.parse(from: response.data, subreddit: sub)
+    {
+      GatedSubredditStore.shared.record(warning, authorization: authorization)
+    }
+    let isRefusal = WebSessionRouteHealth.isRouteRefusal(response: response.response, data: response.data)
+    return AttemptOutcome(result: result, isRouteRefusal: isRefusal)
+  }
+
   func doRequest<D: Decodable>(
     _ url: String,
     authenticated: Bool = true,
@@ -149,10 +176,14 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      var lastRefusal = false
+      let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
-        return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization)
+        lastRefusal = outcome.isRouteRefusal
+        return outcome.result
       }
+      return AttemptOutcome(result: result, isRouteRefusal: lastRefusal)
     }
   }
 
@@ -179,10 +210,14 @@ class RedditAPI {
       credential: authenticated ? credential : nil,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
-      await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      var lastRefusal = false
+      let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
-        return await RedditRateLimit.shared.recording(req.serializingDecodable(decodable).response, account: account, authorization: authorization)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization)
+        lastRefusal = outcome.isRouteRefusal
+        return outcome.result
       }
+      return AttemptOutcome(result: result, isRouteRefusal: lastRefusal)
     }
   }
 
@@ -191,7 +226,7 @@ class RedditAPI {
     method: HTTPMethod,
     credential: RedditCredential?,
     defaultAuth: WebSessionAuth,
-    perform: (String, WebSessionAuth) async -> Result<D, AFError>,
+    perform: (String, WebSessionAuth) async -> AttemptOutcome<D>,
   ) async -> Result<D, AFError> {
     guard
       let credential,
@@ -199,7 +234,7 @@ class RedditAPI {
       WebSessionRoutePlanner.isFallbackEligible(method: method, url: url)
     else {
       let resolvedURL = Self.resolveURL(url, for: credential, webSessionAuth: defaultAuth)
-      return await perform(resolvedURL, defaultAuth)
+      return await perform(resolvedURL, defaultAuth).result
     }
 
     let pattern = WebSessionRoutePlanner.patternKey(for: url)
@@ -214,20 +249,24 @@ class RedditAPI {
     var blockedRoutes: [WebSessionRoute] = []
     for route in candidateRoutes {
       let resolvedURL = route.apply(to: url)
-      let result = await perform(resolvedURL, route.webSessionAuth)
-      switch result {
+      let outcome = await perform(resolvedURL, route.webSessionAuth)
+      switch outcome.result {
       case .success:
         for blocked in blockedRoutes {
           routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: blocked)
         }
         routeHealth.recordSuccess(account: credential.id, authorization: authorization, pattern: pattern, route: route)
-        return result
-      case let .failure(error):
-        lastResult = result
-        guard error.responseCode == 403 else {
-          return result
+        return outcome.result
+      case .failure:
+        lastResult = outcome.result
+        guard outcome.isRouteRefusal else {
+          return outcome.result
         }
-        blockedRoutes.append(route)
+        if routeHealth.wasPreviouslyCooledDown(account: credential.id, authorization: authorization, pattern: pattern, route: route) {
+          routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: route)
+        } else {
+          blockedRoutes.append(route)
+        }
       }
     }
     return lastResult ?? .failure(.explicitlyCancelled)
