@@ -261,7 +261,12 @@ private struct LightBoxVideoButtons: View {
         .accessibilityLabel("Video Options")
     }
     .buttonStyle(.plain)
-    .onDisappear { exportTask?.cancel() }
+    .onDisappear {
+      exportTask?.cancel()
+      if loading {
+        loading = false
+      }
+    }
     if video.canPictureInPicture {
       LightBoxButton(icon: "pip.enter", label: "Picture in Picture") {
         video.startPictureInPicture()

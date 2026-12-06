@@ -74,6 +74,18 @@ enum VideoExporter {
     }
   }
 
+  private static func preferredVideoExtension(from remoteURL: URL, response: HTTPURLResponse) -> String {
+    let urlExt = remoteURL.pathExtension.lowercased()
+    if ["mp4", "mov", "m4v"].contains(urlExt) {
+      return urlExt
+    }
+    let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+    if contentType.contains("quicktime") {
+      return "mov"
+    }
+    return "mp4"
+  }
+
   private static func downloadDirectMP4(from remoteURL: URL, session: URLSession) async -> URL? {
     guard let (tempURL, response) = try? await session.download(from: remoteURL),
           let http = response as? HTTPURLResponse,
@@ -81,8 +93,9 @@ enum VideoExporter {
     else {
       return nil
     }
+    let ext = preferredVideoExtension(from: remoteURL, response: http)
     let destination = FileManager.default.temporaryDirectory
-      .appendingPathComponent("helio-video-\(UUID().uuidString).mp4")
+      .appendingPathComponent("helio-video-\(UUID().uuidString).\(ext)")
     do {
       try FileManager.default.moveItem(at: tempURL, to: destination)
       return destination
@@ -123,13 +136,14 @@ enum VideoExporter {
       if let transform = try? await sourceVideo.load(.preferredTransform) {
         compVideo.preferredTransform = transform
       }
-      if let sourceAudio = try? await audioAsset.loadTracks(withMediaType: .audio).first,
-         let audioDuration = try? await audioAsset.load(.duration),
-         let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-      {
-        let audioRange = CMTimeRange(start: .zero, duration: min(videoDuration, audioDuration))
-        try compAudio.insertTimeRange(audioRange, of: sourceAudio, at: .zero)
+      guard let sourceAudio = try? await audioAsset.loadTracks(withMediaType: .audio).first,
+            let audioDuration = try? await audioAsset.load(.duration),
+            let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+      else {
+        return nil
       }
+      let audioRange = CMTimeRange(start: .zero, duration: min(videoDuration, audioDuration))
+      try compAudio.insertTimeRange(audioRange, of: sourceAudio, at: .zero)
     } catch {
       return nil
     }

@@ -141,6 +141,7 @@ final class LightBoxVideo: MediaScrubbable {
     if let duration = player.currentItem?.duration.seconds, duration.isFinite, duration - player.currentTime().seconds < 0.1 {
       player.seek(to: .zero)
     }
+    player.defaultRate = playbackRate
     player.playImmediately(atRate: playbackRate)
   }
 
@@ -191,6 +192,9 @@ final class LightBoxVideo: MediaScrubbable {
     guard !PictureInPicture.shared.isPlaying(player) else {
       released = true
       return
+    }
+    if borrowed {
+      player?.defaultRate = originalDefaultRate
     }
     if let timeObserver {
       player?.removeTimeObserver(timeObserver)
