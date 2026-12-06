@@ -60,6 +60,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   }
 
   @State private var searchPresented = false
+  @State private var titleRowVisible = true
   @FocusState private var searchFocused: Bool
   @State private var feedMinX: CGFloat = 0
   @State private var restoredPersistedAnchor = false
@@ -177,10 +178,14 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     let paddingH = selectedTheme.postLinks.theme.outerHPadding
     let paddingV = selectedTheme.postLinks.spacing / (isThereDivider ? 4 : 2)
     let canvas = subreddit.map { PostLayout.isCanvas($0.settingsKey, canvasSubreddits: canvasSubreddits) } ?? false
+    let switcherFeedID = FeedSwitcherMenu.feedID(for: subreddit)
     ScrollViewReader { proxy in
       List {
+        if let switcherFeedID {
+          FeedTitleRow(title: title, currentID: switcherFeedID, isVisible: $titleRowVisible)
+        }
         if !disableSearch {
-          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, focused: $searchFocused)
+          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, focused: $searchFocused, inList: switcherFeedID != nil)
         }
         header()
 
@@ -320,11 +325,12 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         footer()
       }
       .themedListBG(theme)
-      .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic)) }
+      .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic), inList: switcherFeedID != nil) }
       .touchScrollIndicators(.never)
       .listStyle(.plain)
       .navigationTitle(title)
       .smallTitleOnMac()
+      .feedTitleBar(title: title, feedID: switcherFeedID, rowVisible: titleRowVisible)
       .environment(\.defaultMinListRowHeight, 1)
       .environment(\.feedPostsSource, itemsManager)
       .toolbar {
@@ -333,11 +339,6 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             ToolbarItem(placement: .topBarTrailing) {
               ScreenActionToolbarButton(action: action)
             }
-          }
-        }
-        if ScreenAction.showsInNavigationBar, FeedSwitcherMenu.shows(for: subreddit), let id = subreddit?.id {
-          ToolbarItem(placement: .topBarTrailing) {
-            FeedSwitcherMenu(currentID: id)
           }
         }
         if ScreenAction.showsInNavigationBar, itemsManager.sorting != nil {

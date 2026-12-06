@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-  func paneSearchable(text: Binding<String>, isPresented: Binding<Bool>, focused: FocusState<Bool>.Binding, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey? = nil) -> some View {
-    modifier(PaneSearchable(text: text, isPresented: isPresented, focused: focused, placement: placement, prompt: prompt))
+  func paneSearchable(text: Binding<String>, isPresented: Binding<Bool>, focused: FocusState<Bool>.Binding, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey? = nil, inList: Bool = false) -> some View {
+    modifier(PaneSearchable(text: text, isPresented: isPresented, focused: focused, placement: placement, prompt: prompt, inList: inList))
   }
 }
 
@@ -12,10 +12,11 @@ private struct PaneSearchable: ViewModifier {
   var focused: FocusState<Bool>.Binding
   let placement: SearchFieldPlacement
   let prompt: LocalizedStringKey?
+  let inList: Bool
   @Environment(\.paneHingeEdges) private var paneHingeEdges
 
   func body(content: Content) -> some View {
-    if paneHingeEdges.contains(.trailing) {
+    if inList || paneHingeEdges.contains(.trailing) {
       content
         .onChange(of: isPresented) { _, presented in
           if presented {
@@ -36,10 +37,11 @@ struct PaneSearchRow: View {
   var focused: FocusState<Bool>.Binding
   var prompt: LocalizedStringKey = "Search"
   var horizontalPadding: CGFloat = 16
+  var inList = false
   @Environment(\.paneHingeEdges) private var paneHingeEdges
 
   var body: some View {
-    if paneHingeEdges.contains(.trailing) {
+    if inList || paneHingeEdges.contains(.trailing) {
       PaneSearchField(text: $text, focused: focused, prompt: prompt, horizontalPadding: horizontalPadding)
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0))
         .listRowSeparator(.hidden)
