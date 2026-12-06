@@ -68,6 +68,41 @@ class MarkdownUtil {
     return "https://i.redd.it/\(id).jpeg"
   }
 
+  private static func leadingColumnWidth(_ line: String) -> (columns: Int, rest: Substring) {
+    var index = line.startIndex
+    var column = 0
+    while index < line.endIndex, line[index] == " " || line[index] == "\t" {
+      column = line[index] == "\t" ? (column / 4 + 1) * 4 : column + 1
+      index = line.index(after: index)
+    }
+    return (column, line[index...])
+  }
+
+  private static func listItemContentColumn(_ rest: Substring, baseColumn: Int) -> Int? {
+    var index = rest.startIndex
+    var column = baseColumn
+    let digits = rest.prefix { ("0" ... "9").contains($0) }
+    if digits.isEmpty {
+      guard let first = rest.first, "-*+".contains(first) else { return nil }
+      index = rest.index(after: index)
+      column += 1
+    } else {
+      guard digits.count <= 9, digits.endIndex < rest.endIndex,
+            rest[digits.endIndex] == "." || rest[digits.endIndex] == ")"
+      else { return nil }
+      index = rest.index(after: digits.endIndex)
+      column += digits.count + 1
+    }
+    guard index < rest.endIndex, rest[index] == " " || rest[index] == "\t" else { return nil }
+    let gapStart = column
+    while index < rest.endIndex, rest[index] == " " || rest[index] == "\t" {
+      column = rest[index] == "\t" ? (column / 4 + 1) * 4 : column + 1
+      index = rest.index(after: index)
+    }
+    let gap = column - gapStart
+    return gap <= 4 ? column : gapStart + 1
+  }
+
   private static func rewriteProcessingImagePlaceholders(
     in text: String,
     mediaMetadata: [String: MediaMetadataItem?]?,
@@ -82,13 +117,19 @@ class MarkdownUtil {
     updatedLines.reserveCapacity(lines.count)
     var previousLineWasBlank = true
     var inIndentedCodeBlock = false
+    var listColumns: [Int] = []
     for line in lines {
       if line.allSatisfy(\.isWhitespace) {
         previousLineWasBlank = true
         updatedLines.append(line)
         continue
       }
-      if line.hasPrefix("    ") || line.hasPrefix("\t"), previousLineWasBlank || inIndentedCodeBlock {
+      let (indent, rest) = leadingColumnWidth(line)
+      while let last = listColumns.last, indent < last {
+        listColumns.removeLast()
+      }
+      let containerColumn = listColumns.last ?? 0
+      if indent >= containerColumn + 4, previousLineWasBlank || inIndentedCodeBlock {
         inIndentedCodeBlock = true
         previousLineWasBlank = false
         updatedLines.append(line)
@@ -96,6 +137,9 @@ class MarkdownUtil {
       }
       inIndentedCodeBlock = false
       previousLineWasBlank = false
+      if let contentCol = listItemContentColumn(rest, baseColumn: indent) {
+        listColumns.append(contentCol)
+      }
       let nsLine = line as NSString
       let matches = regex.matches(in: line, range: NSRange(location: 0, length: nsLine.length))
       if matches.isEmpty {
