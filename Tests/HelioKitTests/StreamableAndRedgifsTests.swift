@@ -1,7 +1,38 @@
+import Alamofire
 import Foundation
 import Testing
 @testable import HelioKit
 
+private final class RedgifsStubProtocol: URLProtocol, @unchecked Sendable {
+  nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
+
+  override static func canInit(with _: URLRequest) -> Bool {
+    true
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    guard let handler = Self.handler else {
+      client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+      return
+    }
+    do {
+      let (response, data) = try handler(request)
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: data)
+      client?.urlProtocolDidFinishLoading(self)
+    } catch {
+      client?.urlProtocol(self, didFailWithError: error)
+    }
+  }
+
+  override func stopLoading() {}
+}
+
+@Suite(.serialized)
 struct StreamableAndRedgifsTests {
   @Test func parsesStreamableShortCodesAcrossFormats() {
     #expect(StreamableExtracted(url: "https://streamable.com/abc123?src=player-page-share").shortCode == "abc123")
@@ -44,5 +75,58 @@ struct StreamableAndRedgifsTests {
     )
     #expect(RedgifsResolver.classifyFailure(statusCode: 200, response: imageOnly) == .imageOnly)
     #expect(RedgifsResolver.video(from: imageOnly) == nil)
+  }
+
+  @Test func resolveSendsMatchingHeadersAndClassifiesFailures() async {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [RedgifsStubProtocol.self]
+    let session = Session(configuration: config)
+    let resolver = RedgifsResolver(session: session)
+
+    var seenHeaders: [[String: String]] = []
+    let lock = NSLock()
+    var gifStatusCode = 404
+    var gifBody = Data()
+
+    RedgifsStubProtocol.handler = { request in
+      let url = try #require(request.url)
+      lock.withLock { seenHeaders.append(request.allHTTPHeaderFields ?? [:]) }
+      if url.path.hasSuffix("/auth/temporary") {
+        let resp = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]))
+        return (resp, Data(#"{"token":"stub-token"}"#.utf8))
+      }
+      let (code, body) = lock.withLock { (gifStatusCode, gifBody) }
+      let resp = try #require(HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: ["Content-Type": "application/json"]))
+      return (resp, body)
+    }
+    defer { RedgifsStubProtocol.handler = nil }
+
+    let res404 = await resolver.resolve(id: "missing1")
+    guard case .failed(.notFound) = res404 else {
+      Issue.record("Expected .failed(.notFound) for 404")
+      return
+    }
+    #expect(seenHeaders.count == 2)
+    #expect(seenHeaders[0]["Referer"] == "https://www.redgifs.com/")
+    #expect(seenHeaders[1]["Referer"] == "https://www.redgifs.com/")
+    #expect(seenHeaders[0]["User-Agent"] == seenHeaders[1]["User-Agent"])
+    #expect(seenHeaders[1]["Authorization"] == "Bearer stub-token")
+
+    lock.withLock { gifStatusCode = 451 }
+    let res451 = await resolver.resolve(id: "geo1")
+    guard case .failed(.unavailableInRegion) = res451 else {
+      Issue.record("Expected .failed(.unavailableInRegion) for 451")
+      return
+    }
+
+    lock.withLock {
+      gifStatusCode = 200
+      gifBody = Data(#"{"gif":{"urls":{"hd":"https://thumbs.redgifs.com/a.jpg","sd":null},"width":500,"height":500,"type":2}}"#.utf8)
+    }
+    let resImg = await resolver.resolve(id: "img1")
+    guard case .failed(.imageOnly) = resImg else {
+      Issue.record("Expected .failed(.imageOnly) for type 2")
+      return
+    }
   }
 }
