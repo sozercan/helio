@@ -50,20 +50,22 @@ enum CanvasThumbnail {
   static func url(for data: PostData, pixelWidth: CGFloat) -> URL? {
     let data = data.crosspost_parent_list?.first ?? data
     guard !data.is_self else { return nil }
+    var deferredGalleryRecovery: URL?
     if data.is_gallery == true, let first = data.gallery_data?.items?.first, case let item?? = data.media_metadata?[first.media_id] {
       let sizes = (item.p ?? []) + [item.s].compactMap(\.self)
       if let url = smallest(sizes.map { (min($0.x, $0.y), $0.u) }, covering: pixelWidth) {
         return url
       }
-      if let recovered = recoveredFailedGalleryImageURL(mediaID: first.media_id, itemMeta: item, thumbnail: data.thumbnail) {
-        return recovered
-      }
+      deferredGalleryRecovery = recoveredFailedGalleryImageURL(mediaID: first.media_id, itemMeta: item, thumbnail: data.thumbnail)
     }
     if let image = data.preview?.images?.first {
       let sizes = (image.resolutions ?? []) + [image.source].compactMap(\.self)
       if let url = smallest(sizes.map { (min($0.width ?? 0, $0.height ?? $0.width ?? 0), $0.url) }, covering: pixelWidth) {
         return url
       }
+    }
+    if let deferredGalleryRecovery {
+      return deferredGalleryRecovery
     }
     if let thumbnail = data.media?.oembed?.thumbnail_url {
       return URL(string: thumbnail.escape)

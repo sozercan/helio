@@ -48,7 +48,27 @@ enum WebHTMLMetadata {
         return trimmed
       }
     }
+    if encoding == .utf8 {
+      return decodeUTF8WithReplacement(data)
+    }
     return nil
+  }
+
+  private static func decodeUTF8WithReplacement(_ data: Data) -> String {
+    var result = ""
+    result.reserveCapacity(data.count)
+    var iterator = data.makeIterator()
+    var decoder = UTF8()
+    while true {
+      switch decoder.decode(&iterator) {
+      case let .scalarValue(scalar):
+        result.unicodeScalars.append(scalar)
+      case .emptyInput:
+        return result
+      case .error:
+        result.append("\u{FFFD}")
+      }
+    }
   }
 
   private static func decodeLossyUTF8(_ data: Data) -> String? {
@@ -165,7 +185,7 @@ enum WebHTMLMetadata {
   }
 
   private static func stripCommentsAndRawText(_ html: String) -> String {
-    let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<[^>"']*(?:"[^"]*"|'[^']*')*[^>"']*>"#
+    let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<(?:[^>"']|"[^"]*"|'[^']*')*>"#
     guard let regex = try? NSRegularExpression(pattern: pattern) else { return html }
     let ns = html as NSString
     let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
