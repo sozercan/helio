@@ -39,7 +39,8 @@ struct YTMediaPostPlayer: View, Equatable {
     .contentShape(Rectangle())
     .highPriorityGesture(!openYoutubeApp && showPlayer ? nil : TapGesture().onEnded {
       if openYoutubeApp || compact {
-        openURL(URL(string: "https://www.youtube.com/watch?v=\(ytMediaExtracted.videoID)")!)
+        let externalURL = ytMediaExtracted.sourceURL ?? URL(string: "https://www.youtube.com/watch?v=\(ytMediaExtracted.videoID)")!
+        openURL(externalURL)
       } else {
         withAnimation { showPlayer = true }
       }

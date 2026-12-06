@@ -21,7 +21,7 @@ struct ImgExtracted: Equatable, Identifiable {
 
 struct YTMediaExtracted: Equatable, Identifiable {
   static func == (lhs: YTMediaExtracted, rhs: YTMediaExtracted) -> Bool {
-    lhs.id == rhs.id
+    lhs.id == rhs.id && lhs.startSeconds == rhs.startSeconds && lhs.sourceURL == rhs.sourceURL
   }
 
   let videoID: String
@@ -31,8 +31,32 @@ struct YTMediaExtracted: Equatable, Identifiable {
   let player: YouTubePlayer
   let author: String
   let authorURL: URL
+  let sourceURL: URL?
+  let startSeconds: Int?
   var id: String {
     self.videoID
+  }
+
+  init(
+    videoID: String,
+    size: CGSize,
+    thumbnailURL: URL,
+    thumbnailRequest: ImageRequest,
+    player: YouTubePlayer,
+    author: String,
+    authorURL: URL,
+    sourceURL: URL? = nil,
+    startSeconds: Int? = nil,
+  ) {
+    self.videoID = videoID
+    self.size = size
+    self.thumbnailURL = thumbnailURL
+    self.thumbnailRequest = thumbnailRequest
+    self.player = player
+    self.author = author
+    self.authorURL = authorURL
+    self.sourceURL = sourceURL
+    self.startSeconds = startSeconds
   }
 }
 
@@ -198,7 +222,41 @@ private func isGenuineYouTubeHost(_ urlString: String) -> Bool {
     || host.hasSuffix(".youtube-nocookie.com")
 }
 
+private func parseYouTubeStartSeconds(from rawURL: String) -> Int? {
+  guard let components = URLComponents(string: rawURL),
+        let raw = components.queryItems?.first(where: { $0.name == "t" || $0.name == "start" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
+        !raw.isEmpty
+  else {
+    return nil
+  }
+  if let plain = Int(raw), plain > 0 {
+    return plain
+  }
+  let pattern = #"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$"#
+  guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+        let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw))
+  else {
+    return nil
+  }
+  func intGroup(_ idx: Int) -> Int {
+    guard let range = Range(match.range(at: idx), in: raw) else { return 0 }
+    return Int(raw[range]) ?? 0
+  }
+  let total = intGroup(1) * 3600 + intGroup(2) * 60 + intGroup(3)
+  return total > 0 ? total : nil
+}
+
+private func makeYouTubePlayer(videoID: String, startSeconds: Int?) -> YouTubePlayer {
+  YouTubePlayer(
+    source: .video(id: videoID),
+    configuration: .init(startTime: startSeconds),
+  )
+}
+
 private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: HelioTheme?) -> YTMediaExtracted? {
+  let originalURL = URL(string: data.url)
+  let startSeconds = parseYouTubeStartSeconds(from: data.url)
+
   if data.media?.type == "youtube.com",
      let oembed = data.media?.oembed,
      let html = oembed.html,
@@ -208,7 +266,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
   {
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
     let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
-    return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL)
+    return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
 
   if isGenuineYouTubeHost(data.url),
@@ -218,7 +276,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
      let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
   {
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL)
+    return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
   return nil
 }

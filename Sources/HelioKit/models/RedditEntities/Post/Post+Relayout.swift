@@ -20,7 +20,7 @@ extension MediaExtractedType {
 
   func relayoutingParts(contentWidth: Double, theme: HelioTheme) -> MediaExtractedType {
     guard case let .yt(yt) = self else { return self }
-    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: youTubeThumbnailRequest(yt.thumbnailURL, contentWidth: contentWidth, theme: theme), player: yt.player, author: yt.author, authorURL: yt.authorURL))
+    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: youTubeThumbnailRequest(yt.thumbnailURL, contentWidth: contentWidth, theme: theme), player: yt.player, author: yt.author, authorURL: yt.authorURL, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
   }
 }
 
@@ -115,15 +115,21 @@ extension Post {
 
 @MainActor
 final class PageYouTubePlayer {
-  private var current: (videoID: String, player: YouTubePlayer)?
+  private struct OwnedPlayer {
+    let videoID: String
+    let startSeconds: Int?
+    let player: YouTubePlayer
+  }
+
+  private var current: OwnedPlayer?
 
   func owning(_ media: MediaExtractedType) -> MediaExtractedType {
     guard case let .yt(yt) = media else { return media }
-    if current?.videoID != yt.videoID {
-      current = (yt.videoID, YouTubePlayer(source: .video(id: yt.videoID)))
+    if current?.videoID != yt.videoID || current?.startSeconds != yt.startSeconds {
+      current = OwnedPlayer(videoID: yt.videoID, startSeconds: yt.startSeconds, player: YouTubePlayer(source: .video(id: yt.videoID), configuration: .init(startTime: yt.startSeconds)))
     }
     guard let player = current?.player else { return media }
-    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: yt.thumbnailRequest, player: player, author: yt.author, authorURL: yt.authorURL))
+    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: yt.thumbnailRequest, player: player, author: yt.author, authorURL: yt.authorURL, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
   }
 }
 
