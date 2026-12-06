@@ -101,9 +101,18 @@ struct LightBoxOverlay: View {
             let window = nav.window ?? UIApplication.shared.firstKeyWindow
             let imageURL = img.url
             shareTask = Task { [weak window] in
-              guard let data = await downloadOriginalImageData(url: imageURL), !Task.isCancelled, let window else { return }
-              if let fileURL = writeTemporaryShareFile(data: data, sourceURL: imageURL) {
-                ShareUtils.shareFile(fileURL, in: window)
+              guard let data = await downloadOriginalImageData(url: imageURL), !Task.isCancelled else { return }
+              let fileURL = await Task.detached(priority: .userInitiated) {
+                writeTemporaryShareFile(data: data, sourceURL: imageURL)
+              }.value
+              guard !Task.isCancelled, let window else {
+                if let fileURL {
+                  try? FileManager.default.removeItem(at: fileURL)
+                }
+                return
+              }
+              if let fileURL {
+                ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
               } else if let uiimg = UIImage(data: data) {
                 ShareUtils.shareImage(uiimg, in: window)
               }
