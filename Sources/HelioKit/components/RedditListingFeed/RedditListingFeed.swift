@@ -87,8 +87,17 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     return !credential.isWebSession
   }
 
-  private func effectiveBlurNSFW(for post: Post, sub: Subreddit, feedSnapshot: SubredditFeedDefSettings, globalDefault: Bool) -> Bool {
-    let fallbackKeys = (subreddit?.supportsShowAllParameter == true ? subreddit?.settingsLookupKeys : sub.settingsLookupKeys) ?? []
+  private var supportsPerSubredditPreferences: Bool {
+    subreddit?.supportsShowAllParameter ?? false
+  }
+
+  private var effectiveShowHidden: Bool {
+    guard supportsShowHiddenForCurrentAccount, let subreddit else { return false }
+    return feedDefSettings.showHiddenEnabled(for: subreddit.settingsLookupKeys)
+  }
+
+  private func effectiveBlurNSFW(for post: Post, sub _: Subreddit, feedSnapshot: SubredditFeedDefSettings, globalDefault: Bool) -> Bool {
+    let fallbackKeys = (subreddit?.supportsShowAllParameter == true ? subreddit?.settingsLookupKeys : nil) ?? []
     return feedSnapshot.effectiveBlurNSFW(for: post.data, fallbackKeys: fallbackKeys, globalDefault: globalDefault)
   }
 
@@ -319,10 +328,10 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             FeedOptionsMenu(
               subId: subreddit.settingsKey,
               subLookupKeys: subreddit.settingsLookupKeys,
+              canConfigurePerSubreddit: supportsPerSubredditPreferences,
               canShowHidden: supportsShowHiddenForCurrentAccount,
               filters: shallowCachedFilters,
               selectedFilter: Bindable(itemsManager).selectedFilter,
-              onShowHiddenChanged: { Task { await refetch(clearItems: true) } },
             )
           }
         }
@@ -373,6 +382,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
       ))
       .onChange(of: selectedAuthorization) { _, _ in
+        Task { await refetch(clearItems: true) }
+      }
+      .onChange(of: effectiveShowHidden) { _, _ in
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
@@ -547,6 +559,7 @@ private struct FeedSortMenu<S: Sorting>: View {
 private struct FeedOptionsMenu: View {
   var subId: String
   var subLookupKeys: [String]
+  var canConfigurePerSubreddit: Bool
   var canShowHidden: Bool
   var filters: [ShallowCachedFilter]
   static func key(_ filter: ShallowCachedFilter) -> String {
@@ -554,7 +567,6 @@ private struct FeedOptionsMenu: View {
   }
 
   @Binding var selectedFilter: ShallowCachedFilter?
-  var onShowHiddenChanged: () -> Void
 
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
@@ -581,7 +593,6 @@ private struct FeedOptionsMenu: View {
       subredditFeedDefSettings.showHiddenEnabled(for: subLookupKeys)
     } set: { newValue in
       subredditFeedDefSettings.setShowHidden(newValue, canonicalKey: subId, aliases: subLookupKeys)
-      onShowHiddenChanged()
     }
   }
 
@@ -596,13 +607,17 @@ private struct FeedOptionsMenu: View {
         }
       }
       .pickerStyle(.inline)
-      Section("Subreddit") {
-        Toggle(isOn: blurNSFW) {
-          Label("Blur NSFW", systemImage: blurNSFW.wrappedValue ? "eye.slash" : "eye")
-        }
-        if canShowHidden {
-          Toggle(isOn: showHidden) {
-            Label("Include Hidden Posts", systemImage: showHidden.wrappedValue ? "eye.fill" : "eye.slash")
+      if canConfigurePerSubreddit || canShowHidden {
+        Section("Subreddit") {
+          if canConfigurePerSubreddit {
+            Toggle(isOn: blurNSFW) {
+              Label("Blur NSFW", systemImage: blurNSFW.wrappedValue ? "eye.slash" : "eye")
+            }
+          }
+          if canShowHidden {
+            Toggle(isOn: showHidden) {
+              Label("Include Hidden Posts", systemImage: showHidden.wrappedValue ? "eye.fill" : "eye.slash")
+            }
           }
         }
       }
