@@ -68,6 +68,28 @@ struct PollsAndFeedPreferencesTests {
     #expect(decoded.chunkLoadSize == 50)
     #expect(decoded.blurNSFWPerSubreddit.isEmpty)
     #expect(decoded.showHiddenPerSubreddit.isEmpty)
+
+    var crosspostSettings = SubredditFeedDefSettings()
+    crosspostSettings.blurNSFWPerSubreddit = ["nsfwsub": false, "protectedsub": true]
+
+    var sfwOuter = PostData.fixture(id: "outer1", subreddit: "sfwsub")
+    sfwOuter.over_18 = false
+    var nsfwOriginal = PostData.fixture(id: "orig1", subreddit: "nsfwsub")
+    nsfwOriginal.over_18 = true
+    sfwOuter.crosspost_parent_list = [nsfwOriginal]
+    #expect(crosspostSettings.effectiveBlurNSFW(for: sfwOuter, globalDefault: true) == false)
+
+    var nsfwOuter = PostData.fixture(id: "outer2", subreddit: "nsfwsub")
+    nsfwOuter.over_18 = true
+    var sfwOriginal = PostData.fixture(id: "orig2", subreddit: "sfwsub")
+    sfwOriginal.over_18 = false
+    nsfwOuter.crosspost_parent_list = [sfwOriginal]
+    #expect(crosspostSettings.effectiveBlurNSFW(for: nsfwOuter, globalDefault: true) == false)
+
+    var protectedOriginal = PostData.fixture(id: "orig3", subreddit: "protectedsub")
+    protectedOriginal.over_18 = true
+    nsfwOuter.crosspost_parent_list = [protectedOriginal]
+    #expect(crosspostSettings.effectiveBlurNSFW(for: nsfwOuter, globalDefault: false) == true)
   }
 
   @Test("show=all parameter is restricted to single-subreddit feeds on API-key accounts")

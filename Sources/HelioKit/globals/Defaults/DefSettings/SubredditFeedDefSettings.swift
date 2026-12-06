@@ -91,20 +91,32 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   }
 
   func effectiveBlurNSFW(for data: PostData?, fallbackKeys: [String] = [], globalDefault: Bool) -> Bool {
+    guard let data else {
+      return effectiveBlurNSFW(for: fallbackKeys, globalDefault: globalDefault)
+    }
     let outerKeys = Self.postSubredditLookupKeys(
-      subredditID: data?.subreddit_id,
-      subredditName: data?.subreddit,
+      subredditID: data.subreddit_id,
+      subredditName: data.subreddit,
     ) + fallbackKeys
-    let outerBlur = effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
-    if let original = data?.crosspost_parent_list?.first {
+    let outerOver18 = data.over_18 ?? false
+    if let original = data.crosspost_parent_list?.first {
+      let originalOver18 = original.over_18 ?? false
       let originalKeys = Self.postSubredditLookupKeys(
         subredditID: original.subreddit_id,
         subredditName: original.subreddit,
       )
-      let originalBlur = effectiveBlurNSFW(for: originalKeys, globalDefault: globalDefault)
-      return outerBlur || originalBlur
+      if outerOver18, originalOver18 {
+        return effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
+          || effectiveBlurNSFW(for: originalKeys, globalDefault: globalDefault)
+      }
+      if originalOver18 {
+        return effectiveBlurNSFW(for: originalKeys, globalDefault: globalDefault)
+      }
+      if outerOver18 {
+        return effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
+      }
     }
-    return outerBlur
+    return effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
   }
 
   mutating func setBlurNSFW(_ value: Bool, canonicalKey: String, aliases: [String]) {
