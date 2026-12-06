@@ -20,7 +20,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
-    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme
+    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.forceNSFW == rhs.forceNSFW
   }
 
   @Environment(\.contextPost) var post
@@ -33,6 +33,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   var secondary = false
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
+  var forceNSFW = false
 
   func markAsRead() async {
     Task(priority: .background) { await post.toggleSeen(true) }
@@ -51,7 +52,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   }
 
   var over18: Bool {
-    post.data?.over_18 ?? false
+    forceNSFW || (post.data?.over_18 ?? false)
   }
 
   @ViewBuilder
@@ -74,6 +75,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
               compactPerSubreddit: false,
               contentWidth: contentWidth,
               defSettings: defSettings,
+              forceNSFW: over18,
             )
             .background(Color.primary.opacity(0.05))
             .cornerRadius(theme.theme.mediaCornerRadius)

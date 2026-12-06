@@ -3,14 +3,38 @@ import Defaults
 import Foundation
 
 extension RedditAPI {
-  func fetchSubPosts(_ id: String, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, sort: SubListingSortOption = .best, after: String? = nil, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
+  static func supportsShowAll(subredditPath raw: String) -> Bool {
+    var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.hasPrefix("/r/") {
+      trimmed = String(trimmed.dropFirst(3))
+    } else if trimmed.hasPrefix("r/") {
+      trimmed = String(trimmed.dropFirst(2))
+    }
+    trimmed = trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    guard !trimmed.isEmpty, !trimmed.contains("+"), !trimmed.contains("/") else {
+      return false
+    }
+    let lowered = trimmed.lowercased()
+    let virtualFeeds: Set = ["home", "all", "popular", "saved", savedKeyword.lowercased(), "mod", "friends"]
+    return !virtualFeeds.contains(lowered)
+  }
+
+  static func resolvedShowParameter(subredditPath: String, showAll: Bool, isWebSession: Bool) -> String? {
+    guard showAll, !isWebSession, supportsShowAll(subredditPath: subredditPath) else {
+      return nil
+    }
+    return "all"
+  }
+
+  func fetchSubPosts(_ id: String, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, sort: SubListingSortOption = .best, after: String? = nil, showAll: Bool = false, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
     let account = if let altCredential {
       altCredential
     } else {
       await captureAccount()
     }
     guard let account, let subID = buildSubID(id, sort, after, account: account) else { return nil }
-    let params = FetchSubPostsPayload(limit: limit, after: after)
+    let showParam = Self.resolvedShowParameter(subredditPath: id, showAll: showAll, isWebSession: account.isWebSession)
+    let params = FetchSubPostsPayload(limit: limit, after: after, show: showParam)
 
     let urlString = "\(RedditAPI.redditApiURLBase)\(subID)".replacingOccurrences(of: " ", with: "%20")
 
@@ -93,15 +117,17 @@ extension RedditAPI {
     var after: String?
     var count: Int
     var f: String?
+    var show: String?
     var raw_json: Int
 
-    init(limit: Int, after: String? = nil, count: Int = 0, flair: String? = nil, raw_json: Int = 1) {
+    init(limit: Int, after: String? = nil, count: Int = 0, flair: String? = nil, show: String? = nil, raw_json: Int = 1) {
       self.limit = limit
       self.after = after
       self.count = count
       if let flair {
         self.f = "flair_name:\"\(flair)\""
       }
+      self.show = show
       self.raw_json = raw_json
     }
   }

@@ -15,8 +15,10 @@ struct PostContent: View, Equatable {
   var forceCollapse: Bool = false
   @State private var collapsed = false
   @State private var showSpoiler = false
+  @State private var shouldOfferInlineTranslation = false
   @State private var youTubePlayer = PageYouTubePlayer()
   @Default(.PostPageDefSettings) private var defSettings
+  @Default(.SubredditFeedDefSettings) private var feedDefSettings
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
@@ -35,6 +37,10 @@ struct PostContent: View, Equatable {
     let isCollapsed = forceCollapse || collapsed
     let data = post.data ?? emptyPostData
     let over18 = data.over_18 ?? false
+    let subLookupKeys = SubredditFeedDefSettings.postSubredditLookupKeys(subredditID: data.subreddit_id, subredditName: data.subreddit)
+    let effectiveBlur = feedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: defSettings.blurNSFW)
+    let hasHiddenSpoiler = !showSpoiler && MarkdownUtil.containsSpoiler(data.selftext ?? "")
+    let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
       if post.data == nil {
         VStack {
@@ -72,7 +78,11 @@ struct PostContent: View, Equatable {
                   let extractedMedia = youTubePlayer.owning(pageMedia)
                   let feedTheme = selectedTheme.postLinks.theme
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
-                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: defSettings.blurNSFW, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                }
+
+                if let poll = data.poll_data, !poll.normalizedOptions.isEmpty {
+                  PostPollCard(poll: poll, permalink: data.permalink)
                 }
 
                 if !(data.selftext?.isEmpty ?? true) {
@@ -87,8 +97,14 @@ struct PostContent: View, Equatable {
                   }
                   .collapsesOnTap($collapsed)
                 }
+
+                if !hasHiddenSpoiler, shouldOfferInlineTranslation {
+                  InlineTranslationView(sourceText: translationSource)
+                    .id(translationSource)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
               }
-              .nsfw(over18 && defSettings.blurNSFW)
+              .nsfw(over18 && effectiveBlur)
             }
           } else {
             Text("*Collapsed...*").foregroundStyle(.secondary).font(.caption)
@@ -111,6 +127,19 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
+    .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
+      guard !hasHiddenSpoiler else {
+        shouldOfferInlineTranslation = false
+        return
+      }
+      let source = translationSource
+      let preferred = Locale.preferredLanguages
+      let offer = await Task.detached(priority: .utility) {
+        OnDeviceTranslation.shouldOfferInlineTranslation(for: source, preferredLanguages: preferred)
+      }.value
+      guard !Task.isCancelled else { return }
+      shouldOfferInlineTranslation = offer
+    }
   }
 }
 

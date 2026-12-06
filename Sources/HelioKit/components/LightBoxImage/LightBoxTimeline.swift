@@ -66,6 +66,7 @@ struct LightBoxTimeline: Identifiable {
       return LightBoxTimeline(pages: own, start: start)
     }
     let settings = CachedDefaults[.PostLinkDefSettings]
+    let feedSettings = CachedDefaults[.SubredditFeedDefSettings]
     var pages: [LightBoxPage] = []
     var startPage = start
     for post in posts {
@@ -81,7 +82,8 @@ struct LightBoxTimeline: Identifiable {
       guard let data = post.data, let postHelioData = post.helioData else { continue }
       let media = LightBoxMedia.of(postHelioData.extractedMedia)
       guard !media.isEmpty else { continue }
-      if settings.blurNSFW, data.over_18 ?? false {
+      let isNSFW = (data.over_18 ?? false) || (data.crosspost_parent_list?.first?.over_18 ?? false)
+      if isNSFW, feedSettings.effectiveBlurNSFW(for: data, globalDefault: settings.blurNSFW) {
         continue
       }
       let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.toggleSeen(true) } : nil

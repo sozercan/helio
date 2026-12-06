@@ -27,7 +27,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
-    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings
+    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.forceNSFW == rhs.forceNSFW
   }
 
   var id: String
@@ -40,6 +40,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   var secondary: Bool
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
+  var forceNSFW = false
 
   func markAsRead() async {
     Task(priority: .background) { await post.toggleSeen(true) }
@@ -56,7 +57,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   }
 
   var over18: Bool {
-    post.data?.over_18 ?? false
+    forceNSFW || (post.data?.over_18 ?? false)
   }
 
   @ViewBuilder
@@ -78,7 +79,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   func mediaPiece() -> some View {
     if let extractedMedia = post.helioData?.extractedMedia {
       if case let .repost(repost) = extractedMedia, let repostData = repost.data, let url = URL(string: "https://reddit.com/r/\(repostData.subreddit)/comments/\(repost.id)") {
+        let thumbSize = scaledCompactModeThumbSize()
+        let repostNSFW = over18 || (repostData.over_18 ?? false)
         PreviewLink(url: url, compact: true, previewModel: .shared(url, compact: true))
+          .nsfw(repostNSFW && defSettings.blurNSFW, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
       } else {
         mediaComponentCall()
       }

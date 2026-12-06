@@ -220,8 +220,9 @@ extension Subreddit {
   }
 
   func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
+    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenEnabled(for: settingsLookupKeys)
     let response = flair == nil && searchText == nil
-      ? await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, altCredential: altCredential)
+      ? await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
       : await RedditAPI.shared.searchInSubreddit(data?.url ?? (id == "home" ? nil : id), RedditAPI.AdvancedPostsSearch(after: after, subreddit: data?.url ?? (id == "home" ? "" : id), flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
     if let response, let data = response.0 {
       var isMixed = false
@@ -394,6 +395,16 @@ extension SubListingSortOption: CaseIterable {
 extension Subreddit {
   var settingsKey: String {
     Self.settingsKey(fullname: data?.name, bareID: data?.id, name: data?.display_name, id: id, saved: CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit)
+  }
+
+  var settingsLookupKeys: [String] {
+    [settingsKey, data?.name, data?.id, data?.display_name, id]
+      .compactMap(\.self)
+      .filter { !$0.isEmpty }
+  }
+
+  var supportsShowAllParameter: Bool {
+    RedditAPI.supportsShowAll(subredditPath: data?.url ?? (id == "home" ? "" : id))
   }
 
   static func settingsKey(fullname: String?, bareID: String?, name: String?, id: String, saved: [String: Bool]) -> String {
