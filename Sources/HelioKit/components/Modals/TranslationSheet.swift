@@ -56,6 +56,122 @@ enum OnDeviceTranslation {
     }
     return "\(title)\n\n\(trimmedBody)"
   }
+
+  static func shouldOfferInlineTranslation(for text: String, preferredLanguages: [String] = Locale.preferredLanguages) -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard trimmed.count >= 8, let detected = detectLanguageCode(for: trimmed) else { return false }
+    return detected != targetLanguageCode(preferredLanguages: preferredLanguages)
+  }
+}
+
+struct InlineTranslationView: View {
+  let sourceText: String
+  @State private var isExpanded = false
+  @State private var translatedText: String?
+  @State private var errorMessage: String?
+  @State private var isTranslating = false
+  @State private var detectedCode: String?
+  #if canImport(Translation)
+    @State private var configuration: TranslationSession.Configuration?
+  #endif
+
+  private var targetCode: String {
+    OnDeviceTranslation.targetLanguageCode()
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 8) {
+        Button {
+          toggleTranslation()
+        } label: {
+          HStack(spacing: 4) {
+            Image(systemName: "translate")
+            Text(isExpanded ? "Hide Translation" : "Translate Inline")
+          }
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+
+        if isTranslating {
+          ProgressView()
+            .controlSize(.mini)
+        }
+      }
+
+      if isExpanded {
+        if let translatedText {
+          VStack(alignment: .leading, spacing: 4) {
+            if let detectedCode {
+              let sourceName = Locale.current.localizedString(forLanguageCode: detectedCode) ?? detectedCode
+              let targetName = Locale.current.localizedString(forLanguageCode: targetCode) ?? targetCode
+              Text("Translated on device (\(sourceName) → \(targetName))")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+            Text(translatedText)
+              .font(.subheadline)
+              .textSelection(.enabled)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .padding(10)
+          .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        } else if let errorMessage {
+          Text(errorMessage)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+      }
+    }
+    #if canImport(Translation)
+    .translationTask(configuration) { session in
+      await runTranslation(using: session)
+    }
+    #endif
+  }
+
+  private func toggleTranslation() {
+    if isExpanded {
+      isExpanded = false
+      return
+    }
+    isExpanded = true
+    guard translatedText == nil, !isTranslating else { return }
+    errorMessage = nil
+    let detected = OnDeviceTranslation.detectLanguageCode(for: sourceText)
+    detectedCode = detected
+    guard let detected else {
+      errorMessage = "Could not detect the source language for on-device translation."
+      return
+    }
+    if detected == targetCode {
+      translatedText = sourceText
+      return
+    }
+    #if canImport(Translation)
+      isTranslating = true
+      configuration = TranslationSession.Configuration(
+        source: OnDeviceTranslation.makeLanguage(detected),
+        target: OnDeviceTranslation.makeLanguage(targetCode),
+      )
+    #else
+      errorMessage = "On-device translation is unavailable on this platform."
+    #endif
+  }
+
+  #if canImport(Translation)
+    private func runTranslation(using session: TranslationSession) async {
+      defer { isTranslating = false }
+      do {
+        try await session.prepareTranslation()
+        let response = try await session.translate(sourceText)
+        translatedText = response.targetText
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+    }
+  #endif
 }
 
 struct TranslationSheet: View {

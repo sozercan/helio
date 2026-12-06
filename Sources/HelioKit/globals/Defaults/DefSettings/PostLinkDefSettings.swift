@@ -51,4 +51,10 @@ struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var dividerPosition: VSide = .bottom
   var titlePosition: VSide = .top
   var hideOnRead: Bool = false
+
+  func withBlurNSFW(_ blur: Bool) -> PostLinkDefSettings {
+    var copy = self
+    copy.blurNSFW = blur
+    return copy
+  }
 }

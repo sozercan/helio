@@ -17,6 +17,7 @@ struct PostContent: View, Equatable {
   @State private var showSpoiler = false
   @State private var youTubePlayer = PageYouTubePlayer()
   @Default(.PostPageDefSettings) private var defSettings
+  @Default(.SubredditFeedDefSettings) private var feedDefSettings
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
@@ -35,6 +36,9 @@ struct PostContent: View, Equatable {
     let isCollapsed = forceCollapse || collapsed
     let data = post.data ?? emptyPostData
     let over18 = data.over_18 ?? false
+    let subLookupKeys = [data.subreddit_id, data.subreddit].compactMap(\.self).filter { !$0.isEmpty }
+    let effectiveBlur = feedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: defSettings.blurNSFW)
+    let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
       if post.data == nil {
         VStack {
@@ -72,7 +76,11 @@ struct PostContent: View, Equatable {
                   let extractedMedia = youTubePlayer.owning(pageMedia)
                   let feedTheme = selectedTheme.postLinks.theme
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
-                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: defSettings.blurNSFW, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                }
+
+                if let poll = data.poll_data, !poll.normalizedOptions.isEmpty {
+                  PostPollCard(poll: poll, permalink: data.permalink)
                 }
 
                 if !(data.selftext?.isEmpty ?? true) {
@@ -87,8 +95,13 @@ struct PostContent: View, Equatable {
                   }
                   .collapsesOnTap($collapsed)
                 }
+
+                if OnDeviceTranslation.shouldOfferInlineTranslation(for: translationSource) {
+                  InlineTranslationView(sourceText: translationSource)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
               }
-              .nsfw(over18 && defSettings.blurNSFW)
+              .nsfw(over18 && effectiveBlur)
             }
           } else {
             Text("*Collapsed...*").foregroundStyle(.secondary).font(.caption)

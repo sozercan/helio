@@ -95,6 +95,7 @@ struct PostData: GenericRedditEntityDataType {
   var secure_media: Media?
   var secure_media_embed: SecureMediaEmbed?
   var preview: Preview?
+  var poll_data: PollData?
   var helioSeen: Bool?
   var helioHidden: Bool?
 

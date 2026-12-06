@@ -103,10 +103,31 @@ extension ScreenAction {
     return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down", content: .menu(flat + nested))
   }
 
-  static func feedOptions(layout: PostLayout, layouts: [PostLayout] = PostLayout.allCases, setLayout: @escaping (PostLayout) -> Void, filters: [ShallowCachedFilter], selected: ShallowCachedFilter?, select: @escaping (ShallowCachedFilter?) -> Void) -> ScreenAction {
+  static func feedOptions(
+    layout: PostLayout,
+    layouts: [PostLayout] = PostLayout.allCases,
+    setLayout: @escaping (PostLayout) -> Void,
+    filters: [ShallowCachedFilter],
+    selected: ShallowCachedFilter?,
+    select: @escaping (ShallowCachedFilter?) -> Void,
+    blurNSFW: Bool? = nil,
+    toggleBlurNSFW: (() -> Void)? = nil,
+    showHidden: Bool? = nil,
+    toggleShowHidden: (() -> Void)? = nil,
+  ) -> ScreenAction {
     var entries: [Entry] = [.section(nil, layouts.map { option in
       .choice(option.title, systemImage: option.systemImage, isOn: layout == option) { setLayout(option) }
     })]
+    var preferenceEntries: [Entry] = []
+    if let blurNSFW, let toggleBlurNSFW {
+      preferenceEntries.append(.choice("Blur NSFW", systemImage: blurNSFW ? "eye.slash" : "eye", isOn: blurNSFW, select: toggleBlurNSFW))
+    }
+    if let showHidden, let toggleShowHidden {
+      preferenceEntries.append(.choice("Include Hidden Posts", systemImage: showHidden ? "eye.fill" : "eye.slash", isOn: showHidden, select: toggleShowHidden))
+    }
+    if !preferenceEntries.isEmpty {
+      entries.append(.section("Subreddit", preferenceEntries))
+    }
     var seen = Set<String>()
     let shown = (filters.filter { $0.type == .flair } + filters.filter { $0.type == .custom })
       .filter { seen.insert($0.pickerKey).inserted }
