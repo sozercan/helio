@@ -125,7 +125,7 @@ custom_rules:
 
   no_xctest_in_unit_tests:
     name: "Swift Testing only"
-    regex: "^import XCTest"
+    regex: "^\\s*(?:@testable\\s+)?import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?XCTest\\b"
     message: "Unit tests use Swift Testing (@Test, #expect); XCTest is only for App/HelioUITests"
     severity: error
     included:

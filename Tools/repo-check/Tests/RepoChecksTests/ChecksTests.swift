@@ -28,6 +28,10 @@ struct ChecksTests {
     #expect(errors.contains { $0.contains("someone/nuke") })
     #expect(checkDependencies(resolved: [], pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
     #expect(checkDependencies(resolved: [SourceFile("Package.resolved", "")], pbxproj: "", allowed: []).count == 1)
+    let token = String(repeating: "t0k", count: 8)
+    let withCredentials = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://dev:\#(token)@github.com/kean/Nuke.git"}]}"#)
+    let leaked = checkDependencies(resolved: [withCredentials], pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
+    #expect(leaked.count == 1 && !leaked.joined().contains(token) && leaked.joined().contains("github.com/kean/nuke"))
   }
 
   @Test func rejectsRedditGraphQLAndUnknownHosts() {
@@ -37,24 +41,39 @@ struct ChecksTests {
     let c = "https://api.mixpanel.com/track"
     static let route = Self(host: "api.reddit.com", auth: .cookie)
     static let other = Self(host: "gateway.reddit.com", auth: .cookie)
+    let d = "https://oauth.reddit.com@tracker.example.net/collect"
+    WebSessionRoute(host: host ?? "www.reddit.com", auth: .cookie)
+    components?.host = "i.imgur.com"
+    guard host == "imgur.com" else { return nil }
     """)
     let errors = checkHosts(sources: [source], allowed: ["oauth.reddit.com", "api.reddit.com"])
-    #expect(errors.count == 3)
+    #expect(errors.count == 6)
+    #expect(errors.contains { $0.contains(":6:") && $0.contains("tracker.example.net") })
+    #expect(errors.contains { $0.contains(":7:") && $0.contains("www.reddit.com") })
+    #expect(errors.contains { $0.contains(":8:") && $0.contains("i.imgur.com") })
     #expect(errors.contains { $0.contains(":5:") && $0.contains("gateway.reddit.com") })
     #expect(errors.contains { $0.contains(":2:") && $0.contains("GraphQL") })
     #expect(errors.contains { $0.contains(":3:") && $0.contains("api.mixpanel.com") })
   }
 
-  func target(_ name: String, phase: String, files: [String], settings: [String] = []) -> String {
+  func target(_ name: String, phase: String, files: [String], directory: String = "", settings: [String] = []) -> String {
     let id = "\(name.count)\(phase.count)"
     let entries = files.enumerated().map { index, file in (build: "B\(id)X\(index)", ref: "R\(id)X\(index)", file: file) }
     let objects = entries.map { entry in
       """
       \(entry.build) /* \(entry.file) in \(phase) */ = {isa = PBXBuildFile; fileRef = \(entry.ref) /* \(entry.file) */; };
-      \(entry.ref) /* \(entry.file) */ = {isa = PBXFileReference; path = "dist/\(entry.file)"; sourceTree = "<group>"; };
+      \(entry.ref) /* \(entry.file) */ = {isa = PBXFileReference; path = "\(entry.file)"; sourceTree = "<group>"; };
       """
     }
     return """
+    G\(id) /* \(directory) */ = {
+      isa = PBXGroup;
+      children = (
+    \(entries.map { "    \($0.ref) /* \($0.file) */," }.joined(separator: "\n"))
+      );
+      path = "\(directory)";
+      sourceTree = "<group>";
+    };
     T\(id) /* \(name) */ = {
       isa = PBXNativeTarget;
       buildConfigurationList = L\(id) /* Build configuration list for PBXNativeTarget "\(name)" */;
@@ -81,25 +100,31 @@ struct ChecksTests {
   }
 
   @Test func requiresUITestFilesInTheTarget() {
-    let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"])
+    let project = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "HelioUITests")
       + "\nN1 /* NewUITests.swift */ = {isa = PBXFileReference; path = NewUITests.swift; sourceTree = \"<group>\"; };"
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: project).isEmpty)
+    let elsewhere = target("HelioUITests", phase: "Sources", files: ["SmokeUITests.swift"], directory: "Helio")
+    #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/SmokeUITests.swift"], pbxproj: elsewhere).count == 1)
     #expect(checkUITestsInProject(testFiles: ["App/HelioUITests/NewUITests.swift"], pbxproj: project).count == 1)
     #expect(checkUITestsInProject(testFiles: [], pbxproj: "").count == 1)
   }
 
   @Test func matchesDistFilesToTheExtensionResourcesPhase() {
-    let project = target("Helio", phase: "Resources", files: ["Assets.xcassets", "popup.4386a3af.css"])
-      + target("helio-everywhere", phase: "Resources", files: ["manifest.json", "_locales", "icon-link.ea5c3354.svg", "gone.deadbeef.js"])
+    let dist = "helio-everywhere/dist"
+    let project = target("Helio", phase: "Resources", files: ["Assets.xcassets", "popup.4386a3af.css"], directory: dist) + "\n"
+      + target("helio-everywhere", phase: "Resources", files: ["manifest.json", "_locales", "icon-link.ea5c3354.svg", "gone.deadbeef.js"], directory: dist)
     let errors = checkExtensionDist(distEntries: ["_locales", "icon-link.ea5c3354.svg", "popup.4386a3af.css"], pbxproj: project)
     #expect(errors.count == 3)
     #expect(errors.contains { $0.contains("popup.4386a3af.css") && $0.contains("Resources phase") })
     #expect(errors.contains { $0.contains("gone.deadbeef.js") && $0.contains("isn't committed") })
     #expect(errors.contains { $0.contains("manifest.json") && $0.contains("isn't committed") })
     #expect(checkExtensionDist(distEntries: [], pbxproj: "").count == 1)
-    let renamed = project.replacingOccurrences(of: #"path = "dist/manifest.json""#, with: #"path = "dist/manifest.old.json""#)
-    #expect(checkExtensionDist(distEntries: ["_locales", "icon-link.ea5c3354.svg", "manifest.json", "gone.deadbeef.js"], pbxproj: renamed)
-      .contains { $0.contains("manifest.old.json") })
+    let all = ["_locales", "icon-link.ea5c3354.svg", "manifest.json", "gone.deadbeef.js"]
+    #expect(checkExtensionDist(distEntries: all, pbxproj: project).isEmpty)
+    let renamed = project.replacingOccurrences(of: #"path = "manifest.json""#, with: #"path = "manifest.old.json""#)
+    #expect(checkExtensionDist(distEntries: all, pbxproj: renamed).contains { $0.contains("manifest.old.json") })
+    let source = target("helio-everywhere", phase: "Resources", files: all, directory: "helio-everywhere/src")
+    #expect(checkExtensionDist(distEntries: all, pbxproj: source).contains { $0.contains("App/helio-everywhere/src/manifest.json") })
   }
 
   @Test func keepsMacUpdaterSelectorsInSync() {
@@ -116,13 +141,13 @@ struct ChecksTests {
     for name in ["start", "checkForUpdates", "automaticallyChecksForUpdates"] where true {}
     """
     let principal = "INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;"
-    let project = target("HelioMacUpdater", phase: "Sources", files: [], settings: [principal, principal])
+    let project = target("HelioMacUpdater", phase: "Sources", files: [], directory: "HelioMacUpdater", settings: [principal, principal])
     let errors = checkMacUpdater(plugin: plugin, caller: caller, pbxproj: project)
     #expect(errors.count == 2)
     #expect(errors.contains { $0.contains("'checkForUpdates'") })
     #expect(errors.contains { $0.contains("'automaticallyCheckForUpdates'") })
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: "").count == 1)
-    let releaseLost = target("HelioMacUpdater", phase: "Sources", files: [], settings: [principal, "SDKROOT = macosx;"])
+    let releaseLost = target("HelioMacUpdater", phase: "Sources", files: [], directory: "HelioMacUpdater", settings: [principal, "SDKROOT = macosx;"])
     #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: releaseLost).count == 1)
   }
 
@@ -154,6 +179,10 @@ struct ChecksTests {
     #expect(try checkReleaseSigning(workflow: noDeep, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: deepWithoutRuntime, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: workflow, entitlements: plistData([photos: false]), keychainServicePlist: service).count == 1)
+    let commented = workflow.replacingOccurrences(of: "codesign --force $options --entitlements", with: "# codesign --force $options --entitlements")
+    #expect(try checkReleaseSigning(workflow: commented, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
+    let reversed = workflow.components(separatedBy: "\n").reversed().joined(separator: "\n")
+    #expect(try checkReleaseSigning(workflow: reversed, entitlements: plistData([photos: true]), keychainServicePlist: service).count == 1)
     #expect(try checkReleaseSigning(workflow: "options=\"\"", entitlements: plistData([photos: true, "keychain-access-groups": ["x"]]), keychainServicePlist: Data()).count == 3)
   }
 
@@ -186,7 +215,7 @@ struct ChecksTests {
     fix: add a fixture
 
     Signed-off-by: Dev <dev@example.invalid>
-
+    \u{2}
     diff --git a/Tests/T.swift b/Tests/T.swift
     --- /dev/null
     +++ b/Tests/T.swift
@@ -194,7 +223,7 @@ struct ChecksTests {
     +let session = "\(cookie)"
     \u{1}3333333344444444
     fix: drop it, and the old \(cookie)
-
+    \u{2}
     diff --git a/Tests/T.swift b/Tests/T.swift
     --- a/Tests/T.swift
     +++ /dev/null
@@ -202,7 +231,7 @@ struct ChecksTests {
     -let session = "\(cookie)"
     \u{1}5555555566666666
     test: odd file name
-
+    \u{2}
     diff --git "a/Tests/odd\\tname.swift" "b/Tests/odd\\tname.swift"
     --- /dev/null
     +++ "b/Tests/odd\\tname.swift"
@@ -210,9 +239,18 @@ struct ChecksTests {
     +let x = 1
 
     +++ \(cookie)
+    \u{1}7777777788888888
+    docs: quote a patch
+
+    diff --git a/x b/x
+    @@ -1 +1 @@
+    -old
+    and then \(cookie) in prose
+    \u{2}
     """
     let errors = checkHistorySecrets(log: log)
-    #expect(errors.count == 3)
+    #expect(errors.count == 4)
+    #expect(errors.contains { $0.hasPrefix("commit 77777777 message") })
     #expect(errors.contains { $0.hasPrefix("commit 55555555 adds to Tests/odd") })
     #expect(errors.contains { $0.hasPrefix("commit 11111111 adds to Tests/T.swift") })
     #expect(errors.contains { $0.hasPrefix("commit 33333333 message") })
@@ -243,6 +281,8 @@ struct ChecksTests {
     #expect(swapped.first?.contains("C.swift") == true)
     let duplicated = checkBaselineRatchet(base: base, head: "[\(a),\(a)]", baseRef: "origin/main")
     #expect(duplicated.count == 1)
+    #expect(checkBaselineRatchet(base: base, head: "[{\"viol", baseRef: "origin/main").count == 1)
+    #expect(checkBaselineRatchet(base: "[]", head: "[\(a)]", baseRef: "origin/main").count == 1)
   }
 
   @Test func requiresConventionalSignedOffCommits() {

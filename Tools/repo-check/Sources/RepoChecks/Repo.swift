@@ -119,19 +119,21 @@ public struct Repo {
     }),
     ("history-secrets", { repo in
       repo.withBase {
-        let log = repo.git("-c", "diff.suppressBlankEmpty=false", "log", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=remerge", "--format=%x01%H%n%B", "\(repo.baseRef)..HEAD")
+        let log = repo.git("-c", "diff.suppressBlankEmpty=false", "log", "-p", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=remerge", "--format=%x01%H%n%B%x02", "\(repo.baseRef)..HEAD")
         return log.status == 0 ? checkHistorySecrets(log: log.output) : ["git log -p \(repo.baseRef)..HEAD failed, so incoming commits weren't scanned for secrets."]
       }
     }),
     ("doc-paths", { repo in
-      let docs = (["AGENTS.md"] + repo.tracked("docs/*.md", "Tools/*.md")).filter(repo.exists)
+      let docs = (["AGENTS.md", "README.md", "CONTRIBUTING.md"] + repo.tracked("docs/*.md", "Tools/*.md")).filter(repo.exists)
       return checkDocPaths(docs: repo.files(docs), exists: repo.exists)
     }),
     ("baseline-ratchet", { repo in
       repo.withBase {
-        let base = repo.git("show", "\(repo.baseRef):.swiftlint.baseline.json")
-        guard base.status == 0 else { return [] }
-        return checkBaselineRatchet(base: base.output, head: repo.text(".swiftlint.baseline.json"), baseRef: repo.baseRef)
+        let path = ".swiftlint.baseline.json"
+        let inBase = repo.git("cat-file", "-e", "\(repo.baseRef):\(path)").status == 0
+        let base = inBase ? repo.git("show", "\(repo.baseRef):\(path)") : (status: 0, output: "[]")
+        guard base.status == 0 else { return ["Couldn't read \(path) at \(repo.baseRef), so the baseline ratchet didn't run."] }
+        return checkBaselineRatchet(base: base.output, head: repo.exists(path) ? repo.text(path) : "[]", baseRef: repo.baseRef)
       }
     }),
     ("commits", { repo in

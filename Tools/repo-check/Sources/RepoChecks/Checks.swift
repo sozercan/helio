@@ -62,7 +62,7 @@ func lines(_ text: String) -> [(number: Int, line: String)] {
 }
 
 func pbxObject(_ id: String, in pbxproj: String) -> String? {
-  firstMatch(#"(?s)\b\#(id) (?:/\* [^\n]*? \*/ )?= \{(.*?)\};"#, in: pbxproj)?[1]
+  firstMatch(#"(?s)\b\#(id) (?:/\* (?:[^*\n]|\*(?!/))* \*/ )?= \{(.*?)\};"#, in: pbxproj)?[1]
 }
 
 func pbxTarget(_ name: String, in pbxproj: String) -> String? {
@@ -76,12 +76,50 @@ func targetPhaseFiles(_ target: String, phase: String, in pbxproj: String) -> Se
         let id = firstMatch(#"(\w+) /\* \#(phase) \*/"#, in: phases)?[1],
         let files = pbxObject(id, in: pbxproj).flatMap({ firstMatch(#"files = \(([^)]*)\)"#, in: $0)?[1] })
   else { return nil }
+  let parents = pbxGroupParents(pbxproj)
   return Set(matches(#"(\w+) /\*"#, in: files).compactMap { entry -> String? in
-    guard let ref = pbxObject(entry[1], in: pbxproj).flatMap({ firstMatch(#"fileRef = (\w+)"#, in: $0)?[1] }),
-          let path = pbxObject(ref, in: pbxproj).flatMap({ firstMatch(#"\bpath = ("[^"]*"|[^;]+);"#, in: $0)?[1] })
-    else { return nil }
-    return (path.trimmingCharacters(in: CharacterSet(charactersIn: "\"")) as NSString).lastPathComponent
+    pbxObject(entry[1], in: pbxproj).flatMap { firstMatch(#"fileRef = (\w+)"#, in: $0)?[1] }.flatMap { pbxRepoPath($0, parents: parents, in: pbxproj) }
   })
+}
+
+func pbxValue(_ key: String, in object: String) -> String? {
+  firstMatch(#"\b\#(key) = ("[^"]*"|[^;]+);"#, in: object)?[1].trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+}
+
+func pbxGroupParents(_ pbxproj: String) -> [String: String] {
+  var parents: [String: String] = [:]
+  for group in matches(#"(?s)(\w+) (?:/\* (?:[^*\n]|\*(?!/))* \*/ )?= \{\s*isa = (?:PBXGroup|PBXVariantGroup);(.*?)\};"#, in: pbxproj) {
+    for child in matches(#"(\w+) /\*"#, in: firstMatch(#"children = \(([^)]*)\)"#, in: group[2])?[1] ?? "") {
+      parents[child[1]] = group[1]
+    }
+  }
+  return parents
+}
+
+/// The repository path of a file reference, following its groups up to the project directory (App/).
+func pbxRepoPath(_ ref: String, parents: [String: String], in pbxproj: String) -> String? {
+  var components: [String] = []
+  var current: String? = ref
+  while let id = current, let object = pbxObject(id, in: pbxproj) {
+    if let path = pbxValue("path", in: object) {
+      components.insert(path, at: 0)
+    }
+    let tree = pbxValue("sourceTree", in: object) ?? "<group>"
+    if tree == "SOURCE_ROOT" {
+      break
+    }
+    guard tree == "<group>" else { return nil }
+    current = parents[id]
+  }
+  var resolved: [String] = []
+  for component in (["App"] + components).flatMap({ $0.components(separatedBy: "/") }) where !component.isEmpty && component != "." {
+    if component == "..", !resolved.isEmpty {
+      resolved.removeLast()
+    } else {
+      resolved.append(component)
+    }
+  }
+  return resolved.joined(separator: "/")
 }
 
 func targetBuildSettings(_ target: String, in pbxproj: String) -> [String] {
@@ -114,7 +152,8 @@ public func checkDependencies(resolved: [SourceFile], pbxproj: String, allowed: 
     }
     let locations = pins.map { ($0["location"] as? String).map(normalizedLocation) ?? "(no location)" }
     for location in Set(locations).subtracting(allowedLocations).sorted() {
-      errors.append("\(file.path): dependency \(location) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
+      let shown = matches(#"://[^/@\s]*@"#, in: location).isEmpty ? location : (RegexCache.shared.regex(#"://[^/@\s]*@"#, [])?.stringByReplacingMatches(in: location, range: NSRange(location: 0, length: (location as NSString).length), withTemplate: "://[credentials removed]@") ?? "(redacted)")
+      errors.append("\(file.path): dependency \(shown) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
     }
   }
   if pbxproj.contains("XCRemoteSwiftPackageReference") {
@@ -127,7 +166,7 @@ public func checkHosts(sources: [SourceFile], allowed: Set<String>) -> [String] 
   var errors: [String] = []
   for file in sources {
     for (number, line) in lines(file.text) {
-      for match in matches(#"https?://([A-Za-z0-9.-]+)|\bhost:\s*"([A-Za-z0-9.-]+\.[A-Za-z]+)""#, in: line) {
+      for match in matches(#"https?://(?:[^\s/@"]*@)?([A-Za-z0-9.-]+)|\bhost\s*(?::|=|\?\?)\s*"([A-Za-z0-9.-]+\.[A-Za-z]+)""#, in: line) {
         var host = (match[1].isEmpty ? match[2] : match[1]).lowercased()
         while host.hasSuffix(".") {
           host.removeLast()
@@ -147,7 +186,7 @@ public func checkUITestsInProject(testFiles: [String], pbxproj: String) -> [Stri
   guard let sources = targetPhaseFiles("HelioUITests", phase: "Sources", in: pbxproj) else {
     return ["App/Helio.xcodeproj has no HelioUITests target with a Sources phase, so the UI tests can't be checked."]
   }
-  return testFiles.filter { !sources.contains(($0 as NSString).lastPathComponent) }.map {
+  return testFiles.filter { !sources.contains($0) }.map {
     "\($0) isn't in the HelioUITests target's Sources. App/HelioUITests isn't a synced folder: add the file to the target."
   }
 }
@@ -156,12 +195,12 @@ public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [Strin
   guard let resources = targetPhaseFiles("helio-everywhere", phase: "Resources", in: pbxproj) else {
     return ["App/Helio.xcodeproj has no helio-everywhere target with a Resources phase, so the Safari extension's resources can't be checked."]
   }
-  let names = Set(distEntries)
-  var errors = names.subtracting(resources).sorted().map {
-    "App/helio-everywhere/dist/\($0) isn't in the extension's Resources phase. Add it to the helio-everywhere target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
+  let committed = Set(distEntries.map { "App/helio-everywhere/dist/\($0)" })
+  var errors = committed.subtracting(resources).sorted().map {
+    "\($0) isn't in the extension's Resources phase. Add it to the helio-everywhere target in App/Helio.xcodeproj, or delete it if the build no longer produces it."
   }
-  errors += resources.subtracting(names).sorted().map {
-    "The extension's Resources phase lists dist/\($0), which isn't committed. Commit what `npm run build` produces, or update the reference to its new name."
+  errors += resources.subtracting(committed).sorted().map {
+    "The extension's Resources phase lists \($0), which isn't committed in App/helio-everywhere/dist. Bundle what `npm run build` produces there, not src/, and update references to renamed files."
   }
   return errors
 }
@@ -201,9 +240,12 @@ public func checkAppAssets(source: String, catalogSets: Set<String>) -> [String]
 
 public func checkReleaseSigning(workflow: String, entitlements: Data, keychainServicePlist: Data) -> [String] {
   var errors: [String] = []
-  let signing = lines(workflow).map(\.line).filter { $0.contains("codesign --force") }
-  if !workflow.contains(#"options="--options runtime""#) || !signing.allSatisfy({ $0.contains("$options") })
-    || !signing.contains(where: { $0.contains("--deep") }) || !signing.contains(where: { $0.contains("--entitlements .github/mac-release.entitlements") })
+  let active = lines(workflow).map { $0.line.trimmingCharacters(in: .whitespaces) }.filter { !$0.hasPrefix("#") }
+  let signing = active.filter { $0.contains("codesign --force") }
+  let deep = signing.firstIndex { $0.contains("--deep") && !$0.contains("--entitlements") }
+  let app = signing.lastIndex { !$0.contains("--deep") && $0.contains("--entitlements .github/mac-release.entitlements") }
+  if !active.contains(where: { $0.contains(#"options="--options runtime""#) }) || !signing.allSatisfy({ $0.contains("$options") })
+    || deep == nil || app == nil || deep! > app!
   {
     errors.append(".github/workflows/release.yml must sign the embedded services (codesign --deep) and then the app with the release entitlements, with the hardened runtime ($options) on every codesign, and .github/mac-release.entitlements when the certificate is present (docs/adr/0006).")
   }
@@ -258,21 +300,20 @@ public func checkSecrets(files: [SourceFile]) -> [String] {
   }
 }
 
-/// `log` is `git log -p --diff-merges=remerge --format=%x01%H%n%B`: each commit's message, then its diff.
+/// `log` is `git log -p --diff-merges=remerge --format=%x01%H%n%B%x02`: each commit's message, then its diff.
 public func checkHistorySecrets(log: String) -> [String] {
   log.components(separatedBy: "\u{1}").filter { !$0.isEmpty }.flatMap { entry -> [String] in
-    let entryLines = entry.components(separatedBy: "\n")
-    let sha = String(entryLines[0].prefix(8))
-    var place = "message"
-    var inDiff = false
+    let parts = entry.components(separatedBy: "\u{2}")
+    let messageLines = parts[0].components(separatedBy: "\n")
+    let sha = String(messageLines[0].prefix(8))
+    let report = { (place: String, kind: String) in "commit \(sha) \(place): looks like \(kind). Rewrite the commit so the value isn't in history, and rotate the credential." }
+    var found = messageLines.dropFirst().flatMap { secrets(in: $0).map { report("message", $0) } }
+    var place = "adds to a file"
     var inHunk = false
-    var found: [String] = []
-    for line in entryLines.dropFirst() {
+    for line in parts.dropFirst().joined(separator: "\u{2}").components(separatedBy: "\n") {
       if line.hasPrefix("diff --git ") || line.hasPrefix("diff --cc ") || line.hasPrefix("diff --combined ") {
-        (inDiff, inHunk, place) = (true, false, "adds to a file")
-        continue
-      }
-      if inDiff, !inHunk {
+        (inHunk, place) = (false, "adds to a file")
+      } else if !inHunk {
         if line.hasPrefix("+++ ") {
           var name = String(line.dropFirst(4))
           if name.hasPrefix("\""), name.hasSuffix("\"") {
@@ -281,14 +322,11 @@ public func checkHistorySecrets(log: String) -> [String] {
           place = "adds to \(name.hasPrefix("b/") ? String(name.dropFirst(2)) : name)"
         }
         inHunk = line.hasPrefix("@@")
-        continue
-      }
-      if inDiff, !(line.isEmpty || line.hasPrefix("+") || line.hasPrefix("-") || line.hasPrefix(" ") || line.hasPrefix("@@") || line.hasPrefix("\\")) {
+      } else if !(line.isEmpty || line.hasPrefix("+") || line.hasPrefix("-") || line.hasPrefix(" ") || line.hasPrefix("@@") || line.hasPrefix("\\")) {
         inHunk = false
-        continue
+      } else if line.hasPrefix("+") {
+        found += secrets(in: String(line.dropFirst())).map { report(place, $0) }
       }
-      let text = inDiff ? (line.hasPrefix("+") ? String(line.dropFirst()) : "") : line
-      found += secrets(in: text).map { "commit \(sha) \(place): looks like \($0). Rewrite the commit so the value isn't in history, and rotate the credential." }
     }
     return found
   }
@@ -324,8 +362,8 @@ struct BaselineEntry: Hashable, Comparable {
   }
 }
 
-func baselineEntries(_ baseline: String) -> [BaselineEntry: Int] {
-  let entries = (try? JSONSerialization.jsonObject(with: Data(baseline.utf8))) as? [[String: Any]] ?? []
+func baselineEntries(_ baseline: String) -> [BaselineEntry: Int]? {
+  guard let entries = (try? JSONSerialization.jsonObject(with: Data(baseline.utf8))) as? [[String: Any]] else { return nil }
   return entries.reduce(into: [:]) { counts, entry in
     let violation = entry["violation"] as? [String: Any]
     guard let rule = violation?["ruleIdentifier"] as? String else { return }
@@ -335,8 +373,13 @@ func baselineEntries(_ baseline: String) -> [BaselineEntry: Int] {
 }
 
 public func checkBaselineRatchet(base: String, head: String, baseRef: String) -> [String] {
-  let before = baselineEntries(base)
-  return baselineEntries(head).sorted { $0.key < $1.key }.compactMap { entry, count in
+  guard let before = baselineEntries(base) else {
+    return [".swiftlint.baseline.json at \(baseRef) isn't a valid baseline, so the ratchet can't compare against it."]
+  }
+  guard let after = baselineEntries(head) else {
+    return [".swiftlint.baseline.json isn't valid JSON baseline output. Regenerate it with `swiftlint lint --write-baseline .swiftlint.baseline.json`, or fix the merge that broke it."]
+  }
+  return after.sorted { $0.key < $1.key }.compactMap { entry, count in
     count > before[entry, default: 0] ? ".swiftlint.baseline.json gained a '\(entry.rule)' entry in \(entry.file) over \(baseRef): `\(redacted(entry.text))`. The baseline only shrinks: fix the new violation instead of recording it." : nil
   }
 }
