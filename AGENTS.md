@@ -27,6 +27,10 @@ swiftformat . && swiftlint --strict && swift run -q --package-path Tools/repo-ch
 - Without Reddit credentials only Settings works in the simulator. Say so when a UI change couldn't be checked.
 - Changes to networking or feed and comment rendering are held to a Reddit request budget (`Tools/perf`, see its `README.md`); report before/after numbers.
 
+## Review
+
+For non-trivial code changes, run the vendored autoreview skill before you commit, push or report the work done, and repeat until it has no accepted findings: `python3 .agents/skills/autoreview/scripts/autoreview --mode branch --base <PR base> --max-priority P1` (`--mode local` for uncommitted work). PRs here are often stacked, so pass the PR's real base, not `main`. The copy is vendored from `sozercan/skills`; change it there and re-copy.
+
 ## Git
 
 - Conventional Commits with a sign-off (`git commit -s`). The subject describes the user-visible behavior in plain words; the body explains why.
