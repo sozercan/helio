@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Synchronization
 
 struct GatedSubredditWarning: Equatable, Sendable {
@@ -7,7 +8,8 @@ struct GatedSubredditWarning: Equatable, Sendable {
   let webURL: URL?
 }
 
-final class GatedSubredditStore: Sendable {
+@Observable
+final class GatedSubredditStore: @unchecked Sendable {
   static let shared = GatedSubredditStore()
 
   private struct WarningKey: Hashable, Sendable {
@@ -15,7 +17,8 @@ final class GatedSubredditStore: Sendable {
     let subreddit: String
   }
 
-  private let warnings = Mutex<[WarningKey: GatedSubredditWarning]>([:])
+  @ObservationIgnored private let warnings = Mutex<[WarningKey: GatedSubredditWarning]>([:])
+  private(set) var revision: UInt64 = 0
 
   private struct GatedPayload: Decodable {
     let reason: String?
@@ -53,17 +56,38 @@ final class GatedSubredditStore: Sendable {
 
   func record(_ warning: GatedSubredditWarning, authorization: RedditCredential.AuthorizationID? = nil) {
     let key = WarningKey(authorization: authorization, subreddit: warning.subreddit)
-    warnings.withLock { $0[key] = warning }
+    let changed = warnings.withLock { store -> Bool in
+      guard store[key] != warning else { return false }
+      store[key] = warning
+      return true
+    }
+    if changed {
+      bumpRevision()
+    }
   }
 
   func clear(subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) {
     let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
-    warnings.withLock { _ = $0.removeValue(forKey: key) }
+    let changed = warnings.withLock { $0.removeValue(forKey: key) != nil }
+    if changed {
+      bumpRevision()
+    }
   }
 
   func warning(for subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
+    _ = revision
     let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
     return warnings.withLock { $0[key] }
+  }
+
+  private func bumpRevision() {
+    if Thread.isMainThread {
+      revision &+= 1
+    } else {
+      Task { @MainActor [weak self] in
+        self?.revision &+= 1
+      }
+    }
   }
 
   static func subredditName(from url: String) -> String? {
