@@ -266,6 +266,10 @@ struct SubredditsStack: View {
         UserView(user: user)
           .id("\(user.id)-user-first-tab")
           .attachViewControllerToRouter(tabID: .posts)
+      case let .web(url):
+        WebPageScreen(url: url)
+          .id("\(url.absoluteString)-web-first-tab")
+          .attachViewControllerToRouter(tabID: .posts)
       default:
         EmptyView()
       }

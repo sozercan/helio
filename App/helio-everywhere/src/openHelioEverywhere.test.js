@@ -16,17 +16,88 @@ test('accepts standard, legacy, mobile, np, and language reddit.com subdomains',
   assert.equal(buildHelioRedirectURL('https://de.reddit.com/r/swift/comments/abc123/title/'), 'helioapp://reddit.com/r/swift/comments/abc123/title/')
 })
 
-test('leaves redd.it short links, /s/ share links, and media hosts to resolve in Safari', () => {
+test('routes redd.it short links and /s/ share links while keeping media hosts in Safari', () => {
+  assert.equal(buildHelioRedirectURL('https://redd.it/abc123'), 'helioapp://redd.it/abc123')
+  assert.equal(buildHelioRedirectURL('https://de.reddit.com/r/swift/s/shareToken'), 'helioapp://reddit.com/r/swift/s/shareToken')
+  assert.equal(
+    buildHelioRedirectURL('https://www.reddit.com/r/swift/s/shareToken?utm_source=share'),
+    'helioapp://reddit.com/r/swift/s/shareToken?utm_source=share',
+  )
   for (const url of [
-    'https://redd.it/abc123',
-    'https://de.reddit.com/r/swift/s/shareToken',
-    'https://www.reddit.com/r/swift/s/shareToken?utm_source=share',
     'https://i.redd.it/abc123.jpg',
     'https://v.redd.it/abc123',
     'https://preview.redd.it/abc123.png',
   ]) {
     assert.equal(buildHelioRedirectURL(url), null, url)
   }
+})
+
+test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
+  const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')
+  const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')
+  let insertedHTML = ''
+  const linkAttrs = {}
+  const linkListeners = {}
+  const listeners = {}
+  const ctx = {
+    window: {
+      location: {
+        href: 'https://www.reddit.com/r/swift/comments/abc123/title/',
+        pathname: '/r/swift/comments/abc123/title/',
+        search: '',
+        hash: '',
+      },
+      addEventListener(event, fn) {
+        listeners[event] = fn
+      },
+    },
+    document: {
+      body: {
+        insertAdjacentHTML(_pos, html) {
+          insertedHTML = html
+        },
+      },
+      documentElement: {},
+      getElementById(id) {
+        if (id === 'closeBannerButton') {
+          return { addEventListener() {} }
+        }
+        return null
+      },
+      querySelector(sel) {
+        if (sel === '#helioBanner .openInHelioButton') {
+          return {
+            setAttribute(k, v) {
+              linkAttrs[k] = v
+            },
+            addEventListener(event, fn) {
+              linkListeners[event] = fn
+            },
+          }
+        }
+        return null
+      },
+    },
+    setTimeout,
+  }
+  vm.runInNewContext(`${commonSource}\n${bannerSource}`, ctx)
+  assert.ok(insertedHTML.includes('href="helioapp://reddit.com/r/swift/comments/abc123/title/"'))
+
+  ctx.window.location.pathname = '/r/apple/'
+  ctx.window.location.search = '?sort=new'
+  listeners.popstate()
+  assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/apple/?sort=new')
+
+  ctx.window.location.pathname = '/r/ios/'
+  ctx.window.location.search = ''
+  ctx.window.location.hash = '#top'
+  listeners.hashchange()
+  assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/ios/#top')
+
+  ctx.window.location.pathname = '/r/mac/'
+  ctx.window.location.hash = ''
+  linkListeners.click()
+  assert.equal(linkAttrs.href, 'helioapp://reddit.com/r/mac/')
 })
 
 test('rejects excluded auth/API/media hosts, suffix tricks, credentials, custom ports, and auth paths', () => {

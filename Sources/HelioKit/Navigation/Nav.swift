@@ -8,10 +8,12 @@ import UIKit
 @Observable
 class Nav: Identifiable, Equatable {
   func back() {
+    cancelPendingShareLinkResolution()
     activeRouter.goBack()
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
+    cancelPendingShareLinkResolution()
     activeRouter.navigateTo(dest, reset, from: column)
   }
 
@@ -70,6 +72,7 @@ class Nav: Identifiable, Equatable {
   private var _suppressNextSameTabReset = false
   var activeTab: TabIdentifier {
     willSet {
+      cancelPendingShareLinkResolution()
       if activeTab == newValue {
         if _suppressNextSameTabReset {
           _suppressNextSameTabReset = false
@@ -133,6 +136,9 @@ class Nav: Identifiable, Equatable {
   }
 
   private func observeFeedNavigation(on router: Router, tab: TabIdentifier) {
+    router.onPathChanged = { [weak self] in
+      self?.cancelPendingShareLinkResolution()
+    }
     router.onFeedVisit = { [weak self] feedName, isExplicitSelection in
       self?.recordVisitedFeed(feedName, for: tab, isExplicitSelection: isExplicitSelection)
     }
@@ -158,6 +164,7 @@ class Nav: Identifiable, Equatable {
   }
 
   func navigateTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = true) {
+    cancelPendingShareLinkResolution()
     if tab != activeTab {
       switchTab(to: tab)
     }
@@ -165,6 +172,7 @@ class Nav: Identifiable, Equatable {
   }
 
   func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {
+    cancelPendingShareLinkResolution()
     if activeTab != .posts {
       switchTab(to: .posts)
     }
@@ -192,17 +200,64 @@ class Nav: Identifiable, Equatable {
     lhs.id == rhs.id
   }
 
+  @ObservationIgnored private var shareLinkTask: Task<Void, Never>?
+  @ObservationIgnored private var shareLinkGeneration: UInt64 = 0
+
+  func cancelPendingShareLinkResolution() {
+    shareLinkTask?.cancel()
+    shareLinkTask = nil
+    shareLinkGeneration &+= 1
+  }
+
+  @MainActor
+  func openWebFallback(_ url: URL, from column: Router.Column?) {
+    if opensWebPageInApp(from: column), url.scheme?.lowercased().contains(/^https?$/) == true {
+      withAnimation { to(.web(url), from: column) }
+    } else {
+      openURL(url)
+    }
+  }
+
+  @MainActor
+  func resolveShareLink(_ shareURL: URL, from column: Router.Column?, onResolved: (@MainActor (URL) -> Void)? = nil) {
+    cancelPendingShareLinkResolution()
+    let generation = shareLinkGeneration
+    shareLinkTask = Task { @MainActor [weak self] in
+      let resolved = await RedditShareLinkResolver.shared.resolve(shareURL)
+      guard !Task.isCancelled, let self, self.shareLinkGeneration == generation else { return }
+      if let resolved {
+        if let onResolved {
+          onResolved(resolved)
+        } else if let dest = Self.linkDestination(for: resolved) {
+          if self.activeTab == .posts {
+            withAnimation { self.to(dest, from: column) }
+          } else {
+            withAnimation { self.navigateTo(.posts, dest, true) }
+          }
+        } else {
+          self.openWebFallback(shareURL, from: column)
+        }
+      } else {
+        self.openWebFallback(shareURL, from: column)
+      }
+    }
+  }
+
   @MainActor
   func openLink(_ url: URL, from column: Router.Column?) {
+    cancelPendingShareLinkResolution()
+    let parsed = parseRedditURL(Self.appLink(for: url))
+    if case let .shareLink(shareURL) = parsed {
+      resolveShareLink(shareURL, from: column)
+      return
+    }
     let dest = Self.linkDestination(for: url)
     if let dest, activeTab == .posts {
       withAnimation { to(dest, from: column) }
     } else if let dest {
       withAnimation { navigateTo(.posts, dest, true) }
-    } else if opensWebPageInApp(from: column), url.scheme?.lowercased().contains(/^https?$/) == true {
-      withAnimation { to(.web(url), from: column) }
     } else {
-      openURL(url)
+      openWebFallback(url, from: column)
     }
   }
 
