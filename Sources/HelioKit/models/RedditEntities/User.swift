@@ -106,6 +106,7 @@ struct UserData: GenericRedditEntityDataType {
   var has_verified_email: Bool?
   var has_android_subscription: Bool?
   var is_suspended: Bool?
+  var suspension_expiration_utc: Double?
   var is_friend: Bool?
   var has_visited_new_profile: Bool?
   var can_edit_name: Bool?

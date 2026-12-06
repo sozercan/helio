@@ -1,0 +1,155 @@
+import Alamofire
+import Foundation
+import Synchronization
+import Testing
+@testable import HelioKit
+
+private class RouteRefusalProtocol: URLProtocol, @unchecked Sendable {
+  struct Response: Sendable {
+    var url: URL?
+    var statusCode: Int
+    var contentType: String
+    var body: Data
+  }
+
+  static let requests = Mutex<[URLRequest]>([])
+  static let handler = Mutex<(@Sendable (URLRequest) -> Response)?>(nil)
+
+  override class func canInit(with _: URLRequest) -> Bool {
+    true
+  }
+
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    Self.requests.withLock { $0.append(request) }
+    let reply = Self.handler.withLock { $0 }?(request) ?? Response(statusCode: 200, contentType: "application/json", body: Data())
+    let response = HTTPURLResponse(
+      url: reply.url ?? request.url!,
+      statusCode: reply.statusCode,
+      httpVersion: nil,
+      headerFields: ["Content-Type": reply.contentType],
+    )!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: reply.body)
+    client?.urlProtocolDidFinishLoading(self)
+  }
+
+  override func stopLoading() {}
+}
+
+@Suite(.serialized)
+struct RouteRefusalAndGatedTests {
+  private final class Clock: @unchecked Sendable {
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    func advance(_ seconds: TimeInterval) {
+      now = now.addingTimeInterval(seconds)
+    }
+  }
+
+  private func webAccount() -> RedditCredential {
+    var account = RedditCredential()
+    account.signInMethod = .webSession
+    account.webSessionCookies = "reddit_session=placeholder-cookie"
+    account.userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15"
+    account.userName = "placeholder_user"
+    account.accessToken = RedditCredential.AccessToken(
+      token: "placeholder-bearer-token",
+      expiration: 3600,
+      lastRefresh: Date(),
+    )
+    return account
+  }
+
+  private func makeSession(handler: @escaping @Sendable (URLRequest) -> RouteRefusalProtocol.Response) -> Session {
+    RouteRefusalProtocol.requests.withLock { $0 = [] }
+    RouteRefusalProtocol.handler.withLock { $0 = handler }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [RouteRefusalProtocol.self]
+    return Session(configuration: configuration)
+  }
+
+  @Test func json403DoesNotFallbackToAlternateRoutes() async {
+    let account = webAccount()
+    let session = makeSession { _ in
+      .init(
+        statusCode: 403,
+        contentType: "application/json; charset=UTF-8",
+        body: Data(#"{"reason":"private","message":"Forbidden","error":403}"#.utf8),
+      )
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let result = await api.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot)
+    #expect(result == nil)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
+  }
+
+  @Test func htmlLoginRedirectTriggersFallback() async {
+    let account = webAccount()
+    let emptyListing = Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8)
+    let session = makeSession { request in
+      if request.url?.host == "oauth.reddit.com" {
+        return .init(
+          url: URL(string: "https://old.reddit.com/login?dest=%2Fr%2Fswift"),
+          statusCode: 200,
+          contentType: "text/html; charset=UTF-8",
+          body: Data("<html><body>Log in</body></html>".utf8),
+        )
+      }
+      return .init(statusCode: 200, contentType: "application/json", body: emptyListing)
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let result = await api.fetchSubPosts("/r/swift", limit: 10, sort: .hot)
+    #expect(result != nil)
+    let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
+    #expect(hosts == ["oauth.reddit.com", "oauth.reddit.com", "www.reddit.com"])
+  }
+
+  @Test func failedProbeAfterCooldownReCoolsImmediately() {
+    let clock = Clock()
+    let health = WebSessionRouteHealth(now: { clock.now })
+    let account = UUID()
+    let pattern = "/r/*/hot"
+    for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
+      health.recordBlock(account: account, pattern: pattern, route: .oauthBearer)
+    }
+    #expect(health.isCoolingDown(account: account, pattern: pattern, route: .oauthBearer))
+
+    clock.advance(WebSessionRouteHealth.baseCooldown + 1)
+    #expect(!health.isCoolingDown(account: account, pattern: pattern, route: .oauthBearer))
+
+    health.recordBlock(account: account, pattern: pattern, route: .oauthBearer)
+    #expect(health.isCoolingDown(account: account, pattern: pattern, route: .oauthBearer))
+  }
+
+  @Test func gatedSubredditWarningIsRecordedAndClearedOnSuccess() async {
+    GatedSubredditStore.shared.clear(subreddit: "gatedtest")
+    let account = webAccount()
+    let gatedPayload = Data(#"{"reason":"gated","message":"Forbidden","interstitial_warning_message":"This community requires age verification."}"#.utf8)
+    let deniedSession = makeSession { _ in
+      .init(statusCode: 403, contentType: "application/json", body: gatedPayload)
+    }
+    let deniedAPI = RedditAPI(session: deniedSession, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let denied = await deniedAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
+    #expect(denied == nil)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
+    #expect(GatedSubredditStore.shared.warning(for: "gatedtest")?.message == "This community requires age verification.")
+
+    let okSession = makeSession { _ in
+      .init(statusCode: 200, contentType: "application/json", body: Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8))
+    }
+    let okAPI = RedditAPI(session: okSession, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let ok = await okAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
+    #expect(ok != nil)
+    #expect(GatedSubredditStore.shared.warning(for: "gatedtest") == nil)
+  }
+
+  @Test func userDataDecodesSuspensionExpiration() throws {
+    let payload = #"{"id":"u1","name":"placeholder","is_suspended":true,"suspension_expiration_utc":1900000000}"#
+    let user = try JSONDecoder().decode(UserData.self, from: Data(payload.utf8))
+    #expect(user.is_suspended == true)
+    #expect(user.suspension_expiration_utc == 1_900_000_000)
+  }
+}

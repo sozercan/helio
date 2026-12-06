@@ -30,6 +30,18 @@ final class SelectedAccountProfile {
     max(user?.data?.inbox_count ?? 0, 0)
   }
 
+  var suspensionMessage: String? {
+    guard user?.data?.is_suspended == true else { return nil }
+    if let expires = user?.data?.suspension_expiration_utc, expires > 0 {
+      let date = Date(timeIntervalSince1970: expires)
+      if date > Date() {
+        let formatted = date.formatted(date: .abbreviated, time: .shortened)
+        return "This Reddit account is suspended until \(formatted)."
+      }
+    }
+    return "This Reddit account is suspended."
+  }
+
   enum InboxChange: Equatable, Sendable {
     case readAll
     case delta(Int)

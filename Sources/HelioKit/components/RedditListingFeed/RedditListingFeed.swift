@@ -74,6 +74,54 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     await subreddit.fetchAndCacheFlairs()
   }
 
+  @ViewBuilder
+  private var feedErrorSection: some View {
+    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName) }
+    Section {
+      VStack(spacing: 10) {
+        if let warning = gatedWarning {
+          Label("Content Warning", systemImage: "exclamationmark.triangle.fill")
+            .font(.headline)
+            .foregroundStyle(.orange)
+          Text(warning.message)
+            .multilineTextAlignment(.center)
+            .font(.subheadline)
+          HStack(spacing: 12) {
+            if let webURL = warning.webURL {
+              Button("Open on Reddit", systemImage: "safari") {
+                nav.to(.web(webURL), from: navColumn)
+              }
+              .buttonStyle(.actionSecondary)
+            }
+            Button("Reload", systemImage: "arrow.clockwise") {
+              Task { await itemsManager.retry() }
+            }
+            .buttonStyle(.actionSecondary)
+          }
+        } else {
+          if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
+            Text(RedditRateLimit.retryText(until: limitedUntil))
+              .multilineTextAlignment(.center)
+          } else if let suspension = RedditCredentialsManager.profile.suspensionMessage {
+            Text(suspension)
+              .multilineTextAlignment(.center)
+          } else {
+            Text("There was an error")
+          }
+
+          Button("Manually reload", systemImage: "arrow.clockwise") {
+            Task { await itemsManager.retry() }
+          }
+          .buttonStyle(.actionSecondary)
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .compositingGroup()
+      .opacity(gatedWarning != nil ? 1 : 0.5)
+      .id("error-load-more-manual")
+    }
+  }
+
   var body: some View {
     let _ = itemsManager.contentWidth = contentWidth
     let shallowCachedFilters = filters.map { $0.getShallow() }
@@ -205,25 +253,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             }
 
             if itemsManager.displayMode == .error {
-              Section {
-                VStack {
-                  if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
-                    Text(RedditRateLimit.retryText(until: limitedUntil))
-                      .multilineTextAlignment(.center)
-                  } else {
-                    Text("There was an error")
-                  }
-
-                  Button("Manually reload", systemImage: "arrow.clockwise") {
-                    Task { await itemsManager.retry() }
-                  }
-                  .buttonStyle(.actionSecondary)
-                }
-                .frame(maxWidth: .infinity)
-                .compositingGroup()
-                .opacity(0.5)
-                .id("error-load-more-manual")
-              }
+              feedErrorSection
             }
           }
 
