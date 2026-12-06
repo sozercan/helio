@@ -43,9 +43,14 @@ struct MediaUploadAndMarkdownEdgeTests {
     #expect(formatted.contains("![image](https://i.redd.it/abc123xyz.jpeg)"))
   }
 
-  @Test func extractsPlainYouTubeShortsAndYoutuBeWithoutOEmbed() throws {
+  @Test(arguments: [
+    "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+    "https://youtu.be/dQw4w9WgXcQ",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  ])
+  func extractsPlainYouTubeShortsAndYoutuBeWithoutOEmbed(url: String) throws {
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
-    json["url"] = "https://www.youtube.com/shorts/dQw4w9WgXcQ"
+    json["url"] = url
     json["domain"] = "youtube.com"
     json["is_self"] = false
     json["media"] = NSNull()
