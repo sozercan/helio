@@ -64,6 +64,8 @@ struct RouterDestinationView: View {
         FriendsView()
       case .modQueue:
         ModQueueView()
+      case .recentlyRead:
+        RecentlyReadView()
       }
     case let .setting(settingsDest):
       switch settingsDest {

@@ -10,6 +10,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var header: () -> Header
   private var footer: () -> Footer
   private var subreddit: Subreddit?
+  private var sessionFeedName: String?
   private var disableSearch: Bool
   private var extraActions: [ScreenAction]
   private let moderationApplies: @MainActor () -> Bool
@@ -22,7 +23,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
   }
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
     self.extraActions = extraActions
     self.moderationApplies = moderationApplies
     self.hidesUnhidden = hidesUnhidden
@@ -32,6 +33,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     self.header = header
     self.footer = footer
     self.subreddit = subreddit
+    self.sessionFeedName = sessionFeedName ?? subreddit.flatMap { ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed($0))) }
     self.disableSearch = disableSearch
     self.forceRefresh = forceRefresh
     self.fetch = fetch
@@ -60,6 +62,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @State private var searchPresented = false
   @FocusState private var searchFocused: Bool
   @State private var feedMinX: CGFloat = 0
+  @State private var restoredPersistedAnchor = false
+  @State private var restoreAnchorGeneration: UInt64 = 0
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
@@ -72,6 +76,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @Default(.canvasSubreddits) private var canvasSubreddits
 
   func refetch(clearItems: Bool = false) async {
+    restoreAnchorGeneration &+= 1
     await itemsManager.reload(clearItems: clearItems)
     await fetchFiltersIfNeeded()
   }
@@ -390,7 +395,11 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
       ))
-      .onChange(of: reloadKey) { _, _ in
+      .onChange(of: reloadKey) { oldValue, newValue in
+        if oldValue.authorization != newValue.authorization {
+          restoreAnchorGeneration &+= 1
+          restoredPersistedAnchor = false
+        }
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
@@ -404,8 +413,17 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         }
       }
       .onScrollPhaseChange { oldPhase, phase in
+        if phase == .interacting || phase == .decelerating {
+          restoreAnchorGeneration &+= 1
+        }
         if phase == .idle, oldPhase != .idle {
           itemsManager.saveScrollAnchor()
+          if Defaults[.BehaviorDefSettings].restoreReadingSession,
+             let feedName = sessionFeedName,
+             let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+          {
+            ReadingSessionStore.updateScrollAnchor(itemsManager.scrollAnchorID, forFeed: feedName, accountID: accountID)
+          }
         }
       }
       .onAppear {
@@ -426,6 +444,14 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         Task {
           await itemsManager.loadIfNeeded()
           await fetchFiltersIfNeeded()
+          await restorePersistedScrollAnchorIfNeeded(proxy: proxy, canvas: canvas)
+        }
+      }
+      .onChange(of: itemsManager.displayMode) { _, mode in
+        if !restoredPersistedAnchor, mode == .items || mode == .endOfFeed {
+          Task {
+            await restorePersistedScrollAnchorIfNeeded(proxy: proxy, canvas: canvas)
+          }
         }
       }
       .onChange(of: itemsManager.revealRequest) { _, request in
@@ -459,6 +485,63 @@ private struct FeedWindowHeightSync<S>: View {
 }
 
 extension RedditListingFeed {
+  private func restorePersistedScrollAnchorIfNeeded(proxy: ScrollViewProxy, canvas: Bool) async {
+    guard !restoredPersistedAnchor else { return }
+    let generation = restoreAnchorGeneration
+    guard Defaults[.BehaviorDefSettings].restoreReadingSession,
+          let feedName = sessionFeedName,
+          let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+          let snapshot = ReadingSessionStore.load(accountID: accountID),
+          snapshot.feedName == feedName,
+          let anchor = snapshot.scrollAnchorID,
+          !anchor.isEmpty
+    else {
+      restoredPersistedAnchor = true
+      return
+    }
+    guard itemsManager.displayMode != .error, itemsManager.displayMode != .loading else {
+      return
+    }
+
+    restoredPersistedAnchor = true
+    var attempts = 0
+    while !itemsManager.entities.contains(where: { $0.id == anchor }),
+          itemsManager.canLoadMore,
+          attempts < 3
+    {
+      attempts += 1
+      await itemsManager.loadMore()
+      guard restoreAnchorGeneration == generation,
+            Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+      else { return }
+      if itemsManager.displayMode == .error {
+        restoredPersistedAnchor = false
+        return
+      }
+    }
+    guard restoreAnchorGeneration == generation,
+          Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID,
+          itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
+    if canvas {
+      let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+      if let rowID {
+        doThisAfter(0.1) {
+          guard restoreAnchorGeneration == generation,
+                Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+          else { return }
+          proxy.scrollTo(rowID, anchor: .top)
+        }
+      }
+    } else {
+      doThisAfter(0.1) {
+        guard restoreAnchorGeneration == generation,
+              Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+        else { return }
+        proxy.scrollTo(anchor, anchor: .top)
+      }
+    }
+  }
+
   private func canvasGrid(minX: CGFloat) -> CanvasGrid {
     var division: ClosedRange<CGFloat>?
     if let frame = windowMetrics.divisionFrame, frame.height > frame.width {

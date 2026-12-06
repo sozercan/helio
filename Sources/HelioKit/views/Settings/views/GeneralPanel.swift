@@ -10,12 +10,15 @@ struct GeneralPanel: View {
   @Default(.GeneralDefSettings) var generalDefSettings
   @State private var totalCacheSize: String = ""
   @Environment(\.useTheme) private var theme
+  @Environment(\.nav) private var nav
   @State var isMoving: Bool = false
   @State var settingsFileURL: String = ""
   @State var doImport: Bool = false
   @State private var importKind: ImportKind = .settings
   @State private var importingApolloReadHistory = false
   @State private var apolloImportMessage: String?
+  @State private var exportingDiagnostics = false
+  @State private var diagnosticsError: String?
 
   enum ImportKind { case settings, apolloReadHistory }
   @State private var showClearReadHistoryAlert = false
@@ -96,6 +99,21 @@ struct GeneralPanel: View {
           }
         })
 
+        Section("Diagnostics") {
+          WListButton {
+            exportRedactedDiagnostics()
+          } label: {
+            HStack {
+              Label("Export Redacted Diagnostics", systemImage: "doc.text.magnifyingglass")
+              if exportingDiagnostics {
+                Spacer()
+                ProgressView()
+              }
+            }
+          }
+          .disabled(exportingDiagnostics)
+        }
+
         Section("Advanced") {
           WListButton {
             resetPreferences()
@@ -147,8 +165,36 @@ struct GeneralPanel: View {
     } message: {
       Text("Every post will show as unread again. Reload feeds to update posts already on screen.")
     }
+    .alert("Diagnostics", isPresented: Binding(get: { diagnosticsError != nil }, set: {
+      if !$0 {
+        diagnosticsError = nil
+      }
+    })) {
+      Button("OK") {}
+    } message: {
+      Text(diagnosticsError ?? "")
+    }
     .navigationTitle("General")
     .navigationBarTitleDisplayMode(.inline)
+  }
+
+  func exportRedactedDiagnostics() {
+    exportingDiagnostics = true
+    let window = nav.window
+    Task {
+      let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
+        Result { try DiagnosticLogRedactor.exportRedactedLogFile() }
+      }.value
+      await MainActor.run {
+        exportingDiagnostics = false
+        switch result {
+        case let .success(url):
+          ShareUtils.shareFile(url, in: window, deleteOnComplete: true)
+        case let .failure(error):
+          diagnosticsError = error.localizedDescription
+        }
+      }
+    }
   }
 
   func importApolloReadHistory(_ file: URL) {

@@ -274,6 +274,7 @@ class Router: Hashable, Equatable, Identifiable {
         case let .user(user): user.id
         case .friends: "friends"
         case .modQueue: "mod-queue"
+        case .recentlyRead: "recently-read"
         }
       }
 
@@ -286,6 +287,7 @@ class Router: Hashable, Equatable, Identifiable {
       case user(User)
       case friends
       case modQueue
+      case recentlyRead
     }
 
     enum Setting: String, Hashable, Codable, Identifiable {

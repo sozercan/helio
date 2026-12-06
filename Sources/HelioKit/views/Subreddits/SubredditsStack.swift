@@ -202,16 +202,25 @@ struct SubredditsStack: View {
   private func chooseLaunchFeed(in frame: CGRect) {
     let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
     guard !loaded, layout.measured else { return }
-    let restoredDestination: Router.NavDest? = if behaviorDefSettings.restoreReadingSession,
-                                                  let accountID = generalDefSettings.redditCredentialSelectedID,
-                                                  let saved = ReadingSessionStore.load(accountID: accountID)
+    let savedSnapshot: ReadingSessionSnapshot? = if behaviorDefSettings.restoreReadingSession,
+                                                    let accountID = generalDefSettings.redditCredentialSelectedID
     {
-      ReadingSessionStore.destination(forSavedFeedName: saved.feedName, accountID: accountID)
+      ReadingSessionStore.load(accountID: accountID)
+    } else {
+      nil
+    }
+    let restoredDestination: Router.NavDest? = if let savedSnapshot {
+      ReadingSessionStore.destination(forSavedFeedName: savedSnapshot.feedName, accountID: savedSnapshot.accountID)
     } else {
       nil
     }
     if router.firstSelected == nil, let restoredDestination {
       router.firstSelected = restoredDestination
+      if let openPost = savedSnapshot?.openPost,
+         let postDestination = ReadingSessionStore.postDestination(for: openPost)
+      {
+        router.fullPath.append(postDestination)
+      }
     } else if let feed = Self.launchFeed(defaultFeed: behaviorDefSettings.preferenceDefaultFeed, showsColumns: layout.showsColumns, current: router.firstSelected) {
       router.firstSelected = feed
     }

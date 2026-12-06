@@ -265,8 +265,62 @@ extension Post {
     return nil
   }
 
-  func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false) async {
+  struct SeenVisitContext: Sendable {
+    let accountID: UUID?
+    let visitedAt: Date
+    let clearGeneration: UInt64
+
+    static func current() -> SeenVisitContext {
+      let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+      return SeenVisitContext(
+        accountID: accountID,
+        visitedAt: Date(),
+        clearGeneration: RecentlyReadStore.shared.currentClearGeneration(for: accountID),
+      )
+    }
+  }
+
+  func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false, visitContext: SeenVisitContext? = nil) async {
     let context = PersistenceController.shared.primaryBGContext
+    let captured = visitContext ?? SeenVisitContext.current()
+    let capturedAccountID = captured.accountID
+    let visitDate = captured.visitedAt
+    let clearGeneration = captured.clearGeneration
+    let postID = id
+    let postDataSnapshot = self.data
+    if seen == true {
+      if let postDataSnapshot {
+        RecentlyReadStore.shared.record(
+          postID: postID,
+          subreddit: postDataSnapshot.subreddit,
+          title: postDataSnapshot.title,
+          author: postDataSnapshot.author,
+          accountID: capturedAccountID,
+          now: visitDate,
+          expectedClearGeneration: clearGeneration,
+        )
+      } else if let capturedAccountID {
+        await MainActor.run {
+          if let liveData = self.data {
+            RecentlyReadStore.shared.record(
+              postID: postID,
+              subreddit: liveData.subreddit,
+              title: liveData.title,
+              author: liveData.author,
+              accountID: capturedAccountID,
+              now: visitDate,
+              expectedClearGeneration: clearGeneration,
+            )
+          } else {
+            self.helioData?.pendingRecentlyReadVisit = PostHelioData.PendingRecentlyReadVisit(
+              accountID: capturedAccountID,
+              visitedAt: visitDate,
+              clearGeneration: clearGeneration,
+            )
+          }
+        }
+      }
+    }
     if (self.data?.helioSeen ?? false) == seen {
       return
     }
@@ -281,7 +335,6 @@ extension Post {
         }
       }
     }
-    let postID = id
     let shouldMarkSeen = seen == nil || seen == true
     let shouldClearSeen = seen == nil || seen == false
     let didChange: Bool? = await context.perform(schedule: .enqueued) {
@@ -308,6 +361,24 @@ extension Post {
       await MainActor.run {
         self.data?.helioSeen = didChange
       }
+    }
+    if didChange == true, seen != true, let postData = postDataSnapshot ?? self.data {
+      RecentlyReadStore.shared.record(
+        postID: postID,
+        subreddit: postData.subreddit,
+        title: postData.title,
+        author: postData.author,
+        accountID: capturedAccountID,
+        now: visitDate,
+        expectedClearGeneration: clearGeneration,
+      )
+    } else if didChange == false {
+      RecentlyReadStore.shared.remove(
+        postID: postID,
+        accountID: capturedAccountID,
+        expectedClearGeneration: clearGeneration,
+        onlyIfNotNewerThan: visitDate,
+      )
     }
   }
 
@@ -448,6 +519,18 @@ extension Post {
         }
         self.data = newData
         setupHelioData(data: newData, secondary: false, theme: InMemoryTheme.shared.currentTheme)
+        if let newData, let pendingVisit = self.helioData?.pendingRecentlyReadVisit {
+          self.helioData?.pendingRecentlyReadVisit = nil
+          RecentlyReadStore.shared.record(
+            postID: self.id,
+            subreddit: newData.subreddit,
+            title: newData.title,
+            author: newData.author,
+            accountID: pendingVisit.accountID,
+            now: pendingVisit.visitedAt,
+            expectedClearGeneration: pendingVisit.clearGeneration,
+          )
+        }
       }
     }
 

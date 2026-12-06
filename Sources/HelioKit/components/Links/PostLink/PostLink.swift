@@ -89,7 +89,8 @@ struct ReadOnScrollModifier: ViewModifier {
     if enabled {
       content.onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY <= 0 } action: { scrolledPast in
         guard scrolledPast, !(post.data?.helioSeen ?? false) else { return }
-        Task(priority: .background) { await post.toggleSeen(true, optimistic: true) }
+        let visitContext = Post.SeenVisitContext.current()
+        Task(priority: .background) { await post.toggleSeen(true, optimistic: true, visitContext: visitContext) }
       }
     } else {
       content

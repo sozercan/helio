@@ -57,9 +57,9 @@ struct BehaviorPanel: View {
             .onChange(of: behaviorDefSettings.restoreReadingSession) { _, enabled in
               if enabled {
                 if let accountID = generalDefSettings.redditCredentialSelectedID,
-                   let feedName = nav.currentFeedName(for: accountID)
+                   let snapshot = nav.currentSessionSnapshot(for: accountID)
                 {
-                  ReadingSessionStore.save(feedName: feedName, accountID: accountID)
+                  ReadingSessionStore.save(feedName: snapshot.feedName, accountID: accountID, openPost: snapshot.openPost)
                 }
               } else {
                 ReadingSessionStore.clearAll()

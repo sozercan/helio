@@ -32,7 +32,7 @@ struct PostThemingPanel: View {
     } preview: {
       VStack(alignment: .leading, spacing: theme.posts.spacing) {
         if let helioData = previewPostSample.helioData {
-          PostContent(post: previewPostSample, helioData: helioData)
+          PostContent(post: previewPostSample, helioData: helioData, recordReadHistory: false)
             .environment(\.useTheme, theme)
             .allowsHitTesting(false)
         }
