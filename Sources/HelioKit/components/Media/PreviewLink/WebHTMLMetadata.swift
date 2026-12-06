@@ -185,7 +185,7 @@ enum WebHTMLMetadata {
   }
 
   private static func stripCommentsAndRawText(_ html: String) -> String {
-    let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<(?:[^>"']|"[^"]*"|'[^']*')*>"#
+    let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<(title|textarea)\b[^>]*>(?:.*?</\2\s*>|.*$)|<(?:[^>"']|"[^"]*"|'[^']*')*>"#
     guard let regex = try? NSRegularExpression(pattern: pattern) else { return html }
     let ns = html as NSString
     let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
@@ -226,7 +226,8 @@ enum WebHTMLMetadata {
 
   private static func parseAllMetaAttributes(in html: String) -> [[String: String]] {
     var results: [[String: String]] = []
-    guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>"#),
+    guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<(?:[^>"']|"[^"]*"|'[^']*')*>"#),
+          let metaNameRegex = try? NSRegularExpression(pattern: #"(?i)^<meta(?:\s|/|>)"#),
           let attrRegex = try? NSRegularExpression(pattern: #"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
     else {
       return results
@@ -235,8 +236,9 @@ enum WebHTMLMetadata {
     for tagMatch in tagRegex.matches(in: html, range: fullRange) {
       guard let tagRange = Range(tagMatch.range, in: html) else { continue }
       let tag = String(html[tagRange])
-      var attrs: [String: String] = [:]
       let tagNSRange = NSRange(tag.startIndex..., in: tag)
+      guard metaNameRegex.firstMatch(in: tag, range: tagNSRange) != nil else { continue }
+      var attrs: [String: String] = [:]
       for attrMatch in attrRegex.matches(in: tag, range: tagNSRange) {
         guard let nameRange = Range(attrMatch.range(at: 1), in: tag) else { continue }
         let name = tag[nameRange].lowercased()
