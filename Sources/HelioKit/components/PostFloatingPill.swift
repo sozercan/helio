@@ -66,9 +66,10 @@ struct PostFloatingPill: View {
             }
 
             VotesCluster(votesKit: data.votesKit, voteAction: post.vote, vertical: false, showUpVoteRatio: showUpVoteRatio)
+              .environment(\.glassVoteButtons, true)
           }
           .padding(.trailing, 14)
-          .foregroundStyle(.primary)
+          .foregroundStyle(Color.accentColor)
           .floating()
         } else {
           HStack {

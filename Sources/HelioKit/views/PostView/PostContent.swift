@@ -56,7 +56,7 @@ struct PostContent: View, Equatable {
       Group {
         HStack {
           Text(data.title)
-            .contentFont(postsTheme.titleText.size, .semibold, relativeTo: .title)
+            .contentFont(postsTheme.titleText.size, .medium, relativeTo: .title)
             .accessibilityAddTraits(.isHeader)
             .foregroundColor(postsTheme.titleText.color())
             .fixedSize(horizontal: false, vertical: true)
@@ -75,6 +75,10 @@ struct PostContent: View, Equatable {
           }
         }
 
+        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: postsTheme.badge, votesCount: formatBigNumber(data.ups), likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
+          .id("post-badge")
+          .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
+
         Group {
           if !isCollapsed {
             VStack(spacing: 0) {
@@ -84,6 +88,7 @@ struct PostContent: View, Equatable {
                   let feedTheme = selectedTheme.postLinks.theme
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
                   MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                    .environment(\.lightBoxPostEntity, post)
                 }
 
                 if let poll = data.poll_data, !poll.normalizedOptions.isEmpty {
@@ -120,11 +125,6 @@ struct PostContent: View, Equatable {
         .id("post-content")
         .listRowInsets(EdgeInsets(top: postsTheme.spacing / 2, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.spacing / 2))
       }
-
-      BadgeOpt(avatarRequest: helioData.avatarImageRequest, badgeKit: data.badgeKit, showVotes: false, theme: postsTheme.badge,
-               openSub: openSubreddit, subName: data.subreddit)
-        .id("post-badge")
-        .listRowInsets(EdgeInsets(top: postsTheme.spacing / 2, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing * 0.75, trailing: postsTheme.padding.horizontal))
 
       SubsNStuffLine()
         .id("post-flair-divider")

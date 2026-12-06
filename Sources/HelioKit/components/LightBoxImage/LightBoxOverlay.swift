@@ -6,6 +6,7 @@ struct LightBoxOverlay: View {
   let postTitle: String
   let badgeKit: BadgeKit
   let avatarImageRequest: ImageRequest?
+  var entity: Post?
   var opacity: CGFloat
   var safeArea = EdgeInsets()
   var img: ImgExtracted?
@@ -57,6 +58,17 @@ struct LightBoxOverlay: View {
       }
 
       HStack(spacing: 12) {
+        if let entity, let data = entity.data {
+          VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
+            .environment(\.glassVoteButtons, true)
+          HStack(spacing: 4) {
+            Image(systemName: "bubble.left")
+            Text(formatBigNumber(data.num_comments))
+          }
+          .fontSize(17)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel("\(data.num_comments) comments")
+        }
         if let video {
           if !video.failed {
             LightBoxVideoButtons(video: video, loading: $loading, done: $done)
@@ -125,6 +137,9 @@ struct LightBoxOverlay: View {
           .onDisappear { shareTask?.cancel() }
         }
       }
+      .padding(.leading, entity?.data == nil ? 0 : 8)
+      .glassEffect(.regular, in: Capsule(style: .continuous))
+      .environment(\.colorScheme, .dark)
       .compositingGroup()
       .frame(maxWidth: .infinity)
       .padding(.horizontal, controlInset)

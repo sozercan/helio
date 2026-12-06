@@ -7,8 +7,13 @@ extension Color {
   static let downvoteText = Color(UIColor(light: UIColor(hex: "565FE3"), dark: UIColor(hex: "7B7CE8")))
 }
 
+extension EnvironmentValues {
+  @Entry var glassVoteButtons = false
+}
+
 struct VoteButton: View, Equatable {
   static let size: CGFloat = 30
+  static let glassSize: CGFloat = 34
   static let hitSize: CGFloat = 44
 
   static func == (lhs: VoteButton, rhs: VoteButton) -> Bool {
@@ -20,6 +25,7 @@ struct VoteButton: View, Equatable {
   var image: String
   var label: String
   var action: () -> Void
+  @Environment(\.glassVoteButtons) private var glass
 
   var body: some View {
     Button(action: action) {
@@ -27,8 +33,9 @@ struct VoteButton: View, Equatable {
         .font(.system(size: 17, weight: .medium))
         .symbolEffect(active ? .bounce.up : .bounce.down, options: .speed(2.75), value: active)
         .foregroundStyle(active ? Color.white : Color.secondary)
-        .frame(width: VoteButton.size, height: VoteButton.size)
-        .background(color.opacity(active ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(width: glass ? VoteButton.glassSize : VoteButton.size, height: glass ? VoteButton.glassSize : VoteButton.size)
+        .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassEffect(active && glass ? .regular.tint(color) : .identity, in: Circle())
         .frame(width: VoteButton.hitSize, height: VoteButton.hitSize)
         .contentShape(Rectangle())
         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: 5))

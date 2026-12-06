@@ -321,7 +321,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
       .touchScrollIndicators(.never)
       .listStyle(.plain)
       .navigationTitle(title)
-      .smallTitleOnMac()
+      .navigationBarTitleDisplayMode(.inline)
+      .feedTitleMenu(for: subreddit)
       .environment(\.defaultMinListRowHeight, 1)
       .environment(\.feedPostsSource, itemsManager)
       .toolbar {
@@ -737,16 +738,6 @@ private struct FeedOptionsMenu: View {
 extension ShallowCachedFilter {
   var pickerKey: String {
     "\(type.rawValue)|\(text)"
-  }
-}
-
-private extension View {
-  func smallTitleOnMac() -> some View {
-    #if targetEnvironment(macCatalyst)
-      navigationBarTitleDisplayMode(.inline)
-    #else
-      self
-    #endif
   }
 }
 

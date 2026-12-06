@@ -34,11 +34,12 @@ struct ImageMediaPost: View, Equatable {
   var feedPost: PostHelioData?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
+  @Environment(\.lightBoxPostEntity) private var entity
   @Environment(\.windowMetrics) private var windowMetrics
   @State private var lightbox: LightBoxTimeline?
 
   private func open(_ index: Int) {
-    let own = LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen).pages(images)
+    let own = LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, entity: entity).pages(images)
     let timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: index)
     if let presenter {
       presenter.timeline = timeline
