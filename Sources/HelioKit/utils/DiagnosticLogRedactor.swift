@@ -35,7 +35,8 @@ enum DiagnosticLogRedactor {
   static func exportRedactedLogFile(subsystem: String = "com.sertacozercan.helio", hoursBack: TimeInterval = 24) throws -> URL {
     let text = try collectRedactedLogs(subsystem: subsystem, hoursBack: hoursBack)
     let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Helio-Diagnostics-\(stamp).log")
+    let unique = UUID().uuidString.prefix(8)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("Helio-Diagnostics-\(stamp)-\(unique).log")
     try text.write(to: url, atomically: true, encoding: .utf8)
     return url
   }
