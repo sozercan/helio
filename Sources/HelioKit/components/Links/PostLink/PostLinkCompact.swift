@@ -27,7 +27,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
-    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings
+    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.forceNSFW == rhs.forceNSFW
   }
 
   var id: String
@@ -40,6 +40,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   var secondary: Bool
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
+  var forceNSFW = false
 
   func markAsRead() async {
     Task(priority: .background) { await post.toggleSeen(true) }
@@ -56,7 +57,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   }
 
   var over18: Bool {
-    post.data?.over_18 ?? false
+    forceNSFW || (post.data?.over_18 ?? false)
   }
 
   @ViewBuilder
