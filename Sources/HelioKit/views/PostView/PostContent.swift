@@ -15,6 +15,7 @@ struct PostContent: View, Equatable {
   var forceCollapse: Bool = false
   @State private var collapsed = false
   @State private var showSpoiler = false
+  @State private var shouldOfferInlineTranslation = false
   @State private var youTubePlayer = PageYouTubePlayer()
   @Default(.PostPageDefSettings) private var defSettings
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
@@ -97,7 +98,7 @@ struct PostContent: View, Equatable {
                   .collapsesOnTap($collapsed)
                 }
 
-                if !hasHiddenSpoiler, OnDeviceTranslation.shouldOfferInlineTranslation(for: translationSource) {
+                if !hasHiddenSpoiler, shouldOfferInlineTranslation {
                   InlineTranslationView(sourceText: translationSource)
                     .id(translationSource)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,6 +127,19 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
+    .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
+      guard !hasHiddenSpoiler else {
+        shouldOfferInlineTranslation = false
+        return
+      }
+      let source = translationSource
+      let preferred = Locale.preferredLanguages
+      let offer = await Task.detached(priority: .utility) {
+        OnDeviceTranslation.shouldOfferInlineTranslation(for: source, preferredLanguages: preferred)
+      }.value
+      guard !Task.isCancelled else { return }
+      shouldOfferInlineTranslation = offer
+    }
   }
 }
 

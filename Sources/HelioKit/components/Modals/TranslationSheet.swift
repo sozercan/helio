@@ -6,6 +6,19 @@ import SwiftUI
 #endif
 
 enum OnDeviceTranslation {
+  private final class CachedOffer: NSObject {
+    let shouldOffer: Bool
+    init(_ shouldOffer: Bool) {
+      self.shouldOffer = shouldOffer
+    }
+  }
+
+  private static let inlineOfferCache: NSCache<NSString, CachedOffer> = {
+    let cache = NSCache<NSString, CachedOffer>()
+    cache.countLimit = 256
+    return cache
+  }()
+
   static func detectLanguageCode(for text: String) -> String? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
@@ -59,8 +72,15 @@ enum OnDeviceTranslation {
 
   static func shouldOfferInlineTranslation(for text: String, preferredLanguages: [String] = Locale.preferredLanguages) -> Bool {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard trimmed.count >= 8, let detected = detectLanguageCode(for: trimmed) else { return false }
-    return detected != targetLanguageCode(preferredLanguages: preferredLanguages)
+    guard trimmed.count >= 8 else { return false }
+    let target = targetLanguageCode(preferredLanguages: preferredLanguages)
+    let key = "\(target)|\(trimmed)" as NSString
+    if let cached = inlineOfferCache.object(forKey: key) {
+      return cached.shouldOffer
+    }
+    let result = detectLanguageCode(for: trimmed).map { $0 != target } ?? false
+    inlineOfferCache.setObject(CachedOffer(result), forKey: key)
+    return result
   }
 }
 
