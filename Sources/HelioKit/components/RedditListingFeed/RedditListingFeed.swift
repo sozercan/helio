@@ -498,6 +498,7 @@ extension RedditListingFeed {
     if let subreddit {
       let subKey = subreddit.settingsKey
       let lookupKeys = subreddit.settingsLookupKeys
+      let canBlurPerSub = supportsPerSubredditPreferences
       let currentBlur = feedDefSettings.effectiveBlurNSFW(for: lookupKeys, globalDefault: postLinkDefSettings.blurNSFW)
       let canShowHidden = supportsShowHiddenForCurrentAccount
       let currentShowHidden = feedDefSettings.showHiddenEnabled(for: lookupKeys)
@@ -508,14 +509,13 @@ extension RedditListingFeed {
         filters: filters,
         selected: manager.selectedFilter,
         select: { manager.selectedFilter = $0 },
-        blurNSFW: currentBlur,
-        toggleBlurNSFW: {
+        blurNSFW: canBlurPerSub ? currentBlur : nil,
+        toggleBlurNSFW: canBlurPerSub ? {
           Defaults[.SubredditFeedDefSettings].setBlurNSFW(!currentBlur, canonicalKey: subKey, aliases: lookupKeys)
-        },
+        } : nil,
         showHidden: canShowHidden ? currentShowHidden : nil,
         toggleShowHidden: canShowHidden ? {
           Defaults[.SubredditFeedDefSettings].setShowHidden(!currentShowHidden, canonicalKey: subKey, aliases: lookupKeys)
-          Task { await refetch(clearItems: true) }
         } : nil,
       ))
       if subreddit.data != nil {
