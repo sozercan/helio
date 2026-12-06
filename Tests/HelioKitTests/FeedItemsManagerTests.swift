@@ -79,6 +79,51 @@ struct FeedItemsManagerTests {
     }
   }
 
+  @Test func includesHiddenPostsPropagatesVisibilityAndTogglesFiltering() async {
+    var showHidden = true
+    var seenVisibilities: [PostVisibility] = []
+    let hiddenPost = Post(id: "hidden1")
+    hiddenPost.data = PostData.fixture(id: "hidden1", title: "Hidden", author: "alice", helioSeen: false)
+    let blockedPost = Post(id: "blocked1")
+    blockedPost.data = PostData.fixture(id: "blocked1", title: "Blocked", author: "blocked_author", helioSeen: false)
+    let filteredPost = Post(id: "filtered1")
+    filteredPost.data = PostData.fixture(id: "filtered1", title: "Filtered", author: "filtered_user", helioSeen: false)
+    let visiblePost = Post(id: "visible1")
+    visiblePost.data = PostData.fixture(id: "visible1", title: "Visible", author: "bob", helioSeen: false)
+
+    let hiddenSnapshot = HiddenContent.Snapshot(
+      postIDs: ["t3_hidden1"],
+      authors: ["blocked_author"],
+      unhiddenIDs: [],
+    )
+    let contentFilter = ContentFilter(ContentFilterDefSettings(users: ["filtered_user"]))
+
+    let manager = FeedItemsManager<SubListingSortOption>(
+      sorting: nil,
+      hideReadPosts: false,
+      hideFilteredContent: true,
+      contentFilter: { contentFilter },
+      hiddenContent: { hiddenSnapshot },
+      moderationApplies: { true },
+      includesHiddenPosts: { showHidden },
+      currentCredential: { Self.testCredential },
+      fetchFn: { _, _, _, _, context in
+        seenVisibilities.append(context.visibility)
+        return ([.post(hiddenPost), .post(blockedPost), .post(filteredPost), .post(visiblePost)], nil)
+      },
+    )
+
+    await manager.reload()
+    #expect(seenVisibilities.last?.hiddenPostIDs.isEmpty == true)
+    #expect(seenVisibilities.last?.blockedAuthors == ["blocked_author"])
+    #expect(ids(manager.entities) == ["hidden1", "visible1"])
+
+    showHidden = false
+    await manager.reload()
+    #expect(seenVisibilities.last?.hiddenPostIDs == ["t3_hidden1"])
+    #expect(ids(manager.entities) == ["visible1"])
+  }
+
   @Test func offersToContinueAfterTooManyPagesOfReadPosts() async {
     await withHideOnRead(true) {
       var pages: [String: ([RedditEntityType], String?)] = [:]

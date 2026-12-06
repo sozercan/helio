@@ -30,15 +30,29 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     preferredSort = try container.decodeIfPresent(SubListingSortOption.self, forKey: .preferredSort) ?? .best
     preferredSearchSort = try container.decodeIfPresent(SubListingSortOption.self, forKey: .preferredSearchSort) ?? .best
     compactPerSubreddit = try container.decodeIfPresent([String: Bool].self, forKey: .compactPerSubreddit) ?? .init()
-    blurNSFWPerSubreddit = try container.decodeIfPresent([String: Bool].self, forKey: .blurNSFWPerSubreddit) ?? .init()
-    showHiddenPerSubreddit = try container.decodeIfPresent([String: Bool].self, forKey: .showHiddenPerSubreddit) ?? .init()
+    blurNSFWPerSubreddit = try Self.normalizedMap(container.decodeIfPresent([String: Bool].self, forKey: .blurNSFWPerSubreddit) ?? .init())
+    showHiddenPerSubreddit = try Self.normalizedMap(container.decodeIfPresent([String: Bool].self, forKey: .showHiddenPerSubreddit) ?? .init())
     chunkLoadSize = try container.decodeIfPresent(Int.self, forKey: .chunkLoadSize) ?? 25
     perSubredditSort = try container.decodeIfPresent(Bool.self, forKey: .perSubredditSort) ?? false
     showPrefixOnFeedTitle = try container.decodeIfPresent(Bool.self, forKey: .showPrefixOnFeedTitle) ?? true
     subredditSorts = try container.decodeIfPresent([String: SubListingSortOption].self, forKey: .subredditSorts) ?? .init()
   }
 
+  private static func normalizedMap(_ map: [String: Bool]) -> [String: Bool] {
+    var result: [String: Bool] = [:]
+    result.reserveCapacity(map.count)
+    for (key, value) in map {
+      let lowered = key.lowercased()
+      if result[lowered] == nil || key == lowered {
+        result[lowered] = value
+      }
+    }
+    return result
+  }
+
   private static func lookupBool(in map: [String: Bool], for subKeys: [String]) -> Bool? {
+    guard !map.isEmpty else { return nil }
+    var loweredCache: [String: Bool]?
     for key in subKeys where !key.isEmpty {
       if let value = map[key] {
         return value
@@ -47,8 +61,11 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
       if let value = map[lowered] {
         return value
       }
-      if let match = map.first(where: { $0.key.lowercased() == lowered })?.value {
-        return match
+      if loweredCache == nil {
+        loweredCache = normalizedMap(map)
+      }
+      if let value = loweredCache?[lowered] {
+        return value
       }
     }
     return nil

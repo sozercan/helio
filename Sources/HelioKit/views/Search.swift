@@ -26,10 +26,17 @@ struct Search: View {
   @FocusState private var searchFocused: Bool
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
+  @Default(.SubredditFeedDefSettings) private var feedDefSettings
   @Default(.searchHistory) private var searchHistory
   @Environment(\.useTheme) private var theme
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
+
+  private static func postLinkSettings(_ base: PostLinkDefSettings, blurNSFW: Bool) -> PostLinkDefSettings {
+    var copy = base
+    copy.blurNSFW = blurNSFW
+    return copy
+  }
 
   init(router: Router) {
     self._router = .init(initialValue: router)
@@ -202,9 +209,19 @@ struct Search: View {
               }
             case .post:
               if let dummyAllSub {
+                let feedSnapshot = feedDefSettings
                 ForEach(resultPosts) { post in
                   if let helioData = post.helioData {
-                    PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings)
+                    let postKeys = SubredditFeedDefSettings.postSubredditLookupKeys(
+                      subredditID: post.data?.subreddit_id,
+                      subredditName: post.data?.subreddit,
+                    )
+                    let effectiveBlur = feedSnapshot.effectiveBlurNSFW(
+                      for: postKeys,
+                      globalDefault: postLinkDefSettings.blurNSFW,
+                    )
+                    let rowSettings = Self.postLinkSettings(postLinkDefSettings, blurNSFW: effectiveBlur)
+                    PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: rowSettings)
                       .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                       .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
                       .animation(.default, value: resultPosts)
