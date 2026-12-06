@@ -150,6 +150,9 @@ struct MarkdownCodeMask {
       } else if linePrefix.isBlank {
         prose.append(line)
         canStartIndentedCode = true
+        if linePrefix.listItem, linePrefix.indent - container < 4 {
+          lists.columns.append(linePrefix.contentColumn)
+        }
       } else if maskIndentedCode, Self.isIndentedCodeLine(linePrefix, container: container, canStart: canStartIndentedCode, inBlock: inIndentedCode) {
         flushProse()
         output.append(token(for: line))

@@ -80,6 +80,9 @@ struct MediaUploadAndMarkdownEdgeTests {
 
     let listAfterFence = "- ~~~\n  code\n  ~~~\n\n    *Processing img abc123xyz...*"
     #expect(MarkdownUtil.formatForMarkdown(listAfterFence).contains("![image](https://i.redd.it/abc123xyz.jpeg)"))
+
+    let emptyListWithFence = "- \n  item\n    ~~~\n    r/swift\n    ~~~"
+    #expect(MarkdownUtil.formatForMarkdown(emptyListWithFence) == emptyListWithFence)
   }
 
   @MainActor
