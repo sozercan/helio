@@ -86,10 +86,13 @@ struct MarkdownCodeMask {
   }
 
   private static func isIndentedCodeLine(_ linePrefix: LinePrefix, container: Int, canStart: Bool, inBlock: Bool) -> Bool {
+    if linePrefix.indent - container >= 4, canStart || inBlock {
+      return true
+    }
     if linePrefix.listItem {
       return linePrefix.gap >= 5
     }
-    return linePrefix.column - container >= 4 && (canStart || inBlock)
+    return false
   }
 
   private mutating func maskBlocks(_ text: String, maskIndentedCode: Bool) -> String {
@@ -141,6 +144,9 @@ struct MarkdownCodeMask {
         block = [line]
         canStartIndentedCode = true
         inIndentedCode = false
+        if linePrefix.listItem {
+          lists.columns.append(linePrefix.contentColumn)
+        }
       } else if linePrefix.isBlank {
         prose.append(line)
         canStartIndentedCode = true
@@ -149,13 +155,16 @@ struct MarkdownCodeMask {
         output.append(token(for: line))
         inIndentedCode = true
         canStartIndentedCode = false
+        if linePrefix.listItem, linePrefix.indent - container < 4 {
+          lists.columns.append(linePrefix.contentColumn)
+        }
       } else {
         inIndentedCode = false
         canStartIndentedCode = Self.endsParagraph(linePrefix.rest)
         prose.append(line)
-      }
-      if linePrefix.listItem {
-        lists.columns.append(linePrefix.contentColumn)
+        if linePrefix.listItem {
+          lists.columns.append(linePrefix.contentColumn)
+        }
       }
     }
     if !block.isEmpty {

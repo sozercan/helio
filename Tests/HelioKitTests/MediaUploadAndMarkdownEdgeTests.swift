@@ -66,6 +66,15 @@ struct MediaUploadAndMarkdownEdgeTests {
     let listOpeningIndentedCode = "-     *Processing img abc123xyz...*"
     #expect(MarkdownUtil.formatForMarkdown(listOpeningIndentedCode) == listOpeningIndentedCode)
 
+    let indentedBulletCode = "    - *Processing img abc123xyz...*"
+    #expect(MarkdownUtil.formatForMarkdown(indentedBulletCode) == indentedBulletCode)
+
+    let indentedOrderedCode = "    1. *Processing img abc123xyz...*"
+    #expect(MarkdownUtil.formatForMarkdown(indentedOrderedCode) == indentedOrderedCode)
+
+    let indentedBulletThenFollowingCode = "    - item\n\n    *Processing img abc123xyz...*"
+    #expect(MarkdownUtil.formatForMarkdown(indentedBulletThenFollowingCode) == indentedBulletThenFollowingCode)
+
     let listContinuation = "- Item\n\n    *Processing img abc123xyz...*"
     #expect(MarkdownUtil.formatForMarkdown(listContinuation).contains("![image](https://i.redd.it/abc123xyz.jpeg)"))
 
