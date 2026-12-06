@@ -353,6 +353,8 @@ extension Post {
         title: postData.title,
         author: postData.author,
         accountID: capturedAccountID,
+        now: visitDate,
+        expectedClearGeneration: clearGeneration,
       )
     } else if didChange == false {
       RecentlyReadStore.shared.remove(postID: postID, accountID: capturedAccountID)

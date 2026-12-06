@@ -499,6 +499,7 @@ extension RedditListingFeed {
       return
     }
 
+    restoredPersistedAnchor = true
     var attempts = 0
     while !itemsManager.entities.contains(where: { $0.id == anchor }),
           itemsManager.canLoadMore,
@@ -510,14 +511,13 @@ extension RedditListingFeed {
             Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
       else { return }
       if itemsManager.displayMode == .error {
+        restoredPersistedAnchor = false
         return
       }
     }
     guard restoreAnchorGeneration == generation,
-          Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
-    else { return }
-    restoredPersistedAnchor = true
-    guard itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
+          Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID,
+          itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
     if canvas {
       let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
       if let rowID {

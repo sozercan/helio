@@ -51,10 +51,15 @@ final class RecentlyReadStore: @unchecked Sendable {
     }
   }
 
+  private enum PersistEvent: Sendable {
+    case write([String: [RecentlyReadEntry]])
+    case barrier(CheckedContinuation<Void, Never>)
+  }
+
   @ObservationIgnored private let fileURL: URL
   @ObservationIgnored private let lock = Mutex<State>(State())
   @ObservationIgnored private let writer: PersistenceWriter
-  @ObservationIgnored private let persistContinuation: AsyncStream<[String: [RecentlyReadEntry]]>.Continuation
+  @ObservationIgnored private let persistContinuation: AsyncStream<PersistEvent>.Continuation
 
   var revision: UInt64 {
     access(keyPath: \.revision)
@@ -71,13 +76,18 @@ final class RecentlyReadStore: @unchecked Sendable {
     self.fileURL = fileURL
     let writer = PersistenceWriter(fileURL: fileURL, logger: Self.logger)
     self.writer = writer
-    let (stream, continuation) = AsyncStream.makeStream(of: [String: [RecentlyReadEntry]].self)
+    let (stream, continuation) = AsyncStream.makeStream(of: PersistEvent.self)
     self.persistContinuation = continuation
     let loaded = Self.loadFromDisk(at: fileURL)
     lock.withLock { $0.entries = loaded }
     Task.detached(priority: .utility) {
-      for await snapshot in stream {
-        await writer.write(snapshot)
+      for await event in stream {
+        switch event {
+        case let .write(snapshot):
+          await writer.write(snapshot)
+        case let .barrier(cont):
+          cont.resume()
+        }
       }
     }
   }
@@ -116,13 +126,16 @@ final class RecentlyReadStore: @unchecked Sendable {
       author: author,
       readAt: now,
     )
-    let snapshotToPersist: [String: [RecentlyReadEntry]]? = lock.withLock { state in
+    let didChange: Bool = lock.withLock { state in
       let accountKey = accountID.uuidString
       if let expectedClearGeneration {
         let currentGen = state.clearGeneration &+ (state.accountClearGenerations[accountKey] ?? 0)
-        guard currentGen == expectedClearGeneration else { return nil }
+        guard currentGen == expectedClearGeneration else { return false }
       }
       var list = state.entries[accountKey] ?? []
+      if let existing = list.first(where: { $0.postID == postID }), existing.readAt > entry.readAt {
+        return false
+      }
       list.removeAll { $0.postID == postID }
       let insertIndex = list.firstIndex { $0.readAt <= entry.readAt } ?? list.endIndex
       list.insert(entry, at: insertIndex)
@@ -130,50 +143,48 @@ final class RecentlyReadStore: @unchecked Sendable {
         list = Array(list.prefix(Self.maxEntriesPerAccount))
       }
       state.entries[accountKey] = list
-      return state.entries
+      persistContinuation.yield(.write(state.entries))
+      return true
     }
-    if let snapshotToPersist {
-      persistContinuation.yield(snapshotToPersist)
+    if didChange {
       bumpRevision()
     }
   }
 
   func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
     guard let accountID else { return }
-    let snapshotToPersist: [String: [RecentlyReadEntry]]? = lock.withLock { state in
+    let didChange: Bool = lock.withLock { state in
       let accountKey = accountID.uuidString
-      guard var list = state.entries[accountKey] else { return nil }
+      guard var list = state.entries[accountKey] else { return false }
       let originalCount = list.count
       list.removeAll { $0.postID == postID }
-      guard list.count != originalCount else { return nil }
+      guard list.count != originalCount else { return false }
       state.entries[accountKey] = list
-      return state.entries
+      persistContinuation.yield(.write(state.entries))
+      return true
     }
-    if let snapshotToPersist {
-      persistContinuation.yield(snapshotToPersist)
+    if didChange {
       bumpRevision()
     }
   }
 
   func clear(accountID: UUID?) {
     guard let accountID else { return }
-    let snapshotToPersist = lock.withLock { state -> [String: [RecentlyReadEntry]] in
+    lock.withLock { state in
       let accountKey = accountID.uuidString
       state.entries.removeValue(forKey: accountKey)
       state.accountClearGenerations[accountKey, default: 0] &+= 1
-      return state.entries
+      persistContinuation.yield(.write(state.entries))
     }
-    persistContinuation.yield(snapshotToPersist)
     bumpRevision()
   }
 
   func clearAll() {
-    let snapshotToPersist = lock.withLock { state -> [String: [RecentlyReadEntry]] in
+    lock.withLock { state in
       state.entries.removeAll()
       state.clearGeneration &+= 1
-      return state.entries
+      persistContinuation.yield(.write(state.entries))
     }
-    persistContinuation.yield(snapshotToPersist)
     bumpRevision()
   }
 
@@ -193,8 +204,9 @@ final class RecentlyReadStore: @unchecked Sendable {
   }
 
   func flushPersistenceForTesting() async {
-    let snapshot = lock.withLock { $0.entries }
-    await writer.write(snapshot)
+    await withCheckedContinuation { continuation in
+      persistContinuation.yield(.barrier(continuation))
+    }
   }
 
   private static func loadFromDisk(at url: URL) -> [String: [RecentlyReadEntry]] {
