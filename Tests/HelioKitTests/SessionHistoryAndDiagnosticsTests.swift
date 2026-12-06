@@ -96,6 +96,39 @@ struct SessionHistoryAndDiagnosticsTests {
     )
     #expect(store.entries(for: accountA).isEmpty)
     #expect(store.entries(for: accountB).map(\.postID) == ["p9"])
+
+    let genAfterClear = store.currentClearGeneration(for: accountA)
+    store.record(postID: "p3", subreddit: "swift", title: "Third", author: "eve", accountID: accountA, now: Date(timeIntervalSince1970: 500))
+    store.remove(
+      postID: "p3",
+      accountID: accountA,
+      now: Date(timeIntervalSince1970: 550),
+      expectedClearGeneration: genAfterClear,
+      onlyIfNotNewerThan: Date(timeIntervalSince1970: 520),
+    )
+    #expect(store.entries(for: accountA).isEmpty)
+
+    store.record(
+      postID: "p3",
+      subreddit: "swift",
+      title: "Stale Pending Visit",
+      author: "eve",
+      accountID: accountA,
+      now: Date(timeIntervalSince1970: 510),
+      expectedClearGeneration: genAfterClear,
+    )
+    #expect(store.entries(for: accountA).isEmpty)
+
+    store.record(
+      postID: "p3",
+      subreddit: "swift",
+      title: "Reopened Visit",
+      author: "eve",
+      accountID: accountA,
+      now: Date(timeIntervalSince1970: 530),
+      expectedClearGeneration: genAfterClear,
+    )
+    #expect(store.entries(for: accountA).map(\.title) == ["Reopened Visit"])
   }
 
   @Test("DiagnosticLogRedactor scrubs tokens, cookies, emails, paths, and usernames")

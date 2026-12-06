@@ -175,8 +175,10 @@ final class RecentlyReadStore: @unchecked Sendable {
       {
         return false
       }
-      if onlyIfNotNewerThan == nil {
-        state.removedPostAt[accountKey, default: [:]][postID] = now
+      let removalCutoff = onlyIfNotNewerThan ?? now
+      let existingRemoval = state.removedPostAt[accountKey]?[postID]
+      if existingRemoval.map({ $0 < removalCutoff }) ?? true {
+        state.removedPostAt[accountKey, default: [:]][postID] = removalCutoff
       }
       guard var list = state.entries[accountKey] else { return false }
       let originalCount = list.count
