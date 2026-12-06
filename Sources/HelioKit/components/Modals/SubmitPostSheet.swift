@@ -81,7 +81,7 @@ struct SubmitPostSheet: View {
               }
             }
           } footer: {
-            Text("The photo is re-encoded before upload, which removes its location and other metadata.")
+            Text("Photos are re-encoded before upload to remove location and other metadata. Animated GIFs are uploaded unchanged to preserve animation.")
           }
         }
 

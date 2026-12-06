@@ -188,6 +188,16 @@ func singleImageProcessing(compact: Bool, contentWidth: Double, url: URL, knownS
   return (processors, [.thumbnailKey: ImageRequest.ThumbnailOptions(size: square, unit: .points, contentMode: .aspectFill)])
 }
 
+private func isGenuineYouTubeHost(_ urlString: String) -> Bool {
+  guard let host = URLComponents(string: urlString)?.host?.lowercased() else { return false }
+  return host == "youtube.com"
+    || host.hasSuffix(".youtube.com")
+    || host == "youtu.be"
+    || host == "www.youtu.be"
+    || host == "youtube-nocookie.com"
+    || host.hasSuffix(".youtube-nocookie.com")
+}
+
 private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: HelioTheme?) -> YTMediaExtracted? {
   if data.media?.type == "youtube.com",
      let oembed = data.media?.oembed,
@@ -201,7 +211,8 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
     return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: YouTubePlayer(source: .video(id: ytID)), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL)
   }
 
-  if case let .youtube(ytID) = parseRedditURL(data.url),
+  if isGenuineYouTubeHost(data.url),
+     case let .youtube(ytID) = parseRedditURL(data.url),
      !ytID.isEmpty,
      let thumbURL = previewPosterURL(data) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
      let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")

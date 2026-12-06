@@ -11,16 +11,18 @@ struct MediaUploadAndMarkdownEdgeTests {
     let colorSpace = CGColorSpaceCreateDeviceRGB()
     for shade: UInt8 in [50, 220] {
       var pixels: [UInt8] = [shade, shade, shade, 255]
-      let context = try #require(CGContext(
-        data: &pixels,
-        width: 1,
-        height: 1,
-        bitsPerComponent: 8,
-        bytesPerRow: 4,
-        space: colorSpace,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
-      ))
-      let image = try #require(context.makeImage())
+      let image: CGImage = try pixels.withUnsafeMutableBytes { rawBuffer in
+        let context = try #require(CGContext(
+          data: rawBuffer.baseAddress,
+          width: 1,
+          height: 1,
+          bitsPerComponent: 8,
+          bytesPerRow: 4,
+          space: colorSpace,
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+        ))
+        return try #require(context.makeImage())
+      }
       let frameProps = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.1]] as CFDictionary
       CGImageDestinationAddImage(destination, image, frameProps)
     }
@@ -54,5 +56,13 @@ struct MediaUploadAndMarkdownEdgeTests {
       return
     }
     #expect(yt.videoID == "dQw4w9WgXcQ")
+
+    var spoof = json
+    spoof["url"] = "https://notyoutube.com/watch?v=dQw4w9WgXcQ"
+    spoof["domain"] = "notyoutube.com"
+    let spoofPost = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: spoof))
+    if case .yt = mediaExtractor(compact: false, contentWidth: 360, spoofPost, fetchLinkMetadata: false) {
+      Issue.record("Spoofed host should not extract as YouTube")
+    }
   }
 }
