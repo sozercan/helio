@@ -64,6 +64,10 @@ class ShareUtils {
     shareItems([ShareImage(placeholderItem: image)], sourceView: sourceView, in: window ?? sourceView?.window)
   }
 
+  static func shareFile(_ fileURL: URL, sourceView: UIView? = nil, in window: UIWindow? = nil) {
+    shareItems([fileURL], sourceView: sourceView, in: window ?? sourceView?.window)
+  }
+
   private static func shareItems(_ items: [Any], sourceView: UIView?, in window: UIWindow?) {
     guard let root = (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else { return }
     let key = ObjectIdentifier(root)
