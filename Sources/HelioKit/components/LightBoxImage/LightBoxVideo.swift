@@ -28,8 +28,10 @@ final class LightBoxVideo: MediaScrubbable {
   private(set) var position: ScrubPosition?
   private(set) var isPlaying = false
   private(set) var failed = false
+  @ObservationIgnored private let originalDefaultRate: Float
   var playbackRate: Float = 1.0 {
     didSet {
+      player?.defaultRate = playbackRate
       if isPlaying {
         player?.rate = playbackRate
       }
@@ -54,6 +56,7 @@ final class LightBoxVideo: MediaScrubbable {
     self.fallbackURL = video.fallbackURL
     self.holder = holder ?? VideoPlayerHolder(url: video.url, dashURL: video.dashURL, fallbackURL: video.fallbackURL)
     borrowed = holder != nil
+    originalDefaultRate = self.holder.player?.defaultRate ?? 1.0
     isMuted = Defaults[.VideoDefSettings].mute
     layerView.playerLayer.videoGravity = .resizeAspect
     layerView.playerLayer.player = player
@@ -175,6 +178,7 @@ final class LightBoxVideo: MediaScrubbable {
     guard !PictureInPicture.shared.isPlaying(player) else { return }
     player.pause()
     if borrowed {
+      player.defaultRate = originalDefaultRate
       player.volume = 0
     }
     if Defaults[.VideoDefSettings].pauseBGAudioOnFullscreen, PictureInPicture.shared.fullscreenPlayers == 0 {

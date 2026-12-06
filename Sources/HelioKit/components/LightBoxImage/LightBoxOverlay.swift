@@ -187,67 +187,81 @@ private struct LightBoxVideoButtons: View {
       video.isMuted.toggle()
     }
     Menu {
-      ForEach(LightBoxVideo.supportedRates, id: \.self) { rate in
-        Button {
-          video.playbackRate = rate
-        } label: {
-          if video.playbackRate == rate {
-            Label(speedLabel(rate), systemImage: "checkmark")
-          } else {
-            Text(speedLabel(rate))
+      Section("Playback Speed") {
+        ForEach(LightBoxVideo.supportedRates, id: \.self) { rate in
+          Button {
+            video.playbackRate = rate
+          } label: {
+            if video.playbackRate == rate {
+              Label(speedLabel(rate), systemImage: "checkmark")
+            } else {
+              Text(speedLabel(rate))
+            }
+          }
+        }
+      }
+      Section("Export") {
+        Button("Save Video", systemImage: "square.and.arrow.down") {
+          withAnimation(spring) {
+            loading = true
+          }
+          exportTask?.cancel()
+          exportTask = Task {
+            let saved = await VideoExporter.saveVideoToPhotos(
+              url: video.videoURL,
+              dashURL: video.dashURL,
+              fallbackURL: video.fallbackURL,
+            )
+            guard !Task.isCancelled else { return }
+            withAnimation(spring) {
+              if saved {
+                done = true
+              } else {
+                loading = false
+              }
+            }
+          }
+        }
+        Button("Share Video", systemImage: "square.and.arrow.up") {
+          exportTask?.cancel()
+          let window = nav.window ?? UIApplication.shared.firstKeyWindow
+          withAnimation(spring) {
+            loading = true
+          }
+          exportTask = Task { [weak window] in
+            let fileURL = await VideoExporter.exportToTemporaryMP4(
+              url: video.videoURL,
+              dashURL: video.dashURL,
+              fallbackURL: video.fallbackURL,
+            )
+            guard !Task.isCancelled else {
+              if let fileURL {
+                try? FileManager.default.removeItem(at: fileURL)
+              }
+              return
+            }
+            withAnimation(spring) {
+              loading = false
+            }
+            if let fileURL {
+              if let window {
+                ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
+              } else {
+                try? FileManager.default.removeItem(at: fileURL)
+              }
+            }
           }
         }
       }
     } label: {
-      Text(speedLabel(video.playbackRate))
-        .font(.system(size: 13, weight: .semibold))
-        .frame(width: 44, height: 44)
+      Image(systemName: "ellipsis.circle")
+        .font(.system(size: 20, weight: .semibold))
+        .frame(width: 48, height: 48)
         .background(Circle().fill(.ultraThinMaterial))
-        .accessibilityLabel("Playback Speed \(speedLabel(video.playbackRate))")
+        .accessibilityLabel("Video Options")
     }
     .buttonStyle(.plain)
-    LightBoxButton(icon: "square.and.arrow.down", label: "Save Video") {
-      withAnimation(spring) {
-        loading = true
-      }
-      exportTask?.cancel()
-      exportTask = Task {
-        let saved = await VideoExporter.saveVideoToPhotos(
-          url: video.videoURL,
-          dashURL: video.dashURL,
-          fallbackURL: video.fallbackURL,
-        )
-        guard !Task.isCancelled else { return }
-        withAnimation(spring) {
-          if saved {
-            done = true
-          } else {
-            loading = false
-          }
-        }
-      }
-    }
-    LightBoxButton(icon: "square.and.arrow.up", label: "Share Video") {
-      exportTask?.cancel()
-      let window = nav.window ?? UIApplication.shared.firstKeyWindow
-      withAnimation(spring) {
-        loading = true
-      }
-      exportTask = Task { [weak window] in
-        let fileURL = await VideoExporter.exportToTemporaryMP4(
-          url: video.videoURL,
-          dashURL: video.dashURL,
-          fallbackURL: video.fallbackURL,
-        )
-        guard !Task.isCancelled else { return }
-        withAnimation(spring) {
-          loading = false
-        }
-        if let fileURL, let window {
-          ShareUtils.shareFile(fileURL, in: window)
-        }
-      }
-    }
+    .onDisappear { exportTask?.cancel() }
     if video.canPictureInPicture {
       LightBoxButton(icon: "pip.enter", label: "Picture in Picture") {
         video.startPictureInPicture()

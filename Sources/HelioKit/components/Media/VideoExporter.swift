@@ -21,9 +21,17 @@ enum VideoExporter {
     fallbackURL: URL?,
     session: URLSession = .shared,
   ) async -> URL? {
-    if RedditVideoPlaylistRecovery.isRedditHLSPlaylist(url) {
-      let baseURL = url.deletingLastPathComponent()
-      let dashCandidates = [dashURL, RedditVideoPlaylistRecovery.dashURL(for: url)].compactMap(\.self)
+    let shouldTryDASH = RedditVideoPlaylistRecovery.isRedditHLSPlaylist(url)
+      || (dashURL != nil && url.host()?.lowercased() == "v.redd.it")
+    if shouldTryDASH {
+      let baseURL = (dashURL ?? url).deletingLastPathComponent()
+      var dashCandidates: [URL] = []
+      if let dashURL {
+        dashCandidates.append(dashURL)
+      }
+      if let derived = RedditVideoPlaylistRecovery.dashURL(for: url), !dashCandidates.contains(derived) {
+        dashCandidates.append(derived)
+      }
       for candidate in dashCandidates {
         if let (data, response) = try? await session.data(from: candidate),
            let http = response as? HTTPURLResponse,
@@ -37,6 +45,9 @@ enum VideoExporter {
       }
       if let fallbackURL {
         return await downloadDirectMP4(from: fallbackURL, session: session)
+      }
+      if !RedditVideoPlaylistRecovery.isRedditHLSPlaylist(url) {
+        return await downloadDirectMP4(from: url, session: session)
       }
       return nil
     }
@@ -85,10 +96,12 @@ enum VideoExporter {
     guard let videoFile = await downloadDirectMP4(from: tracks.videoURL, session: session) else {
       return nil
     }
-    guard let audioRemoteURL = tracks.audioURL,
-          let audioFile = await downloadDirectMP4(from: audioRemoteURL, session: session)
-    else {
+    guard let audioRemoteURL = tracks.audioURL else {
       return videoFile
+    }
+    guard let audioFile = await downloadDirectMP4(from: audioRemoteURL, session: session) else {
+      try? FileManager.default.removeItem(at: videoFile)
+      return nil
     }
     defer {
       try? FileManager.default.removeItem(at: videoFile)
