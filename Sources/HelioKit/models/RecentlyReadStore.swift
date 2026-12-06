@@ -29,6 +29,7 @@ final class RecentlyReadStore: @unchecked Sendable {
     var revision: UInt64 = 0
     var clearGeneration: UInt64 = 0
     var accountClearGenerations: [String: UInt64] = [:]
+    var removedPostAt: [String: [String: Date]] = [:]
   }
 
   private actor PersistenceWriter {
@@ -132,6 +133,9 @@ final class RecentlyReadStore: @unchecked Sendable {
         let currentGen = state.clearGeneration &+ (state.accountClearGenerations[accountKey] ?? 0)
         guard currentGen == expectedClearGeneration else { return false }
       }
+      if let removedAt = state.removedPostAt[accountKey]?[postID], entry.readAt <= removedAt {
+        return false
+      }
       var list = state.entries[accountKey] ?? []
       if let existing = list.first(where: { $0.postID == postID }), existing.readAt > entry.readAt {
         return false
@@ -151,10 +155,11 @@ final class RecentlyReadStore: @unchecked Sendable {
     }
   }
 
-  func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
+  func remove(postID: String, accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID, now: Date = Date()) {
     guard let accountID else { return }
     let didChange: Bool = lock.withLock { state in
       let accountKey = accountID.uuidString
+      state.removedPostAt[accountKey, default: [:]][postID] = now
       guard var list = state.entries[accountKey] else { return false }
       let originalCount = list.count
       list.removeAll { $0.postID == postID }
