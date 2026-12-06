@@ -64,20 +64,47 @@ class ShareUtils {
     shareItems([ShareImage(placeholderItem: image)], sourceView: sourceView, in: window ?? sourceView?.window)
   }
 
-  private static func shareItems(_ items: [Any], sourceView: UIView?, in window: UIWindow?) {
-    guard let root = (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else { return }
+  static func shareFile(
+    _ fileURL: URL,
+    sourceView: UIView? = nil,
+    in window: UIWindow? = nil,
+    deleteOnComplete: Bool = false,
+  ) {
+    var cleanup: (@Sendable () -> Void)?
+    if deleteOnComplete {
+      cleanup = {
+        try? FileManager.default.removeItem(at: fileURL)
+      }
+    }
+    shareItems([fileURL], sourceView: sourceView, in: window ?? sourceView?.window, cleanup: cleanup)
+  }
+
+  private static func shareItems(
+    _ items: [Any],
+    sourceView: UIView?,
+    in window: UIWindow?,
+    cleanup: (@Sendable () -> Void)? = nil,
+  ) {
+    guard let root = (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController else {
+      cleanup?()
+      return
+    }
     let key = ObjectIdentifier(root)
     let id = UUID()
     pendingPresentations[key]?.task.cancel()
     let task = Task { @MainActor [weak root] in
+      var handedOffToController = false
       defer {
         if pendingPresentations[key]?.id == id {
           pendingPresentations[key] = nil
         }
+        if !handedOffToController {
+          cleanup?()
+        }
       }
       let ready = await waitForPresentationReady(resolveTop: { root.flatMap { topViewController($0) } })
       guard !Task.isCancelled, ready, let root else { return }
-      presentActivityController(for: items, sourceView: sourceView, from: root)
+      handedOffToController = presentActivityController(for: items, sourceView: sourceView, from: root, cleanup: cleanup)
     }
     pendingPresentations[key] = (id, task)
   }
@@ -120,14 +147,25 @@ class ShareUtils {
     viewController.transitionCoordinator ?? viewController.presentedViewController?.transitionCoordinator
   }
 
-  private static func presentActivityController(for items: [Any], sourceView: UIView?, from root: UIViewController) {
-    guard let top = topViewController(root) else { return }
+  private static func presentActivityController(
+    for items: [Any],
+    sourceView: UIView?,
+    from root: UIViewController,
+    cleanup: (@Sendable () -> Void)? = nil,
+  ) -> Bool {
+    guard let top = topViewController(root) else { return false }
     let activityViewController = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    if let cleanup {
+      activityViewController.completionWithItemsHandler = { _, _, _, _ in
+        cleanup()
+      }
+    }
     if let popoverController = activityViewController.popoverPresentationController {
       popoverController.sourceView = sourceView ?? top.view
       popoverController.sourceRect = sourceView?.bounds ?? CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
       popoverController.permittedArrowDirections = []
     }
     top.present(activityViewController, animated: true, completion: nil)
+    return true
   }
 }

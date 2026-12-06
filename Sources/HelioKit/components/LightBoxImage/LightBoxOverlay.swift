@@ -66,9 +66,15 @@ struct LightBoxOverlay: View {
             withAnimation(spring) {
               loading = true
             }
-            saveMedia(img.url.absoluteString, .image) { _ in
+            let imageURL = img.url
+            Task {
+              let saved = await saveImage(imageURL)
               withAnimation(spring) {
-                done = true
+                if saved {
+                  done = true
+                } else {
+                  loading = false
+                }
               }
             }
           }
@@ -93,9 +99,26 @@ struct LightBoxOverlay: View {
           LightBoxButton(icon: "square.and.arrow.up", label: "Share Image") {
             shareTask?.cancel()
             let window = nav.window ?? UIApplication.shared.firstKeyWindow
+            let imageURL = img.url
             shareTask = Task { [weak window] in
-              guard let data = try? await downloadAndSaveImage(url: img.url), !Task.isCancelled, let uiimg = UIImage(data: data), let window else { return }
-              ShareUtils.shareImage(uiimg, in: window)
+              guard let data = await downloadOriginalImageData(url: imageURL), !Task.isCancelled else { return }
+              let fileURL = await Task.detached(priority: .userInitiated) {
+                writeTemporaryShareFile(data: data, sourceURL: imageURL)
+              }.value
+              guard !Task.isCancelled, let window else {
+                if let fileURL {
+                  try? FileManager.default.removeItem(at: fileURL)
+                }
+                return
+              }
+              if let fileURL {
+                ShareUtils.shareFile(fileURL, in: window, deleteOnComplete: true)
+              } else {
+                let utType = OriginalMediaFormat.detectedUTType(for: data, fallbackURL: imageURL)
+                if utType != .gif, let uiimg = UIImage(data: data) {
+                  ShareUtils.shareImage(uiimg, in: window)
+                }
+              }
             }
           }
           .contentShape(Circle())
