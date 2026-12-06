@@ -187,7 +187,7 @@ struct GeneralPanel: View {
         exportingDiagnostics = false
         switch result {
         case let .success(url):
-          ShareUtils.shareFile(url)
+          ShareUtils.shareFile(url, deleteOnComplete: true)
         case let .failure(error):
           diagnosticsError = error.localizedDescription
         }
