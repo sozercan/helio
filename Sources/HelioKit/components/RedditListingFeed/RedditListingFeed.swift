@@ -470,7 +470,7 @@ extension RedditListingFeed {
       CanvasRow(posts: row, grid: grid) { post in
         if let sub = post.helioData?.subreddit ?? subreddit {
           let effectiveBlur = effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: settings.blurNSFW)
-          CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, blurNSFW: effectiveBlur, readOnScroll: settings.readOnScroll)
+          CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, blurNSFW: effectiveBlur, blurSpoiler: settings.blurNSFW, readOnScroll: settings.readOnScroll)
             .equatable()
             .onAppear {
               itemsManager.elementAppeared(entity: .post(post), prefetchMedia: false)
@@ -504,15 +504,11 @@ extension RedditListingFeed {
         select: { manager.selectedFilter = $0 },
         blurNSFW: currentBlur,
         toggleBlurNSFW: {
-          var map = Defaults[.SubredditFeedDefSettings].blurNSFWPerSubreddit
-          map[subKey] = !currentBlur
-          Defaults[.SubredditFeedDefSettings].blurNSFWPerSubreddit = map
+          Defaults[.SubredditFeedDefSettings].setBlurNSFW(!currentBlur, canonicalKey: subKey, aliases: lookupKeys)
         },
         showHidden: canShowHidden ? currentShowHidden : nil,
         toggleShowHidden: canShowHidden ? {
-          var map = Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit
-          map[subKey] = !currentShowHidden
-          Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit = map
+          Defaults[.SubredditFeedDefSettings].setShowHidden(!currentShowHidden, canonicalKey: subKey, aliases: lookupKeys)
           Task { await refetch(clearItems: true) }
         } : nil,
       ))
@@ -582,9 +578,7 @@ private struct FeedOptionsMenu: View {
     Binding {
       subredditFeedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: postLinkDefSettings.blurNSFW)
     } set: { newValue in
-      var map = subredditFeedDefSettings.blurNSFWPerSubreddit
-      map[subId] = newValue
-      subredditFeedDefSettings.blurNSFWPerSubreddit = map
+      subredditFeedDefSettings.setBlurNSFW(newValue, canonicalKey: subId, aliases: subLookupKeys)
     }
   }
 
@@ -592,9 +586,7 @@ private struct FeedOptionsMenu: View {
     Binding {
       subredditFeedDefSettings.showHiddenEnabled(for: subLookupKeys)
     } set: { newValue in
-      var map = subredditFeedDefSettings.showHiddenPerSubreddit
-      map[subId] = newValue
-      subredditFeedDefSettings.showHiddenPerSubreddit = map
+      subredditFeedDefSettings.setShowHidden(newValue, canonicalKey: subId, aliases: subLookupKeys)
       onShowHiddenChanged()
     }
   }

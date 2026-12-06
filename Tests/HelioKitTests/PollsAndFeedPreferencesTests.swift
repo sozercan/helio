@@ -51,12 +51,17 @@ struct PollsAndFeedPreferencesTests {
   @Test("Per-subreddit NSFW blur override falls back to global default and matches case-insensitively")
   func perSubredditBlurNSFWResolution() throws {
     var settings = SubredditFeedDefSettings()
-    settings.blurNSFWPerSubreddit = ["t5_2qh1i": false, "photography": true]
+    settings.blurNSFWPerSubreddit = ["t5_2qh1i": false, "PHOTOGRAPHY": true]
 
     #expect(settings.effectiveBlurNSFW(for: ["t5_2qh1i", "AskReddit"], globalDefault: true) == false)
     #expect(settings.effectiveBlurNSFW(for: ["Photography"], globalDefault: false) == true)
+    #expect(settings.effectiveBlurNSFW(for: ["photography"], globalDefault: false) == true)
     #expect(settings.effectiveBlurNSFW(for: ["swift"], globalDefault: true) == true)
     #expect(settings.effectiveBlurNSFW(for: ["swift"], globalDefault: false) == false)
+
+    settings.setBlurNSFW(true, canonicalKey: "2qh1i", aliases: ["2qh1i", "t5_2qh1i", "AskReddit"])
+    #expect(settings.effectiveBlurNSFW(for: ["t5_2qh1i", "2qh1i", "AskReddit"], globalDefault: false) == true)
+    #expect(settings.blurNSFWPerSubreddit["t5_2qh1i"] == nil)
 
     let legacyJSON = #"{"chunkLoadSize": 50}"#
     let decoded = try JSONDecoder().decode(SubredditFeedDefSettings.self, from: Data(legacyJSON.utf8))

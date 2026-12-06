@@ -58,6 +58,8 @@ struct PollOption: Codable, Hashable, Identifiable, Sendable {
 struct PostPollCard: View {
   let poll: PollData
   let permalink: String
+  @Environment(\.nav) private var nav
+  @Environment(\.navColumn) private var navColumn
   @Environment(\.openURL) private var openURL
 
   private var pollURL: URL? {
@@ -118,7 +120,7 @@ struct PostPollCard: View {
                     .foregroundStyle(.secondary)
                 }
               }
-              if showBreakdown {
+              if showBreakdown, option.vote_count != nil {
                 GeometryReader { geo in
                   ZStack(alignment: .leading) {
                     Capsule()
@@ -136,7 +138,11 @@ struct PostPollCard: View {
 
         if !poll.isClosed(now: now), let url = pollURL {
           Button {
-            openURL(url)
+            if nav.opensWebPageInApp(from: navColumn) {
+              nav.to(.web(url), from: navColumn)
+            } else {
+              openURL(url)
+            }
           } label: {
             Label("Vote on Reddit", systemImage: "safari")
               .font(.footnote.weight(.medium))

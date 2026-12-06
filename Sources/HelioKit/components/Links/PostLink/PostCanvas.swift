@@ -133,7 +133,7 @@ enum CanvasThumbnail {
 struct CanvasTile: View, Equatable {
   @Environment(\.nav) private var nav
   static func == (lhs: CanvasTile, rhs: CanvasTile) -> Bool {
-    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.size == rhs.size && lhs.showSub == rhs.showSub && lhs.blurNSFW == rhs.blurNSFW && lhs.readOnScroll == rhs.readOnScroll && lhs.theme == rhs.theme
+    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.size == rhs.size && lhs.showSub == rhs.showSub && lhs.blurNSFW == rhs.blurNSFW && lhs.blurSpoiler == rhs.blurSpoiler && lhs.readOnScroll == rhs.readOnScroll && lhs.theme == rhs.theme
   }
 
   let post: Post
@@ -142,6 +142,7 @@ struct CanvasTile: View, Equatable {
   let theme: PostLinkTheme
   var showSub = false
   var blurNSFW = true
+  var blurSpoiler = true
   var readOnScroll = false
 
   @Environment(\.navColumn) private var navColumn
@@ -183,7 +184,12 @@ struct CanvasTile: View, Equatable {
 
   private func picture(_ url: URL, data: PostData) -> some View {
     let request = ImageRequest(url: url, processors: [ImageProcessors.Resize(size: CGSize(width: size, height: size), unit: .points, contentMode: .aspectFill, crop: true)])
-    let veil = blurNSFW ? CanvasThumbnail.veil(for: data) : nil
+    let rawVeil = CanvasThumbnail.veil(for: data)
+    let veil: CanvasThumbnail.Veil? = switch rawVeil {
+    case .nsfw: blurNSFW ? .nsfw : nil
+    case .spoiler: blurSpoiler ? .spoiler : nil
+    case nil: nil
+    }
     let hidden = veil != nil
     return LazyImageOpt(request: request, transaction: .init(animation: .default)) { state in
       if let image = state.image {

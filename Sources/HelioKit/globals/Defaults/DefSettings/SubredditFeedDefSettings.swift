@@ -38,16 +38,36 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     subredditSorts = try container.decodeIfPresent([String: SubListingSortOption].self, forKey: .subredditSorts) ?? .init()
   }
 
-  func effectiveBlurNSFW(for subKeys: [String], globalDefault: Bool) -> Bool {
+  private static func lookupBool(in map: [String: Bool], for subKeys: [String]) -> Bool? {
     for key in subKeys where !key.isEmpty {
-      if let override = blurNSFWPerSubreddit[key] {
-        return override
+      if let value = map[key] {
+        return value
       }
-      if let override = blurNSFWPerSubreddit[key.lowercased()] {
-        return override
+      let lowered = key.lowercased()
+      if let value = map[lowered] {
+        return value
+      }
+      if let match = map.first(where: { $0.key.lowercased() == lowered })?.value {
+        return match
       }
     }
-    return globalDefault
+    return nil
+  }
+
+  private static func setBool(_ value: Bool, in map: inout [String: Bool], canonicalKey: String, aliases: [String]) {
+    let loweredAliases = Set(aliases.map { $0.lowercased() }.filter { !$0.isEmpty })
+    for existingKey in Array(map.keys) where loweredAliases.contains(existingKey.lowercased()) {
+      map.removeValue(forKey: existingKey)
+    }
+    map[canonicalKey.lowercased()] = value
+  }
+
+  func effectiveBlurNSFW(for subKeys: [String], globalDefault: Bool) -> Bool {
+    Self.lookupBool(in: blurNSFWPerSubreddit, for: subKeys) ?? globalDefault
+  }
+
+  mutating func setBlurNSFW(_ value: Bool, canonicalKey: String, aliases: [String]) {
+    Self.setBool(value, in: &blurNSFWPerSubreddit, canonicalKey: canonicalKey, aliases: aliases)
   }
 
   static func postSubredditLookupKeys(subredditID: String?, subredditName: String?) -> [String] {
@@ -69,14 +89,10 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   }
 
   func showHiddenEnabled(for subKeys: [String]) -> Bool {
-    for key in subKeys where !key.isEmpty {
-      if let enabled = showHiddenPerSubreddit[key] {
-        return enabled
-      }
-      if let enabled = showHiddenPerSubreddit[key.lowercased()] {
-        return enabled
-      }
-    }
-    return false
+    Self.lookupBool(in: showHiddenPerSubreddit, for: subKeys) ?? false
+  }
+
+  mutating func setShowHidden(_ value: Bool, canonicalKey: String, aliases: [String]) {
+    Self.setBool(value, in: &showHiddenPerSubreddit, canonicalKey: canonicalKey, aliases: aliases)
   }
 }
