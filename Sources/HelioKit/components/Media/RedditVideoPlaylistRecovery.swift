@@ -68,6 +68,28 @@ enum RedditVideoPlaylistRecovery {
     return fallbackURL.map(RecoveredSource.directURL)
   }
 
+  struct DASHExportTracks: Equatable, Sendable {
+    let videoURL: URL
+    let audioURL: URL?
+    let expectsAudio: Bool
+  }
+
+  static func bestExportTracks(fromDASHData data: Data, baseURL: URL) -> DASHExportTracks? {
+    let parser = DASHParser()
+    guard let parsed = parser.parse(data), !parsed.videos.isEmpty else { return nil }
+    let bestVideo = parsed.videos.max { ($0.bandwidth ?? 0) < ($1.bandwidth ?? 0) }
+    guard let videoBase = bestVideo?.baseURL,
+          let videoURL = URL(string: videoBase, relativeTo: baseURL)?.absoluteURL,
+          videoURL.scheme?.lowercased() == "https",
+          videoURL.host?.lowercased() == "v.redd.it"
+    else { return nil }
+    let expectsAudio = parsed.declaresAudio || !parsed.audios.isEmpty
+    let bestAudio = parsed.audios.max { ($0.bandwidth ?? 0) < ($1.bandwidth ?? 0) }
+    let audioURL = bestAudio.flatMap { URL(string: $0.baseURL, relativeTo: baseURL)?.absoluteURL }
+      .flatMap { $0.scheme?.lowercased() == "https" && $0.host?.lowercased() == "v.redd.it" ? $0 : nil }
+    return DASHExportTracks(videoURL: videoURL, audioURL: audioURL, expectsAudio: expectsAudio)
+  }
+
   static func buildMultivariantPlaylist(fromDASHData data: Data, baseURL: URL) -> String? {
     let parser = DASHParser()
     guard let parsed = parser.parse(data), !parsed.videos.isEmpty else { return nil }
@@ -183,6 +205,7 @@ enum RedditVideoPlaylistRecovery {
   private struct ParsedDASH {
     var videos: [Representation] = []
     var audios: [Representation] = []
+    var declaresAudio = false
   }
 
   private final class DASHParser: NSObject, XMLParserDelegate {
@@ -210,6 +233,9 @@ enum RedditVideoPlaylistRecovery {
       case "AdaptationSet":
         currentContentType = attributeDict["contentType"]?.lowercased()
         currentMimeType = attributeDict["mimeType"]?.lowercased()
+        if isAudioRepresentation {
+          parsed.declaresAudio = true
+        }
       case "Representation":
         inRepresentation = true
         currentBandwidth = attributeDict["bandwidth"].flatMap(Int.init)
@@ -219,6 +245,9 @@ enum RedditVideoPlaylistRecovery {
         currentFrameRate = Self.normalizedFrameRate(attributeDict["frameRate"])
         if let mime = attributeDict["mimeType"]?.lowercased() {
           currentMimeType = mime
+        }
+        if isAudioRepresentation {
+          parsed.declaresAudio = true
         }
       case "BaseURL" where inRepresentation:
         inBaseURL = true

@@ -297,7 +297,7 @@ struct VideoPlayerPost: View, Equatable {
           .accessibilityIgnoresInvertColors()
           .overlay {
             if !holder.isReadyToPlay, let posterURL = sharedVideo.posterURL {
-              URLImage(url: posterURL)
+              URLImage(url: posterURL, hideErrorOverlay: true)
                 .allowsHitTesting(false)
             }
           }

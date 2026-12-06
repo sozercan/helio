@@ -20,9 +20,24 @@ final class LightBoxVideo: MediaScrubbable {
   @ObservationIgnored private var pictureInPictureDelegate: PictureInPictureDelegate?
   @ObservationIgnored var onPictureInPictureStart: (() -> Void)?
 
+  let videoURL: URL
+  let dashURL: URL?
+  let fallbackURL: URL?
+  static let supportedRates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+
   private(set) var position: ScrubPosition?
   private(set) var isPlaying = false
   private(set) var failed = false
+  @ObservationIgnored private let originalDefaultRate: Float
+  var playbackRate: Float = 1.0 {
+    didSet {
+      player?.defaultRate = playbackRate
+      if isPlaying {
+        player?.rate = playbackRate
+      }
+    }
+  }
+
   var isMuted: Bool {
     didSet { player?.isMuted = isMuted }
   }
@@ -36,8 +51,12 @@ final class LightBoxVideo: MediaScrubbable {
   }
 
   init(video: SharedVideo, holder: VideoPlayerHolder?) {
+    self.videoURL = video.url
+    self.dashURL = video.dashURL
+    self.fallbackURL = video.fallbackURL
     self.holder = holder ?? VideoPlayerHolder(url: video.url, dashURL: video.dashURL, fallbackURL: video.fallbackURL)
     borrowed = holder != nil
+    originalDefaultRate = self.holder.player?.defaultRate ?? 1.0
     isMuted = Defaults[.VideoDefSettings].mute
     layerView.playerLayer.videoGravity = .resizeAspect
     layerView.playerLayer.player = player
@@ -122,7 +141,8 @@ final class LightBoxVideo: MediaScrubbable {
     if let duration = player.currentItem?.duration.seconds, duration.isFinite, duration - player.currentTime().seconds < 0.1 {
       player.seek(to: .zero)
     }
-    player.play()
+    player.defaultRate = playbackRate
+    player.playImmediately(atRate: playbackRate)
   }
 
   func activate() {
@@ -159,6 +179,7 @@ final class LightBoxVideo: MediaScrubbable {
     guard !PictureInPicture.shared.isPlaying(player) else { return }
     player.pause()
     if borrowed {
+      player.defaultRate = originalDefaultRate
       player.volume = 0
     }
     if Defaults[.VideoDefSettings].pauseBGAudioOnFullscreen, PictureInPicture.shared.fullscreenPlayers == 0 {
@@ -171,6 +192,9 @@ final class LightBoxVideo: MediaScrubbable {
     guard !PictureInPicture.shared.isPlaying(player) else {
       released = true
       return
+    }
+    if borrowed {
+      player?.defaultRate = originalDefaultRate
     }
     if let timeObserver {
       player?.removeTimeObserver(timeObserver)
@@ -270,7 +294,7 @@ struct LightBoxVideoPage: View {
       }
       .overlay {
         if !holder.isReadyToPlay, let posterURL {
-          URLImage(url: posterURL)
+          URLImage(url: posterURL, hideErrorOverlay: true)
             .scaledToFit()
             .allowsHitTesting(false)
         }
