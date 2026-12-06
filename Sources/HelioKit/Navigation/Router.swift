@@ -99,9 +99,11 @@ class Router: Hashable, Equatable, Identifiable {
 
   @ObservationIgnored var onFeedVisit: ((String, Bool) -> Void)?
   @ObservationIgnored var onFeedCleared: (() -> Void)?
+  @ObservationIgnored var onPathChanged: (() -> Void)?
 
   var fullPath: [NavDest] = [] {
     didSet {
+      onPathChanged?()
       if fullPath.isEmpty != isAtRoot {
         isAtRoot = fullPath.isEmpty
       }

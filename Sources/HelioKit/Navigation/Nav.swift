@@ -72,6 +72,7 @@ class Nav: Identifiable, Equatable {
   private var _suppressNextSameTabReset = false
   var activeTab: TabIdentifier {
     willSet {
+      cancelPendingShareLinkResolution()
       if activeTab == newValue {
         if _suppressNextSameTabReset {
           _suppressNextSameTabReset = false
@@ -135,6 +136,9 @@ class Nav: Identifiable, Equatable {
   }
 
   private func observeFeedNavigation(on router: Router, tab: TabIdentifier) {
+    router.onPathChanged = { [weak self] in
+      self?.cancelPendingShareLinkResolution()
+    }
     router.onFeedVisit = { [weak self] feedName, isExplicitSelection in
       self?.recordVisitedFeed(feedName, for: tab, isExplicitSelection: isExplicitSelection)
     }
