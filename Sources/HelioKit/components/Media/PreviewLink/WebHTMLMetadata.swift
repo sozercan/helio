@@ -174,8 +174,8 @@ enum WebHTMLMetadata {
     let cleaned = stripCommentsAndRawText(html)
     let meta = parseMetaTags(in: cleaned)
     let rawTitle = firstNonEmpty(meta["og:title"], meta["twitter:title"], extractTitleTag(in: cleaned))
-    guard !isAntiBotTitle(rawTitle) else { return nil }
     let title = rawTitle.map(decodeHTMLEntities)
+    guard !isAntiBotTitle(title) else { return nil }
     let description = firstNonEmpty(meta["og:description"], meta["twitter:description"], meta["description"]).map(decodeHTMLEntities)
     let rawImage = firstNonEmpty(meta["og:image"], meta["og:image:secure_url"], meta["twitter:image"], meta["twitter:image:src"])
     let resolvedImage = rawImage.flatMap { URL(string: decodeHTMLEntities($0), relativeTo: baseURL)?.absoluteURL.absoluteString }
