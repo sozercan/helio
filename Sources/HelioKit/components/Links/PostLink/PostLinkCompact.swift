@@ -43,7 +43,8 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   var forceNSFW = false
 
   func markAsRead() async {
-    Task(priority: .background) { await post.toggleSeen(true) }
+    let visitContext = Post.SeenVisitContext.current()
+    Task(priority: .background) { await post.toggleSeen(true, visitContext: visitContext) }
   }
 
   func openPost() {

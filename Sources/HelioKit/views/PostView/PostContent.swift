@@ -64,7 +64,8 @@ struct PostContent: View, Equatable {
             .id("post-title")
             .onAppear {
               guard recordReadHistory else { return }
-              Task { await post.toggleSeen(true) }
+              let visitContext = Post.SeenVisitContext.current()
+              Task { await post.toggleSeen(true, visitContext: visitContext) }
             }
             .listRowInsets(EdgeInsets(top: postsTheme.padding.vertical, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: selectedTheme.posts.padding.horizontal))
 

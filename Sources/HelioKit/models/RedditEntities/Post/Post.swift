@@ -265,11 +265,27 @@ extension Post {
     return nil
   }
 
-  func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false) async {
+  struct SeenVisitContext: Sendable {
+    let accountID: UUID?
+    let visitedAt: Date
+    let clearGeneration: UInt64
+
+    static func current() -> SeenVisitContext {
+      let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+      return SeenVisitContext(
+        accountID: accountID,
+        visitedAt: Date(),
+        clearGeneration: RecentlyReadStore.shared.currentClearGeneration(for: accountID),
+      )
+    }
+  }
+
+  func toggleSeen(_ seen: Bool? = nil, optimistic: Bool = false, visitContext: SeenVisitContext? = nil) async {
     let context = PersistenceController.shared.primaryBGContext
-    let capturedAccountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    let visitDate = Date()
-    let clearGeneration = RecentlyReadStore.shared.currentClearGeneration(for: capturedAccountID)
+    let captured = visitContext ?? SeenVisitContext.current()
+    let capturedAccountID = captured.accountID
+    let visitDate = captured.visitedAt
+    let clearGeneration = captured.clearGeneration
     let postID = id
     let postDataSnapshot = self.data
     if seen == true {
