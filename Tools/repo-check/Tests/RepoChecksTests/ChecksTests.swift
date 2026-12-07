@@ -193,6 +193,16 @@ struct ChecksTests {
     updater?.setValue(newValue, forKey: Self.automaticallyChecksKey)
     """
     #expect(checkMacUpdater(plugin: readOnly, caller: writer, pbxproj: project).contains { $0.contains("no setter") })
+    let changed = """
+    @objc(HelioMacUpdater)
+    @objc public func start(after delay: Int) -> Bool
+    @objc public func observeCanCheckForUpdates(_ handler: @escaping (Bool) -> Void, on queue: DispatchQueue)
+    @objc public func checkForUpdates(_ sender: Any?, _ other: [String: Int])
+    """
+    let selectors = objcSelectors(changed)
+    #expect(selectors == ["startWithAfter:", "observeCanCheckForUpdates:on:", "checkForUpdates::"])
+    let mismatched = checkMacUpdater(plugin: changed, caller: caller, pbxproj: project)
+    #expect(mismatched.contains { $0.contains("'start'") } && mismatched.contains { $0.contains("'observeCanCheckForUpdates:'") })
     let readWrite = readOnly.replacingOccurrences(of: "get { true }", with: "get { true }\n  set { _ = newValue }")
     #expect(checkMacUpdater(plugin: readWrite, caller: writer, pbxproj: project).isEmpty)
     let labeled = "@objc(HelioMacUpdater)\n@objc public func observeCanCheckForUpdates(handler: @escaping (Bool) -> Void)"

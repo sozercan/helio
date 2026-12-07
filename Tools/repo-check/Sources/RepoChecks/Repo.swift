@@ -1,5 +1,13 @@
 import Foundation
 
+public enum RepoError: Error, CustomStringConvertible {
+  case notInRepository
+
+  public var description: String {
+    "repo-check must run inside the Helio Git checkout, and `git rev-parse --show-toplevel` failed here."
+  }
+}
+
 public struct Repo {
   public let root: URL
   public let baseRef: String
@@ -12,10 +20,14 @@ public struct Repo {
   }
 
   public static func current() throws -> Repo {
-    let top = try run(["git", "rev-parse", "--show-toplevel"], in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)).output
+    let lookup = try run(["git", "rev-parse", "--show-toplevel"], in: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
+    let top = lookup.output.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard lookup.status == 0, !top.isEmpty else {
+      throw RepoError.notInRepository
+    }
     let configured = ProcessInfo.processInfo.environment["HELIO_BASE_REF"] ?? ""
     let isSet = !configured.isEmpty && configured.contains { $0 != "0" }
-    return Repo(root: URL(fileURLWithPath: top.trimmingCharacters(in: .whitespacesAndNewlines)), baseRef: isSet ? configured : "origin/main", baseRequired: isSet)
+    return Repo(root: URL(fileURLWithPath: top), baseRef: isSet ? configured : "origin/main", baseRequired: isSet)
   }
 
   static func run(_ arguments: [String], in directory: URL) throws -> (status: Int32, output: String) {

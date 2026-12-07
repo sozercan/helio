@@ -9,7 +9,14 @@ guard unknown.isEmpty else {
   exit(2)
 }
 
-let repo = try Repo.current()
+let repo: Repo
+do {
+  repo = try Repo.current()
+} catch {
+  print("repo-check: \(error)")
+  exit(2)
+}
+
 var failed = 0
 for check in Repo.checks where requested.isEmpty || requested.contains(check.name) {
   for error in check.run(repo) {
