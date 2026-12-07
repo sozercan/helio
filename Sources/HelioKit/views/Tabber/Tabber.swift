@@ -11,7 +11,7 @@ struct Tabber: View {
   }
 
   @Environment(\.useTheme) private var currentTheme
-  @Default(.AppearanceDefSettings) private var appearanceDefSettings
+  @State private var accountAvatar = AccountTabAvatar()
   @Default(.GeneralDefSettings) private var generalDefSettings
   @Default(.indexSubredditsInSpotlight) private var indexInSpotlight
   #if targetEnvironment(macCatalyst)
@@ -52,7 +52,7 @@ struct Tabber: View {
   }
 
   private var meTitle: String {
-    appearanceDefSettings.showUsernameInTabBar ? RedditCredentialsManager.profile.user?.data?.name ?? "Me" : "Me"
+    RedditCredentialsManager.profile.user?.data?.name ?? String(localized: "Me")
   }
 
   var body: some View {
@@ -74,12 +74,22 @@ struct Tabber: View {
       }
       .badge(unreadCount)
 
-      Tab(meTitle, systemImage: "person.fill", value: Nav.TabIdentifier.me) {
+      Tab(value: Nav.TabIdentifier.me) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
           Me(router: nav[.me])
         }
         .columnContentWidth()
         .hidesTabBarOnMac()
+      } label: {
+        Label {
+          Text(meTitle)
+        } icon: {
+          if let avatar = accountAvatar.image {
+            Image(uiImage: avatar)
+          } else {
+            Image(systemName: "person.crop.circle.fill")
+          }
+        }
       }
 
       Tab("Settings", systemImage: "gearshape.fill", value: Nav.TabIdentifier.settings) {
@@ -97,6 +107,7 @@ struct Tabber: View {
       }
     }
     .tabBarMinimizeBehavior(window.metrics.isWide ? .automatic : .onScrollDown)
+    .task(id: AccountTabAvatar.currentURL) { await accountAvatar.load(AccountTabAvatar.currentURL) }
     .openFromWebListener()
     .newCredentialListener()
     .themeImportingListener()
@@ -119,6 +130,7 @@ struct Tabber: View {
       removeDefaultThemeFromThemes()
     }
     .accentColor(currentTheme.general.accentColor())
+    .tint(currentTheme.general.accentColor())
     .alert("Moderation", isPresented: Binding(get: { window.moderation.message != nil }, set: {
       if !$0 {
         window.moderation.message = nil

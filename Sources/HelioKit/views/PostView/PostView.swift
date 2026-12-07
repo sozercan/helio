@@ -138,7 +138,6 @@ struct PostView: View, Equatable {
 
   var body: some View {
     let (navTitle, navSubtitle) = Self.navigationTitles(post.data)
-    let commentsHPad = selectedTheme.comments.theme.outerHPadding > 0 ? selectedTheme.comments.theme.outerHPadding : selectedTheme.comments.theme.innerPadding.horizontal
     ScrollViewReader { proxy in
       List {
         Group {
@@ -151,12 +150,6 @@ struct PostView: View, Equatable {
               PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio)
                 .padding(-10)
             }
-
-            Text("Comments")
-              .fontSize(20, .bold)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .id("comments-header")
-              .listRowInsets(EdgeInsets(top: selectedTheme.posts.commentsDistance / 2, leading: commentsHPad, bottom: 8, trailing: commentsHPad))
           }
           .listRowBackground(Color.clear)
 

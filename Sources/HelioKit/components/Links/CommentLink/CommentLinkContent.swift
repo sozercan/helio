@@ -125,6 +125,22 @@ struct CommentLinkContent: View {
                   .background(theme.theme.loadMoreBackground(), in: Capsule(style: .continuous))
                   .accessibilityLabel("\(hiddenReplyCount) hidden \(hiddenReplyCount == 1 ? "reply" : "replies")")
               }
+              if !selectable, !isPreview {
+                Menu {
+                  CommentLinkActions(comment: comment, data: data)
+                } label: {
+                  Image(systemName: "ellipsis")
+                    .contentFont(theme.theme.badge.statsText.size, .semibold, relativeTo: .meta)
+                    .foregroundStyle(theme.theme.badge.statsText.color())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Comment actions")
+                .padding(.horizontal, -8)
+                .padding(.vertical, -11)
+              }
               Text(showAbsoluteTimestamp ? absoluteTimestamp(Int(data.badgeKit.created)) : timeSince(Int(data.badgeKit.created)))
                 .contentFont(theme.theme.badge.statsText.size, theme.theme.badge.statsText.weight.t, relativeTo: .meta)
                 .foregroundStyle(theme.theme.badge.statsText.color())

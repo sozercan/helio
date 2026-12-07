@@ -52,6 +52,7 @@ struct RouterDestinationView: View {
         }
       case let .subFeed(sub):
         SubredditPosts(subreddit: sub)
+          .id(dest.subredditFeedName ?? sub.id)
       case let .subInfo(sub):
         SubredditInfo(subreddit: sub)
       case let .multiFeed(multi):

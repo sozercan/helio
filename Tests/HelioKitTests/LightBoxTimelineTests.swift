@@ -34,12 +34,12 @@ struct LightBoxTimelineTests {
     return Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
   }
 
-  private func own(_ post: Post) throws -> [LightBoxPage] {
+  private func own(_ post: Post, entity: Post? = nil) throws -> [LightBoxPage] {
     guard case let .imgs(images)? = post.helioData?.extractedMedia else {
       Issue.record("expected an image post")
       return []
     }
-    return LightBoxPost(key: "opened", title: post.data?.title).pages(images)
+    return LightBoxPost(key: "opened", title: post.data?.title, entity: entity).pages(images)
   }
 
   @Test func goesOnThroughTheFeedsOtherImagePosts() throws {
@@ -56,6 +56,9 @@ struct LightBoxTimelineTests {
     #expect(timeline.pages[timeline.start].post.title == "Post d")
     #expect(timeline.pages[timeline.start].post.key == "opened")
     #expect(timeline.pages.map(\.post.feedID) == (blurred ? ["a", "d"] : ["a", "c", "d"]))
+    #expect(timeline.pages.map { $0.post.entity?.id } == (blurred ? ["a", "d"] : ["a", "c", "d"]))
+    #expect(timeline.pages[timeline.start].post.entity === last)
+    #expect(timeline.pages[0].post.entity === first)
     timeline.reveal?("a")
     #expect(feed.revealed == ["a"])
   }
@@ -65,6 +68,8 @@ struct LightBoxTimelineTests {
     let video = try post("v", image: false, video: true)
     let timeline = try LightBoxTimeline.around(image.helioData, in: Feed([image, video]), own: own(image), start: 0)
     #expect(timeline.pages.map(\.post.title) == ["Post a", "Post v"])
+    #expect(timeline.pages[0].post.entity === image)
+    #expect(timeline.pages[1].post.entity === video)
     guard case let .video(shared, holder) = timeline.pages[1].media else {
       Issue.record("expected a video page")
       return
@@ -78,12 +83,14 @@ struct LightBoxTimelineTests {
   @Test func showsOnlyItsOwnImagesOutsideTheFeed() throws {
     let listed = try post("a")
     let unlisted = try post("e")
-    let pages = try own(unlisted)
+    let pages = try own(unlisted, entity: unlisted)
 
     let alone = LightBoxTimeline.around(unlisted.helioData, in: Feed([listed]), own: pages, start: 0)
     #expect(alone.pages.map(\.post.title) == ["Post e"])
+    #expect(alone.pages.allSatisfy { $0.post.entity === unlisted })
     let page = LightBoxTimeline.around(unlisted.helioData, in: nil, own: pages, start: 0)
     #expect(page.pages.count == 1)
     #expect(page.start == 0)
+    #expect(page.pages.allSatisfy { $0.post.entity === unlisted })
   }
 }

@@ -37,6 +37,7 @@ struct LightBoxPost {
   var avatarImageRequest: ImageRequest?
   var markAsSeen: (() async -> Void)?
   var feedID: String?
+  var entity: Post?
 
   func pages(_ media: [LightBoxMedia]) -> [LightBoxPage] {
     media.enumerated().map { LightBoxPage(media: $1, post: self, index: $0, count: media.count) }
@@ -45,6 +46,10 @@ struct LightBoxPost {
   func pages(_ images: [ImgExtracted]) -> [LightBoxPage] {
     pages(images.map { .image($0) })
   }
+}
+
+extension EnvironmentValues {
+  @Entry var lightBoxPostEntity: Post?
 }
 
 struct LightBoxPage {
@@ -75,6 +80,7 @@ struct LightBoxTimeline: Identifiable {
         pages += own.map {
           var page = $0
           page.post.feedID = post.id
+          page.post.entity = post
           return page
         }
         continue
@@ -87,7 +93,7 @@ struct LightBoxTimeline: Identifiable {
         continue
       }
       let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.toggleSeen(true) } : nil
-      pages += LightBoxPost(key: post.id, title: data.title, badgeKit: data.badgeKit, avatarImageRequest: postHelioData.avatarImageRequest, markAsSeen: markAsSeen, feedID: post.id).pages(media)
+      pages += LightBoxPost(key: post.id, title: data.title, badgeKit: data.badgeKit, avatarImageRequest: postHelioData.avatarImageRequest, markAsSeen: markAsSeen, feedID: post.id, entity: post).pages(media)
     }
     return LightBoxTimeline(pages: pages, start: startPage) { [weak feed] in feed?.reveal($0) }
   }

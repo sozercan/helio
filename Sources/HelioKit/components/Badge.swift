@@ -121,6 +121,7 @@ struct BadgeView: View, Equatable {
   var subName: String?
   var onTapStats: (() -> Void)?
   var upvoteRatio: Double?
+  var bylineStyle = false
   @State private var showAbsoluteTimestamp = false
 
   nonisolated func openUser() {
@@ -139,7 +140,9 @@ struct BadgeView: View, Equatable {
       }
 
       VStack(alignment: .leading, spacing: BadgeView.authorStatsSpacing) {
-        if showsFirstLine {
+        if bylineStyle, let openSub, let subName {
+          byline(openSub: openSub, subName: subName)
+        } else if showsFirstLine {
           HStack(alignment: .center, spacing: 4) {
             if let openSub, let subName {
               Button(action: openSub) {
@@ -250,6 +253,39 @@ struct BadgeView: View, Equatable {
     }
     .geometryGroup()
     .animation(showAvatar ? nil : spring.delay(0.4), value: saved)
+  }
+}
+
+private extension BadgeView {
+  func byline(openSub: @escaping () -> Void, subName: String) -> some View {
+    let linkColor = theme.newCommentsText?.color() ?? Color.accentColor
+    return HStack(alignment: .firstTextBaseline, spacing: 4) {
+      Text("in").foregroundStyle(theme.authorText.color())
+      Button(action: openSub) {
+        Text(subName).fontWeight(.medium).foregroundStyle(linkColor).lineLimit(1)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("r/\(subName)")
+      Text("by").foregroundStyle(theme.authorText.color())
+      Button(action: openUser) {
+        Text(author).fontWeight(.medium).foregroundStyle(author == "[deleted]" ? .red : linkColor).lineLimit(1)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("u/\(author)")
+      if let tag = UserTags.shared.tag(for: author) {
+        UserTagChip(tag: tag, fontSize: theme.authorText.size)
+      }
+      if let userFlair, !FlairParser.parse(userFlair).isEmpty {
+        UserFlair(flair: userFlair, subName: subName, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+      }
+      if saved {
+        Image(systemName: "bookmark.fill")
+          .foregroundStyle(.green)
+          .transition(.scale.combined(with: .opacity))
+          .accessibilityLabel("Saved")
+      }
+    }
+    .contentFont(theme.authorText.size, relativeTo: .meta)
   }
 }
 

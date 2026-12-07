@@ -26,6 +26,8 @@ struct SubredditPosts: View, Equatable {
   var titleFormatted: String {
     switch subreddit.id {
     case "home": "Home"
+    case "popular": "Popular"
+    case "all": "All"
     case savedKeyword: "Saved"
     default: "\(subFeedSettings.showPrefixOnFeedTitle ? "r/" : "")\(subreddit.rawSubredditName)"
     }

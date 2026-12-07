@@ -210,6 +210,7 @@ struct VideoPlayerPost: View, Equatable {
   @State private var lightbox: LightBoxTimeline?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
+  @Environment(\.lightBoxPostEntity) private var entity
   @Environment(\.windowMetrics) private var windowMetrics
 
   private var inLightbox: Bool {
@@ -236,7 +237,9 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   private func open(_ sharedVideo: SharedVideo) {
-    let own = lightboxPost.pages([.video(sharedVideo, holder: holder)])
+    var post = lightboxPost
+    post.entity = post.entity ?? entity
+    let own = post.pages([.video(sharedVideo, holder: holder)])
     let timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: 0)
     if let presenter {
       presenter.timeline = timeline

@@ -60,6 +60,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   }
 
   @State private var searchPresented = false
+  @State private var titleRowVisible = true
   @FocusState private var searchFocused: Bool
   @State private var feedMinX: CGFloat = 0
   @State private var restoredPersistedAnchor = false
@@ -69,6 +70,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.navColumn) private var navColumn
   @Environment(\.windowMetrics) private var windowMetrics
+  @Environment(\.paneHingeEdges) private var paneHingeEdges
   @Environment(\.screenStateScope) private var screenStateScope
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
@@ -177,8 +179,17 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     let paddingH = selectedTheme.postLinks.theme.outerHPadding
     let paddingV = selectedTheme.postLinks.spacing / (isThereDivider ? 4 : 2)
     let canvas = subreddit.map { PostLayout.isCanvas($0.settingsKey, canvasSubreddits: canvasSubreddits) } ?? false
+    let switcherFeedID = FeedSwitcherMenu.feedID(for: subreddit)
+    let switcherInBar = switcherFeedID != nil && windowMetrics.usesVerticalBar && paneHingeEdges.isEmpty
+    let switcherRow = switcherFeedID != nil && !switcherInBar
     ScrollViewReader { proxy in
       List {
+        if switcherRow, let switcherFeedID {
+          FeedTitleRow(title: title, currentID: switcherFeedID, isVisible: $titleRowVisible)
+        }
+        if !disableSearch {
+          PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, inList: switcherRow)
+        }
         header()
 
         Group {
@@ -317,11 +328,12 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
         footer()
       }
       .themedListBG(theme)
-      .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic)) }
+      .if(!disableSearch) { $0.paneSearchable(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .automatic), inList: switcherRow) }
       .touchScrollIndicators(.never)
       .listStyle(.plain)
       .navigationTitle(title)
       .smallTitleOnMac()
+      .feedTitleBar(title: title, feedID: switcherFeedID, rowVisible: titleRowVisible, inBar: switcherInBar)
       .environment(\.defaultMinListRowHeight, 1)
       .environment(\.feedPostsSource, itemsManager)
       .toolbar {

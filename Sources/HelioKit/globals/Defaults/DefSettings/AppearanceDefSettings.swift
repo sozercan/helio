@@ -24,7 +24,6 @@ enum AppColorScheme: String, Codable, CaseIterable, Defaults.Serializable {
 struct AppearanceDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var replyModalBlurBackground: Bool = true
   var newPostModalBlurBackground: Bool = true
-  var showUsernameInTabBar: Bool = false
   var disableAlphabetLettersSectionsInSubsList: Bool = false
   var themeStoreTint: Bool = true
   var colorScheme: AppColorScheme = .system
