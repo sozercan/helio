@@ -9,6 +9,7 @@ final class AccountTabAvatar {
 
   private(set) var image: UIImage?
   @ObservationIgnored private var loadedURL: URL?
+  @ObservationIgnored private var generation = 0
 
   static var currentURL: URL? {
     let data = RedditCredentialsManager.profile.user?.data
@@ -22,9 +23,11 @@ final class AccountTabAvatar {
     guard url != loadedURL else { return }
     loadedURL = url
     image = nil
+    generation &+= 1
+    let current = generation
     guard let url else { return }
     let source = try? await ImagePipeline.shared.image(for: ImageRequest(url: url))
-    guard loadedURL == url else { return }
+    guard generation == current else { return }
     guard let source else {
       loadedURL = nil
       return
