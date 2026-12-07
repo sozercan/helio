@@ -158,13 +158,9 @@ public func parseList(_ text: String) -> Set<String> {
   Set(text.components(separatedBy: "\n").map { $0.components(separatedBy: "#")[0].trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
 }
 
-/// A package location without its scheme, userinfo, query or fragment, safe to print.
-func printableLocation(_ location: String) -> String {
-  var shown = location
-  for pattern in [#"[?#].*$"#, #"^[A-Za-z][A-Za-z0-9+.-]*://"#, #"^[^/@]*@"#] {
-    shown = RegexCache.shared.regex(pattern, [])?.stringByReplacingMatches(in: shown, range: NSRange(location: 0, length: (shown as NSString).length), withTemplate: "") ?? ""
-  }
-  return shown
+/// The host of a package location, the only part of it safe to print: credentials can sit in userinfo, the path or the query.
+func locationHost(_ location: String) -> String {
+  matches(#"^(?:[a-z][a-z0-9+.-]*://)?+(?:[^/@?#]*@)?+([a-z0-9.-]+)(?=[:/?#]|$)"#, in: location).first?[1] ?? "unknown host"
 }
 
 /// The raw manifest text from each mention of `binaryTarget`, comments included, up to the next one or the next target declaration.
@@ -191,9 +187,13 @@ public func checkDependencies(resolved: [SourceFile], manifest: String, pbxproj:
       errors.append("\(file.path) is missing or isn't a Package.resolved file; resolve packages and commit it.")
       continue
     }
-    let locations = pins.map { ($0["location"] as? String).map(normalizedLocation) ?? "(no location)" }
-    for location in Set(locations).subtracting(allowedLocations).sorted() {
-      errors.append("\(file.path): dependency \(printableLocation(location)) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
+    var reported: Set<String> = []
+    for (index, pin) in pins.enumerated() {
+      let location = (pin["location"] as? String).map(normalizedLocation) ?? "(no location)"
+      guard !allowedLocations.contains(location), reported.insert(location).inserted else {
+        continue
+      }
+      errors.append("\(file.path): the dependency at pins[\(index)] (on \(locationHost(location))) isn't in Tools/repo-check/allowed-dependencies.txt. The app talks only to Reddit and the content a post points to: no analytics, crash reporting, ad or backend SDKs. If it's none of those, add its URL to the list.")
     }
   }
   if firstMatch(#"\.package\s*\(\s*(?:name:\s*"[^"]*"\s*,\s*)?path:"#, in: manifest) != nil

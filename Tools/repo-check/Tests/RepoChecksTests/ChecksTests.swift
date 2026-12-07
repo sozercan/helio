@@ -24,8 +24,8 @@ struct ChecksTests {
     """)
     let errors = checkDependencies(resolved: [resolved], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
     #expect(errors.count == 2)
-    #expect(errors.contains { $0.contains("firebase-ios-sdk") })
-    #expect(errors.contains { $0.contains("someone/nuke") })
+    #expect(errors.contains { $0.contains("pins[1] (on github.com)") })
+    #expect(errors.contains { $0.contains("pins[2] (on github.com)") })
     #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCRemoteSwiftPackageReference;", allowed: []).count == 1)
     #expect(checkDependencies(resolved: [], manifest: #".package(path: "../Vendor/SDK"),"#, pbxproj: "", allowed: []).count == 1)
     #expect(checkDependencies(resolved: [], manifest: "", pbxproj: "isa = XCLocalSwiftPackageReference;\n relativePath = ..;", allowed: []).isEmpty)
@@ -34,10 +34,19 @@ struct ChecksTests {
     let token = String(repeating: "t0k", count: 8)
     let withCredentials = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://dev:\#(token)@github.com/kean/Nuke.git"}]}"#)
     let leaked = checkDependencies(resolved: [withCredentials], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
-    #expect(leaked.count == 1 && !leaked.joined().contains(token) && leaked.joined().contains("github.com/kean/nuke"))
+    #expect(leaked.count == 1 && !leaked.joined().contains(token) && leaked.joined().contains("pins[0] (on github.com)"))
     let inQuery = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://github.com/kean/Nuke.git?token=\#(token)"}]}"#)
     let queried = checkDependencies(resolved: [inQuery], manifest: "", pbxproj: "", allowed: ["https://github.com/kean/Nuke"])
     #expect(queried.count == 1 && !queried.joined().contains(token))
+    let inPath = SourceFile("Package.resolved", #"{"pins":[{"identity":"nuke","location":"https://proxy.example.net/\#(token)/kean/Nuke.git"}]}"#)
+    let pathed = checkDependencies(resolved: [inPath], manifest: "", pbxproj: "", allowed: [])
+    #expect(pathed.count == 1 && !pathed.joined().contains(token) && pathed.joined().contains("on proxy.example.net"))
+    let scp = checkDependencies(resolved: [SourceFile("Package.resolved", #"{"pins":[{"identity":"x","location":"git@example.org:\#(token)/x.git"}]}"#)], manifest: "", pbxproj: "", allowed: [])
+    #expect(scp.count == 1 && !scp.joined().contains(token) && scp.joined().contains("on example.org"))
+    for location in ["https://\(token)@[::1]/x.git", "\(token):x@[::1]/x.git", "https://\(token)@[::1]:8443/x.git"] {
+      let ipv6 = checkDependencies(resolved: [SourceFile("Package.resolved", #"{"pins":[{"identity":"x","location":"\#(location)"}]}"#)], manifest: "", pbxproj: "", allowed: [])
+      #expect(ipv6.count == 1 && !ipv6.joined().contains(token) && ipv6.joined().contains("unknown host"))
+    }
     let manifest = """
     .binaryTarget(name: "Tracker", url: "https://cdn.example.net/Tracker.xcframework.zip?sig=\(token)", checksum: "00"),
     .binaryTarget(name: "Nuke", url: "https://github.com/kean/Nuke", checksum: "00"),
