@@ -1,0 +1,24 @@
+# Hosts that may appear in URL literals or host arguments, assignments and defaults under Sources/.
+# Reddit: sign-in and the OAuth REST API (never gql*.reddit.com)
+reddit.com
+www.reddit.com
+old.reddit.com
+oauth.reddit.com
+api.reddit.com
+accounts.reddit.com
+# Content a post points to, fetched only while the user views it
+i.redd.it
+i.imgur.com  # Imgur .gifv as MP4
+www.youtube.com
+i.ytimg.com
+i.giphy.com
+api.streamable.com
+api.redgifs.com
+www.redgifs.com  # Referer for RedGIFs playback
+# Links the user opens, and the OAuth redirect page
+redd.it  # Reddit short links
+github.com
+raw.githubusercontent.com
+discord.gg
+google.com
+sozercan.github.io

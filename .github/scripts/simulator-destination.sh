@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ -n "${HELIO_SIMULATOR_ID:-}" ]; then
+  echo "platform=iOS Simulator,id=$HELIO_SIMULATOR_ID"
+  exit 0
+fi
+
 min_major=26
 
 runtimes() {

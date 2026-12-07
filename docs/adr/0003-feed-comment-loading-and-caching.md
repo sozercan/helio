@@ -27,7 +27,7 @@ Implemented in `Sources/HelioKit/components/RedditListingFeed/FeedItemsManager.s
   - While the account is rate-limited, `FeedItemsManager` holds paging and reloads and schedules an automatic retry when the rate-limit window resets, rather than failing on every scroll. A pending first-page reload in `.error` (e.g. after a sort or filter change) must not be superseded by stale pagination even if the rate-limit window has just expired.
 - **End-of-feed and hidden-read pagination**:
   - End-of-feed checks `after == nil || fetchedEntities.isEmpty` rather than comparing against page size: Reddit can return short pages and lossy listing decoding can skip individual children, so a nonempty page with a cursor remains pageable (while fetching without a cursor would restart from page 1).
-  - `canLoadMore` includes `.onlyReadPosts` so Next Post navigation can continue past consecutive hidden-read pages, matching the feed's "keep looking" action.
+  - `canLoadMore` includes `.onlyHiddenPosts` so Next Post navigation can continue past consecutive hidden-read pages, matching the feed's "keep looking" action.
 - **Scroll performance and anchor preservation**:
   - `indexByID` mirrors `entities` for O(1) lookup as rows appear, avoiding quadratic scroll-time scans.
   - Appending fetched rows intentionally omits `withAnimation`, which causes scroll jumps and eagerly builds every new row in one frame.
@@ -110,7 +110,7 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
   - Open Duo always forces `showsColumns = true` because a single column would be bisected by the hinge, and filters `division` for vertical hinges (`height > width`).
   - It bypasses both `NavigationSplitView` (neither half meets `minPostWidth`, causing the feed to overlay the post) and `ArrangementView` (which splits space left of the side tab bar in half, letting the post pane cross the hinge).
   - Each pane ignores safe-area insets only on its hinge edge: the feed stack would otherwise inherit the side tab bar's inset twice, while the post pane keeps the tab bar inset so content does not run underneath it.
-  - Canvas grids compute around `WindowMetrics.shared.divisionFrame` so tiles do not straddle the hinge.
+  - Canvas grids compute around the window's `WindowMetrics.divisionFrame` so tiles do not straddle the hinge.
 - **Sidebar selection and platform chrome**:
   - `RowSelection` pairs `dest` with `inFavorites` (favorited subreddits appear twice) and delegates equality to `isSameFeed` so name-opened subreddits highlight their cached ID row. When a favorite row disappears (unstarred or hidden by search) or a feed opens externally, selection resolves to the non-Favorites row. `selectedRow` is hoisted once at the top of `body` to avoid scanning subreddits per row.
   - `sidebarSelection` blocks clearing selection beside the feed (preventing Mac Command-click from emptying the feed column) while allowing Back to clear it in a stack. `searchFocused` (`@FocusState`) is separate from `searchPresented` so Find can refocus an already-presented search field after keyboard dismissal.

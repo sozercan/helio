@@ -49,7 +49,7 @@ enum Bench {
     }
     var command = ["xcodebuild", "-project", repo.appendingPathComponent("App/Helio.xcodeproj").path, "-scheme", "Helio",
                    "-configuration", "Release", "-destination", "id=\(udid)", "-derivedDataPath", dir.appendingPathComponent("build").path,
-                   "-skipPackagePluginValidation", "build-for-testing"]
+                   "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "build-for-testing"]
     if let spm {
       command += ["-clonedSourcePackagesDirPath", URL(fileURLWithPath: spm).path]
     }
@@ -65,7 +65,7 @@ enum Bench {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     var command = ["xcodebuild", "-project", repo.appendingPathComponent("App/Helio.xcodeproj").path, "-scheme", "Helio",
                    "-configuration", "Release", "-destination", "platform=macOS,variant=Mac Catalyst,arch=\(arch)",
-                   "-derivedDataPath", dir.appendingPathComponent("build").path, "-skipPackagePluginValidation",
+                   "-derivedDataPath", dir.appendingPathComponent("build").path, "-skipPackagePluginValidation", "-disableAutomaticPackageResolution",
                    "CODE_SIGNING_ALLOWED=NO", "build"]
     if let spm {
       command += ["-clonedSourcePackagesDirPath", URL(fileURLWithPath: spm).path]

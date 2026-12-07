@@ -71,6 +71,7 @@ class RedditAPI {
       }
     }
 
+    // swiftlint:disable:next no_shared_web_state
     HTTPCookieStorage.shared.cookies?.forEach(HTTPCookieStorage.shared.deleteCookie)
 
     return headers
