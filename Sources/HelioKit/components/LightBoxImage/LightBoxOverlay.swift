@@ -9,6 +9,7 @@ struct LightBoxOverlay: View {
   var entity: Post?
   var opacity: CGFloat
   var safeArea = EdgeInsets()
+  var closeEdge: HorizontalEdge = .trailing
   var img: ImgExtracted?
   var gallery: [ImgExtracted] = []
   var video: LightBoxVideo?
@@ -34,8 +35,8 @@ struct LightBoxOverlay: View {
           .allowsHitTesting(false)
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: selectedTheme.postLinks.theme.badge)
       }
-      .padding(.leading, safeArea.leading)
-      .padding(.trailing, 56 + safeArea.trailing)
+      .padding(.leading, safeArea.leading + (closeEdge == .leading ? 56 : 0))
+      .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
 
       Spacer()
 
@@ -58,27 +59,17 @@ struct LightBoxOverlay: View {
       }
 
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 12) {
-          voteGroup
-          actionButtons
-        }
-        .padding(.leading, entity?.data == nil ? 0 : 8)
-        .glassEffect(.regular, in: Capsule(style: .continuous))
-        VStack(spacing: 8) {
-          if entity?.data != nil {
-            HStack(spacing: 12) { voteGroup }
-              .padding(.horizontal, 8)
-              .frame(minHeight: 56)
-              .glassEffect(.regular, in: Capsule(style: .continuous))
-          }
-          HStack(spacing: 12) { actionButtons }
-            .glassEffect(.regular, in: Capsule(style: .continuous))
-        }
+        controlRow
+          .padding(.horizontal, controlInset)
+        controlStack
+          .padding(.horizontal, controlInset)
+        controlStack
+          .padding(.leading, safeArea.leading)
+          .padding(.trailing, safeArea.trailing)
       }
       .environment(\.colorScheme, .dark)
       .compositingGroup()
       .frame(maxWidth: .infinity)
-      .padding(.horizontal, controlInset)
     }
     .multilineTextAlignment(.leading)
     .foregroundColor(.white)
@@ -116,6 +107,28 @@ struct LightBoxOverlay: View {
     .compositingGroup()
     .opacity(opacity)
     .allowsHitTesting(opacity != 0)
+  }
+
+  private var controlRow: some View {
+    HStack(spacing: 12) {
+      voteGroup
+      actionButtons
+    }
+    .padding(.leading, entity?.data == nil ? 0 : 8)
+    .glassEffect(.regular, in: Capsule(style: .continuous))
+  }
+
+  private var controlStack: some View {
+    VStack(spacing: 8) {
+      if entity?.data != nil {
+        HStack(spacing: 12) { voteGroup }
+          .padding(.horizontal, 8)
+          .frame(minHeight: 56)
+          .glassEffect(.regular, in: Capsule(style: .continuous))
+      }
+      HStack(spacing: 12) { actionButtons }
+        .glassEffect(.regular, in: Capsule(style: .continuous))
+    }
   }
 
   @ViewBuilder
