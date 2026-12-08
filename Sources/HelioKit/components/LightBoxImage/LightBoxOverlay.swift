@@ -10,6 +10,7 @@ struct LightBoxOverlay: View {
   var opacity: CGFloat
   var safeArea = EdgeInsets()
   var closeEdge: HorizontalEdge = .trailing
+  var navColumn: Router.Column?
   var img: ImgExtracted?
   var gallery: [ImgExtracted] = []
   var video: LightBoxVideo?
@@ -21,7 +22,6 @@ struct LightBoxOverlay: View {
   @Binding var done: Bool
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
   @State private var shareTask: Task<Void, Never>?
 
   private var controlInset: CGFloat {
@@ -145,7 +145,7 @@ struct LightBoxOverlay: View {
           Text(formatBigNumber(data.num_comments))
         }
         .fontSize(17)
-        .frame(minHeight: 44)
+        .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)

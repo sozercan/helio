@@ -35,12 +35,14 @@ struct ImageMediaPost: View, Equatable {
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
   @Environment(\.lightBoxPostEntity) private var entity
+  @Environment(\.navColumn) private var navColumn
   @Environment(\.windowMetrics) private var windowMetrics
   @State private var lightbox: LightBoxTimeline?
 
   private func open(_ index: Int) {
     let own = LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, entity: entity).pages(images)
-    let timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: index)
+    var timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: index)
+    timeline.column = navColumn
     if let presenter {
       presenter.timeline = timeline
     } else {
@@ -119,7 +121,7 @@ struct ImageMediaPost: View, Equatable {
     }
     .frame(maxWidth: compact ? nil : .infinity)
     .fullScreenCover(item: $lightbox) { lightbox in
-      LightBoxImage(pages: lightbox.pages, i: lightbox.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: lightbox.reveal)
+      LightBoxImage(pages: lightbox.pages, i: lightbox.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: lightbox.reveal, column: lightbox.column)
     }
   }
 }
