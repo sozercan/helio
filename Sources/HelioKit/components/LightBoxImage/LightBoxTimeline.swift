@@ -64,6 +64,7 @@ struct LightBoxTimeline: Identifiable {
   var pages: [LightBoxPage]
   var start: Int
   var reveal: ((String) -> Void)?
+  var column: Router.Column?
 
   @MainActor
   static func around(_ helioData: PostHelioData?, in feed: (any FeedPostsSource)?, own: [LightBoxPage], start: Int) -> LightBoxTimeline {
@@ -156,7 +157,7 @@ private struct LightBoxPresenting: ViewModifier {
     content
       .environment(\.lightBoxPresenter, presenter)
       .fullScreenCover(item: $presenter.timeline) { timeline in
-        LightBoxImage(pages: timeline.pages, i: timeline.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: timeline.reveal)
+        LightBoxImage(pages: timeline.pages, i: timeline.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: timeline.reveal, column: timeline.column)
       }
   }
 }

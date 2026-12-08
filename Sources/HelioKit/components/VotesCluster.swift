@@ -69,7 +69,9 @@ struct VotesClusterHorizontal: View, Equatable {
     HStack(spacing: showUpVoteRatio ? 4 : 8) {
       VoteButton(active: likes ?? false, color: .upvote, image: "arrow.up", label: "Upvote", action: upvote)
 
-      VotesClusterInfo(ups: ups, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio).allowsHitTesting(false)
+      VotesClusterInfo(ups: ups, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)
+        .allowsHitTesting(false)
+        .id(id)
 
       VoteButton(active: !(likes ?? true), color: .downvote, image: "arrow.down", label: "Downvote", action: downvote)
     }

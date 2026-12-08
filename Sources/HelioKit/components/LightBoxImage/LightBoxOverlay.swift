@@ -9,6 +9,8 @@ struct LightBoxOverlay: View {
   var entity: Post?
   var opacity: CGFloat
   var safeArea = EdgeInsets()
+  var closeEdge: HorizontalEdge = .trailing
+  var navColumn: Router.Column?
   var img: ImgExtracted?
   var gallery: [ImgExtracted] = []
   var video: LightBoxVideo?
@@ -34,8 +36,8 @@ struct LightBoxOverlay: View {
           .allowsHitTesting(false)
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: selectedTheme.postLinks.theme.badge)
       }
-      .padding(.leading, safeArea.leading)
-      .padding(.trailing, 56 + safeArea.trailing)
+      .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
+      .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
 
       Spacer()
 
@@ -58,27 +60,17 @@ struct LightBoxOverlay: View {
       }
 
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 12) {
-          voteGroup
-          actionButtons
-        }
-        .padding(.leading, entity?.data == nil ? 0 : 8)
-        .glassEffect(.regular, in: Capsule(style: .continuous))
-        VStack(spacing: 8) {
-          if entity?.data != nil {
-            HStack(spacing: 12) { voteGroup }
-              .padding(.horizontal, 8)
-              .frame(minHeight: 56)
-              .glassEffect(.regular, in: Capsule(style: .continuous))
-          }
-          HStack(spacing: 12) { actionButtons }
-            .glassEffect(.regular, in: Capsule(style: .continuous))
-        }
+        controlRow
+          .padding(.horizontal, controlInset)
+        controlStack
+          .padding(.horizontal, controlInset)
+        controlStack
+          .padding(.leading, safeArea.leading)
+          .padding(.trailing, safeArea.trailing)
       }
       .environment(\.colorScheme, .dark)
       .compositingGroup()
       .frame(maxWidth: .infinity)
-      .padding(.horizontal, controlInset)
     }
     .multilineTextAlignment(.leading)
     .foregroundColor(.white)
@@ -118,19 +110,55 @@ struct LightBoxOverlay: View {
     .allowsHitTesting(opacity != 0)
   }
 
+  private var controlRow: some View {
+    HStack(spacing: 12) {
+      voteGroup
+      actionButtons
+    }
+    .padding(.leading, entity?.data == nil ? 0 : 8)
+    .glassEffect(.regular, in: Capsule(style: .continuous))
+  }
+
+  private var controlStack: some View {
+    VStack(spacing: 8) {
+      if entity?.data != nil {
+        HStack(spacing: 12) { voteGroup }
+          .padding(.horizontal, 8)
+          .frame(minHeight: 56)
+          .glassEffect(.regular, in: Capsule(style: .continuous))
+      }
+      HStack(spacing: 12) { actionButtons }
+        .glassEffect(.regular, in: Capsule(style: .continuous))
+    }
+  }
+
   @ViewBuilder
   private var voteGroup: some View {
     if let entity, let data = entity.data {
       VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
         .environment(\.glassVoteButtons, true)
-      HStack(spacing: 4) {
-        Image(systemName: "bubble.left")
-        Text(formatBigNumber(data.num_comments))
+      Button {
+        openComments(entity)
+      } label: {
+        HStack(spacing: 4) {
+          Image(systemName: "bubble.left")
+          Text(formatBigNumber(data.num_comments))
+        }
+        .fontSize(17)
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
       }
-      .fontSize(17)
-      .accessibilityElement(children: .ignore)
+      .buttonStyle(.plain)
       .accessibilityLabel("\(data.num_comments) comments")
+      .accessibilityHint("Opens the post")
     }
+  }
+
+  private func openComments(_ post: Post) {
+    dismiss()
+    let top = nav.activeRouter.fullPath.last.flatMap(ReadingSessionStore.postReference(for:))
+    guard top?.postID != post.id else { return }
+    nav.to(.reddit(.post(post)), from: navColumn)
   }
 
   @ViewBuilder

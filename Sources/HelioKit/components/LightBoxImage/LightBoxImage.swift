@@ -9,6 +9,7 @@ struct LightBoxImage: View {
   var i: Int
   var doLiveText: Bool
   var reveal: ((String) -> Void)?
+  var column: Router.Column?
   @State private var revealedFeedID: String?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.windowMetrics) private var windowMetrics
@@ -28,14 +29,16 @@ struct LightBoxImage: View {
   @State private var media: LightBoxMediaStore
   @State private var scrubIndex: Int?
   @State private var pageWidth: CGFloat = .screenW
+  @State private var containerSpan: ClosedRange<CGFloat> = 0 ... .screenW
   @State private var seenPosts: Set<String> = []
   @GestureState private var dragging = false
 
-  init(pages: [LightBoxPage], i: Int, doLiveText: Bool, reveal: ((String) -> Void)? = nil) {
+  init(pages: [LightBoxPage], i: Int, doLiveText: Bool, reveal: ((String) -> Void)? = nil, column: Router.Column? = nil) {
     self.pages = pages
     self.i = i
     self.doLiveText = doLiveText
     self.reveal = reveal
+    self.column = column
     _revealedFeedID = State(initialValue: pages.indices.contains(i) ? pages[i].post.feedID : nil)
     _media = State(initialValue: LightBoxMediaStore(pages: pages))
     _activeIndex = State(initialValue: i)
@@ -150,8 +153,12 @@ struct LightBoxImage: View {
   }
 
   private var sideInsets: EdgeInsets {
-    let window = windowMetrics
-    return EdgeInsets(top: 0, leading: max(0, window.contentFrame.minX), bottom: 0, trailing: max(0, window.size.width - window.contentFrame.maxX))
+    let content = windowMetrics.contentFrame
+    return EdgeInsets(top: 0, leading: max(0, content.minX - containerSpan.lowerBound), bottom: 0, trailing: max(0, containerSpan.upperBound - content.maxX))
+  }
+
+  private var closeEdge: HorizontalEdge {
+    windowMetrics.usesVerticalBar && !windowMetrics.isWide ? .leading : .trailing
   }
 
   @ViewBuilder
@@ -159,7 +166,7 @@ struct LightBoxImage: View {
     if pages.indices.contains(activeIndex), let postTitle = pages[activeIndex].post.title, let badgeKit = pages[activeIndex].post.badgeKit {
       let page = pages[activeIndex]
       let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
-      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: opacity, safeArea: sideInsets, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done)
+      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done)
     }
   }
 
@@ -183,11 +190,13 @@ struct LightBoxImage: View {
 
   var body: some View {
     GeometryReader { geometry in
+      let frame = geometry.frame(in: .global)
       lightbox
         .onChange(of: geometry.size.width, initial: true) { _, width in pageWidth = width }
+        .onChange(of: frame.minX ... frame.maxX, initial: true) { _, span in containerSpan = span }
     }
     .ignoresSafeArea()
-    .overlay(alignment: .topTrailing) {
+    .overlay(alignment: closeEdge == .leading ? .topLeading : .topTrailing) {
       let interpolate = interpolatorBuilder([0, 100], value: abs(drag.height))
       closeButton(opacity: !appearContent || !showOverlay || isPinching ? 0 : interpolate([1, 0], false))
     }
