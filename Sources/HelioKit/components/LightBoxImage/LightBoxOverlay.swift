@@ -35,7 +35,7 @@ struct LightBoxOverlay: View {
           .allowsHitTesting(false)
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: selectedTheme.postLinks.theme.badge)
       }
-      .padding(.leading, safeArea.leading + (closeEdge == .leading ? 56 : 0))
+      .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
       .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
 
       Spacer()
