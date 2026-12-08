@@ -21,6 +21,7 @@ struct LightBoxOverlay: View {
   @Binding var done: Bool
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
+  @Environment(\.navColumn) private var navColumn
   @State private var shareTask: Task<Void, Never>?
 
   private var controlInset: CGFloat {
@@ -136,14 +137,28 @@ struct LightBoxOverlay: View {
     if let entity, let data = entity.data {
       VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
         .environment(\.glassVoteButtons, true)
-      HStack(spacing: 4) {
-        Image(systemName: "bubble.left")
-        Text(formatBigNumber(data.num_comments))
+      Button {
+        openComments(entity)
+      } label: {
+        HStack(spacing: 4) {
+          Image(systemName: "bubble.left")
+          Text(formatBigNumber(data.num_comments))
+        }
+        .fontSize(17)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
       }
-      .fontSize(17)
-      .accessibilityElement(children: .ignore)
+      .buttonStyle(.plain)
       .accessibilityLabel("\(data.num_comments) comments")
+      .accessibilityHint("Opens the post")
     }
+  }
+
+  private func openComments(_ post: Post) {
+    dismiss()
+    let top = nav.activeRouter.fullPath.last.flatMap(ReadingSessionStore.postReference(for:))
+    guard top?.postID != post.id else { return }
+    nav.to(.reddit(.post(post)), from: navColumn)
   }
 
   @ViewBuilder
