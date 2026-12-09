@@ -146,9 +146,9 @@ struct PostView: View, Equatable {
               PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse)
             }
 
-            if selectedTheme.posts.inlineFloatingPill, !isPreview {
-              PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio)
-                .padding(-10)
+            if !defSettings.floatingActions, !isPreview {
+              PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio, inline: true)
+                .listRowInsets(EdgeInsets(top: 0, leading: selectedTheme.posts.padding.horizontal, bottom: 0, trailing: selectedTheme.posts.padding.horizontal))
             }
           }
           .listRowBackground(Color.clear)
@@ -370,7 +370,7 @@ struct PostView: View, Equatable {
 
   @ViewBuilder
   private func bottomBar(proxy: ScrollViewProxy) -> some View {
-    let inlineActions = selectedTheme.posts.inlineFloatingPill
+    let inlineActions = !defSettings.floatingActions
     let showSkipper = commentsSectionDefSettings.commentSkipper
     let skipperOnLeft = !inlineActions || commentLinkDefSettings.jumpNextCommentButtonLeft
     let activeUsername = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.userName

@@ -7,8 +7,10 @@ struct PostFloatingPill: View {
   var showUpVoteRatio: Bool
   var compact: Bool = false
 
-  @Environment(\.useTheme) private var selectedTheme
+  var inline = false
+
   @State private var showReplyModal = false
+  @State private var hapticTrigger = 0
 
   private func saveLabel(_ data: PostData) -> String {
     data.saved ? "Unsave" : "Save"
@@ -22,12 +24,35 @@ struct PostFloatingPill: View {
     Task { await post.saveToggle() }
   }
 
+  private func vote(_ action: RedditAPI.VoteAction) {
+    hapticTrigger += 1
+    Task(priority: .background) { _ = await post.vote(action) }
+  }
+
+  private func inlineBar(_ data: PostData, permalink: String) -> some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 0) {
+        InlineActionButton(icon: "arrow.up", label: "Upvote", selected: data.likes == true, selectedFill: .upvoteText) { vote(.up) }
+        InlineActionButton(icon: "arrow.down", label: "Downvote", selected: data.likes == false, selectedFill: .downvoteText) { vote(.down) }
+        InlineActionButton(icon: saveIcon(data), label: saveLabel(data), selected: data.saved) { toggleSave() }
+        InlineActionButton(icon: "arrowshape.turn.up.left", label: "Reply") {
+          withAnimation(spring) { showReplyModal = true }
+        }
+        InlineActionButton(icon: "square.and.arrow.up", label: "Share") {
+          ShareUtils.shareItem(item: permalink)
+        }
+      }
+      WDivider()
+    }
+    .sensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
+  }
+
   var body: some View {
     Group {
       if let data = post.data {
         let permalink = "https://reddit.com\(data.permalink.urlEncoded)"
 
-        if !selectedTheme.posts.inlineFloatingPill {
+        if !inline {
           HStack(spacing: 2) {
             if compact {
               Menu {
@@ -72,36 +97,7 @@ struct PostFloatingPill: View {
           .foregroundStyle(Color.accentColor)
           .floating()
         } else {
-          HStack {
-            LightBoxButton(icon: saveIcon(data), label: saveLabel(data)) { toggleSave() }
-              .padding(.vertical, -2)
-
-            Spacer()
-
-            LightBoxButton(icon: "square.and.arrow.up.fill", label: "Share") {
-              ShareUtils.shareItem(item: permalink)
-            }
-            .padding(.vertical, -2)
-
-            Spacer()
-
-            LightBoxButton(icon: "arrowshape.turn.up.left.fill", label: "Reply") {
-              withAnimation(spring) {
-                showReplyModal = true
-              }
-            }
-            .padding(.vertical, -2)
-
-            Spacer()
-
-            VotesCluster(votesKit: data.votesKit, voteAction: post.vote, vertical: false, showUpVoteRatio: showUpVoteRatio)
-              .padding(.vertical, -2)
-
-            Spacer()
-          }
-          .foregroundStyle(Color.accentColor)
-          .background(RR(12, selectedTheme.comments.theme.bg()))
-          .frame(maxWidth: .infinity)
+          inlineBar(data, permalink: permalink)
         }
       }
     }
@@ -109,5 +105,32 @@ struct PostFloatingPill: View {
     .sheet(isPresented: $showReplyModal) {
       ReplyModalPost(post: post, updateComments: updateComments)
     }
+  }
+}
+
+private struct InlineActionButton: View {
+  var icon: String
+  var label: String
+  var selected = false
+  var selectedFill: Color?
+  var action: () -> Void
+
+  var body: some View {
+    let fill = selected ? selectedFill : nil
+    Button(action: action) {
+      Image(systemName: icon)
+        .font(.system(size: 20, weight: .regular))
+        .foregroundStyle(fill == nil ? Color.accentColor : Color.white)
+        .contentTransition(.symbolEffect(.replace))
+        .frame(width: VoteButton.glassSize, height: VoteButton.glassSize)
+        .background(fill ?? .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: VoteButton.hitSize)
+        .contentShape(Rectangle())
+        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .hoverEffect(.highlight)
+    .accessibilityLabel(label)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

@@ -293,7 +293,6 @@ extension HelioTheme {
         quoteText: palette.quoteText,
         linkText: palette.accentText,
         linespacing: 0,
-        inlineFloatingPill: false,
       ),
       comments: .init(
         theme: .init(

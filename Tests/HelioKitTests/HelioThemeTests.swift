@@ -9,9 +9,9 @@ struct HelioThemeTests {
 
   @Test func changingACopyLeavesTheOriginal() {
     var copy = defaultTheme
-    copy.posts.inlineFloatingPill.toggle()
+    copy.posts.spacing += 1
     copy.metadata.name = "Copy"
-    #expect(copy.posts.inlineFloatingPill != defaultTheme.posts.inlineFloatingPill)
+    #expect(copy.posts.spacing != defaultTheme.posts.spacing)
     #expect(defaultTheme.metadata.name != "Copy")
     #expect(copy != defaultTheme)
   }

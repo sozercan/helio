@@ -2,7 +2,7 @@ import Foundation
 
 struct PostTheme: Codable, Hashable, Equatable {
   enum CodingKeys: String, CodingKey {
-    case padding, spacing, badge, bg, commentsDistance, titleText, bodyText, quoteText, linkText, linespacing, inlineFloatingPill
+    case padding, spacing, badge, bg, commentsDistance, titleText, bodyText, quoteText, linkText, linespacing
   }
 
   var padding: ThemePadding
@@ -15,10 +15,9 @@ struct PostTheme: Codable, Hashable, Equatable {
   @Boxed var quoteText: ColorSchemes<ThemeColor>
   @Boxed var linkText: ColorSchemes<ThemeColor>?
   var linespacing: CGFloat
-  var inlineFloatingPill: Bool
 
   init(padding: ThemePadding, spacing: CGFloat, badge: BadgeTheme, bg: ThemeBG, commentsDistance: CGFloat, titleText: ThemeText, bodyText: ThemeText,
-       quoteText: ColorSchemes<ThemeColor>, linkText: ColorSchemes<ThemeColor>? = nil, linespacing: CGFloat, inlineFloatingPill: Bool)
+       quoteText: ColorSchemes<ThemeColor>, linkText: ColorSchemes<ThemeColor>? = nil, linespacing: CGFloat)
   {
     self.padding = padding
     self.spacing = spacing
@@ -30,7 +29,6 @@ struct PostTheme: Codable, Hashable, Equatable {
     self.quoteText = quoteText
     self.linkText = linkText
     self.linespacing = linespacing
-    self.inlineFloatingPill = inlineFloatingPill
   }
 
   func encode(to encoder: Encoder) throws {
@@ -45,7 +43,6 @@ struct PostTheme: Codable, Hashable, Equatable {
     try container.encodeIfPresent(quoteText, forKey: .quoteText)
     try container.encodeIfPresent(linkText, forKey: .linkText)
     try container.encodeIfPresent(linespacing, forKey: .linespacing)
-    try container.encodeIfPresent(inlineFloatingPill, forKey: .inlineFloatingPill)
   }
 
   init(from decoder: Decoder) throws {
@@ -61,6 +58,5 @@ struct PostTheme: Codable, Hashable, Equatable {
     self.quoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .quoteText) ?? t.quoteText
     self.linkText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .linkText)
     self.linespacing = try container.decodeIfPresent(CGFloat.self, forKey: .linespacing) ?? t.linespacing
-    self.inlineFloatingPill = try container.decodeIfPresent(Bool.self, forKey: .inlineFloatingPill) ?? t.inlineFloatingPill
   }
 }
