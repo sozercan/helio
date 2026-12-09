@@ -2,6 +2,7 @@ import Defaults
 import Foundation
 import SwiftUI
 import Testing
+import UIKit
 @testable import HelioKit
 
 struct ThemePresetTests {
@@ -70,6 +71,28 @@ struct ThemePresetTests {
     }
     #expect(pureBlack.lists.bg == .color(.init(light: .init(hex: "F2F3F7"), dark: .init(hex: "000000"))))
     #expect(defaultTheme == standard.theme(.dim))
+  }
+
+  @Test(arguments: ThemePreset.all.map(\.id))
+  func inlineVoteFillsStandOutOnThePostPage(id: String) throws {
+    func hex(_ color: Color, _ style: UIUserInterfaceStyle) -> ThemeColor {
+      var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+      UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
+      return ThemeColor(hex: String(format: "%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded())))
+    }
+    let preset = try #require(ThemePreset.all.first { $0.id == id })
+    let white = ThemeColor(hex: "FFFFFF")
+    for fill in [Color.upvoteText, Color.downvoteText] {
+      let (light, dark) = (hex(fill, .light), hex(fill, .dark))
+      #expect(contrast(white, light) >= 3 && contrast(white, dark) >= 3, "white arrow on \(light.hex)/\(dark.hex)")
+      for background in DarkBackground.allCases {
+        guard case let .color(page) = preset.theme(background).posts.bg else { continue }
+        #expect(contrast(light, page.light) >= 3, "\(preset.id) \(light.hex) on \(page.light.hex)")
+        if preset.id != "fairyFloss" {
+          #expect(contrast(dark, page.dark) >= 3, "\(preset.id) \(background) \(dark.hex) on \(page.dark.hex)")
+        }
+      }
+    }
   }
 
   @Test(arguments: ThemePreset.all.map(\.id).filter { $0 != ThemePreset.highContrastID })
