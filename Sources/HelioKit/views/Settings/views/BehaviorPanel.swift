@@ -103,6 +103,7 @@ struct BehaviorPanel: View {
           Toggle("Read on scroll", isOn: $postLinkDefSettings.readOnScroll)
           Toggle("Hide read posts", isOn: $postLinkDefSettings.hideOnRead)
           Toggle("Blur NSFW in opened posts", isOn: $postPageDefSettings.blurNSFW)
+          Toggle("Floating post actions", isOn: $postPageDefSettings.floatingActions)
           Toggle("Blur NSFW", isOn: $postLinkDefSettings.blurNSFW)
           Toggle("Save sort per subreddit", isOn: $subredditFeedDefSettings.perSubredditSort)
           Toggle("Open media from feed", isOn: $postLinkDefSettings.isMediaTappable)

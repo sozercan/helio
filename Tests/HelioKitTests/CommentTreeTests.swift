@@ -155,6 +155,23 @@ struct CommentDataTests {
     #expect(decoded.commentSkipperMode == .threads)
   }
 
+  @Test func postPageSettingsKeepSavedValuesAndDefaultToFloatingActions() throws {
+    var saved = PostPageDefSettings()
+    saved.blurNSFW = true
+    saved.perPostSort = true
+    saved.postSorts = ["abc": .new]
+    saved.showUpVoteRatio = false
+    saved.floatingActions = false
+    var payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
+    #expect(try JSONDecoder().decode(PostPageDefSettings.self, from: JSONSerialization.data(withJSONObject: payload)) == saved)
+
+    payload["floatingActions"] = nil
+    let legacy = try JSONDecoder().decode(PostPageDefSettings.self, from: JSONSerialization.data(withJSONObject: payload))
+    #expect(legacy.blurNSFW && legacy.perPostSort && !legacy.showUpVoteRatio)
+    #expect(legacy.postSorts["abc"] == .new)
+    #expect(legacy.floatingActions)
+  }
+
   @Test func absoluteTimestampFormatsDeterministicUTCDate() throws {
     let formatted = try absoluteTimestamp(1_700_000_000, locale: Locale(identifier: "en_US_POSIX"), timeZone: #require(TimeZone(secondsFromGMT: 0)))
     #expect(formatted.contains("2023"))
