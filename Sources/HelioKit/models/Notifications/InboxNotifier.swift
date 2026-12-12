@@ -222,8 +222,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   }
 
   func cancelChecks() {
-    runningCheck?.cancel()
-    queuedAnnounce = nil
+    checks.cancel()
   }
 
   private func isCurrent(_ generation: Int) -> Bool {
@@ -247,38 +246,28 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     return RedditCredentialsManager.shared.containsAuthorization(authorization)
   }
 
-  private var runningCheck: Task<Void, Never>?
-  private var queuedAnnounce: Bool?
-
-  func check(announce: Bool) async {
-    if let runningCheck {
-      queuedAnnounce = (queuedAnnounce ?? false) || announce
-      await runningCheck.value
-      return
-    }
-    let task = Task { @MainActor in
-      var next: Bool? = announce
-      while let announce = next {
-        queuedAnnounce = nil
-        await performCheck(announce: announce)
-        next = queuedAnnounce
-      }
-    }
-    runningCheck = task
-    await task.value
-    runningCheck = nil
+  private lazy var checks = InboxCheckRunner { [weak self] announce in
+    await self?.performCheck(announce: announce) ?? false
   }
 
-  private func performCheck(announce: Bool) async {
+  func checkIfStale() async {
+    await checks.checkIfStale()
+  }
+
+  func check(announce: Bool) async {
+    await checks.check(announce: announce)
+  }
+
+  private func performCheck(announce: Bool) async -> Bool {
     let generation = generation
-    guard isCurrent(generation) else { return }
+    guard isCurrent(generation) else { return false }
     var unread: [(accountID: UUID, messages: [MessageData])] = []
     var loadedAccounts: [RedditCredential] = []
     var total = 0
     var everyAccountLoaded = true
     var unknownAccounts: Set<UUID> = []
     for account in RedditCredentialsManager.shared.validCredentials {
-      guard isCurrent(generation) else { return }
+      guard isCurrent(generation) else { return false }
       guard let messages = await fetchUnread(account, generation: generation), isSignedIn(account) else {
         everyAccountLoaded = false
         unknownAccounts.insert(account.id)
@@ -289,7 +278,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       unread.append((account.id, fresh))
       loadedAccounts.append(account)
     }
-    guard isCurrent(generation) else { return }
+    guard isCurrent(generation) else { return false }
     let current = Set(unread.flatMap { account in account.messages.compactMap { $0.name.map { InboxNotificationPlan.key(accountID: account.accountID, fullname: $0) } } })
     let settings = Defaults[.InboxNotificationDefSettings]
     let baselineKeys = Dictionary(loadedAccounts.compactMap { account in account.authorizationID.map { (account.id, InboxNotificationPlan.baselineKey(for: $0)) } }, uniquingKeysWith: { first, _ in first })
@@ -316,8 +305,11 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
         Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
       }
     }
-    guard everyAccountLoaded, isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) else { return }
-    try? await UNUserNotificationCenter.current().setBadgeCount(total)
+    guard everyAccountLoaded, isCurrent(generation) else { return false }
+    if loadedAccounts.allSatisfy(isSignedIn) {
+      try? await UNUserNotificationCenter.current().setBadgeCount(total)
+    }
+    return true
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

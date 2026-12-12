@@ -153,7 +153,7 @@ struct Tabber: View {
       case .active:
         RedditCredentialsManager.profile.reloadIfStale()
         if InboxNotifier.shared.isEnabled {
-          Task { await InboxNotifier.shared.check(announce: false) }
+          Task { await InboxNotifier.shared.checkIfStale() }
         }
       case .background:
         InboxNotifier.shared.scheduleRefresh()

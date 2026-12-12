@@ -6,14 +6,14 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct FeedItemsManagerTests {
-  private static let testCredential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
-  private func post(_ id: String, read: Bool) -> RedditEntityType {
+  static let testCredential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
+  func post(_ id: String, read: Bool) -> RedditEntityType {
     let post = Post(id: id)
     post.data = PostData.fixture(id: id, helioSeen: read)
     return .post(post)
   }
 
-  private func ids(_ entities: [RedditEntityType]) -> [String] {
+  func ids(_ entities: [RedditEntityType]) -> [String] {
     entities.compactMap {
       if case let .post(post) = $0 {
         post.data?.id
@@ -34,7 +34,7 @@ struct FeedItemsManagerTests {
     return (manager, { requested })
   }
 
-  private func withHideOnRead(_ enabled: Bool, _ body: () async -> Void) async {
+  func withHideOnRead(_ enabled: Bool, _ body: () async -> Void) async {
     let previous = Defaults[.PostLinkDefSettings].hideOnRead
     Defaults[.PostLinkDefSettings].hideOnRead = enabled
     await body()
@@ -706,7 +706,7 @@ extension FeedItemsManagerTests {
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
-        rateLimitedUntil: { _ in limitedUntil },
+        rateLimitedUntil: { _, _ in limitedUntil },
         sleepUntil: { _ in
           await withCheckedContinuation { continuation in
             sleepContinuation = continuation
@@ -754,7 +754,7 @@ extension FeedItemsManagerTests {
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
-        rateLimitedUntil: { _ in limitedUntil },
+        rateLimitedUntil: { _, _ in limitedUntil },
         sleepUntil: { _ in
           await withCheckedContinuation { continuation in
             sleepContinuation = continuation
@@ -798,7 +798,7 @@ extension FeedItemsManagerTests {
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
-        rateLimitedUntil: { _ in limitedUntil },
+        rateLimitedUntil: { _, _ in limitedUntil },
         sleepUntil: { _ in
           await withCheckedContinuation { continuation in
             sleepContinuation = continuation
@@ -841,7 +841,7 @@ extension FeedItemsManagerTests {
         sorting: .hot,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
-        rateLimitedUntil: { _ in limitedUntil },
+        rateLimitedUntil: { _, _ in limitedUntil },
         sleepUntil: { _ in
           await withCheckedContinuation { continuation in
             sleepContinuations.append(continuation)

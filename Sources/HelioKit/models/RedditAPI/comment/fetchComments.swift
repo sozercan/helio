@@ -3,7 +3,7 @@ import Foundation
 
 extension RedditAPI {
   func fetchPost(subreddit: String, postID: String, commentID: String? = nil, sort: CommentSortOption = .confidence) async -> FetchPostCommentsResponse? {
-    let params = FetchPostCommentsPayload(sort: sort.rawVal.value, limit: 35, depth: 15)
+    let params = FetchPostCommentsPayload(sort: sort.rawVal.value, limit: 100, depth: 15)
     var specificComment = ""
     if let commentID {
       specificComment = "/comment/\(commentID.hasPrefix("t1_") ? String(commentID.dropFirst(3)) : commentID)"

@@ -465,8 +465,21 @@ struct RateLimitTests {
       let limit = RedditRateLimit(now: { clock.now })
       let account = UUID()
       try limit.record(response(429, ["x-ratelimit-reset": "90"], host: host), account: account)
-      #expect(limit.limitedUntil(account: account) == clock.now.addingTimeInterval(90))
+      #expect(limit.limitedUntil(account: account, host: host) == clock.now.addingTimeInterval(90))
+      #expect(limit.limitedUntil(account: account, host: nil) == clock.now.addingTimeInterval(90))
     }
+  }
+
+  @Test func anExhaustedFallbackHostDoesNotHoldTheAPIHost() throws {
+    let clock = Clock()
+    let limit = RedditRateLimit(now: { clock.now })
+    let account = UUID()
+    try limit.record(response(200, ["x-ratelimit-remaining": "500", "x-ratelimit-reset": "300"]), account: account)
+    try limit.record(response(429, ["x-ratelimit-reset": "90"], host: "www.reddit.com"), account: account)
+    #expect(limit.limitedUntil(account: account) == nil)
+    #expect(!limit.isLow(account: account))
+    #expect(limit.limitedUntil(account: account, host: RedditRateLimit.host(of: "https://www.reddit.com/r/pics/comments/abc.json")) != nil)
+    #expect(RedditRateLimit.host(of: nil) == "oauth.reddit.com")
   }
 
   @Test func retryTextRoundsUpToWholeMinutes() {

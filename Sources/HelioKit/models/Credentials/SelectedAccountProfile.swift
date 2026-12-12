@@ -86,7 +86,7 @@ final class SelectedAccountProfile {
     record(.delta(delta), for: authorization, at: now)
   }
 
-  func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
+  func reloadIfStale(olderThan interval: TimeInterval = 5 * 60, now: Date = Date()) {
     if state == .error {
       reload()
       return
