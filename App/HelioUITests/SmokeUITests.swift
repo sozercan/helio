@@ -60,7 +60,7 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(general.waitForExistence(timeout: 5))
     general.tap()
 
-    XCTAssertTrue(scrollTo(app.staticTexts["Import Apollo read history"]))
+    XCTAssertTrue(scrollTo(app.staticTexts["Import Settings"]))
     let clear = app.staticTexts["Clear read history"]
     XCTAssertTrue(scrollTo(clear))
     screenshot("general-settings")
@@ -81,7 +81,7 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["General"].firstMatch.waitForExistence(timeout: 5))
     screenshot("wide-landscape")
     app.staticTexts["General"].firstMatch.tap()
-    XCTAssertTrue(scrollTo(app.staticTexts["Import Apollo read history"]))
+    XCTAssertTrue(scrollTo(app.staticTexts["Import Settings"]))
     screenshot("wide-landscape-general")
     XCUIDevice.shared.orientation = .portrait
   }
