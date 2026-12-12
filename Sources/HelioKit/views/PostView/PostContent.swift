@@ -142,6 +142,7 @@ struct PostContent: View, Equatable {
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
     .relayoutPosts({ pageOwnedCrosspost.map { [$0] } ?? [] }, contentWidth: contentWidth, theme: selectedTheme, secondary: true)
+    .onAppear { PostVoteSync.shared.register(post) }
     .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
       guard !hasHiddenSpoiler else {
         shouldOfferInlineTranslation = false

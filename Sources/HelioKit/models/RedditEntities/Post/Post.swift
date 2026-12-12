@@ -83,7 +83,6 @@ extension Post {
     let contentWidth = contentWidth ?? (lastWidth > 0 ? lastWidth : .screenW)
     let textSize = ContentTextScale.dynamicTypeSize
     if let data = data ?? self.data {
-      PostVoteSync.shared.register(self)
       let compact = Post.isCompact(data, sub: sub)
       let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || Post.fetchesLinkMetadata(data, sub: sub))
       if self.helioData == nil {
