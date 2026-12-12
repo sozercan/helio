@@ -281,7 +281,9 @@ struct BadgeStat: View {
   var body: some View {
     HStack(alignment: .center, spacing: 3) {
       Image(systemName: icon).imageScale(.small)
-      Text(text).contentTransition(.numericText())
+      if !text.isEmpty {
+        Text(text).contentTransition(.numericText())
+      }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(label)

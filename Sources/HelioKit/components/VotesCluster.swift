@@ -131,7 +131,7 @@ struct VotesClusterInfo: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text(scoreHidden ? String(localized: "Vote") : formatBigNumber(ups))
+      Text(scoreHidden ? " " : formatBigNumber(ups))
         .contentTransition(.numericText())
         .foregroundStyle(theme.posts.badge.voteColor(likes, neutral: theme.posts.badge.neutralScoreColor))
         .fontSize(16, .semibold)

@@ -114,7 +114,7 @@ struct PostData: GenericRedditEntityDataType {
   }
 
   var displayedScore: String {
-    hide_score ? String(localized: "Vote") : formatBigNumber(ups)
+    hide_score ? "" : formatBigNumber(ups)
   }
 
   var votesKit: VotesKit {

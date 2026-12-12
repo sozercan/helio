@@ -165,7 +165,7 @@ struct CommentLinkContent: View {
                 .accessibilityLabel("Upvote")
 
                 let downup = Int(ups)
-                Text(data.score_hidden == true ? "Vote" : formatBigNumber(downup))
+                Text(data.score_hidden == true ? " " : formatBigNumber(downup))
                   .accessibilityLabel(data.score_hidden == true ? "Score hidden" : "\(downup) points")
                   .foregroundStyle(theme.theme.badge.voteColor(data.likes, neutral: .gray))
                   .contentTransition(.numericText())
