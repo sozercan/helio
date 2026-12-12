@@ -117,6 +117,11 @@ extension Post {
       source?.dependsOnWidth == true
     }
     let media = rebuild ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
+    if case let .repost(rebuilt) = media, let previous = helioData.pageLayout, previous.key.repostInstance == repostInstance,
+       case let .repost(pageOwned) = previous.media, pageOwned.id == rebuilt.id
+    {
+      rebuilt.data = pageOwned.data
+    }
     let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false, windowHeight: windowHeight)
     let layout = PostPageLayout(key: key, media: media, mediaSize: dimensions.mediaSize)
     helioData.pageLayout = layout
@@ -145,8 +150,8 @@ final class PageYouTubePlayer {
 }
 
 extension View {
-  func relayoutPosts(_ posts: @escaping () -> [Post], contentWidth: Double, theme: HelioTheme) -> some View {
-    modifier(RelayoutPostsModifier(posts: posts, contentWidth: contentWidth, theme: theme))
+  func relayoutPosts(_ posts: @escaping () -> [Post], contentWidth: Double, theme: HelioTheme, secondary: Bool = false) -> some View {
+    modifier(RelayoutPostsModifier(posts: posts, contentWidth: contentWidth, theme: theme, secondary: secondary))
   }
 }
 
@@ -154,6 +159,7 @@ private struct RelayoutPostsModifier: ViewModifier {
   let posts: () -> [Post]
   let contentWidth: Double
   let theme: HelioTheme
+  let secondary: Bool
 
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
@@ -165,21 +171,21 @@ private struct RelayoutPostsModifier: ViewModifier {
     return content
       .onChange(of: dynamicTypeSize) { _, size in
         ContentTextScale.dynamicTypeSize = size
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
       }
       .task(id: [contentWidth, windowHeight]) {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
       }
       .onChange(of: feedDefSettings.compactPerSubreddit) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) } }
+        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) } }
       }
       .onChange(of: postLinkDefSettings.compactMode.enabled) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) } }
+        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) } }
       }
       .onChange(of: theme.postLinks.theme.titleStyle) {
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
       }
   }
 }

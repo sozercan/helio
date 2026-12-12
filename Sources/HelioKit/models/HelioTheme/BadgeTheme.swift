@@ -87,3 +87,13 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     self.scoreText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .scoreText)
   }
 }
+
+extension Color {
+  func readableSymbolColor(in colorScheme: ColorScheme) -> Color {
+    var environment = EnvironmentValues()
+    environment.colorScheme = colorScheme
+    let fill = resolve(in: environment)
+    let luminance = 0.2126 * Double(fill.linearRed) + 0.7152 * Double(fill.linearGreen) + 0.0722 * Double(fill.linearBlue)
+    return luminance > 0.3 ? .black : .white
+  }
+}

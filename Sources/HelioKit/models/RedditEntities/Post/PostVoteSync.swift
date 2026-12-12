@@ -5,6 +5,7 @@ import Synchronization
 final class PostVoteSync: Sendable {
   static let shared = PostVoteSync()
   static let holdTime: TimeInterval = 300
+  static let pruneThreshold = 2000
 
   struct Vote: Equatable {
     let accountID: UUID?
@@ -28,6 +29,7 @@ final class PostVoteSync: Sendable {
   private struct State {
     var votes: [VoteKey: Vote] = [:]
     var posts: [String: [WeakPost]] = [:]
+    var pruneAt = PostVoteSync.pruneThreshold
   }
 
   private let state = Mutex(State())
@@ -77,8 +79,9 @@ final class PostVoteSync: Sendable {
       var refs = state.posts[id, default: []].filter { $0.post != nil && $0.post !== post }
       refs.append(ref)
       state.posts[id] = refs
-      if state.posts.count > 2000 {
+      if state.posts.count > state.pruneAt {
         state.posts = state.posts.filter { $0.value.contains { $0.post != nil } }
+        state.pruneAt = max(Self.pruneThreshold, state.posts.count * 2)
       }
     }
   }

@@ -107,6 +107,24 @@ struct RelayoutTests {
     #expect(after !== before)
   }
 
+  @Test func resizingThePostPageKeepsChangesMadeToTheCrosspostOriginal() throws {
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["crosspost_parent_list"] = try [JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData))]
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let post = Post(id: data.id)
+    post.data = data
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    guard case let .repost(original) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+    original.data?.saved = true
+
+    guard case let .repost(resized) = post.pageLayout(contentWidth: 700, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+    #expect(resized.data?.saved == true)
+  }
+
   @Test func relayoutKeepsTheYouTubePlayerAndResizesItsThumbnail() throws {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["media"] = ["type": "youtube.com", "oembed": ["html": "<iframe src=\"https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed\"></iframe>"]]

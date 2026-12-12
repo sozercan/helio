@@ -42,10 +42,9 @@ struct Inbox: View {
     let credential = RedditCredentialsManager.shared.selectedCredential
     let cutoff = Date().timeIntervalSince1970
     Task {
-      guard await RedditAPI.shared.readAllMessages(altCredential: credential),
-            RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential?.authorizationID
-      else { return }
+      guard await RedditAPI.shared.readAllMessages(altCredential: credential) else { return }
       RedditCredentialsManager.profile.markInboxRead(for: credential?.authorizationID)
+      guard RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential?.authorizationID else { return }
       readAll = InboxReadAll(generation: readAll.generation + 1, cutoff: cutoff, issuedAt: Date(), authorization: credential?.authorizationID)
     }
   }
