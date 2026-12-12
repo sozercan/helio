@@ -242,9 +242,12 @@ struct CommentLinkContent: View {
           let blockedAuthor = !isPreview && HiddenContent.shared.isBlocked(data.author)
           guard autoModNotice || blockedAuthor, searchFocusID == nil, data.helioAutoCollapsed != true else { return }
           comment.data?.helioAutoCollapsed = true
-          if !collapsed {
-            autoCollapsing = true
+          guard !collapsed else { return }
+          autoCollapsing = true
+          if autoModNotice {
             comment.toggleCollapsed(optimistic: true)
+          } else {
+            comment.data?.collapsed = true
           }
         }
         .id("\(data.id)-header\(isPreview ? "-preview" : "")")
