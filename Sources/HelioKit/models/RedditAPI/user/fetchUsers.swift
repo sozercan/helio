@@ -64,8 +64,10 @@ extension RedditAPI {
 
   func updatePostsWithAvatar(posts: [Post], avatarSize: Double) async {
     let theme = InMemoryTheme.shared.currentTheme
-    guard theme.postLinks.theme.badge.avatar.visible || theme.posts.badge.avatar.visible else { return }
-    let avatarsDict = await updateAvatarURL(names: posts.compactMap { $0.data?.author_fullname }, avatarSize: avatarSize)
+    let names = posts.compactMap { $0.data?.author_fullname }
+    let showsAvatars = theme.postLinks.theme.badge.avatar.visible || theme.posts.badge.avatar.visible
+    guard showsAvatars || names.contains(SAMPLE_USER_AVATAR) else { return }
+    let avatarsDict = await updateAvatarURL(names: showsAvatars ? names : [SAMPLE_USER_AVATAR], avatarSize: avatarSize)
     await MainActor.run {
       for post in posts {
         if let author = post.data?.author_fullname {
