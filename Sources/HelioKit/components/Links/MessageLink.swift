@@ -76,7 +76,7 @@ struct MessageLink: View {
         Task { _ = await message.toggleRead() }
       }
       .task(id: readAll) {
-        guard readAll.generation > 0, message.data?.helioReadAllGeneration != readAll.generation else { return }
+        guard let data = message.data, readAll.applies(to: data, currentAuthorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID) else { return }
         message.data?.helioReadAllGeneration = readAll.generation
         if message.data?.new == true, (message.data?.created_utc ?? 0) <= readAll.cutoff {
           withAnimation { message.data?.new = false }

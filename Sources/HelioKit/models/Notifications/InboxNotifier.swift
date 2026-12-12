@@ -127,6 +127,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   private var pollTask: Task<Void, Never>?
   private var generation = 0
   private var badgeCounts: [RedditCredential.AuthorizationID: Int] = [:]
+  private var inAppReads = 0
   static let pageLimit = 100
   static let maxPages = 5
 
@@ -273,6 +274,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
 
   private func performCheck(announce: Bool) async {
     let generation = generation
+    let reads = inAppReads
     guard isCurrent(generation) else { return }
     var unread: [(accountID: UUID, messages: [MessageData])] = []
     var loadedAccounts: [RedditCredential] = []
@@ -323,11 +325,16 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       }
     }
     guard everyAccountLoaded, isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) else { return }
+    guard reads == inAppReads else {
+      queuedAnnounce = queuedAnnounce ?? false
+      return
+    }
     badgeCounts = counts
     try? await UNUserNotificationCenter.current().setBadgeCount(total)
   }
 
   func noteInAppRead(_ change: SelectedAccountProfile.InboxChange, for authorization: RedditCredential.AuthorizationID) {
+    inAppReads += 1
     guard isEnabled, let count = badgeCounts[authorization] else { return }
     let updated = change.applied(to: count)
     guard updated != count else { return }

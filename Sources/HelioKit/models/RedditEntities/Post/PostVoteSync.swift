@@ -20,8 +20,13 @@ final class PostVoteSync: Sendable {
     }
   }
 
+  private struct VoteKey: Hashable {
+    let accountID: UUID?
+    let postID: String
+  }
+
   private struct State {
-    var votes: [String: Vote] = [:]
+    var votes: [VoteKey: Vote] = [:]
     var posts: [String: [WeakPost]] = [:]
   }
 
@@ -35,15 +40,15 @@ final class PostVoteSync: Sendable {
   }
 
   func reconciled(_ data: PostData) -> PostData {
-    let account = accountID()
+    let key = VoteKey(accountID: accountID(), postID: data.id)
     let now = now()
     let vote: Vote? = state.withLock { state in
-      guard let vote = state.votes[data.id] else { return nil }
+      guard let vote = state.votes[key] else { return nil }
       guard now.timeIntervalSince(vote.castAt) < Self.holdTime else {
-        state.votes[data.id] = nil
+        state.votes[key] = nil
         return nil
       }
-      return vote.accountID == account ? vote : nil
+      return vote
     }
     guard let vote else { return data }
     return Self.applying(vote.likes, to: data)
@@ -81,15 +86,17 @@ final class PostVoteSync: Sendable {
   @discardableResult
   func record(_ likes: Bool?, for id: String) -> Vote {
     let vote = Vote(accountID: accountID(), likes: likes, castAt: now())
-    state.withLock { $0.votes[id] = vote }
+    state.withLock { $0.votes[VoteKey(accountID: vote.accountID, postID: id)] = vote }
     return vote
   }
 
-  func forget(_ vote: Vote, for id: String) {
-    state.withLock { state in
-      if state.votes[id] == vote {
-        state.votes[id] = nil
-      }
+  @discardableResult
+  func forget(_ vote: Vote, for id: String) -> Bool {
+    let key = VoteKey(accountID: vote.accountID, postID: id)
+    return state.withLock { state in
+      guard state.votes[key] == vote else { return false }
+      state.votes[key] = nil
+      return true
     }
   }
 

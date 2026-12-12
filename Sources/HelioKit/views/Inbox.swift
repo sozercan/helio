@@ -22,7 +22,12 @@ struct Inbox: View {
     if after == nil, folder.marksRead {
       RedditCredentialsManager.profile.markInboxRead(for: context.credential.authorizationID)
     }
-    return (entities.map { RedditEntityType.message(Message(data: $0)) }, result.1)
+    let fetchedAt = Date()
+    return (entities.map { data in
+      var data = data
+      data.helioFetchedAt = fetchedAt
+      return RedditEntityType.message(Message(data: data))
+    }, result.1)
   }
 
   private var actions: [ScreenAction] {
@@ -41,7 +46,7 @@ struct Inbox: View {
             RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential?.authorizationID
       else { return }
       RedditCredentialsManager.profile.markInboxRead(for: credential?.authorizationID)
-      readAll = InboxReadAll(generation: readAll.generation + 1, cutoff: cutoff)
+      readAll = InboxReadAll(generation: readAll.generation + 1, cutoff: cutoff, issuedAt: Date(), authorization: credential?.authorizationID)
     }
   }
 
@@ -86,6 +91,16 @@ private struct ComposeSheetItem: Identifiable {
 struct InboxReadAll: Equatable {
   var generation = 0
   var cutoff: TimeInterval = 0
+  var issuedAt = Date.distantPast
+  var authorization: RedditCredential.AuthorizationID?
+
+  func applies(to data: MessageData, currentAuthorization: RedditCredential.AuthorizationID?) -> Bool {
+    guard generation > 0, authorization != nil, authorization == currentAuthorization,
+          data.helioReadAllGeneration != generation,
+          let fetchedAt = data.helioFetchedAt, fetchedAt <= issuedAt
+    else { return false }
+    return true
+  }
 }
 
 extension EnvironmentValues {

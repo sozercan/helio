@@ -59,6 +59,7 @@ struct MessageData: GenericRedditEntityDataType {
   let created_utc: Double?
   let context: String?
   var helioReadAllGeneration: Int?
+  var helioFetchedAt: Date?
 }
 
 extension MessageData {

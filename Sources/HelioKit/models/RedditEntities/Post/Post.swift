@@ -604,7 +604,7 @@ extension Post {
     let result = await RedditAPI.shared.vote(newAction, id: "\(typePrefix ?? "")\(id)")
     if result == nil || !result! {
       await MainActor.run {
-        PostVoteSync.shared.forget(vote, for: id)
+        guard PostVoteSync.shared.forget(vote, for: id) else { return }
         withAnimation(.spring()) {
           data?.likes = oldLikes
           data?.ups = oldUps

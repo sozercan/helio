@@ -54,13 +54,27 @@ struct PostVoteSyncTests {
     let account = account
     let sync = PostVoteSync(accountID: { account })
     let first = sync.record(true, for: postSampleData.id)
-    sync.forget(first, for: postSampleData.id)
+    #expect(sync.forget(first, for: postSampleData.id))
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
 
     let rejected = sync.record(true, for: postSampleData.id)
     sync.record(false, for: postSampleData.id)
-    sync.forget(rejected, for: postSampleData.id)
+    #expect(!sync.forget(rejected, for: postSampleData.id))
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
+  }
+
+  @Test func eachAccountKeepsItsOwnVote() {
+    let first = account
+    let second = UUID()
+    let current = Mutex(first)
+    let sync = PostVoteSync(accountID: { current.withLock { $0 } })
+    sync.record(true, for: postSampleData.id)
+    current.withLock { $0 = second }
+    sync.record(false, for: postSampleData.id)
+
+    #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
+    current.withLock { $0 = first }
+    #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == true)
   }
 
   @Test func everyLoadedCopyOfAPostIsFound() {

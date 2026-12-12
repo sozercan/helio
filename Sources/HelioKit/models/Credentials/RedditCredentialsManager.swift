@@ -177,7 +177,6 @@ final class RedditCredentialsManager {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
     }
     syncCredentialsWithKeychain()
-    HiddenContent.shared.forgetBlocks(for: cred.id)
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()
     }
@@ -248,6 +247,7 @@ final class RedditCredentialsManager {
     withAnimation {
       publishCredentials(credentials.filter { $0.id != cred.id })
     }
+    HiddenContent.shared.forgetBlocks(for: cred.id)
     if !selectionIsSaved, let fallback = credentials.first {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = fallback.id
     }

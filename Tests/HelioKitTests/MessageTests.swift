@@ -26,6 +26,26 @@ struct MessageTests {
     #expect(getPostId(from: "/message/messages/xyz") == nil)
   }
 
+  @Test func markAllReadOnlyClearsRowsLoadedBeforeItForTheSameAccount() throws {
+    var data = try decode("""
+    {"id": "m1", "name": "t4_m1", "author": "someone", "new": true, "created_utc": 100}
+    """)
+    let mine = try #require(RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a").authorizationID)
+    let other = try #require(RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b").authorizationID)
+    let readAll = InboxReadAll(generation: 1, cutoff: 200, issuedAt: Date(timeIntervalSince1970: 1000), authorization: mine)
+
+    data.helioFetchedAt = Date(timeIntervalSince1970: 900)
+    #expect(readAll.applies(to: data, currentAuthorization: mine))
+    #expect(!readAll.applies(to: data, currentAuthorization: other))
+
+    data.helioFetchedAt = Date(timeIntervalSince1970: 1100)
+    #expect(!readAll.applies(to: data, currentAuthorization: mine))
+
+    data.helioFetchedAt = Date(timeIntervalSince1970: 900)
+    data.helioReadAllGeneration = 1
+    #expect(!readAll.applies(to: data, currentAuthorization: mine))
+  }
+
   @Test func commentRepliesOpenTheirPost() throws {
     let data = try decode("""
     {"id": "r1", "name": "t1_r1", "author": "someone", "subreddit": "apple", "parent_id": "t1_c1",
