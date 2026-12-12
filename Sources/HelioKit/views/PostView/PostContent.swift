@@ -91,7 +91,7 @@ struct PostContent: View, Equatable {
                     .environment(\.lightBoxPostEntity, post)
 
                   if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: false, contentWidth: contentWidth, forceNSFW: over18)
+                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, forceNSFW: over18)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
                       .environment(\.contextPost, repost)

@@ -90,6 +90,7 @@ struct PostPageLayout {
     let windowHeight: Double
     let theme: HelioTheme
     let source: MediaExtractedType?
+    let repostInstance: ObjectIdentifier?
   }
 
   let key: Key
@@ -101,7 +102,12 @@ extension Post {
   func pageLayout(contentWidth: Double, theme: HelioTheme, windowHeight: Double = .screenH) -> PostPageLayout? {
     guard let helioData, let data, contentWidth > 0 else { return nil }
     let source = helioData.extractedMediaForcedNormal
-    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source)
+    let repostInstance: ObjectIdentifier? = if case let .repost(embedded) = source {
+      ObjectIdentifier(embedded)
+    } else {
+      nil
+    }
+    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source, repostInstance: repostInstance)
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
