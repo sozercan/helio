@@ -107,7 +107,6 @@ struct Tabber: View {
       }
     }
     .tabBarMinimizeBehavior(window.metrics.isWide ? .automatic : .onScrollDown)
-    .background(ProminentSearchTab())
     .task(id: AccountTabAvatar.currentURL) { await accountAvatar.load(AccountTabAvatar.currentURL) }
     .openFromWebListener()
     .newCredentialListener()
