@@ -256,6 +256,10 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     if let lastCheck, now.timeIntervalSince(lastCheck) < Self.foregroundCheckInterval {
       return
     }
+    if let runningCheck {
+      await runningCheck.value
+      return
+    }
     await check(announce: false)
   }
 
