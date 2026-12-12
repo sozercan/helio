@@ -253,7 +253,9 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   static let foregroundCheckInterval: TimeInterval = 5 * 60
 
   func checkIfStale(now: Date = Date()) async {
-    if let lastCheck, now.timeIntervalSince(lastCheck) < Self.foregroundCheckInterval { return }
+    if let lastCheck, now.timeIntervalSince(lastCheck) < Self.foregroundCheckInterval {
+      return
+    }
     await check(announce: false)
   }
 
