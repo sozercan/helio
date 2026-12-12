@@ -134,7 +134,7 @@ extension Comment {
     if let kind, kind == "more", let data, let count = data.count, let parent_id = data.parent_id, let childrenIDS = data.children {
       let actualID = id
 
-      let childrensLimit = 25
+      let childrensLimit = RedditAPI.moreChildrenLimit
 
       if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname) {
         let parentID = data.parent_id ?? ""
@@ -151,7 +151,7 @@ extension Comment {
           case let .comment(comment):
             if let index = comment.childrenHelio.firstIndex(where: { $0.id == id }) {
               withAnimation {
-                if (self.data?.children?.count ?? 0) <= 25 {
+                if (self.data?.children?.count ?? 0) <= childrensLimit {
                   comment.childrenHelio.remove(at: index)
                 } else {
                   self.data?.children?.removeFirst(childrensLimit)
@@ -165,7 +165,7 @@ extension Comment {
           case let .post(postArr):
             if let index = postArr.wrappedValue.firstIndex(where: { $0.id == id }) {
               withAnimation {
-                if (self.data?.children?.count ?? 0) <= 25 {
+                if (self.data?.children?.count ?? 0) <= childrensLimit {
                   postArr.wrappedValue.remove(at: index)
                 } else {
                   self.data?.children?.removeFirst(childrensLimit)
@@ -324,10 +324,6 @@ class CommentHelioData: Hashable {
 }
 
 struct CommentData: GenericRedditEntityDataType {
-  init(id: String) {
-    self.id = id
-  }
-
   var subreddit_id: String?
   var subreddit: String?
   var likes: Bool?
@@ -360,6 +356,7 @@ struct CommentData: GenericRedditEntityDataType {
   var permalink: String?
   var created: Double?
   var author_flair_text: String?
+  var author_flair_richtext: [FlairRichtext]?
   var link_id: String?
   var link_title: String?
   var subreddit_name_prefixed: String?
@@ -379,6 +376,7 @@ struct CommentData: GenericRedditEntityDataType {
       author: author ?? "",
       authorFullname: author_fullname ?? "",
       userFlair: author_flair_text ?? "",
+      userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
       created: created ?? 0,
     )
   }

@@ -373,6 +373,8 @@ final class FixtureProtocol: URLProtocol {
                      "profile_img": "https://fixture.local/img/avatar_\(name).jpg?size=256", "profile_over_18": false]
       }
       body = json(users)
+    } else if path.hasSuffix("/emojis/all") {
+      body = json(["snoovatar": ["snoo": ["url": "https://fixture.local/img/emoji_snoo.png"]]])
     } else if path.hasPrefix("/api/morechildren") {
       body = file("morechildren.json")
     } else if path.hasPrefix("/message/") {

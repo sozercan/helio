@@ -2,6 +2,8 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
+  static let moreChildrenLimit = 100
+
   func fetchMoreReplies(comments: [String], moreID: String, postFullname: String, sort: CommentSortOption = .confidence) async -> [ListingChild<CommentData>]? {
     let params = MoreRepliesPayload(children: comments.joined(separator: ","), link_id: postFullname, sort: sort.rawVal.value, id: moreID)
     switch await self.doRequest(

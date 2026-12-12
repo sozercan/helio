@@ -249,6 +249,13 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
 
   private var runningCheck: Task<Void, Never>?
   private var queuedAnnounce: Bool?
+  private var lastCheck: Date?
+  static let foregroundCheckInterval: TimeInterval = 5 * 60
+
+  func checkIfStale(now: Date = Date()) async {
+    if let lastCheck, now.timeIntervalSince(lastCheck) < Self.foregroundCheckInterval { return }
+    await check(announce: false)
+  }
 
   func check(announce: Bool) async {
     if let runningCheck {
@@ -315,6 +322,9 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       } catch {
         Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
       }
+    }
+    if everyAccountLoaded {
+      lastCheck = Date()
     }
     guard everyAccountLoaded, isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) else { return }
     try? await UNUserNotificationCenter.current().setBadgeCount(total)

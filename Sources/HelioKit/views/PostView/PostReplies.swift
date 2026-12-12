@@ -73,7 +73,7 @@ struct PostReplies: View {
 
   private func errorView(minHeight: CGFloat) -> some View {
     VStack(spacing: 12) {
-      if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
+      if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
         Text(RedditRateLimit.retryText(until: limitedUntil))
           .multilineTextAlignment(.center)
       } else {
