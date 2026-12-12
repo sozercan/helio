@@ -14,13 +14,9 @@ struct GeneralPanel: View {
   @State var isMoving: Bool = false
   @State var settingsFileURL: String = ""
   @State var doImport: Bool = false
-  @State private var importKind: ImportKind = .settings
-  @State private var importingApolloReadHistory = false
-  @State private var apolloImportMessage: String?
   @State private var exportingDiagnostics = false
   @State private var diagnosticsError: String?
 
-  enum ImportKind { case settings, apolloReadHistory }
   @State private var showClearReadHistoryAlert = false
   @State private var showResetPreferencesAlert = false
   #if targetEnvironment(macCatalyst)
@@ -62,40 +58,21 @@ struct GeneralPanel: View {
           })
 
           WListButton {
-            importKind = .settings
             doImport.toggle()
           } label: {
             Label("Import Settings", systemImage: "square.and.arrow.down")
           }
-
-          WListButton {
-            importKind = .apolloReadHistory
-            doImport.toggle()
-          } label: {
-            HStack {
-              Label("Import Apollo read history", systemImage: "eye")
-              if importingApolloReadHistory {
-                Spacer()
-                ProgressView()
-              }
-            }
-          }
-          .disabled(importingApolloReadHistory)
         }
-        .fileImporter(isPresented: $doImport, allowedContentTypes: importKind == .apolloReadHistory ? [.zip, .propertyList] : [UTType.json], allowsMultipleSelection: false, onCompletion: { result in
-          switch (importKind, result) {
-          case let (.settings, .success(file)):
+        .fileImporter(isPresented: $doImport, allowedContentTypes: [UTType.json], allowsMultipleSelection: false, onCompletion: { result in
+          switch result {
+          case let .success(file):
             let success = importUserDefaultsFromJSON(jsonFilePath: file[0])
             if success {
               print("success")
             } else {
               print("error")
             }
-          case let (.apolloReadHistory, .success(files)):
-            if let file = files.first {
-              importApolloReadHistory(file)
-            }
-          case let (_, .failure(error)):
+          case let .failure(error):
             print(error.localizedDescription)
           }
         })
@@ -152,15 +129,6 @@ struct GeneralPanel: View {
       .themedListSection()
     }
     .themedListBG(theme.lists.bg)
-    .alert("Apollo read history", isPresented: Binding(get: { apolloImportMessage != nil }, set: {
-      if !$0 {
-        apolloImportMessage = nil
-      }
-    })) {
-      Button("OK") {}
-    } message: {
-      Text(apolloImportMessage ?? "")
-    }
     .alert("Reset preferences?", isPresented: $showResetPreferencesAlert) {
       Button("Reset", role: .destructive) { resetPreferences() }
     } message: {
@@ -199,23 +167,6 @@ struct GeneralPanel: View {
         case let .failure(error):
           diagnosticsError = error.localizedDescription
         }
-      }
-    }
-  }
-
-  func importApolloReadHistory(_ file: URL) {
-    importingApolloReadHistory = true
-    Task {
-      let message: String
-      do {
-        let result = try await ApolloReadHistory.importBackup(at: file)
-        message = "Marked \(result.imported) posts as read (\(result.found - result.imported) already were). Reload feeds to update posts already on screen."
-      } catch {
-        message = error.localizedDescription
-      }
-      await MainActor.run {
-        importingApolloReadHistory = false
-        apolloImportMessage = message
       }
     }
   }
