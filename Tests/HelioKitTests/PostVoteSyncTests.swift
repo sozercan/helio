@@ -87,6 +87,29 @@ struct PostVoteSyncTests {
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
   }
 
+  @Test func aConfirmedVoteRetiresOlderPendingOnes() {
+    let account = account
+    let sync = PostVoteSync(accountID: { account })
+    let up = sync.record(true, for: postSampleData.id, replacing: nil)
+    let down = sync.record(false, for: postSampleData.id, replacing: true)
+    sync.confirm(down, for: postSampleData.id)
+
+    #expect(sync.reconciled(data(likes: true, ups: 10)).likes == false)
+    sync.confirm(up, for: postSampleData.id)
+    #expect(sync.reconciled(data(likes: true, ups: 10)).likes == false)
+  }
+
+  @Test func aConfirmedRemovalIsWhatAFailedVoteFallsBackTo() {
+    let account = account
+    let sync = PostVoteSync(accountID: { account })
+    let removal = sync.record(nil, for: postSampleData.id, replacing: true)
+    sync.confirm(removal, for: postSampleData.id)
+    let down = sync.record(false, for: postSampleData.id, replacing: nil)
+
+    #expect(sync.fail(down, for: postSampleData.id) == PostVoteSync.Fallback(likes: nil))
+    #expect(sync.reconciled(data(likes: true, ups: 10)).likes == nil)
+  }
+
   @Test func eachAccountKeepsItsOwnVote() {
     let first = account
     let second = UUID()

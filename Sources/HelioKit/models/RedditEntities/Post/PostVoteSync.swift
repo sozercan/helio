@@ -123,7 +123,7 @@ final class PostVoteSync: Sendable {
     state.withLock { state in
       let key = VoteKey(accountID: vote.accountID, postID: id)
       guard var entry = state.votes[key], entry.pending.contains(vote) else { return }
-      entry.pending.removeAll { $0 == vote }
+      entry.pending.removeAll { $0.sequence <= vote.sequence }
       if entry.confirmed.map({ $0.sequence < vote.sequence }) ?? true {
         entry.confirmed = vote
       }
@@ -137,7 +137,13 @@ final class PostVoteSync: Sendable {
       guard var entry = state.votes[key], entry.pending.contains(vote) else { return nil }
       let wasShown = entry.pending.last == vote && entry.confirmed.map { $0.sequence < vote.sequence } ?? true
       entry.pending.removeAll { $0 == vote }
-      let likes = entry.pending.last?.likes ?? entry.confirmed?.likes ?? entry.base
+      let likes: Bool? = if let pending = entry.pending.last {
+        pending.likes
+      } else if let confirmed = entry.confirmed {
+        confirmed.likes
+      } else {
+        entry.base
+      }
       state.votes[key] = entry.pending.isEmpty && entry.confirmed == nil ? nil : entry
       return wasShown ? Fallback(likes: likes) : nil
     }
