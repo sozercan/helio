@@ -93,11 +93,12 @@ final class PostVoteSync: Sendable {
   @discardableResult
   func forget(_ vote: Vote, for id: String) -> Bool {
     let key = VoteKey(accountID: vote.accountID, postID: id)
-    return state.withLock { state in
+    let removed = state.withLock { state in
       guard state.votes[key] == vote else { return false }
       state.votes[key] = nil
       return true
     }
+    return removed && vote.accountID == accountID()
   }
 
   func copies(of id: String, except post: Post) -> [Post] {

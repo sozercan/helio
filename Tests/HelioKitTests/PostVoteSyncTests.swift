@@ -77,6 +77,20 @@ struct PostVoteSyncTests {
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == true)
   }
 
+  @Test func aVoteThatFailsAfterAnAccountSwitchDoesNotRollBack() {
+    let first = account
+    let current = Mutex(first)
+    let sync = PostVoteSync(accountID: { current.withLock { $0 } })
+    let pending = sync.record(true, for: postSampleData.id)
+    current.withLock { $0 = UUID() }
+    sync.record(false, for: postSampleData.id)
+
+    #expect(!sync.forget(pending, for: postSampleData.id))
+    #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
+    current.withLock { $0 = first }
+    #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
+  }
+
   @Test func everyLoadedCopyOfAPostIsFound() {
     let sync = PostVoteSync()
     let a = Post(id: postSampleData.id)
