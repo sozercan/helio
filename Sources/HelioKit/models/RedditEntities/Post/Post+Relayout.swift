@@ -105,7 +105,11 @@ extension Post {
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
-    let rebuild: Bool = if case .repost = source { true } else { source?.dependsOnWidth == true }
+    let rebuild: Bool = if case .repost = source {
+      true
+    } else {
+      source?.dependsOnWidth == true
+    }
     let media = rebuild ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
     let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false, windowHeight: windowHeight)
     let layout = PostPageLayout(key: key, media: media, mediaSize: dimensions.mediaSize)
