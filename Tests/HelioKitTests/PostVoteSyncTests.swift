@@ -40,7 +40,8 @@ struct PostVoteSyncTests {
     let clock = Clock()
     let current = Mutex(account)
     let sync = PostVoteSync(now: { clock.now }, accountID: { current.withLock { $0 } })
-    sync.record(false, for: postSampleData.id)
+    let vote = sync.record(false, for: postSampleData.id)
+    sync.confirm(vote, for: postSampleData.id)
 
     current.withLock { $0 = UUID() }
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
@@ -50,16 +51,39 @@ struct PostVoteSyncTests {
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
   }
 
-  @Test func aRejectedVoteIsForgottenUnlessANewerOneReplacedIt() {
+  @Test func aRejectedVoteFallsBackToTheVoteBeforeIt() {
     let account = account
     let sync = PostVoteSync(accountID: { account })
-    let first = sync.record(true, for: postSampleData.id)
-    #expect(sync.forget(first, for: postSampleData.id))
+    let first = sync.record(true, for: postSampleData.id, replacing: false)
+    #expect(sync.fail(first, for: postSampleData.id) == PostVoteSync.Fallback(likes: false))
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
 
-    let rejected = sync.record(true, for: postSampleData.id)
-    sync.record(false, for: postSampleData.id)
-    #expect(!sync.forget(rejected, for: postSampleData.id))
+    let confirmed = sync.record(true, for: postSampleData.id)
+    sync.confirm(confirmed, for: postSampleData.id)
+    let rejected = sync.record(false, for: postSampleData.id, replacing: true)
+    #expect(sync.fail(rejected, for: postSampleData.id) == PostVoteSync.Fallback(likes: true))
+    #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == true)
+  }
+
+  @Test func twoFailedVotesEndAtTheStateBeforeEither() {
+    let account = account
+    let sync = PostVoteSync(accountID: { account })
+    let up = sync.record(true, for: postSampleData.id, replacing: nil)
+    let down = sync.record(false, for: postSampleData.id, replacing: true)
+
+    #expect(sync.fail(down, for: postSampleData.id) == PostVoteSync.Fallback(likes: true))
+    #expect(sync.fail(up, for: postSampleData.id) == PostVoteSync.Fallback(likes: nil))
+    #expect(sync.reconciled(data(likes: false, ups: 10)).likes == false)
+  }
+
+  @Test func anOlderVoteFailingBehindANewerOneChangesNothingShown() {
+    let account = account
+    let sync = PostVoteSync(accountID: { account })
+    let up = sync.record(true, for: postSampleData.id, replacing: nil)
+    let down = sync.record(false, for: postSampleData.id, replacing: true)
+    sync.confirm(down, for: postSampleData.id)
+
+    #expect(sync.fail(up, for: postSampleData.id) == nil)
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
   }
 
@@ -85,7 +109,7 @@ struct PostVoteSyncTests {
     current.withLock { $0 = UUID() }
     sync.record(false, for: postSampleData.id)
 
-    #expect(!sync.forget(pending, for: postSampleData.id))
+    #expect(sync.fail(pending, for: postSampleData.id) == nil)
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == false)
     current.withLock { $0 = first }
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)

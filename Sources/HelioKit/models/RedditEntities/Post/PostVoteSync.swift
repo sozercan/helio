@@ -8,9 +8,20 @@ final class PostVoteSync: Sendable {
   static let pruneThreshold = 2000
 
   struct Vote: Equatable {
+    let sequence: Int
     let accountID: UUID?
     let likes: Bool?
     let castAt: Date
+  }
+
+  struct Fallback: Equatable {
+    let likes: Bool?
+  }
+
+  private struct Entry {
+    var base: Bool?
+    var confirmed: Vote?
+    var pending: [Vote] = []
   }
 
   private final class WeakPost: @unchecked Sendable {
@@ -27,9 +38,10 @@ final class PostVoteSync: Sendable {
   }
 
   private struct State {
-    var votes: [VoteKey: Vote] = [:]
+    var votes: [VoteKey: Entry] = [:]
     var posts: [String: [WeakPost]] = [:]
     var pruneAt = PostVoteSync.pruneThreshold
+    var nextSequence = 0
   }
 
   private let state = Mutex(State())
@@ -45,12 +57,15 @@ final class PostVoteSync: Sendable {
     let key = VoteKey(accountID: accountID(), postID: data.id)
     let now = now()
     let vote: Vote? = state.withLock { state in
-      guard let vote = state.votes[key] else { return nil }
-      guard now.timeIntervalSince(vote.castAt) < Self.holdTime else {
+      guard let entry = state.votes[key] else { return nil }
+      if let pending = entry.pending.last {
+        return pending
+      }
+      guard let confirmed = entry.confirmed, now.timeIntervalSince(confirmed.castAt) < Self.holdTime else {
         state.votes[key] = nil
         return nil
       }
-      return vote
+      return confirmed
     }
     guard let vote else { return data }
     return Self.applying(vote.likes, to: data)
@@ -87,21 +102,46 @@ final class PostVoteSync: Sendable {
   }
 
   @discardableResult
-  func record(_ likes: Bool?, for id: String) -> Vote {
-    let vote = Vote(accountID: accountID(), likes: likes, castAt: now())
-    state.withLock { $0.votes[VoteKey(accountID: vote.accountID, postID: id)] = vote }
-    return vote
+  func record(_ likes: Bool?, for id: String, replacing previous: Bool? = nil) -> Vote {
+    let account = accountID()
+    let castAt = now()
+    return state.withLock { state in
+      state.nextSequence += 1
+      let vote = Vote(sequence: state.nextSequence, accountID: account, likes: likes, castAt: castAt)
+      let key = VoteKey(accountID: account, postID: id)
+      var entry = state.votes[key] ?? Entry()
+      if entry.pending.isEmpty, entry.confirmed == nil {
+        entry.base = previous
+      }
+      entry.pending.append(vote)
+      state.votes[key] = entry
+      return vote
+    }
   }
 
-  @discardableResult
-  func forget(_ vote: Vote, for id: String) -> Bool {
-    let key = VoteKey(accountID: vote.accountID, postID: id)
-    let removed = state.withLock { state in
-      guard state.votes[key] == vote else { return false }
-      state.votes[key] = nil
-      return true
+  func confirm(_ vote: Vote, for id: String) {
+    state.withLock { state in
+      let key = VoteKey(accountID: vote.accountID, postID: id)
+      guard var entry = state.votes[key], entry.pending.contains(vote) else { return }
+      entry.pending.removeAll { $0 == vote }
+      if entry.confirmed.map({ $0.sequence < vote.sequence }) ?? true {
+        entry.confirmed = vote
+      }
+      state.votes[key] = entry
     }
-    return removed && vote.accountID == accountID()
+  }
+
+  func fail(_ vote: Vote, for id: String) -> Fallback? {
+    let key = VoteKey(accountID: vote.accountID, postID: id)
+    let fallback: Fallback? = state.withLock { state in
+      guard var entry = state.votes[key], entry.pending.contains(vote) else { return nil }
+      let wasShown = entry.pending.last == vote && entry.confirmed.map { $0.sequence < vote.sequence } ?? true
+      entry.pending.removeAll { $0 == vote }
+      let likes = entry.pending.last?.likes ?? entry.confirmed?.likes ?? entry.base
+      state.votes[key] = entry.pending.isEmpty && entry.confirmed == nil ? nil : entry
+      return wasShown ? Fallback(likes: likes) : nil
+    }
+    return vote.accountID == accountID() ? fallback : nil
   }
 
   func copies(of id: String, except post: Post) -> [Post] {

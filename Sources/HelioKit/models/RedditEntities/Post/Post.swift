@@ -592,7 +592,7 @@ extension Post {
     var newAction = action
     newAction = action.boolVersion() == oldLikes ? .none : action
     let vote = await MainActor.run { [newAction] in
-      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id)
+      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id, replacing: oldLikes)
       withAnimation(.spring()) {
         data?.likes = newAction.boolVersion()
         data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
@@ -601,13 +601,14 @@ extension Post {
       return vote
     }
     let result = await RedditAPI.shared.vote(newAction, id: "\(typePrefix ?? "")\(id)")
-    if result == nil || !result! {
+    if result == true {
+      PostVoteSync.shared.confirm(vote, for: id)
+    } else {
       await MainActor.run {
-        guard PostVoteSync.shared.forget(vote, for: id) else { return }
+        guard let fallback = PostVoteSync.shared.fail(vote, for: id) else { return }
         withAnimation(.spring()) {
-          data?.likes = oldLikes
-          data?.ups = oldUps
-          showVoteOnCopies(oldLikes)
+          data = data.map { PostVoteSync.applying(fallback.likes, to: $0) }
+          showVoteOnCopies(fallback.likes)
         }
       }
     }
