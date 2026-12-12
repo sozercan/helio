@@ -615,6 +615,16 @@ extension Post {
   }
 
   @MainActor
+  func joinVoteSync(_ sync: PostVoteSync = .shared) {
+    sync.register(self)
+    guard let data else { return }
+    let reconciled = sync.reconciled(data)
+    if reconciled.likes != data.likes || reconciled.ups != data.ups {
+      self.data = reconciled
+    }
+  }
+
+  @MainActor
   private func showVoteOnCopies(_ likes: Bool?) {
     for copy in PostVoteSync.shared.copies(of: id, except: self) {
       copy.data = copy.data.map { PostVoteSync.applying(likes, to: $0) }

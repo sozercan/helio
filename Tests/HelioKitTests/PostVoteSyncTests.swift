@@ -91,6 +91,21 @@ struct PostVoteSyncTests {
     #expect(sync.reconciled(data(likes: nil, ups: 10)).likes == nil)
   }
 
+  @Test func aPostShownAfterAVotePicksItUp() {
+    var data = postSampleData
+    data.likes = nil
+    data.ups = 10
+    let account = account
+    let sync = PostVoteSync(accountID: { account })
+    let post = Post(id: data.id)
+    post.data = data
+    sync.record(true, for: data.id)
+
+    post.joinVoteSync(sync)
+    #expect(post.data?.likes == true)
+    #expect(post.data?.ups == 11)
+  }
+
   @Test func everyLoadedCopyOfAPostIsFound() {
     let sync = PostVoteSync()
     let a = Post(id: postSampleData.id)
