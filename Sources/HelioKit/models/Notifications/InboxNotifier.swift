@@ -305,8 +305,8 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
         Self.logger.error("Couldn't schedule an inbox notification: \(error.localizedDescription)")
       }
     }
-    guard everyAccountLoaded else { return false }
-    if isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) {
+    guard everyAccountLoaded, isCurrent(generation) else { return false }
+    if loadedAccounts.allSatisfy(isSignedIn) {
       try? await UNUserNotificationCenter.current().setBadgeCount(total)
     }
     return true
