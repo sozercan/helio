@@ -117,6 +117,29 @@ struct InboxTests {
   }
 
   @MainActor
+  @Test func reloadsALoadedProfileOnForegroundOnlyAfterFiveMinutes() async throws {
+    let credential = credential
+    let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder"}"#.utf8))
+    var calls = 0
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
+      calls += 1
+      return data
+    }, persistUserName: { _, _ in })
+    await profile.refresh()
+    #expect(calls == 1)
+    profile.reloadIfStale(now: Date().addingTimeInterval(4 * 60))
+    for _ in 0 ..< 20 {
+      await Task.yield()
+    }
+    #expect(calls == 1)
+    profile.reloadIfStale(now: Date().addingTimeInterval(5 * 60 + 1))
+    for _ in 0 ..< 50 where calls < 2 {
+      await Task.yield()
+    }
+    #expect(calls == 2)
+  }
+
+  @MainActor
   @Test func adjustsTheUnreadCountForTheLoadedAccountOnly() async throws {
     let credential = credential
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":1}"#.utf8))
