@@ -1,7 +1,7 @@
 import Foundation
 
 enum Fixtures {
-  static let version = 1
+  static let version = 2
 
   static func ensure() -> URL {
     let dir = Paths.work.appendingPathComponent("fixtures")
@@ -66,6 +66,12 @@ private struct Generator {
     (0 ..< count).map { _ in random.pick(vocabulary) }.joined(separator: " ")
   }
 
+  /// A user flair with an emoji, as Reddit sends it: the text names the emoji and the richtext carries its image.
+  func emojiFlair(_ label: String) -> JSON {
+    ["author_flair_text": ":snoo: \(label)", "author_flair_type": "richtext",
+     "author_flair_richtext": [["a": ":snoo:", "e": "emoji", "u": "\(image)emoji_snoo.png"], ["e": "text", "t": " \(label)"]]]
+  }
+
   func markdownHTML(_ text: String) -> String {
     let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
       .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
@@ -103,6 +109,9 @@ private struct Generator {
     let score = i < 3 ? [1300, 2400, 3500][i] : random.int(5 ... 40000)
     var d = basePost(id: id, sub: sub, title: "Post \(i): \(words(random.int(6 ... 18)))", author: authors[(i * 7) % authors.count],
                      ageHours: 1 + i % 23, score: score, comments: random.int(0 ... 3000))
+    if i % 6 == 4 {
+      d.merge(emojiFlair("Member")) { $1 }
+    }
     if i % 9 == 2 {
       d["link_flair_text"] = random.pick(["Discussion", "News", "Question", "OC"])
       if i % 2 == 1 {
@@ -167,7 +176,7 @@ private struct Generator {
   mutating func comment(_ id: String, post: String, sub: String, depth: Int, parent: String, replies: [JSON]?) -> JSON {
     let text = words(random.int(5 ... 60)), score = random.int(1 ... 5000)
     let author = random.pick(commenters)
-    let data: JSON = [
+    var data: JSON = [
       "id": id, "name": "t1_\(id)", "body": text, "body_html": markdownHTML(text), "author": author,
       "author_fullname": "t2_\(author)", "score": score, "ups": score, "downs": 0,
       "created_utc": now - random.int(1 ... 20) * 3600, "created": now - 3600, "depth": depth,
@@ -178,6 +187,9 @@ private struct Generator {
       "send_replies": true, "archived": false, "locked": false, "can_gild": false,
       "replies": replies.map { ["kind": "Listing", "data": ["children": $0, "after": NSNull(), "before": NSNull()]] as Any } ?? "",
     ]
+    if score % 5 == 0 {
+      data.merge(emojiFlair("Regular")) { $1 }
+    }
     return ["kind": "t1", "data": data]
   }
 

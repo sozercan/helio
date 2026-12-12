@@ -87,9 +87,9 @@ struct CommentLinkContent: View {
           }
           HStack(spacing: 8) {
             if bars {
-              CommentHeaderLine(data: data, subName: data.subreddit ?? post?.data?.subreddit, avatarRequest: helioData.avatarImageRequest, isOP: (post?.data?.author ?? "") == data.author, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
+              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: (post?.data?.author ?? "") == data.author, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
             } else if let author = data.author {
-              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: (post?.data?.author ?? "") == author ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
+              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: (post?.data?.author ?? "") == author ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
             }
 
             Spacer()
@@ -438,7 +438,6 @@ struct CommentHeaderLine: View {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   var data: CommentData
-  var subName: String?
   var avatarRequest: ImageRequest?
   var isOP: Bool
   var unseen: Bool
@@ -473,7 +472,7 @@ struct CommentHeaderLine: View {
       }
 
       if let flair = data.author_flair_text, !FlairParser.parse(flair).isEmpty {
-        UserFlair(flair: flair, subName: subName ?? data.subreddit, flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
+        UserFlair(flair: flair, emojiURLs: FlairParser.emojiURLs(in: data.author_flair_richtext), flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
       }
 
       if let ups = data.ups {

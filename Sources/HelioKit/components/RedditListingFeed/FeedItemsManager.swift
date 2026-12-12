@@ -55,7 +55,7 @@ class FeedItemsManager<S> {
   @ObservationIgnored var windowHeight: Double = 0
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
-  private let rateLimitedUntil: @MainActor (RedditCredential) -> Date?
+  private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String?) -> Date?
   private let sleepUntil: @Sendable (Date) async -> Void
   @ObservationIgnored private var authorization: RedditCredential.AuthorizationID?
   private let prefetchRange = 2
@@ -83,8 +83,8 @@ class FeedItemsManager<S> {
     includesHiddenPosts: @escaping @MainActor () -> Bool = { false },
     contentWidth: Double = .screenW,
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
-    rateLimitedUntil: @escaping @MainActor (RedditCredential) -> Date? = { credential in
-      RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID)
+    rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String?) -> Date? = { credential, host in
+      RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
     },
     sleepUntil: @escaping @Sendable (Date) async -> Void = { date in
       let delay = date.timeIntervalSinceNow
@@ -159,7 +159,7 @@ class FeedItemsManager<S> {
         loadMoreHeldBack = loadMoreHeldBack || !entities.isEmpty
         return nil
       }
-      if let credential, let resetAt = rateLimitedUntil(credential) {
+      if let credential, let resetAt = rateLimitedUntil(credential, RedditRateLimit.apiHost) {
         holdRateLimitedFetch(paging: true, clearList: false, resetAt: resetAt, authorization: currentAuthorization)
         return nil
       }
@@ -171,7 +171,7 @@ class FeedItemsManager<S> {
         loadMoreHeldBack = true
       }
       currentTask?.cancel()
-      if let credential, let resetAt = rateLimitedUntil(credential) {
+      if let credential, let resetAt = rateLimitedUntil(credential, RedditRateLimit.apiHost) {
         holdRateLimitedFetch(paging: false, clearList: clearItems || accountChanged, resetAt: resetAt, authorization: currentAuthorization)
         return nil
       }
@@ -210,7 +210,7 @@ class FeedItemsManager<S> {
         self.currentRequestID = nil
         self.currentTaskIsReload = false
         self.isLoadingMore = false
-        if self.displayMode == .error, let credential = request.credential, let resetAt = self.rateLimitedUntil(credential) {
+        if self.displayMode == .error, let credential = request.credential, let resetAt = self.rateLimitedUntil(credential, nil) {
           self.scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
         } else if !paging, self.displayMode != .error {
           let resumePaging = self.loadMoreHeldBack

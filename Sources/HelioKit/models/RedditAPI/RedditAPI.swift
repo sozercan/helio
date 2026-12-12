@@ -340,7 +340,7 @@ class RedditAPI {
       credential = await currentAccount()
     }
     guard !Task.isCancelled else { return .failure(.explicitlyCancelled) }
-    if authenticated, RedditRateLimit.shared.limitedUntil(account: credential?.id, authorization: credential?.authorizationID) != nil {
+    if authenticated, RedditRateLimit.shared.limitedUntil(account: credential?.id, authorization: credential?.authorizationID, host: RedditRateLimit.host(of: requestURL)) != nil {
       return .failure(RedditRateLimit.limitedError)
     }
     guard

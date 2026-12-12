@@ -150,7 +150,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             .buttonStyle(.actionSecondary)
           }
         } else {
-          if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil)) {
+          if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
             Text(RedditRateLimit.retryText(until: limitedUntil))
               .multilineTextAlignment(.center)
           } else if let suspension = RedditCredentialsManager.profile.suspensionMessage {

@@ -42,6 +42,7 @@ extension RedditAPI {
   }
 
   func updateCommentsWithAvatar(comments: [Comment], avatarSize: Double) async {
+    guard InMemoryTheme.shared.currentTheme.comments.theme.badge.avatar.visible else { return }
     var all: [Comment] = []
     func walk(_ comments: [Comment]) {
       for comment in comments {
@@ -62,7 +63,11 @@ extension RedditAPI {
   }
 
   func updatePostsWithAvatar(posts: [Post], avatarSize: Double) async {
-    let avatarsDict = await updateAvatarURL(names: posts.compactMap { $0.data?.author_fullname }, avatarSize: avatarSize)
+    let theme = InMemoryTheme.shared.currentTheme
+    let names = posts.compactMap { $0.data?.author_fullname }
+    let showsAvatars = theme.postLinks.theme.badge.avatar.visible || theme.posts.badge.avatar.visible
+    guard showsAvatars || names.contains(SAMPLE_USER_AVATAR) else { return }
+    let avatarsDict = await updateAvatarURL(names: showsAvatars ? names : [SAMPLE_USER_AVATAR], avatarSize: avatarSize)
     await MainActor.run {
       for post in posts {
         if let author = post.data?.author_fullname {

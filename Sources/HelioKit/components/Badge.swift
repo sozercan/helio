@@ -4,25 +4,13 @@ import NukeUI
 import SwiftUI
 
 struct UserFlair: View, Equatable {
-  static func == (lhs: UserFlair, rhs: UserFlair) -> Bool {
-    lhs.flair == rhs.flair && lhs.subName == rhs.subName && lhs.flairText == rhs.flairText && lhs.flairBackground == rhs.flairBackground
-  }
-
   let flair: String
-  var subName: String?
+  let emojiURLs: [String: URL]
   let flairText: ThemeText
   let flairBackground: ColorSchemes<ThemeColor>
 
-  @State private var emojiURLs: [String: URL] = [:]
-
   var body: some View {
     let segments = FlairParser.parse(flair)
-    let hasEmojis = segments.contains {
-      if case .emoji = $0 {
-        return true
-      }
-      return false
-    }
     let visible = segments.filter { segment in
       switch segment {
       case .text:
@@ -61,13 +49,6 @@ struct UserFlair: View, Equatable {
         .allowsHitTesting(false)
       }
     }
-    .task(id: hasEmojis ? subName : nil) {
-      emojiURLs = [:]
-      guard hasEmojis, let subName, !subName.isEmpty else { return }
-      let loaded = await SubredditEmojiLoader.shared.emojiURLs(for: subName)
-      guard !Task.isCancelled else { return }
-      emojiURLs = loaded
-    }
   }
 }
 
@@ -78,6 +59,7 @@ struct BadgeKit: Equatable {
   let author: String
   let authorFullname: String
   let userFlair: String
+  var userFlairEmojis: [String: URL] = [:]
   let created: Double
 }
 
@@ -99,7 +81,7 @@ struct BadgeView: View, Equatable {
   @Environment(\.navColumn) private var navColumn
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
-    lhs.avatarURL == rhs.avatarURL && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.votesCount == rhs.votesCount && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
+    lhs.avatarURL == rhs.avatarURL && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.votesCount == rhs.votesCount && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.userFlairEmojis == rhs.userFlairEmojis && lhs.subName == rhs.subName
   }
 
   var avatarRequest: ImageRequest?
@@ -109,6 +91,7 @@ struct BadgeView: View, Equatable {
   var usernameColor: Color?
   var author: String
   var userFlair: String?
+  var userFlairEmojis: [String: URL] = [:]
   var created: Double
   var avatarURL: String?
   var theme: BadgeTheme
@@ -180,7 +163,7 @@ struct BadgeView: View, Equatable {
               }
 
               if let userFlair, !FlairParser.parse(userFlair).isEmpty {
-                UserFlair(flair: userFlair, subName: subName, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+                UserFlair(flair: userFlair, emojiURLs: userFlairEmojis, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
               }
             }
 
@@ -277,7 +260,7 @@ private extension BadgeView {
         UserTagChip(tag: tag, fontSize: theme.authorText.size)
       }
       if let userFlair, !FlairParser.parse(userFlair).isEmpty {
-        UserFlair(flair: userFlair, subName: subName, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+        UserFlair(flair: userFlair, emojiURLs: userFlairEmojis, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
       }
       if saved {
         Image(systemName: "bookmark.fill")
@@ -314,7 +297,7 @@ struct Badge: View {
 
   var body: some View {
     if let data = post.data {
-      BadgeView(saved: data.saved, usernameColor: usernameColor, author: data.author, userFlair: data.author_flair_text, created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), votesCount: !showVotes ? nil : formatBigNumber(data.ups), subName: data.subreddit)
+      BadgeView(saved: data.saved, usernameColor: usernameColor, author: data.author, userFlair: data.author_flair_text, userFlairEmojis: FlairParser.emojiURLs(in: data.author_flair_richtext), created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), votesCount: !showVotes ? nil : formatBigNumber(data.ups), subName: data.subreddit)
     }
   }
 }
@@ -334,6 +317,6 @@ struct BadgeOpt: View, Equatable {
   var subName: String?
 
   var body: some View {
-    BadgeView(avatarRequest: avatarRequest, saved: badgeKit.saved, usernameColor: usernameColor, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(badgeKit.numComments), votesCount: !showVotes ? nil : formatBigNumber(badgeKit.ups), openSub: openSub, subName: subName)
+    BadgeView(avatarRequest: avatarRequest, saved: badgeKit.saved, usernameColor: usernameColor, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(badgeKit.numComments), votesCount: !showVotes ? nil : formatBigNumber(badgeKit.ups), openSub: openSub, subName: subName)
   }
 }

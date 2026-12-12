@@ -16,7 +16,10 @@ final class RedditRateLimit: Sendable {
   private struct Key: Hashable {
     let account: UUID?
     let authorization: RedditCredential.AuthorizationID?
+    let host: String
   }
+
+  static let apiHost = "oauth.reddit.com"
 
   private let budgets = Mutex<[Key: Budget]>([:])
   private let now: @Sendable () -> Date
@@ -25,14 +28,17 @@ final class RedditRateLimit: Sendable {
     self.now = now
   }
 
-  private static func isRedditAPIHost(_ host: String?) -> Bool {
-    guard let host = host?.lowercased() else { return false }
-    return host == "oauth.reddit.com" || host == "www.reddit.com" || host == "old.reddit.com" || host == "api.reddit.com"
+  private static func isRedditAPIHost(_ host: String) -> Bool {
+    host == "oauth.reddit.com" || host == "www.reddit.com" || host == "old.reddit.com" || host == "api.reddit.com"
+  }
+
+  static func host(of url: String?) -> String {
+    url.flatMap { URLComponents(string: $0)?.host?.lowercased() } ?? apiHost
   }
 
   func record(_ response: HTTPURLResponse?, account: UUID?, authorization: RedditCredential.AuthorizationID? = nil) {
-    let key = Key(account: account, authorization: authorization)
-    guard let response, Self.isRedditAPIHost(response.url?.host) else { return }
+    guard let response, let host = response.url?.host?.lowercased(), Self.isRedditAPIHost(host) else { return }
+    let key = Key(account: account, authorization: authorization, host: host)
     let limited = response.statusCode == 429
     let remaining = response.value(forHTTPHeaderField: "x-ratelimit-remaining").flatMap(Double.init)
     let reset = response.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init)
@@ -55,22 +61,20 @@ final class RedditRateLimit: Sendable {
     return response.result
   }
 
-  func limitedUntil(account: UUID?, authorization: RedditCredential.AuthorizationID? = nil) -> Date? {
-    guard let budget = currentBudget(account, authorization: authorization), budget.remaining < 1 else { return nil }
-    return budget.resetsAt
+  func limitedUntil(account: UUID?, authorization: RedditCredential.AuthorizationID? = nil, host: String? = apiHost) -> Date? {
+    currentBudgets(account, authorization: authorization, host: host).filter { $0.remaining < 1 }.map(\.resetsAt).max()
   }
 
-  func isLow(account: UUID?, authorization: RedditCredential.AuthorizationID? = nil) -> Bool {
-    guard let budget = currentBudget(account, authorization: authorization) else { return false }
-    return budget.remaining < Self.lowRemaining
+  func isLow(account: UUID?, authorization: RedditCredential.AuthorizationID? = nil, host: String = apiHost) -> Bool {
+    currentBudgets(account, authorization: authorization, host: host).contains { $0.remaining < Self.lowRemaining }
   }
 
-  private func currentBudget(_ account: UUID?, authorization: RedditCredential.AuthorizationID?) -> Budget? {
-    let key = Key(account: account, authorization: authorization)
+  private func currentBudgets(_ account: UUID?, authorization: RedditCredential.AuthorizationID?, host: String?) -> [Budget] {
     let now = now()
     return budgets.withLock { budgets in
-      guard let budget = budgets[key], budget.resetsAt > now else { return nil }
-      return budget
+      budgets.compactMap { key, budget in
+        key.account == account && key.authorization == authorization && (host == nil || key.host == host) && budget.resetsAt > now ? budget : nil
+      }
     }
   }
 

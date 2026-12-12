@@ -70,6 +70,7 @@ enum Metrics {
     case path.hasPrefix("/api/info"): return "info"
     case path.hasPrefix("/api/user_data_by_account_ids"): return "avatars"
     case path.hasPrefix("/api/morechildren"): return "morechildren"
+    case path.hasSuffix("/emojis/all"): return "emojis"
     case path.hasPrefix("/message"): return "inbox"
     case matches(#"^/r/[^/]+/about/?(\.json)?$"#): return "sub_about"
     case matches(#"^/r/[^/]+/about/"#): return "sub_rules"

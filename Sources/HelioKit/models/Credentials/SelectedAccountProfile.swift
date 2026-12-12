@@ -88,7 +88,7 @@ final class SelectedAccountProfile {
     InboxNotifier.shared.noteInAppRead(.delta(delta), for: authorization)
   }
 
-  func reloadIfStale(olderThan interval: TimeInterval = 60, now: Date = Date()) {
+  func reloadIfStale(olderThan interval: TimeInterval = 5 * 60, now: Date = Date()) {
     if state == .error {
       reload()
       return

@@ -48,6 +48,7 @@ struct PostData: GenericRedditEntityDataType {
   var thumbnail: String?
   var link_flair_template_id: String?
   var author_flair_text: String?
+  var author_flair_richtext: [FlairRichtext]?
   var media: Media?
   var approved_at_utc: Int?
   var mod_reason_title: String?
@@ -107,6 +108,7 @@ struct PostData: GenericRedditEntityDataType {
       author: author,
       authorFullname: author_fullname ?? "",
       userFlair: author_flair_text ?? "",
+      userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
       created: created,
     )
   }
