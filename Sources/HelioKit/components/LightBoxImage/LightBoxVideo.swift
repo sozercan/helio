@@ -39,8 +39,13 @@ final class LightBoxVideo: MediaScrubbable {
   }
 
   var isMuted: Bool {
-    didSet { player?.isMuted = isMuted }
+    didSet {
+      player?.isMuted = isMuted
+      updateAudioClaim()
+    }
   }
+
+  @ObservationIgnored private var claimsAudio = false
 
   var player: AVPlayer? {
     holder.player
@@ -149,16 +154,30 @@ final class LightBoxVideo: MediaScrubbable {
     guard !active, let player else { return }
     active = true
     wantsPlayback = true
-    let settings = Defaults[.VideoDefSettings]
     player.isMuted = isMuted
     player.volume = 1
     if holder.hasFailed {
       recover()
     }
     play(player)
-    PictureInPicture.shared.fullscreenPlayers += 1
-    if settings.pauseBGAudioOnFullscreen {
-      scheduleAudioMixing(false)
+    updateAudioClaim()
+  }
+
+  private func updateAudioClaim() {
+    let wantsAudio = active && !isMuted
+    guard wantsAudio != claimsAudio else { return }
+    claimsAudio = wantsAudio
+    let pauseOthers = Defaults[.VideoDefSettings].pauseBGAudioOnFullscreen
+    if wantsAudio {
+      PictureInPicture.shared.fullscreenPlayers += 1
+      if pauseOthers {
+        scheduleAudioMixing(false)
+      }
+    } else {
+      PictureInPicture.shared.fullscreenPlayers -= 1
+      if pauseOthers, PictureInPicture.shared.fullscreenPlayers == 0, !PictureInPicture.shared.isPlaying(player) {
+        scheduleAudioMixing(true)
+      }
     }
   }
 
@@ -175,16 +194,16 @@ final class LightBoxVideo: MediaScrubbable {
     guard active, let player else { return }
     active = false
     wantsPlayback = false
-    PictureInPicture.shared.fullscreenPlayers -= 1
-    guard !PictureInPicture.shared.isPlaying(player) else { return }
+    guard !PictureInPicture.shared.isPlaying(player) else {
+      updateAudioClaim()
+      return
+    }
     player.pause()
     if borrowed {
       player.defaultRate = originalDefaultRate
       player.volume = 0
     }
-    if Defaults[.VideoDefSettings].pauseBGAudioOnFullscreen, PictureInPicture.shared.fullscreenPlayers == 0 {
-      scheduleAudioMixing(true)
-    }
+    updateAudioClaim()
   }
 
   func release() {

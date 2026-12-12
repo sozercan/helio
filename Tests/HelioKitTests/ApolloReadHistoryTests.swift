@@ -24,7 +24,7 @@ struct ApolloReadHistoryTests {
     #expect(parsed.invalid == 1)
   }
 
-  @Test func rejectsPreferencesWithoutReadHistory() throws {
+  @Test func rejectsPreferencesWithoutReadHistory() {
     #expect(throws: ApolloReadHistoryImportError.missingReadPostIDs) {
       try ApolloReadHistory.postIDs(inPreferences: preferences(["Other": 1]))
     }

@@ -17,6 +17,7 @@ extension Post {
 
   convenience init(data: T, sub: Subreddit? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let theme = theme ?? InMemoryTheme.shared.currentTheme
+    let data = PostVoteSync.shared.reconciled(data)
     self.init(data: data, typePrefix: "\(Post.prefix)_")
     setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
   }
@@ -39,6 +40,7 @@ extension Post {
     let fullname = fullname
     Task(priority: .utility) {
       if let data = await RedditInfoLoader.shared.post(fullname) {
+        let data = PostVoteSync.shared.reconciled(data)
         await MainActor.run {
           withAnimation {
             self.data = data
@@ -81,6 +83,7 @@ extension Post {
     let contentWidth = contentWidth ?? (lastWidth > 0 ? lastWidth : .screenW)
     let textSize = ContentTextScale.dynamicTypeSize
     if let data = data ?? self.data {
+      PostVoteSync.shared.register(self)
       let compact = Post.isCompact(data, sub: sub)
       let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || Post.fetchesLinkMetadata(data, sub: sub))
       if self.helioData == nil {
@@ -513,7 +516,7 @@ extension Post {
     if full, let actualData = response.post {
       await MainActor.run {
         guard appliesDetails() else { return }
-        var newData = actualData.data?.children?.first?.data
+        var newData = actualData.data?.children?.first?.data.map(PostVoteSync.shared.reconciled)
         if self.data?.helioSeen == true {
           newData?.helioSeen = true
         }
@@ -589,21 +592,33 @@ extension Post {
     let oldUps = data?.ups ?? 0
     var newAction = action
     newAction = action.boolVersion() == oldLikes ? .none : action
-    await MainActor.run { [newAction] in
+    let vote = await MainActor.run { [newAction] in
+      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id)
       withAnimation(.spring()) {
         data?.likes = newAction.boolVersion()
         data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
+        showVoteOnCopies(newAction.boolVersion())
       }
+      return vote
     }
     let result = await RedditAPI.shared.vote(newAction, id: "\(typePrefix ?? "")\(id)")
     if result == nil || !result! {
       await MainActor.run {
+        PostVoteSync.shared.forget(vote, for: id)
         withAnimation(.spring()) {
           data?.likes = oldLikes
           data?.ups = oldUps
+          showVoteOnCopies(oldLikes)
         }
       }
     }
     return result
+  }
+
+  @MainActor
+  private func showVoteOnCopies(_ likes: Bool?) {
+    for copy in PostVoteSync.shared.copies(of: id, except: self) {
+      copy.data = copy.data.map { PostVoteSync.applying(likes, to: $0) }
+    }
   }
 }

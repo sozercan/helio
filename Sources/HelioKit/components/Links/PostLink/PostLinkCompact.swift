@@ -92,6 +92,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
     }
   }
 
+  private var mediaBelowTitle: Bool {
+    helioData.postDimensions.compactMediaBelowTitle
+  }
+
   var body: some View {
     if let data = post.data {
       VStack(alignment: .leading, spacing: theme.theme.verticalElementsSpacing) {
@@ -100,7 +104,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
             votesPiece()
           }
 
-          if defSettings.compactMode.thumbnailSide == .leading {
+          if defSettings.compactMode.thumbnailSide == .leading, !mediaBelowTitle {
             mediaPiece()
           }
 
@@ -117,8 +121,12 @@ struct PostLinkCompact: View, Equatable, Identifiable {
               }
             }
 
+            if mediaBelowTitle {
+              mediaPiece()
+            }
+
             let newCommentsCount = helioData.seenCommentsCount == nil ? nil : data.num_comments - helioData.seenCommentsCount!
-            BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.badgeKit.numComments), newCommentsCount: newCommentsCount, votesCount: formatBigNumber(data.badgeKit.ups), likes: data.likes, openSub: !theme.theme.badge.avatar.visible && showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost)
+            BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.badgeKit.numComments), newCommentsCount: newCommentsCount, votesCount: data.displayedScore, likes: data.likes, openSub: !theme.theme.badge.avatar.visible && showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost)
 
             if showSub, theme.theme.badge.avatar.visible {
               let subName = data.subreddit
@@ -130,7 +138,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
           }
           .frame(maxWidth: .infinity, alignment: .topLeading)
 
-          if defSettings.compactMode.thumbnailSide == .trailing {
+          if defSettings.compactMode.thumbnailSide == .trailing, !mediaBelowTitle {
             mediaPiece()
           }
 

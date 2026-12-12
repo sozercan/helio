@@ -204,7 +204,8 @@ struct BadgeView: View, Equatable {
 
           HStack(alignment: .center, spacing: theme.statsText.size * 0.62) {
             if let votesCount {
-              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: votesCount, label: likes == nil ? "\(votesCount) points" : "\(votesCount) points, \(likes == true ? "upvoted" : "downvoted")")
+              let points = votesCount.contains(where: \.isNumber) ? "\(votesCount) points" : String(localized: "Score hidden")
+              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: votesCount, label: likes == nil ? points : "\(points), \(likes == true ? "upvoted" : "downvoted")")
                 .foregroundStyle(theme.voteColor(likes, neutral: defaultIconColor))
             }
 

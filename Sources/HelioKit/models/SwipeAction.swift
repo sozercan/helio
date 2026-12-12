@@ -112,13 +112,14 @@ struct AnySwipeAction: Codable, Defaults.Serializable, Identifiable, Hashable, E
   init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     let newBase = try values.decode(Base.self, forKey: .base)
-    base = newBase
 
     if let swipeAction = allSwipeActions.first(where: { $0.id == newBase.id }) {
+      base = swipeAction.base
       actionClosure = swipeAction.actionClosure
       activeClosure = swipeAction.activeClosure
       enabledClosure = swipeAction.enabledClosure
     } else {
+      base = newBase
       actionClosure = { _ in }
       activeClosure = { _ in false }
       enabledClosure = { _ in true }
@@ -181,7 +182,7 @@ protocol SwipeAction: Codable, Identifiable, Defaults.Serializable {
 struct UpvotePostAction: SwipeAction {
   var id = "upvote-post-swipe-action"
   var label = "Upvote"
-  var icon = SwipeActionItem(normal: "arrow.up")
+  var icon = SwipeActionItem(normal: "arrow.up", active: "arrow.uturn.backward")
   var color = SwipeActionItem(normal: "FFFFFF")
   var bgColor = SwipeActionItem(normal: "FEA00A", active: "FF463B")
   func action(_ entity: Post) async {
@@ -201,7 +202,7 @@ struct UpvotePostAction: SwipeAction {
 struct DownvotePostAction: SwipeAction {
   var id = "downvote-post-swipe-action"
   var label = "Downvote"
-  var icon = SwipeActionItem(normal: "arrow.down")
+  var icon = SwipeActionItem(normal: "arrow.down", active: "arrow.uturn.backward")
   var color = SwipeActionItem(normal: "FFFFFF")
   var bgColor = SwipeActionItem(normal: "0B84FE", active: "FF463B")
   func action(_ entity: Post) async {
@@ -332,7 +333,7 @@ struct FilterSubredditAction: SwipeAction {
 struct UpvoteCommentAction: SwipeAction {
   var id = "upvote-comment-swipe-action"
   var label = "Upvote"
-  var icon = SwipeActionItem(normal: "arrow.up")
+  var icon = SwipeActionItem(normal: "arrow.up", active: "arrow.uturn.backward")
   var color = SwipeActionItem(normal: "FFFFFF")
   var bgColor = SwipeActionItem(normal: "FEA00A", active: "FF463B")
   func action(_ entity: Comment) async {
@@ -352,7 +353,7 @@ struct UpvoteCommentAction: SwipeAction {
 struct DownvoteCommentAction: SwipeAction {
   var id = "downvote-comment-swipe-action"
   var label = "Downvote"
-  var icon = SwipeActionItem(normal: "arrow.down")
+  var icon = SwipeActionItem(normal: "arrow.down", active: "arrow.uturn.backward")
   var color = SwipeActionItem(normal: "FFFFFF")
   var bgColor = SwipeActionItem(normal: "0B84FE", active: "FF463B")
   func action(_ entity: Comment) async {
@@ -438,7 +439,7 @@ struct CopyCommentAction: SwipeAction {
   var color = SwipeActionItem(normal: "0B84FE")
   var bgColor = SwipeActionItem(normal: "353439")
   func action(_ entity: Comment) async {
-    UIPasteboard.general.string = entity.data?.body ?? ""
+    UIPasteboard.general.string = MarkdownUtil.plainText(entity.data?.body ?? "")
   }
 
   func active(_ entity: Comment) -> Bool {

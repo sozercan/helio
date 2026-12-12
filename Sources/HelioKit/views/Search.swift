@@ -211,7 +211,7 @@ struct Search: View {
               if let dummyAllSub {
                 let feedSnapshot = feedDefSettings
                 let postLinkSnapshot = postLinkDefSettings
-                ForEach(resultPosts) { post in
+                ForEach(resultPosts.filter { !HiddenContent.shared.isBlocked($0.data?.author) }) { post in
                   if let helioData = post.helioData {
                     let effectiveBlur = feedSnapshot.effectiveBlurNSFW(
                       for: post.data,

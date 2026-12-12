@@ -2,6 +2,17 @@ import SwiftUI
 
 extension EnvironmentValues {
   @Entry var commentSearchFocusID: String?
+  @Entry var revealComment: CommentRevealer?
+  @Entry var commentSort: CommentSortOption = .confidence
+}
+
+@MainActor
+final class CommentRevealer {
+  var proxy: ScrollViewProxy?
+
+  func callAsFunction(_ id: String) {
+    withAnimation(motionAware(spring)) { proxy?.scrollTo(id) }
+  }
 }
 
 struct CommentSearchBar: View {

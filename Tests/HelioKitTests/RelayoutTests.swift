@@ -37,6 +37,19 @@ struct RelayoutTests {
     #expect((wide.mediaSize?.height ?? 0) > (narrow.mediaSize?.height ?? 0))
   }
 
+  @Test func compactRowsGiveTitlesTheFullLineAtAccessibilitySizes() throws {
+    let post = try post()
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    let regular = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .large)
+    let huge = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .accessibility3)
+    let thumb = try #require(regular.mediaSize)
+
+    #expect(!regular.compactMediaBelowTitle)
+    #expect(huge.compactMediaBelowTitle)
+    #expect(huge.titleSize.width > regular.titleSize.width + thumb.width)
+    #expect(huge.size.height >= huge.titleSize.height + thumb.height)
+  }
+
   @Test func relayoutKeepsLinkPreviews() throws {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["url"] = "https://example.com/article"

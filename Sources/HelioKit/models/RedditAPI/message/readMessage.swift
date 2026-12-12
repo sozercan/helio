@@ -13,6 +13,21 @@ extension RedditAPI {
     }
   }
 
+  func readAllMessages(altCredential: RedditCredential? = nil) async -> Bool {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/read_all_messages", method: .post, params: ReadAllMessagesPayload(), altCredential: altCredential) {
+    case .success:
+      true
+    case .failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)):
+      true
+    case .failure:
+      false
+    }
+  }
+
+  struct ReadAllMessagesPayload: Codable {
+    var raw_json = 1
+  }
+
   struct ReadMessagePayload: Codable {
     var id: String
   }

@@ -23,6 +23,14 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     scoreText?.color() ?? .gray
   }
 
+  var upvoteFill: Color {
+    upvoteText?.color() ?? .upvote
+  }
+
+  var downvoteFill: Color {
+    downvoteText?.color() ?? .downvote
+  }
+
   func voteColor(_ likes: Bool?, neutral: Color) -> Color {
     switch likes {
     case true: upvoteText?.color() ?? .upvoteText

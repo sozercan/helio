@@ -49,7 +49,7 @@ struct ScreenAction: Identifiable, Equatable {
   }
 
   enum ID: String {
-    case sortPosts, feedOptions, sortComments, findInComments, inboxFolder, composeMessage, newPost, subredditInfo, switchAccount, openInBrowser
+    case sortPosts, feedOptions, sortComments, findInComments, inboxFolder, markAllRead, composeMessage, newPost, subredditInfo, switchAccount, openInBrowser
   }
 
   var id: ID
@@ -156,6 +156,10 @@ extension ScreenAction {
 
   static func newPost(_ start: @escaping () -> Void) -> ScreenAction {
     ScreenAction(id: .newPost, title: String(localized: "New Post"), systemImage: "plus.bubble", content: .button(start))
+  }
+
+  static func markAllRead(_ run: @escaping () -> Void) -> ScreenAction {
+    ScreenAction(id: .markAllRead, title: String(localized: "Mark All Read"), systemImage: "envelope.open", content: .button(run))
   }
 
   static func composeMessage(_ start: @escaping () -> Void) -> ScreenAction {

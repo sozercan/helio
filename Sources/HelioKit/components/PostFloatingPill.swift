@@ -11,6 +11,7 @@ struct PostFloatingPill: View {
 
   @State private var showReplyModal = false
   @State private var hapticTrigger = 0
+  @Environment(\.useTheme) private var selectedTheme
 
   private func saveLabel(_ data: PostData) -> String {
     data.saved ? "Unsave" : "Save"
@@ -32,8 +33,8 @@ struct PostFloatingPill: View {
   private func inlineBar(_ data: PostData, permalink: String) -> some View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        InlineActionButton(icon: "arrow.up", label: "Upvote", selected: data.likes == true, selectedFill: .upvoteText) { vote(.up) }
-        InlineActionButton(icon: "arrow.down", label: "Downvote", selected: data.likes == false, selectedFill: .downvoteText) { vote(.down) }
+        InlineActionButton(icon: "arrow.up", label: "Upvote", selected: data.likes == true, selectedFill: selectedTheme.posts.badge.voteColor(true, neutral: .upvoteText)) { vote(.up) }
+        InlineActionButton(icon: "arrow.down", label: "Downvote", selected: data.likes == false, selectedFill: selectedTheme.posts.badge.voteColor(false, neutral: .downvoteText)) { vote(.down) }
         InlineActionButton(icon: saveIcon(data), label: saveLabel(data), selected: data.saved) { toggleSave() }
         InlineActionButton(icon: "arrowshape.turn.up.left", label: "Reply") {
           withAnimation(spring) { showReplyModal = true }
@@ -44,7 +45,7 @@ struct PostFloatingPill: View {
       }
       WDivider()
     }
-    .sensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
+    .appSensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
   }
 
   var body: some View {

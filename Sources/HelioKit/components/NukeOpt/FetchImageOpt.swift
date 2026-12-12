@@ -1,7 +1,9 @@
 import Combine
+import Foundation
 import Nuke
 import NukeUI
 import SwiftUI
+import Synchronization
 
 @MainActor @Observable
 public final class FetchImageOpt: Identifiable, LazyImageStateOpt {
@@ -67,6 +69,12 @@ public final class FetchImageOpt: Identifiable, LazyImageStateOpt {
       }
     }
 
+    let url = request.url
+    if let url, FailedImageLoads.shared.isBackingOff(url) {
+      handle(result: .failure(ImagePipeline.Error.dataMissingInCache))
+      return
+    }
+
     isLoading = true
 
     let task = pipeline.loadImage(
@@ -83,6 +91,12 @@ public final class FetchImageOpt: Identifiable, LazyImageStateOpt {
         }
       },
       completion: { [weak self] result in
+        if let url {
+          switch result {
+          case .success: FailedImageLoads.shared.succeeded(url)
+          case let .failure(error): FailedImageLoads.shared.failed(url, error: error)
+          }
+        }
         guard let self else { return }
         withTransaction(self.transaction) {
           self.handle(result: result.mapError { $0 })
@@ -131,5 +145,46 @@ public final class FetchImageOpt: Identifiable, LazyImageStateOpt {
       _progress = nil
     }
     lastResponse = nil
+  }
+}
+
+final class FailedImageLoads: Sendable {
+  static let shared = FailedImageLoads()
+
+  private struct Entry {
+    var failures: Int
+    var retryAt: Date
+  }
+
+  private static let delays: [TimeInterval] = [15, 60, 300]
+  private let entries = Mutex<[URL: Entry]>([:])
+  private let now: @Sendable () -> Date
+
+  init(now: @escaping @Sendable () -> Date = Date.init) {
+    self.now = now
+  }
+
+  func isBackingOff(_ url: URL) -> Bool {
+    let now = now()
+    return entries.withLock { $0[url].map { now < $0.retryAt } ?? false }
+  }
+
+  func failed(_ url: URL, error: Error) {
+    if let loading = (error as? ImagePipeline.Error)?.dataLoadingError as? URLError, loading.code == .cancelled {
+      return
+    }
+    let now = now()
+    entries.withLock { entries in
+      if entries.count > 500 {
+        entries = entries.filter { now < $0.value.retryAt }
+      }
+      let failures = (entries[url]?.failures ?? 0) + 1
+      let delay = Self.delays[min(failures, Self.delays.count) - 1]
+      entries[url] = Entry(failures: failures, retryAt: now.addingTimeInterval(delay))
+    }
+  }
+
+  func succeeded(_ url: URL) {
+    _ = entries.withLock { $0.removeValue(forKey: url) }
   }
 }

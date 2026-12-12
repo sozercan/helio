@@ -91,8 +91,12 @@ struct ComposeMessageSheet: View {
           if sending {
             ProgressView()
           } else {
-            Button("Send") { Task { await send() } }
-              .disabled(!canSend)
+            Button("Send") {
+              guard !sending else { return }
+              sending = true
+              Task { await send() }
+            }
+            .disabled(!canSend)
           }
         }
       }

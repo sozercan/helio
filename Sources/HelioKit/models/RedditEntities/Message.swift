@@ -8,6 +8,11 @@ extension Message {
     self.init(data: data, typePrefix: "t1_")
   }
 
+  func markReadIfNew() {
+    guard data?.new == true else { return }
+    Task { _ = await toggleRead() }
+  }
+
   func toggleRead() async -> Bool {
     if let fullname = data?.name {
       let old = data?.new ?? false
@@ -53,6 +58,7 @@ struct MessageData: GenericRedditEntityDataType {
   let created: Double?
   let created_utc: Double?
   let context: String?
+  var helioReadAllGeneration: Int?
 }
 
 extension MessageData {

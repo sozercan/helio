@@ -126,6 +126,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "InboxNotifier")
   private var pollTask: Task<Void, Never>?
   private var generation = 0
+  private var badgeCounts: [RedditCredential.AuthorizationID: Int] = [:]
   static let pageLimit = 100
   static let maxPages = 5
 
@@ -157,6 +158,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     guard enabled else {
       Defaults[.InboxNotificationDefSettings].enabled = false
       Defaults[.InboxNotificationDefSettings].baselinedAccounts = []
+      badgeCounts = [:]
       pollTask?.cancel()
       pollTask = nil
       BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
@@ -275,6 +277,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     var unread: [(accountID: UUID, messages: [MessageData])] = []
     var loadedAccounts: [RedditCredential] = []
     var total = 0
+    var counts: [RedditCredential.AuthorizationID: Int] = [:]
     var everyAccountLoaded = true
     var unknownAccounts: Set<UUID> = []
     for account in RedditCredentialsManager.shared.validCredentials {
@@ -286,6 +289,9 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       }
       let fresh = messages.filter { $0.new ?? false }
       total += fresh.count
+      if let authorization = account.authorizationID {
+        counts[authorization, default: 0] += fresh.count
+      }
       unread.append((account.id, fresh))
       loadedAccounts.append(account)
     }
@@ -317,7 +323,17 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       }
     }
     guard everyAccountLoaded, isCurrent(generation), loadedAccounts.allSatisfy(isSignedIn) else { return }
+    badgeCounts = counts
     try? await UNUserNotificationCenter.current().setBadgeCount(total)
+  }
+
+  func noteInAppRead(_ change: SelectedAccountProfile.InboxChange, for authorization: RedditCredential.AuthorizationID) {
+    guard isEnabled, let count = badgeCounts[authorization] else { return }
+    let updated = change.applied(to: count)
+    guard updated != count else { return }
+    badgeCounts[authorization] = updated
+    let total = badgeCounts.values.reduce(0, +)
+    Task { try? await UNUserNotificationCenter.current().setBadgeCount(total) }
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

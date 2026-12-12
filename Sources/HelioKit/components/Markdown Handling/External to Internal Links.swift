@@ -31,6 +31,10 @@ class MarkdownUtil {
     return content
   }
 
+  static func plainText(_ markdown: String) -> String {
+    MarkdownContent(formatForMarkdown(markdown, showSpoiler: true)).renderPlainText().trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
   private static func mediaMetadataFingerprint(_ metadata: [String: MediaMetadataItem?]) -> String {
     metadata.keys.sorted().compactMap { key in
       guard case let .some(item?) = metadata[key] else { return nil }
@@ -99,14 +103,18 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
+    var links = MarkdownCodeMask()
+    processedText = links.maskLinks(in: processedText)
+
     processedText = processedText.replacingOccurrences(
       of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?#\x{F0000}-\x{FFFFD}]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:[?#][^\s()\[\]<>\x{F0000}-\x{FFFFD}]*)?)(?!\])\b"#,
       with: "[![$0]($0)](helioapp://$2)",
       options: .regularExpression,
     )
+    processedText = links.maskLinks(in: processedText)
 
     processedText = processedText.replacingOccurrences(
-      of: "\\b(?<!\\[|\\()(https?://)([^\\s\\x{F0000}-\\x{FFFFD}]+)(?!\\]|\\))\\b",
+      of: "\\b(?<!\\[|\\()(https?://)([^\\s|<>\\x{F0000}-\\x{FFFFD}]+)(?!\\]|\\))\\b",
       with: "[$0](helioapp://$2)",
       options: .regularExpression,
     )
@@ -122,6 +130,7 @@ class MarkdownUtil {
       with: "[$1](helioapp://$1)",
       options: [.regularExpression, .caseInsensitive],
     )
+    processedText = links.restore(processedText)
 
     processedText = processedText.replacingOccurrences(
       of: "&amp;#x200B;|&amp;nbsp;",
@@ -151,23 +160,11 @@ class MarkdownUtil {
     )
 
     if containsSpoiler(processedText) {
-      if showSpoiler {
-        processedText = processedText.replacingOccurrences(
-          of: ">!",
-          with: "",
-        )
-
-        processedText = processedText.replacingOccurrences(
-          of: "!<",
-          with: "",
-        )
-      } else {
-        processedText = processedText.replacingOccurrences(
-          of: ">!(.*?)!<",
-          with: "■",
-          options: .regularExpression,
-        )
-      }
+      processedText = processedText.replacingOccurrences(
+        of: #"(?s)>!((?:(?!\n[ \t]*\n).)*?)!<"#,
+        with: showSpoiler ? "$1" : "■",
+        options: .regularExpression,
+      )
     }
 
     var restored = masked.mask.restore(processedText)

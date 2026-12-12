@@ -6,6 +6,7 @@ struct Inbox: View {
   @State private var folder = InboxFolder.all
   @State private var composing: ComposeMessageSheet.Mode?
   @State private var refreshFeed = false
+  @State private var readAll = InboxReadAll()
 
   @Environment(\.useTheme) private var selectedTheme
 
@@ -27,8 +28,21 @@ struct Inbox: View {
   private var actions: [ScreenAction] {
     [
       .inboxFolder(folder) { folder = $0 },
+      .markAllRead { markAllRead() },
       .composeMessage { composing = .new(recipient: "") },
     ]
+  }
+
+  private func markAllRead() {
+    let credential = RedditCredentialsManager.shared.selectedCredential
+    let cutoff = Date().timeIntervalSince1970
+    Task {
+      guard await RedditAPI.shared.readAllMessages(altCredential: credential),
+            RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential?.authorizationID
+      else { return }
+      RedditCredentialsManager.profile.markInboxRead(for: credential?.authorizationID)
+      readAll = InboxReadAll(generation: readAll.generation + 1, cutoff: cutoff)
+    }
   }
 
   var body: some View {
@@ -43,6 +57,7 @@ struct Inbox: View {
           }
         }
         .environment(\.composeMessage) { composing = $0 }
+        .environment(\.inboxReadAll, readAll)
         .readableWidth()
         .injectInTabDestinations()
         .attachViewControllerToRouter(tabID: .inbox)
@@ -68,6 +83,12 @@ private struct ComposeSheetItem: Identifiable {
   }
 }
 
+struct InboxReadAll: Equatable {
+  var generation = 0
+  var cutoff: TimeInterval = 0
+}
+
 extension EnvironmentValues {
+  @Entry var inboxReadAll = InboxReadAll()
   @Entry var composeMessage: ((ComposeMessageSheet.Mode) -> Void)?
 }

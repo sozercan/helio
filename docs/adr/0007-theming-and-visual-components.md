@@ -110,6 +110,7 @@ Helio renders dense Reddit feeds, nested comment threads, media lightboxes, and 
   - Cache sizing runs in a detached utility task to avoid hanging the main thread on large caches.
   - Unsandboxed Mac Catalyst builds share `Caches` and `tmp` with other apps, so cache sizing and clearing are strictly scoped to app-named folders (preventing hangs and deleting other apps' caches) and skip active SQLite files (`.db`, `-wal`, `-shm`, `-journal`) and Nuke cache so deleting open database files cannot crash the app.
   - `importApolloReadHistory` copies the user-selected `.zip` into a temp directory before unzipping (because `Zip` needs file access after the security-scoped URL ends) and writes into an isolated background Core Data context so a failed import leaves no partial inserts in the shared context.
+- **Compact rows at accessibility text sizes** (`components/Links/PostLink/getPostContentWidth.swift`, `PostLinkCompact.swift`): at accessibility Dynamic Type sizes a title beside the vote column and thumbnail gets only a few words per line, and long words break mid-word. There the thumbnail moves under the title and the title gets the full width. `PostDimensions.compactMediaBelowTitle` carries the choice so measurement and layout agree, and the compact height counts the thumbnail (including the self-post placeholder) under the text.
 
 ## Consequences
 

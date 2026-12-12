@@ -19,7 +19,7 @@ struct SelectableTextSheet: View {
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
           Button {
-            UIPasteboard.general.string = markdown
+            UIPasteboard.general.string = MarkdownUtil.plainText(markdown)
             dismiss()
           } label: {
             Label("Copy All", systemImage: "doc.on.doc")

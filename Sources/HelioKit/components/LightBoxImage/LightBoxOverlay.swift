@@ -20,6 +20,7 @@ struct LightBoxOverlay: View {
   @Binding var loading: Bool
   @Environment(\.dismiss) var dismiss
   @Binding var done: Bool
+  @Binding var doneNote: String?
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
   @State private var shareTask: Task<Void, Never>?
@@ -195,6 +196,11 @@ struct LightBoxOverlay: View {
             withAnimation(spring) {
               if saved == urls.count {
                 done = true
+              } else if saved > 0 {
+                let note = String(localized: "Saved \(saved) of \(urls.count) images")
+                doneNote = note
+                done = true
+                UIAccessibility.post(notification: .announcement, argument: note)
               } else {
                 loading = false
               }

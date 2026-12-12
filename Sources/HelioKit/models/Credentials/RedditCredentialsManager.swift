@@ -177,6 +177,7 @@ final class RedditCredentialsManager {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
     }
     syncCredentialsWithKeychain()
+    HiddenContent.shared.forgetBlocks(for: cred.id)
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()
     }

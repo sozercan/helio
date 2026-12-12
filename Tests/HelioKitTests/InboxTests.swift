@@ -65,6 +65,14 @@ struct InboxTests {
     #expect(request.httpMethod == "POST")
   }
 
+  @Test(arguments: ["{}", ""]) func marksEveryMessageRead(body: String) async throws {
+    let api = api(body: body)
+    #expect(await api.readAllMessages(altCredential: credential))
+    let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
+    #expect(request.url?.path == "/api/read_all_messages")
+    #expect(request.httpMethod == "POST")
+  }
+
   @Test func cleansRecipientNames() {
     #expect(ComposeMessageSheet.cleanedRecipient(" u/Someone ") == "Someone")
     #expect(ComposeMessageSheet.cleanedRecipient("/u/other") == "other")
