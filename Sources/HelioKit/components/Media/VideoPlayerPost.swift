@@ -91,10 +91,10 @@ final class VideoPlayerHolder {
           player.replaceCurrentItem(with: AVPlayerItem(url: url))
         }
         self.observeCurrentItem()
-        callbacks.forEach { $0() }
         if shouldPlay {
           player.play()
         }
+        callbacks.forEach { $0() }
       }
       return true
     }
