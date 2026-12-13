@@ -111,3 +111,44 @@ struct MarkdownCodeTests {
     #expect(MarkdownUtil.formatForMarkdown("    > ~~~\n    > code\n>!secret!<", showSpoiler: false) == "    > ~~~\n    > code\n■")
   }
 }
+
+struct MarkdownLinkTextTests {
+  @Test func leavesURLsAndMentionsInsideLinkTextAlone() {
+    #expect(MarkdownUtil.formatForMarkdown("[see https://example.com/page](https://example.com/page)") == "[see https://example.com/page](helioapp://example.com/page)")
+    #expect(MarkdownUtil.formatForMarkdown("[ask u/someone in r/swift](https://example.com)") == "[ask u/someone in r/swift](helioapp://example.com)")
+    #expect(MarkdownUtil.formatForMarkdown("[look https://example.com/a.png](https://example.com/a.png)") == "[look https://example.com/a.png](helioapp://example.com/a.png)")
+    let relative = "[see u/someone](/r/swift/wiki)"
+    #expect(MarkdownUtil.formatForMarkdown(relative) == relative)
+  }
+
+  @Test func stillLinksBareURLsAndMentionsBesideLinks() {
+    let text = "[docs](https://example.com/docs) then https://example.com/other and u/someone"
+    #expect(MarkdownUtil.formatForMarkdown(text) == "[docs](helioapp://example.com/docs) then [https://example.com/other](helioapp://example.com/other) and [u/someone](helioapp://u/someone)")
+  }
+
+  @Test func stopsABareURLAtATableCellBorder() {
+    #expect(MarkdownUtil.formatForMarkdown("| https://example.com | b |") == "| [https://example.com](helioapp://example.com) | b |")
+  }
+
+  @Test func hidesSpoilersThatWrapOntoAnotherLine() {
+    #expect(MarkdownUtil.formatForMarkdown(">!first\nsecond!< after", showSpoiler: false) == "■ after")
+    #expect(MarkdownUtil.formatForMarkdown(">!first\nsecond!< after", showSpoiler: true) == "first\nsecond after")
+  }
+
+  @Test func neverPairsSpoilerMarkersAcrossParagraphs() {
+    let text = ">!opened\n\nlater !< closed"
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: false) == text)
+    #expect(MarkdownUtil.formatForMarkdown(text, showSpoiler: true) == text)
+  }
+
+  @Test func revealingSpoilersKeepsUnpairedMarkers() {
+    #expect(MarkdownUtil.formatForMarkdown(">!secret!< love you !<3", showSpoiler: true) == "secret love you !<3")
+  }
+}
+
+struct MarkdownPlainTextTests {
+  @Test func copiesTheWordsTheReaderSees() {
+    let text = "**Bold** and *italic* with [a link](https://example.com) and >!a secret!<\n\n> quoted"
+    #expect(MarkdownUtil.plainText(text) == "Bold and italic with a link and a secret\n\nquoted")
+  }
+}

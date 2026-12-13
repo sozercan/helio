@@ -135,6 +135,7 @@ struct SwipeUI<T: GenericRedditEntityDataType, B: Hashable>: ViewModifier {
   private func handleDragChanged(_ val: DragGesture.Value) {
     let x = val.translation.width
     if offset == nil, x != 0 {
+      guard !BackSwipe.inProgress else { return }
       offset = x
     }
     if let offset {
@@ -246,7 +247,7 @@ struct SwipeUI<T: GenericRedditEntityDataType, B: Hashable>: ViewModifier {
         handleDragOffsetChange(newValue)
       }
       .sensoryFeedback(trigger: triggeredAction) { oldValue, newValue in
-        if newValue == .none, (controlledDragAmount?.wrappedValue ?? dragAmount) == 0 {
+        if !Hap.enabled || newValue == .none && (controlledDragAmount?.wrappedValue ?? dragAmount) == 0 {
           return nil
         }
         return .impact(flexibility: newValue.rawValue > oldValue.rawValue ? .rigid : .soft)

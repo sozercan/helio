@@ -75,7 +75,7 @@ struct PostContent: View, Equatable {
           }
         }
 
-        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: postsTheme.badge, votesCount: formatBigNumber(data.ups), likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
+        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: postsTheme.badge, votesCount: data.displayedScore, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
           .id("post-badge")
           .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
 
@@ -89,6 +89,15 @@ struct PostContent: View, Equatable {
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
                   MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
                     .environment(\.lightBoxPostEntity, post)
+
+                  if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
+                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, forceNSFW: over18)
+                      .background(Color.primary.opacity(0.05))
+                      .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
+                      .environment(\.contextPost, repost)
+                      .environment(\.contextSubreddit, repostSub)
+                      .environment(\.contextPostHelioData, repostHelioData)
+                  }
                 }
 
                 if let poll = data.poll_data, !poll.normalizedOptions.isEmpty {
@@ -132,6 +141,8 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
+    .relayoutPosts({ pageOwnedCrosspost.map { [$0] } ?? [] }, contentWidth: contentWidth, theme: selectedTheme, secondary: true)
+    .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
     .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
       guard !hasHiddenSpoiler else {
         shouldOfferInlineTranslation = false
@@ -145,6 +156,11 @@ struct PostContent: View, Equatable {
       guard !Task.isCancelled else { return }
       shouldOfferInlineTranslation = offer
     }
+  }
+
+  private var pageOwnedCrosspost: Post? {
+    guard case let .repost(embedded) = post.helioData?.pageLayout?.media else { return nil }
+    return embedded
   }
 }
 

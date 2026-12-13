@@ -47,6 +47,10 @@ final class InboxCheckRunner {
     running = nil
   }
 
+  func requeue() {
+    queuedAnnounce = queuedAnnounce ?? false
+  }
+
   func cancel() {
     running?.cancel()
     queuedAnnounce = nil

@@ -35,9 +35,15 @@ struct PostDimensions: Hashable, Equatable {
 
   var theme: PostLinkTheme
   var compact: Bool
+  var compactMediaBelowTitle: Bool
   var size: CGSize {
     let tagHeight = urlTagHeight == nil ? 0 : (self.spacingHeight / 2) + (self.urlTagHeight ?? 0)
-    let compactHeight = max(self.titleSize.height + self.spacingHeight + self.badgeSize.height + tagHeight, (mediaSize?.height ?? 0))
+    let besideHeight = self.titleSize.height + self.spacingHeight + self.badgeSize.height + tagHeight
+    let compactHeight = if compactMediaBelowTitle, let mediaSize {
+      besideHeight + self.theme.verticalElementsSpacing + mediaSize.height
+    } else {
+      max(besideHeight, mediaSize?.height ?? 0)
+    }
     let normalHeight = self.titleSize.height + (self.bodySize?.height ?? 0) + (self.mediaSize?.height ?? 0) + (self.dividerSize?.height ?? 00) + self.badgeSize.height + self.spacingHeight
     return CGSize(
       width: self.contentWidth + (self.padding.width * 2),
@@ -45,8 +51,9 @@ struct PostDimensions: Hashable, Equatable {
     )
   }
 
-  init(contentWidth: Double, compact: Bool? = nil, theme: PostLinkTheme? = nil, titleSize: CGSize, bodySize: CGSize? = nil, urlTagHeight: Double? = nil, mediaSize: CGSize? = nil, dividerSize: CGSize? = nil, badgeSize: CGSize, spacingHeight: Double) {
+  init(contentWidth: Double, compact: Bool? = nil, compactMediaBelowTitle: Bool = false, theme: PostLinkTheme? = nil, titleSize: CGSize, bodySize: CGSize? = nil, urlTagHeight: Double? = nil, mediaSize: CGSize? = nil, dividerSize: CGSize? = nil, badgeSize: CGSize, spacingHeight: Double) {
     self.contentWidth = contentWidth
+    self.compactMediaBelowTitle = compactMediaBelowTitle
     self.compact = compact ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
     self.theme = theme ?? InMemoryTheme.shared.currentTheme.postLinks.theme
     self.titleSize = titleSize
@@ -141,7 +148,8 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
       }
     }
 
-    let compactTitleWidth = postGeneralSpacing + VotesCluster.verticalWidth + (ACC_mediaSize.width > 0 ? postGeneralSpacing + ACC_mediaSize.width : 0)
+    let compactMediaBelowTitle = compact && dynamicTypeSize.isAccessibilitySize
+    let compactTitleWidth = postGeneralSpacing + VotesCluster.verticalWidth + (ACC_mediaSize.width > 0 && !compactMediaBelowTitle ? postGeneralSpacing + ACC_mediaSize.width : 0)
 
     let titleContentWidth = contentWidth - (compact ? compactTitleWidth : 0)
 
@@ -177,12 +185,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 
     let ACC_SubDividerHeight = SubsNStuffLine.height
 
-    let badgeAvatarHeight = theme.badge.avatar.visible ? theme.badge.avatar.size : 0
-    let badgeAuthorHeight = ContentTextScale.size(theme.badge.authorText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize) * 1.2
-    let badgeStatsFontHeight = ContentTextScale.size(theme.badge.statsText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize) * 1.2
-    let badgeAuthorStatsSpacing = BadgeView.authorStatsSpacing
-
-    let ACC_badgeHeight = round(max(badgeAvatarHeight, (showAuthorOnPostLinks ? badgeAuthorHeight + badgeAuthorStatsSpacing : 0) + badgeStatsFontHeight))
+    let ACC_badgeHeight = postBadgeHeight(theme.badge, showAuthor: showAuthorOnPostLinks, dynamicTypeSize: dynamicTypeSize)
 
     let theresTitle = true
     let theresSelftext = !compact && !(data.selftext?.isEmpty ?? true)
@@ -195,15 +198,23 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     return PostDimensions(
       contentWidth: contentWidth,
       compact: compact,
+      compactMediaBelowTitle: compactMediaBelowTitle,
       theme: theme,
       titleSize: CGSize(width: titleContentWidth, height: ACC_titleHeight + 1),
       bodySize: !theresSelftext || compact ? nil : CGSize(width: contentWidth, height: ACC_bodyHeight),
       urlTagHeight: urlTagHeight,
-      mediaSize: !theresMedia ? nil : compact ? compactMediaSize : CGSize(width: mediaWidth, height: ACC_mediaSize.height),
+      mediaSize: compact ? (ACC_mediaSize.width > 0 ? compactMediaSize : nil) : !theresMedia ? nil : CGSize(width: mediaWidth, height: ACC_mediaSize.height),
       dividerSize: compact ? nil : CGSize(width: contentWidth, height: ACC_SubDividerHeight),
       badgeSize: CGSize(width: contentWidth, height: ACC_badgeHeight),
       spacingHeight: ACC_allSpacingsHeight,
     )
   }
   return .zero
+}
+
+private func postBadgeHeight(_ badge: BadgeTheme, showAuthor: Bool, dynamicTypeSize: DynamicTypeSize) -> Double {
+  let avatarHeight = badge.avatar.visible ? badge.avatar.size : 0
+  let authorHeight = ContentTextScale.size(badge.authorText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize) * 1.2
+  let statsHeight = ContentTextScale.size(badge.statsText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize) * 1.2
+  return round(max(avatarHeight, (showAuthor ? authorHeight + BadgeView.authorStatsSpacing : 0) + statsHeight))
 }

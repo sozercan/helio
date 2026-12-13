@@ -384,3 +384,12 @@ struct TextSizeAndThemeRelayoutTests {
     #expect(post.helioData?.titleAttr !== after)
   }
 }
+
+struct VoteFillSymbolTests {
+  @Test func activeVoteArrowsStayReadableOnLightFills() {
+    #expect(Color(red: 1, green: 0.27, blue: 0).readableSymbolColor(in: .light) == .white)
+    #expect(Color(red: 0.2, green: 0.4, blue: 1).readableSymbolColor(in: .dark) == .white)
+    #expect(Color(red: 1, green: 0.75, blue: 0.5).readableSymbolColor(in: .dark) == .black)
+    #expect(Color(red: 0.6, green: 0.8, blue: 1).readableSymbolColor(in: .dark) == .black)
+  }
+}

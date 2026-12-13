@@ -38,7 +38,9 @@ final class LightBoxGestures: NSObject, UIGestureRecognizerDelegate {
     case .began:
       guard let onHold, !isZoomed() else { return }
       holdStart = location
-      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      if Hap.enabled {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      }
       onHold(.began)
     case .changed:
       if let holdStart {

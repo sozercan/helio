@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 
 @MainActor
@@ -7,7 +8,6 @@ final class HiddenContent {
 
   struct AccountState: Equatable {
     var overrides: [String: Bool] = [:]
-    var authors: Set<String> = []
   }
 
   struct Snapshot: Equatable {
@@ -17,6 +17,8 @@ final class HiddenContent {
   }
 
   private(set) var states: [RedditCredential.AuthorizationID: AccountState] = [:]
+  private var blockedAuthors: [String: Set<String>]
+  private let saveBlockedAuthors: @MainActor ([String: Set<String>]) -> Void
   private var pending: Set<String> = []
 
   func begin(_ fullname: String, for authorization: RedditCredential.AuthorizationID) -> Bool {
@@ -29,8 +31,14 @@ final class HiddenContent {
 
   private let currentAuthorization: @MainActor () -> RedditCredential.AuthorizationID?
 
-  init(currentAuthorization: @escaping @MainActor () -> RedditCredential.AuthorizationID? = { RedditCredentialsManager.shared.selectedCredential?.authorizationID }) {
+  init(
+    currentAuthorization: @escaping @MainActor () -> RedditCredential.AuthorizationID? = { RedditCredentialsManager.shared.selectedCredential?.authorizationID },
+    blockedAuthors: [String: Set<String>] = Defaults[.blockedAuthors],
+    saveBlockedAuthors: @escaping @MainActor ([String: Set<String>]) -> Void = { Defaults[.blockedAuthors] = $0 },
+  ) {
     self.currentAuthorization = currentAuthorization
+    self.blockedAuthors = blockedAuthors
+    self.saveBlockedAuthors = saveBlockedAuthors
   }
 
   private var current: AccountState {
@@ -46,12 +54,27 @@ final class HiddenContent {
   }
 
   func blocked(_ author: String, for authorization: RedditCredential.AuthorizationID) {
-    states[authorization, default: AccountState()].authors.insert(author.lowercased())
+    blockedAuthors[authorization.credentialID.uuidString, default: []].insert(author.lowercased())
+    saveBlockedAuthors(blockedAuthors)
+  }
+
+  func forgetBlocks(for credentialID: UUID) {
+    guard blockedAuthors.removeValue(forKey: credentialID.uuidString) != nil else { return }
+    saveBlockedAuthors(blockedAuthors)
+  }
+
+  private var currentBlockedAuthors: Set<String> {
+    currentAuthorization().flatMap { blockedAuthors[$0.credentialID.uuidString] } ?? []
+  }
+
+  func isBlocked(_ author: String?) -> Bool {
+    guard let author, !author.isEmpty else { return false }
+    return currentBlockedAuthors.contains(author.lowercased())
   }
 
   var snapshot: Snapshot {
     let state = current
-    return Snapshot(postIDs: Set(state.overrides.filter(\.value).keys), authors: state.authors, unhiddenIDs: Set(state.overrides.filter { !$0.value }.keys))
+    return Snapshot(postIDs: Set(state.overrides.filter(\.value).keys), authors: currentBlockedAuthors, unhiddenIDs: Set(state.overrides.filter { !$0.value }.keys))
   }
 }
 

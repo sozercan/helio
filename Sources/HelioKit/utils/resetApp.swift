@@ -3,9 +3,18 @@ import Defaults
 import Foundation
 import KeychainAccess
 
+extension Defaults.Keys {
+  static let resettablePreferences: [Defaults._AnyKey] = [
+    .PostLinkDefSettings, .VideoDefSettings, .AppearanceDefSettings, .BehaviorDefSettings,
+    .SubredditFeedDefSettings, .CommentLinkDefSettings, .CommentsSectionDefSettings,
+    .PostPageDefSettings, .darkBackground, .ContentFilterDefSettings, .contentTextSizeAdjustment,
+    .canvasSubreddits,
+  ]
+}
+
 func resetPreferences() {
-  UserDefaults.standard.removeAll()
-  UserCollectionsStore.shared.resetAll()
+  Defaults.reset(Defaults.Keys.resettablePreferences)
+  Defaults[.ThemesDefSettings].selectedThemeID = ThemesDefSettings().selectedThemeID
 }
 
 func resetCaches() {

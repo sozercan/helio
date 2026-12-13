@@ -5,6 +5,7 @@ struct MessageLink: View {
   @Environment(\.nav) private var nav
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
+  @Environment(\.inboxReadAll) private var readAll
 
   private var isOwn: Bool {
     guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName, !me.isEmpty else { return false }
@@ -46,7 +47,14 @@ struct MessageLink: View {
       .opacity(!(data.new ?? false) ? 0.65 : 1)
       .contentShape(Rectangle())
       .swipyUI(
-        onTap: destination.map { dest in { nav.to(dest) } } ?? reply,
+        onTap: {
+          message.markReadIfNew()
+          if let destination {
+            nav.to(destination)
+          } else {
+            reply?()
+          }
+        },
         actionsSet: SwipeActionsSet(
           id: "message-link-actions",
           leftFirst: AnySwipeAction(NoneAction()),
@@ -66,6 +74,13 @@ struct MessageLink: View {
       }
       .accessibilityAction(named: Text(readToggleTitle(data))) {
         Task { _ = await message.toggleRead() }
+      }
+      .task(id: readAll) {
+        guard let data = message.data, readAll.applies(to: data, currentAuthorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID) else { return }
+        message.data?.helioReadAllGeneration = readAll.generation
+        if message.data?.new == true, (message.data?.created_utc ?? 0) <= readAll.cutoff {
+          withAnimation { message.data?.new = false }
+        }
       }
     }
   }

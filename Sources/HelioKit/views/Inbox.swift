@@ -6,6 +6,7 @@ struct Inbox: View {
   @State private var folder = InboxFolder.all
   @State private var composing: ComposeMessageSheet.Mode?
   @State private var refreshFeed = false
+  @State private var readAll = InboxReadAll()
 
   @Environment(\.useTheme) private var selectedTheme
 
@@ -21,14 +22,31 @@ struct Inbox: View {
     if after == nil, folder.marksRead {
       RedditCredentialsManager.profile.markInboxRead(for: context.credential.authorizationID)
     }
-    return (entities.map { RedditEntityType.message(Message(data: $0)) }, result.1)
+    let fetchedAt = Date()
+    return (entities.map { data in
+      var data = data
+      data.helioFetchedAt = fetchedAt
+      return RedditEntityType.message(Message(data: data))
+    }, result.1)
   }
 
   private var actions: [ScreenAction] {
     [
       .inboxFolder(folder) { folder = $0 },
+      .markAllRead { markAllRead() },
       .composeMessage { composing = .new(recipient: "") },
     ]
+  }
+
+  private func markAllRead() {
+    let credential = RedditCredentialsManager.shared.selectedCredential
+    let cutoff = Date().timeIntervalSince1970
+    Task {
+      guard await RedditAPI.shared.readAllMessages(altCredential: credential) else { return }
+      RedditCredentialsManager.profile.markInboxRead(for: credential?.authorizationID)
+      guard RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential?.authorizationID else { return }
+      readAll = InboxReadAll(generation: readAll.generation + 1, cutoff: cutoff, issuedAt: Date(), authorization: credential?.authorizationID)
+    }
   }
 
   var body: some View {
@@ -43,6 +61,7 @@ struct Inbox: View {
           }
         }
         .environment(\.composeMessage) { composing = $0 }
+        .environment(\.inboxReadAll, readAll)
         .readableWidth()
         .injectInTabDestinations()
         .attachViewControllerToRouter(tabID: .inbox)
@@ -68,6 +87,22 @@ private struct ComposeSheetItem: Identifiable {
   }
 }
 
+struct InboxReadAll: Equatable {
+  var generation = 0
+  var cutoff: TimeInterval = 0
+  var issuedAt = Date.distantPast
+  var authorization: RedditCredential.AuthorizationID?
+
+  func applies(to data: MessageData, currentAuthorization: RedditCredential.AuthorizationID?) -> Bool {
+    guard generation > 0, authorization != nil, authorization == currentAuthorization,
+          data.helioReadAllGeneration != generation,
+          let fetchedAt = data.helioFetchedAt, fetchedAt <= issuedAt
+    else { return false }
+    return true
+  }
+}
+
 extension EnvironmentValues {
+  @Entry var inboxReadAll = InboxReadAll()
   @Entry var composeMessage: ((ComposeMessageSheet.Mode) -> Void)?
 }

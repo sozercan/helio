@@ -4,6 +4,10 @@ import SwiftUI
 class Hap {
   static var shared = Hap()
 
+  static var enabled: Bool {
+    CachedDefaults[.BehaviorDefSettings].haptics
+  }
+
   private var engine: CHHapticEngine?
   private var engineNeedsStart = true
   private var continuousPlayer: CHHapticAdvancedPatternPlayer?
@@ -24,7 +28,7 @@ class Hap {
   }
 
   func startContinuous() {
-    guard supportsHaptics, let continuousPlayer = self.continuousPlayer else { return }
+    guard supportsHaptics, Self.enabled, let continuousPlayer = self.continuousPlayer else { return }
 
     do {
       try continuousPlayer.start(atTime: CHHapticTimeImmediate)
@@ -67,7 +71,7 @@ class Hap {
   }
 
   func playSequence(_ beats: [TransientBeat]) {
-    guard supportsHaptics, let engine = self.engine, !beats.isEmpty else { return }
+    guard supportsHaptics, Self.enabled, let engine = self.engine, !beats.isEmpty else { return }
 
     let events = beats.map { beat in
       CHHapticEvent(
@@ -179,5 +183,11 @@ class Hap {
     } catch {
       print("Pattern Player Creation Error: \(error)")
     }
+  }
+}
+
+extension View {
+  func appSensoryFeedback(_ feedback: SensoryFeedback, trigger: some Equatable) -> some View {
+    sensoryFeedback(trigger: trigger) { _, _ in Hap.enabled ? feedback : nil }
   }
 }

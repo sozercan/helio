@@ -13,6 +13,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var sessionFeedName: String?
   private var disableSearch: Bool
   private var extraActions: [ScreenAction]
+  private var onRefresh: (() async -> Void)?
   private let moderationApplies: @MainActor () -> Bool
   private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager<S>.ItemsFetchFn
@@ -23,8 +24,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
   }
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil) where S == SubListingSortOption {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil, onRefresh: (() async -> Void)? = nil) where S == SubListingSortOption {
     self.extraActions = extraActions
+    self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
     self.hidesUnhidden = hidesUnhidden
     self.showSubInPosts = showSubInPosts
@@ -79,8 +81,10 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   func refetch(clearItems: Bool = false) async {
     restoreAnchorGeneration &+= 1
+    async let extra: Void = onRefresh?() ?? ()
     await itemsManager.reload(clearItems: clearItems)
     await fetchFiltersIfNeeded()
+    await extra
   }
 
   private func fetchFiltersIfNeeded() async {

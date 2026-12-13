@@ -38,4 +38,6 @@ extension Defaults.Keys {
   static let canvasSubreddits = Key<Set<String>>("canvasSubreddits", default: [])
 
   static let subsSyncedAt = Key<[String: Date]>("subsSyncedAt", default: [:])
+
+  static let blockedAuthors = Key<[String: Set<String>]>("blockedAuthors", default: [:])
 }

@@ -113,8 +113,12 @@ struct PostData: GenericRedditEntityDataType {
     )
   }
 
+  var displayedScore: String {
+    hide_score ? "" : formatBigNumber(ups)
+  }
+
   var votesKit: VotesKit {
-    VotesKit(ups: ups, ratio: upvote_ratio, likes: likes, id: id)
+    VotesKit(ups: ups, ratio: upvote_ratio, likes: likes, id: id, scoreHidden: hide_score)
   }
 
   var acceptsReplies: Bool {

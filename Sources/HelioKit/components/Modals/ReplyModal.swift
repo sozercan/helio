@@ -11,7 +11,7 @@ struct EditReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(title: "Editing", loadingLabel: "Updating...", submitBtnLabel: "Update comment", thingFullname: comment.data?.name ?? "", action: action, text: comment.data?.body) {
+    ReplyModal(title: "Editing", loadingLabel: "Updating...", submitBtnLabel: "Update comment", draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body) {
       EmptyView()
     }
   }
@@ -26,7 +26,7 @@ struct ReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(thingFullname: comment.data?.name ?? "", action: action) {
+    ReplyModal(draftKey: comment.data?.name ?? "", action: action) {
       VStack {
         if let commentHelioData = comment.helioData {
           CommentLink(indentLines: 0, showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
@@ -45,7 +45,7 @@ struct ReplyModalPost: View {
   }
 
   var body: some View {
-    ReplyModal(thingFullname: post.data?.name ?? "", action: action) {
+    ReplyModal(draftKey: post.data?.name ?? "", action: action) {
       EmptyView()
     }
   }
@@ -54,7 +54,8 @@ struct ReplyModalPost: View {
 struct ReplyModal<Content: View>: View {
   var loadingLabel: String
   var submitBtnLabel: String
-  var thingFullname: String
+  var draftKey: String
+  private let initialText: String
   var title: String
   var action: (String) async -> RedditAPI.CommentWriteResult
   let content: (() -> Content)?
@@ -71,12 +72,13 @@ struct ReplyModal<Content: View>: View {
   @Environment(\.useTheme) private var selectedTheme
   @FetchRequest(sortDescriptors: []) var drafts: FetchedResults<ReplyDraft>
 
-  init(title: String = "Replying", loadingLabel: String = "Commenting...", submitBtnLabel: String = "Send", thingFullname: String, action: @escaping (String) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
+  init(title: String = "Replying", loadingLabel: String = "Commenting...", submitBtnLabel: String = "Send", draftKey: String, action: @escaping (String) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
     self.title = title
     self.loadingLabel = loadingLabel
     self.submitBtnLabel = submitBtnLabel
     self.content = content
-    self.thingFullname = thingFullname
+    self.draftKey = draftKey
+    self.initialText = text ?? ""
     self.action = action
     self._replyText = State(initialValue: text ?? "")
   }
@@ -194,7 +196,7 @@ struct ReplyModal<Content: View>: View {
         Task {
           await viewContext.perform(schedule: .enqueued) {
             guard !currentDraft.isDeleted else { return }
-            if text.isEmpty {
+            if text.isEmpty || text == initialText {
               viewContext.delete(currentDraft)
             } else {
               currentDraft.replyText = text
@@ -209,7 +211,7 @@ struct ReplyModal<Content: View>: View {
             await RedditCredentialsManager.profile.refresh()
           }
         }
-        if let draftEntity = drafts.first(where: { draft in draft.thingID == thingFullname }) {
+        if let draftEntity = drafts.first(where: { draft in draft.thingID == draftKey }) {
           if let draftText = draftEntity.replyText {
             replyText = draftText
           }
@@ -217,7 +219,7 @@ struct ReplyModal<Content: View>: View {
         } else {
           let newDraft = ReplyDraft(context: viewContext)
           newDraft.timestamp = Date()
-          newDraft.thingID = thingFullname
+          newDraft.thingID = draftKey
           currentDraft = newDraft
         }
       }

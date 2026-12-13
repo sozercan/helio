@@ -132,6 +132,10 @@ final class VideoPlayerHolder {
     _player?.status == .failed || _player?.currentItem?.status == .failed
   }
 
+  var gaveUp: Bool {
+    itemFailed && reloads >= maxReloads && recoveryTask == nil
+  }
+
   private func observeCurrentItem() {
     statusObservation = _player?.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
       let ready = item.status == .readyToPlay
@@ -320,7 +324,24 @@ struct VideoPlayerPost: View, Equatable {
               .onTapGesture { open(sharedVideo) },
           )
 
-          Image(systemName: "play.fill").foregroundColor(.white.opacity(0.75)).fontSize(32).shadow(color: .black.opacity(0.45), radius: 12, y: 8).opacity(autoPlayVideos ? 0 : 1).allowsHitTesting(false)
+          Image(systemName: "play.fill").foregroundStyle(.white.opacity(0.75)).fontSize(32).shadow(color: .black.opacity(0.45), radius: 12, y: 8).opacity(autoPlayVideos || holder.gaveUp ? 0 : 1).allowsHitTesting(false)
+
+          if holder.gaveUp {
+            Button {
+              holder.retry { [weak player] in
+                guard isVisible, let player else { return }
+                observePlayback(player)
+                if autoPlayVideos, !inLightbox {
+                  player.play()
+                }
+              }
+            } label: {
+              Label("Retry", systemImage: "arrow.clockwise")
+                .fontSize(15, .semibold)
+            }
+            .buttonStyle(.glass)
+            .accessibilityHint("Couldn't play this video")
+          }
         }
         .onAppear {
           isVisible = true

@@ -26,13 +26,14 @@ struct VoteButton: View, Equatable {
   var label: String
   var action: () -> Void
   @Environment(\.glassVoteButtons) private var glass
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     Button(action: action) {
       Image(systemName: image)
         .font(.system(size: 17, weight: .medium))
         .symbolEffect(active ? .bounce.up : .bounce.down, options: .speed(2.75), value: active)
-        .foregroundStyle(active ? Color.white : Color.secondary)
+        .foregroundStyle(active ? color.readableSymbolColor(in: colorScheme) : Color.secondary)
         .frame(width: glass ? VoteButton.glassSize : VoteButton.size, height: glass ? VoteButton.glassSize : VoteButton.size)
         .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .glassEffect(active && glass ? .regular.tint(color) : .identity, in: Circle())

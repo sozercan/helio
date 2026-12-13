@@ -64,6 +64,7 @@ struct PostView: View, Equatable {
   }
 
   @State private var showReplyModal = false
+  @State private var commentRevealer = CommentRevealer()
   @State private var awaitsHighlight = false
   @State private var findingInComments = false
   @State private var findQuery = ""
@@ -119,6 +120,7 @@ struct PostView: View, Equatable {
   @discardableResult
   func scrollToHighlight(_ proxy: ScrollViewProxy) -> Bool {
     guard var specificID = highlightID else { return false }
+    guard !session.scrolled else { return true }
     specificID = specificID.hasPrefix("t1_") ? String(specificID.dropFirst(3)) : specificID
     guard let rowID = CommentTree.rows(for: comments).first(where: { $0.comment.data?.id == specificID })?.id else { return false }
     withAnimation(spring) {
@@ -196,6 +198,9 @@ struct PostView: View, Equatable {
         await asyncFetch()
       }
       .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
+      .environment(\.revealComment, commentRevealer)
+      .environment(\.commentSort, sort)
+      .onAppear { commentRevealer.proxy = proxy }
       .safeAreaBar(edge: .bottom) {
         if !isPreview {
           if findingInComments {

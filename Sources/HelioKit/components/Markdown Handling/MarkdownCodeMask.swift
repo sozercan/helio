@@ -16,6 +16,27 @@ struct MarkdownCodeMask {
     return (mask.maskBlocks(text, maskIndentedCode: maskIndentedCode), mask)
   }
 
+  private static let inlineLink = try? NSRegularExpression(
+    pattern: #"!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+"[^"\n]*")?\)"#,
+  )
+
+  mutating func maskLinks(in text: String) -> String {
+    guard text.contains("]("), let regex = Self.inlineLink else { return text }
+    reserved.formUnion(text.unicodeScalars.lazy.map(\.value).filter { $0 >= Self.firstPlaceholder })
+    let nsText = text as NSString
+    let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+    guard !matches.isEmpty else { return text }
+    var result = ""
+    var cursor = 0
+    for match in matches {
+      result += nsText.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+      result += token(for: nsText.substring(with: match.range))
+      cursor = match.range.location + match.range.length
+    }
+    result += nsText.substring(from: cursor)
+    return result
+  }
+
   func restore(_ text: String) -> String {
     guard !code.isEmpty else { return text }
     var restored = ""

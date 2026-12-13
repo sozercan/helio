@@ -98,7 +98,7 @@ func saveImages(_ urls: [URL]) async -> Int {
       originals.append((data, typeID))
     }
   }
-  guard !originals.isEmpty, originals.count == urls.count else { return 0 }
+  guard !originals.isEmpty else { return 0 }
   do {
     try await PHPhotoLibrary.shared().performChanges {
       for item in originals {

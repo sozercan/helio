@@ -52,9 +52,11 @@ struct GlobalLoaderProviderModifier: ViewModifier {
     withAnimation(.easeOut) {
       self.loader?.loadingText = nil
     }
-    heavy.impactOccurred()
-    doThisAfter(0.2) {
-      soft.impactOccurred()
+    if Hap.enabled {
+      heavy.impactOccurred()
+      doThisAfter(0.2) {
+        soft.impactOccurred()
+      }
     }
     doThisAfter(0.75) {
       withAnimation(spring) {

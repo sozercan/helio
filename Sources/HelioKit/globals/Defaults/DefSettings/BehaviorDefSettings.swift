@@ -7,6 +7,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var doLiveText: Bool = true
   var iCloudSyncCredentials: Bool = true
   var restoreReadingSession: Bool = false
+  var haptics: Bool = true
 
   enum CodingKeys: String, CodingKey {
     case openYoutubeApp
@@ -15,6 +16,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     case doLiveText
     case iCloudSyncCredentials
     case restoreReadingSession
+    case haptics
   }
 
   init(
@@ -24,6 +26,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     doLiveText: Bool = true,
     iCloudSyncCredentials: Bool = true,
     restoreReadingSession: Bool = false,
+    haptics: Bool = true,
   ) {
     self.openYoutubeApp = openYoutubeApp
     self.enableSwipeAnywhere = enableSwipeAnywhere
@@ -31,6 +34,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     self.doLiveText = doLiveText
     self.iCloudSyncCredentials = iCloudSyncCredentials
     self.restoreReadingSession = restoreReadingSession
+    self.haptics = haptics
   }
 
   init(from decoder: Decoder) throws {
@@ -41,5 +45,6 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     doLiveText = try container.decodeIfPresent(Bool.self, forKey: .doLiveText) ?? true
     iCloudSyncCredentials = try container.decodeIfPresent(Bool.self, forKey: .iCloudSyncCredentials) ?? true
     restoreReadingSession = try container.decodeIfPresent(Bool.self, forKey: .restoreReadingSession) ?? false
+    haptics = try container.decodeIfPresent(Bool.self, forKey: .haptics) ?? true
   }
 }

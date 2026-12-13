@@ -245,8 +245,10 @@ class PinchZoomView: UIView, UIGestureRecognizerDelegate {
       let impactFeedbackgenerator = UIImpactFeedbackGenerator(style: .light)
       withAnimation(spring) {
         if scale < 1 {
-          impactFeedbackgenerator.prepare()
-          impactFeedbackgenerator.impactOccurred()
+          if Hap.enabled {
+            impactFeedbackgenerator.prepare()
+            impactFeedbackgenerator.impactOccurred()
+          }
           scale = 1
           offset = .zero
         } else {

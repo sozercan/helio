@@ -18,6 +18,7 @@ struct GeneralPanel: View {
   @State private var diagnosticsError: String?
 
   @State private var showClearReadHistoryAlert = false
+  @State private var showResetPreferencesAlert = false
   #if targetEnvironment(macCatalyst)
     @Bindable private var macUpdater = MacUpdater.shared
   #endif
@@ -93,7 +94,7 @@ struct GeneralPanel: View {
 
         Section("Advanced") {
           WListButton {
-            resetPreferences()
+            showResetPreferencesAlert = true
           } label: {
             Label("Reset preferences", systemImage: "trash")
               .foregroundColor(.red)
@@ -128,6 +129,11 @@ struct GeneralPanel: View {
       .themedListSection()
     }
     .themedListBG(theme.lists.bg)
+    .alert("Reset preferences?", isPresented: $showResetPreferencesAlert) {
+      Button("Reset", role: .destructive) { resetPreferences() }
+    } message: {
+      Text("Settings go back to their defaults. Accounts, custom themes, user tags, search history and favorites are kept.")
+    }
     .alert("Clear read history?", isPresented: $showClearReadHistoryAlert) {
       Button("Clear", role: .destructive) { clearReadHistory() }
     } message: {

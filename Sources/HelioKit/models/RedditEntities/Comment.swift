@@ -130,13 +130,13 @@ extension Comment {
     }
   }
 
-  func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?) async {
+  func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?, sort: CommentSortOption = .confidence) async {
     if let kind, kind == "more", let data, let count = data.count, let parent_id = data.parent_id, let childrenIDS = data.children {
       let actualID = id
 
       let childrensLimit = RedditAPI.moreChildrenLimit
 
-      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname) {
+      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname, sort: sort) {
         let parentID = data.parent_id ?? ""
 
         let loadedComments: [Comment] = nestComments(children, parentID: parentID)
@@ -367,6 +367,7 @@ struct CommentData: GenericRedditEntityDataType {
   var num_reports: Int?
   var ups: Int?
   var helioSelecting: Bool? = false
+  var helioAutoCollapsed: Bool? = false
 
   var badgeKit: BadgeKit {
     BadgeKit(
@@ -382,7 +383,7 @@ struct CommentData: GenericRedditEntityDataType {
   }
 
   var votesKit: VotesKit {
-    VotesKit(ups: ups ?? 0, ratio: 0, likes: likes, id: id)
+    VotesKit(ups: ups ?? 0, ratio: 0, likes: likes, id: id, scoreHidden: score_hidden == true)
   }
 }
 

@@ -23,6 +23,14 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     scoreText?.color() ?? .gray
   }
 
+  var upvoteFill: Color {
+    upvoteText?.color() ?? .upvote
+  }
+
+  var downvoteFill: Color {
+    downvoteText?.color() ?? .downvote
+  }
+
   func voteColor(_ likes: Bool?, neutral: Color) -> Color {
     switch likes {
     case true: upvoteText?.color() ?? .upvoteText
@@ -77,5 +85,15 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     self.downvoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .downvoteText)
     self.newCommentsText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .newCommentsText)
     self.scoreText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .scoreText)
+  }
+}
+
+extension Color {
+  func readableSymbolColor(in colorScheme: ColorScheme) -> Color {
+    var environment = EnvironmentValues()
+    environment.colorScheme = colorScheme
+    let fill = resolve(in: environment)
+    let luminance = 0.2126 * Double(fill.linearRed) + 0.7152 * Double(fill.linearGreen) + 0.0722 * Double(fill.linearBlue)
+    return luminance > 0.3 ? .black : .white
   }
 }

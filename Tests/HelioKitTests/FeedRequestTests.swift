@@ -110,6 +110,22 @@ struct FeedRequestTests {
     }
     #expect(requests.first?.url?.path == "/best.json")
   }
+
+  @Test func everyFeedEndpointAsksForUnescapedText() async throws {
+    let credential = account(nil)
+    let api = RedditAPI(session: session(), currentAccount: { credential })
+    _ = await api.fetchSubPosts("", limit: 15)
+    _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
+    _ = await api.fetchUserOverview("placeholder", limit: 15)
+    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: ["A & B"], searchQuery: "cats & dogs", sortOption: .best, limit: 15))
+    let requests = FeedRequestProtocol.requests.withLock { $0 }
+    #expect(requests.count == 4)
+    for request in requests {
+      let url = try #require(request.url)
+      let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+      #expect(query?.filter { $0.name == "raw_json" }.map(\.value) == ["1"], "\(url)")
+    }
+  }
 }
 
 extension FeedRequestTests {

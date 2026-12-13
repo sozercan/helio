@@ -115,7 +115,7 @@ struct PostActionsTests {
     let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
     let second = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
     var selected = first
-    let hidden = HiddenContent(currentAuthorization: { selected.authorizationID })
+    let hidden = HiddenContent(currentAuthorization: { selected.authorizationID }, blockedAuthors: [:], saveBlockedAuthors: { _ in })
     let firstAuth = try #require(first.authorizationID)
     hidden.setHidden(true, fullname: "t3_a", for: firstAuth)
     hidden.blocked("Spammer", for: firstAuth)
@@ -127,6 +127,25 @@ struct PostActionsTests {
     hidden.setHidden(false, fullname: "t3_a", for: firstAuth)
     #expect(hidden.override(for: "t3_a") == false)
     #expect(hidden.snapshot.postIDs.isEmpty)
+  }
+
+  @MainActor
+  @Test func remembersBlockedUsersAcrossLaunchesUntilTheAccountIsRemoved() throws {
+    let account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
+    let auth = try #require(account.authorizationID)
+    var saved: [String: Set<String>] = [:]
+    let hidden = HiddenContent(currentAuthorization: { auth }, blockedAuthors: [:], saveBlockedAuthors: { saved = $0 })
+    hidden.blocked("Spammer", for: auth)
+
+    let relaunched = HiddenContent(currentAuthorization: { auth }, blockedAuthors: saved, saveBlockedAuthors: { saved = $0 })
+    #expect(relaunched.isBlocked("spammer"))
+    #expect(relaunched.isBlocked("SPAMMER"))
+    #expect(!relaunched.isBlocked("someone"))
+    #expect(!relaunched.isBlocked(nil))
+
+    relaunched.forgetBlocks(for: account.id)
+    #expect(saved.isEmpty)
+    #expect(!relaunched.isBlocked("spammer"))
   }
 
   @Test func sendsResourceCreatingRequestsOnlyOnce() async {

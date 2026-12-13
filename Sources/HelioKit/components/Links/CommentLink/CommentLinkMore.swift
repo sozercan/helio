@@ -11,12 +11,13 @@ struct CommentLinkMore: View {
   @State var loadMoreLoading = false
 
   @Environment(\.useTheme) private var selectedTheme
+  @Environment(\.commentSort) private var sort
 
   var body: some View {
     let theme = selectedTheme.comments
     let horPad = selectedTheme.comments.theme.innerPadding.horizontal
     let bars = !theme.theme.indentColors.isEmpty
-    if let data = comment.data, let count = data.count, let parentElement, count > 0 {
+    if let data = comment.data, let count = data.count, let parentElement, count > 0 || !(data.children ?? []).isEmpty {
       HStack(spacing: 0) {
         if !bars, data.depth != 0, indentLines != 0 {
           HStack(alignment: .bottom, spacing: 6) {
@@ -67,7 +68,7 @@ struct CommentLinkMore: View {
       .contentShape(Rectangle())
       .onTapGesture { loadMore(parentElement) }
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(loadMoreLoading ? "Loading more replies" : "Load \(count) more replies")
+      .accessibilityLabel(loadMoreLoading ? "Loading more replies" : count == 0 ? "Load more replies" : "Load \(count) more replies")
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { loadMore(parentElement) }
       .allowsHitTesting(!loadMoreLoading)
@@ -81,7 +82,7 @@ struct CommentLinkMore: View {
       loadMoreLoading = true
     }
     Task(priority: .userInitiated) {
-      await comment.loadChildren(parent: parentElement, postFullname: postFullname, avatarSize: selectedTheme.comments.theme.badge.avatar.size, post: post)
+      await comment.loadChildren(parent: parentElement, postFullname: postFullname, avatarSize: selectedTheme.comments.theme.badge.avatar.size, post: post, sort: sort)
       await MainActor.run {
         doThisAfter(0.5) {
           withAnimation(spring) {

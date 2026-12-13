@@ -7,6 +7,7 @@ struct VotesKit: Equatable, Identifiable {
   let ratio: Double
   let likes: Bool?
   let id: String
+  var scoreHidden = false
 }
 
 struct VotesCluster: View, Equatable {
@@ -21,6 +22,7 @@ struct VotesCluster: View, Equatable {
   var showScore = true
   var showUpVoteRatio: Bool
   @State private var hapticTrigger = 0
+  @Environment(\.useTheme) private var theme
 
   func upvote() {
     hapticTrigger += 1
@@ -42,38 +44,40 @@ struct VotesCluster: View, Equatable {
         VotesClusterVertical(id: votesKit.id, likes: votesKit.likes, upvote: upvote, downvote: downvote)
       } else if !showScore {
         HStack(spacing: 0) {
-          VoteButton(active: votesKit.likes ?? false, color: .upvote, image: "arrow.up", label: "Upvote", action: upvote)
-          VoteButton(active: !(votesKit.likes ?? true), color: .downvote, image: "arrow.down", label: "Downvote", action: downvote)
+          VoteButton(active: votesKit.likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
+          VoteButton(active: !(votesKit.likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", action: downvote)
         }
       } else {
-        VotesClusterHorizontal(id: votesKit.id, likes: votesKit.likes, ups: votesKit.ups, upvote_ratio: votesKit.ratio, upvote: upvote, downvote: downvote, showUpVoteRatio: showUpVoteRatio)
+        VotesClusterHorizontal(id: votesKit.id, likes: votesKit.likes, ups: votesKit.ups, scoreHidden: votesKit.scoreHidden, upvote_ratio: votesKit.ratio, upvote: upvote, downvote: downvote, showUpVoteRatio: showUpVoteRatio)
       }
     }
-    .sensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
+    .appSensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
   }
 }
 
 struct VotesClusterHorizontal: View, Equatable {
   static func == (lhs: VotesClusterHorizontal, rhs: VotesClusterHorizontal) -> Bool {
-    lhs.id == rhs.id && lhs.likes == rhs.likes && lhs.ups == rhs.ups && lhs.upvote_ratio == rhs.upvote_ratio && lhs.showUpVoteRatio == rhs.showUpVoteRatio
+    lhs.id == rhs.id && lhs.likes == rhs.likes && lhs.ups == rhs.ups && lhs.scoreHidden == rhs.scoreHidden && lhs.upvote_ratio == rhs.upvote_ratio && lhs.showUpVoteRatio == rhs.showUpVoteRatio
   }
 
   let id: String
   let likes: Bool?
   let ups: Int
+  var scoreHidden = false
   let upvote_ratio: Double
   let upvote: () -> Void
   let downvote: () -> Void
   var showUpVoteRatio: Bool
+  @Environment(\.useTheme) private var theme
   var body: some View {
     HStack(spacing: showUpVoteRatio ? 4 : 8) {
-      VoteButton(active: likes ?? false, color: .upvote, image: "arrow.up", label: "Upvote", action: upvote)
+      VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
 
-      VotesClusterInfo(ups: ups, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)
+      VotesClusterInfo(ups: ups, scoreHidden: scoreHidden, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)
         .allowsHitTesting(false)
         .id(id)
 
-      VoteButton(active: !(likes ?? true), color: .downvote, image: "arrow.down", label: "Downvote", action: downvote)
+      VoteButton(active: !(likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", action: downvote)
     }
     .scaleEffect(1)
   }
@@ -88,11 +92,12 @@ struct VotesClusterVertical: View, Equatable {
   let likes: Bool?
   let upvote: () -> Void
   let downvote: () -> Void
+  @Environment(\.useTheme) private var theme
   var body: some View {
     VStack(spacing: 0) {
-      VoteButton(active: likes ?? false, color: .upvote, image: "arrow.up", label: "Upvote", action: upvote)
+      VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
 
-      VoteButton(active: !(likes ?? true), color: .downvote, image: "arrow.down", label: "Downvote", action: downvote)
+      VoteButton(active: !(likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", action: downvote)
     }
     .frame(width: VotesCluster.verticalWidth, alignment: .top)
   }
@@ -106,6 +111,7 @@ struct FlyingNumberInfo: Equatable {
 
 struct VotesClusterInfo: View {
   var ups: Int
+  var scoreHidden = false
   var likes: Bool?
   var likeRatio: CGFloat?
   var showUpVoteRatio: Bool
@@ -114,8 +120,9 @@ struct VotesClusterInfo: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.useTheme) private var theme
 
-  init(ups: Int, likes: Bool? = nil, likeRatio: CGFloat? = nil, showUpVoteRatio: Bool) {
+  init(ups: Int, scoreHidden: Bool = false, likes: Bool? = nil, likeRatio: CGFloat? = nil, showUpVoteRatio: Bool) {
     self.ups = ups
+    self.scoreHidden = scoreHidden
     self.likes = likes
     self.likeRatio = likeRatio
     self.showUpVoteRatio = showUpVoteRatio
@@ -124,11 +131,11 @@ struct VotesClusterInfo: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text(formatBigNumber(ups))
+      Text(scoreHidden ? " " : formatBigNumber(ups))
         .contentTransition(.numericText())
         .foregroundStyle(theme.posts.badge.voteColor(likes, neutral: theme.posts.badge.neutralScoreColor))
         .fontSize(16, .semibold)
-        .accessibilityLabel("\(formatBigNumber(ups)) points")
+        .accessibilityLabel(scoreHidden ? String(localized: "Score hidden") : "\(formatBigNumber(ups)) points")
         .changeEffect(
           .rise(origin: UnitPoint(x: 0.75, y: 0.25)) {
             Text(flyingNumber.value > 0 ? "+\(flyingNumber.value)" : "\(flyingNumber.value)")
@@ -136,7 +143,7 @@ struct VotesClusterInfo: View {
               .font(.system(size: 12, weight: .semibold))
           },
           value: flyingNumber,
-          isEnabled: !reduceMotion,
+          isEnabled: !reduceMotion && !scoreHidden,
         )
       if showUpVoteRatio {
         if likeRatio != nil, let ratio = likeRatio {

@@ -54,7 +54,8 @@ struct CommentLinkContent: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentTypeSize) private var dynamicTypeSize
 
-  @State var commentViewLoaded = false
+  @State private var autoCollapsing = false
+  @Environment(\.revealComment) private var revealComment
   @State private var voteHapticTrigger = 0
 
   var body: some View {
@@ -157,16 +158,16 @@ struct CommentLinkContent: View {
                   }
                 } label: {
                   Image(systemName: "arrow.up")
-                    .foregroundStyle(data.likes != nil && data.likes! ? Color.orange : Color.gray)
+                    .foregroundStyle(theme.theme.badge.voteColor(data.likes == true ? true : nil, neutral: .gray))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Upvote")
 
                 let downup = Int(ups)
-                Text(data.score_hidden == true ? "–" : formatBigNumber(downup))
+                Text(data.score_hidden == true ? " " : formatBigNumber(downup))
                   .accessibilityLabel(data.score_hidden == true ? "Score hidden" : "\(downup) points")
-                  .foregroundStyle(data.likes != nil ? (data.likes! ? .orange : .blue) : .gray)
+                  .foregroundStyle(theme.theme.badge.voteColor(data.likes, neutral: .gray))
                   .contentTransition(.numericText())
                   .contentFont(14, .semibold, relativeTo: .meta)
 
@@ -177,13 +178,13 @@ struct CommentLinkContent: View {
                   }
                 } label: {
                   Image(systemName: "arrow.down")
-                    .foregroundStyle(data.likes != nil && !data.likes! ? Color.blue : Color.gray)
+                    .foregroundStyle(theme.theme.badge.voteColor(data.likes == false ? false : nil, neutral: .gray))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Downvote")
               }
-              .sensoryFeedback(.impact(weight: .medium), trigger: voteHapticTrigger)
+              .appSensoryFeedback(.impact(weight: .medium), trigger: voteHapticTrigger)
               .contentFont(14, .medium, relativeTo: .meta)
               .padding(.horizontal, 6)
               .padding(.vertical, 2)
@@ -237,12 +238,16 @@ struct CommentLinkContent: View {
         .clipped()
         .onAppear {
           let shouldCollapseAutoMod = collapseAutoModerator ?? CachedDefaults[.CommentsSectionDefSettings].collapseAutoModerator
-          if !commentViewLoaded, shouldCollapseAutoMod {
-            if searchFocusID == nil, data.depth == 0, data.author == "AutoModerator", !(data.collapsed ?? false) {
-              comment.toggleCollapsed(optimistic: true)
-            }
+          let autoModNotice = shouldCollapseAutoMod && data.depth == 0 && data.author == "AutoModerator"
+          let blockedAuthor = !isPreview && HiddenContent.shared.isBlocked(data.author)
+          guard autoModNotice || blockedAuthor, searchFocusID == nil, data.helioAutoCollapsed != true else { return }
+          comment.data?.helioAutoCollapsed = true
+          guard !collapsed else { return }
+          autoCollapsing = true
+          if autoModNotice {
+            comment.toggleCollapsed(optimistic: true)
           } else {
-            commentViewLoaded = true
+            comment.data?.collapsed = true
           }
         }
         .id("\(data.id)-header\(isPreview ? "-preview" : "")")
@@ -316,6 +321,15 @@ struct CommentLinkContent: View {
         }
       }
       .clipped()
+      .onChange(of: collapsed) { _, nowCollapsed in
+        guard nowCollapsed, !autoCollapsing else {
+          autoCollapsing = false
+          return
+        }
+        guard !isPreview, let revealComment else { return }
+        let id = comment.id
+        Task { @MainActor in revealComment(id) }
+      }
       .background(Color.accentColor.opacity(highlight || (searchFocusID != nil && searchFocusID == comment.id) ? 0.2 : 0))
       .background(showReplies ? theme.theme.bg() : .clear)
       .onAppear {

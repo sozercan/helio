@@ -22,6 +22,7 @@ struct LightBoxImage: View {
   @State private var activeIndex = 0
   @State private var loading = false
   @State private var done = false
+  @State private var doneNote: String?
   @State private var showOverlay = true
   @State private var isPinching: Bool = false
   @State private var zoomedPages = LightBoxZoomState()
@@ -166,7 +167,7 @@ struct LightBoxImage: View {
     if pages.indices.contains(activeIndex), let postTitle = pages[activeIndex].post.title, let badgeKit = pages[activeIndex].post.badgeKit {
       let page = pages[activeIndex]
       let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
-      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done)
+      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
     }
   }
 
@@ -314,9 +315,15 @@ struct LightBoxImage: View {
       if loading || done {
         ZStack {
           if done {
-            Image(systemName: "checkmark.circle.fill")
-              .fontSize(40)
-              .transition(.scaleAndBlur)
+            VStack(spacing: 8) {
+              Image(systemName: "checkmark.circle.fill")
+                .fontSize(40)
+              if let doneNote {
+                Text(doneNote)
+                  .fontSize(15, .semibold)
+              }
+            }
+            .transition(.scaleAndBlur)
           } else {
             ProgressView()
               .transition(.scaleAndBlur)
@@ -332,10 +339,11 @@ struct LightBoxImage: View {
     .accessibilityAction(.escape) { close() }
     .onChange(of: done) { val in
       if val {
-        doThisAfter(0.5) {
+        doThisAfter(doneNote == nil ? 0.5 : 2) {
           withAnimation(spring) {
             done = false
             loading = false
+            doneNote = nil
           }
         }
       }

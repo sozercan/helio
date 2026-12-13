@@ -79,11 +79,13 @@ final class SelectedAccountProfile {
   func markInboxRead(for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
     guard let authorization else { return }
     record(.readAll, for: authorization, at: now)
+    InboxNotifier.shared.noteInAppRead(.readAll, for: authorization)
   }
 
   func adjustUnread(by delta: Int, for authorization: RedditCredential.AuthorizationID?, at now: Date = Date()) {
     guard let authorization else { return }
     record(.delta(delta), for: authorization, at: now)
+    InboxNotifier.shared.noteInAppRead(.delta(delta), for: authorization)
   }
 
   func reloadIfStale(olderThan interval: TimeInterval = 5 * 60, now: Date = Date()) {

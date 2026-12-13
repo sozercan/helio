@@ -20,6 +20,7 @@ struct BehaviorPanel: View {
       Group {
         Section("General") {
           Toggle("Open Youtube Videos Externally", isOn: $behaviorDefSettings.openYoutubeApp)
+          Toggle("Haptic feedback", isOn: $behaviorDefSettings.haptics)
           #if !os(macOS)
             let auth_type = Biometrics().biometricType()
             Toggle("Lock Helio With \(auth_type)", isOn: $generalDefSettings.useAuth)

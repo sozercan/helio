@@ -187,7 +187,8 @@ struct BadgeView: View, Equatable {
 
           HStack(alignment: .center, spacing: theme.statsText.size * 0.62) {
             if let votesCount {
-              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: votesCount, label: likes == nil ? "\(votesCount) points" : "\(votesCount) points, \(likes == true ? "upvoted" : "downvoted")")
+              let points = votesCount.contains(where: \.isNumber) ? "\(votesCount) points" : String(localized: "Score hidden")
+              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: votesCount, label: likes == nil ? points : "\(points), \(likes == true ? "upvoted" : "downvoted")")
                 .foregroundStyle(theme.voteColor(likes, neutral: defaultIconColor))
             }
 
@@ -280,7 +281,9 @@ struct BadgeStat: View {
   var body: some View {
     HStack(alignment: .center, spacing: 3) {
       Image(systemName: icon).imageScale(.small)
-      Text(text).contentTransition(.numericText())
+      if !text.isEmpty {
+        Text(text).contentTransition(.numericText())
+      }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(label)

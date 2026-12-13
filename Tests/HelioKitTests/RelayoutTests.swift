@@ -37,6 +37,19 @@ struct RelayoutTests {
     #expect((wide.mediaSize?.height ?? 0) > (narrow.mediaSize?.height ?? 0))
   }
 
+  @Test func compactRowsGiveTitlesTheFullLineAtAccessibilitySizes() throws {
+    let post = try post()
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    let regular = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .large)
+    let huge = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .accessibility3)
+    let thumb = try #require(regular.mediaSize)
+
+    #expect(!regular.compactMediaBelowTitle)
+    #expect(huge.compactMediaBelowTitle)
+    #expect(huge.titleSize.width > regular.titleSize.width + thumb.width)
+    #expect(huge.size.height >= huge.titleSize.height + thumb.height)
+  }
+
   @Test func relayoutKeepsLinkPreviews() throws {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["url"] = "https://example.com/article"
@@ -74,6 +87,42 @@ struct RelayoutTests {
     }
     #expect(after === before)
     #expect(after.helioData?.layoutWidth == 900)
+  }
+
+  @Test func thePostPageRebuildsTheCrosspostAfterARefresh() throws {
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["crosspost_parent_list"] = try [JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData))]
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let post = Post(id: data.id)
+    post.data = data
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    guard case let .repost(before) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    guard case let .repost(after) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+    #expect(after !== before)
+  }
+
+  @Test func resizingThePostPageKeepsChangesMadeToTheCrosspostOriginal() throws {
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["crosspost_parent_list"] = try [JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData))]
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let post = Post(id: data.id)
+    post.data = data
+    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
+    guard case let .repost(original) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+    original.data?.saved = true
+
+    guard case let .repost(resized) = post.pageLayout(contentWidth: 700, theme: theme)?.media else { Issue.record("expected a repost")
+      return
+    }
+    #expect(resized.data?.saved == true)
   }
 
   @Test func relayoutKeepsTheYouTubePlayerAndResizesItsThumbnail() throws {
