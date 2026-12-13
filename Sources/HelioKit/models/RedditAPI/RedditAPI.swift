@@ -39,7 +39,17 @@ class RedditAPI {
   enum WebSessionAuth {
     case bearer
     case cookie(host: String? = nil)
+
+    var isCookie: Bool {
+      if case .cookie = self {
+        true
+      } else {
+        false
+      }
+    }
   }
+
+  struct SignedOutAnswer: Error {}
 
   func fetchRequestHeaders(
     force: Bool = false,
@@ -136,8 +146,13 @@ class RedditAPI {
     requestURL: String,
     account: UUID?,
     authorization: RedditCredential.AuthorizationID?,
+    sessionCookie: Bool,
   ) -> AttemptOutcome<D> {
     let result = RedditRateLimit.shared.recording(response, account: account, authorization: authorization)
+    if sessionCookie, case .success = result, WebSessionRouteHealth.isSignedOutListing(response.data) {
+      Self.routeLogger.info("\(WebSessionRoutePlanner.logLabel(forPattern: WebSessionRoutePlanner.patternKey(for: requestURL)), privacy: .public) answered signed out by \(URLComponents(string: requestURL)?.host ?? "?", privacy: .public)")
+      return AttemptOutcome(result: .failure(.responseValidationFailed(reason: .customValidationFailed(error: SignedOutAnswer()))), isRouteRefusal: true)
+    }
     if case .success = result,
        GatedSubredditStore.isListingOrSearchURL(requestURL),
        let sub = GatedSubredditStore.subredditName(from: requestURL)
@@ -181,7 +196,7 @@ class RedditAPI {
       var lastRefusal = false
       let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
-        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization, sessionCookie: credential?.isWebSession == true && routeAuth.isCookie)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
       }
@@ -215,7 +230,7 @@ class RedditAPI {
       var lastRefusal = false
       let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
-        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization, sessionCookie: credential?.isWebSession == true && routeAuth.isCookie)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
       }

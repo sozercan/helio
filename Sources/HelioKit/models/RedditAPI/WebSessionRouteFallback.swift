@@ -191,6 +191,15 @@ final class WebSessionRouteHealth: Sendable {
     (max(0, maxBytes - 3) ... maxBytes).reversed().lazy.compactMap { String(bytes: data.prefix($0), encoding: .utf8) }.first
   }
 
+  private static let modhash = try? NSRegularExpression(pattern: #""modhash"\s*:\s*"([^"]*)""#)
+
+  static func isSignedOutListing(_ data: Data?) -> Bool {
+    guard let data, let modhash, let head = String(bytes: data.prefix(512), encoding: .utf8) ?? String(bytes: data.prefix(256), encoding: .utf8) else { return false }
+    let trimmed = head.drop { $0.isWhitespace }
+    guard trimmed.first == "{" || trimmed.first == "[", head.contains(#""Listing""#), let match = modhash.firstMatch(in: head, range: NSRange(head.startIndex..., in: head)) else { return false }
+    return match.range(at: 1).length == 0
+  }
+
   static func isRouteRefusal(response: HTTPURLResponse?, data: Data?) -> Bool {
     guard let response else { return false }
     let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
