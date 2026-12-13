@@ -79,7 +79,16 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
   - `ListingData.skippedChildren` records skipped items; callers treating a listing as complete must check it. `fetchSubs.swift` fails the entire fetch (returning `nil`) if `skippedChildren > 0` or any page fails, preventing Core Data sync from deleting subscriptions that were skipped or on failed pages.
 - **Endpoint quirks** (`Sources/HelioKit/models/RedditAPI/multis/fetchMultiPosts.swift`): Multireddits do not support a `/best` sort endpoint (Best exists only for the front page and subreddits), so `.best` requests the multireddit's bare `.json` default listing.
 
-### 5. Post Submission and Image Uploads
+### 5. For You Feed
+
+- **Source** (`Sources/HelioKit/models/RedditAPI/subs/fetchForYou.swift`): Reddit's personalized For You feed has no Data API endpoint. Helio loads the same HTML fragment `reddit.com` does, `www.reddit.com/svc/shreddit/feeds/interest-home-feed?feed=for-you&render-mode=partial`, with the account's web-session cookies (`.cookie(host: "www.reddit.com")`), so it stays a request to Reddit made as the user and nothing else. A device-side recommender (closed PR #39) was rejected: it guessed rather than showing Reddit's picks, and cost about 11 requests per rebuild.
+- **IDs only**: the fragment is used only for post IDs, in order. `<shreddit-ad-post>` and posts marked `promoted`/`is-promoted` are left out. The posts themselves come from one batched `/api/info` request, so votes, saved state and media match every other feed. Posts Reddit reports as `hidden` are dropped.
+- **Paging**: the next page is `after=base64("t3_<id>")` of the last post ID in the fragment, not the last post shown, as some are dropped. A fragment without an `interest-home-feed?after=` link is the end of the feed.
+- **Signed-out guard**: with dead cookies Reddit still answers 200 with generic posts. A fragment that has posts but no ` user-logged-in` marker fails the page (the error row) rather than passing those off as the user's For You.
+- **API-key accounts** have no web session, so the For You tile, feed switcher entry and fetch are limited to web-session accounts (`RedditAPI.supportsForYou`).
+- **Cost**: each page is two requests, the fragment (about 600 KB for 25 posts, counted against the `www.reddit.com` budget) and `/api/info` (`oauth.reddit.com`). The fragment's markup is not a public contract, so a fragment with no post IDs fails the page (the error row with Retry) instead of reading as an empty feed, and a fixture test pins the expected shape.
+
+### 6. Post Submission and Image Uploads
 
 - **Image posts** (`Sources/HelioKit/models/RedditAPI/subs/submitPost.swift`) follow Reddit's own flow. `POST /api/media/asset.json` returns an upload lease for Reddit's media bucket on Amazon S3 (`reddit-uploaded-media.*.amazonaws.com`). The image goes there as a multipart form, and `/api/submit` (`kind=image`) points at the uploaded key.
 - That bucket is the one non-`reddit.com` host Helio contacts on the user's behalf. Helio uploads only to an `https` lease whose host matches it (`RedditAPI.isRedditUploadHost`), and the upload carries only the lease's own fields, with no Reddit token or cookie.

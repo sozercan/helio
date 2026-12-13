@@ -12,6 +12,7 @@ struct FeedSwitcherMenu: View {
 
   private static let feeds = [
     Feed(id: "home", title: "Home", icon: "house"),
+    Feed(id: forYouKeyword, title: "For You", icon: "sparkles"),
     Feed(id: "popular", title: "Popular", icon: "flame"),
     Feed(id: "all", title: "All", icon: "globe.americas"),
     Feed(id: savedKeyword, title: "Saved", icon: "bookmark"),
@@ -30,7 +31,8 @@ struct FeedSwitcherMenu: View {
       guard id != currentID else { return }
       nav.selectFeed(.reddit(.subFeed(Subreddit(id: id))), popToFeed: true)
     })) {
-      ForEach(Self.feeds, id: \.id) { feed in
+      let showsForYou = RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)
+      ForEach(Self.feeds.filter { showsForYou || $0.id != forYouKeyword }, id: \.id) { feed in
         Label(feed.title, systemImage: feed.icon).tag(feed.id)
       }
     }

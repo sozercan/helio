@@ -42,7 +42,7 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
 ## Features
 
 **Reading**
-- Feeds for Home, Popular, All, Saved, your subscriptions and multireddits, with every sort and time range, and a canvas view of large thumbnails.
+- Feeds for Home, Reddit's For You, Popular, All, Saved, your subscriptions and multireddits, with every sort and time range, and a canvas view of large thumbnails.
 - Filter posts by keyword, user, domain or flair, hide NSFW posts or spoilers, and hide posts you've read (read history stays on the device).
 - Comments with a jump to new ones since your last visit, find in comments, and on-device Apple Translation for posts and comments.
 - Images, galleries, videos and GIFs (including Redgifs and Imgur), full screen with swiping through the feed and scrubbing by dragging sideways.
