@@ -111,7 +111,9 @@ struct ForYouFeedTests {
     let result = try #require(await api.fetchForYouPosts(after: "t3_z"))
 
     let ids = result.0?.compactMap { child -> String? in
-      if case let .first(post) = child.data { return post.id }
+      if case let .first(post) = child.data {
+        return post.id
+      }
       return nil
     }
     #expect(ids == ["a", "c"])
