@@ -13,6 +13,7 @@ class RedditAPI {
   static let redditApiURLBase = "https://oauth.reddit.com"
   static let redditWWWApiURLBase = "https://www.reddit.com"
   static let appURLScheme = "helioapp"
+  static let routeLogger = Logger(subsystem: "com.sertacozercan.helio", category: "WebSessionRoute")
   static let appRedirectURI: String = "https://sozercan.github.io/helio/auth-success"
 
   private let currentAccount: @Sendable () async -> RedditCredential?
@@ -253,6 +254,10 @@ class RedditAPI {
       let outcome = await perform(resolvedURL, route.webSessionAuth)
       switch outcome.result {
       case .success:
+        Self.routeLogger.debug("\(pattern, privacy: .public) answered by \(route.host, privacy: .public)")
+        if !blockedRoutes.isEmpty {
+          Self.routeLogger.info("\(pattern, privacy: .public) answered by \(route.host, privacy: .public) after \(blockedRoutes.map(\.host).joined(separator: ","), privacy: .public) refused")
+        }
         for blocked in blockedRoutes {
           routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: blocked)
         }
@@ -263,6 +268,7 @@ class RedditAPI {
         guard outcome.isRouteRefusal else {
           return outcome.result
         }
+        Self.routeLogger.info("\(pattern, privacy: .public) refused by \(route.host, privacy: .public)")
         if routeHealth.wasPreviouslyCooledDown(account: credential.id, authorization: authorization, pattern: pattern, route: route) {
           routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: route)
         } else {

@@ -167,7 +167,7 @@ extension RedditAPI {
   func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> [RedditInfoLoader.Thing]? {
     let params = subredditNames.isEmpty ? FetchInfoThingsPayload(id: fullnames.joined(separator: ",")) : FetchInfoThingsPayload(sr_name: subredditNames.joined(separator: ","))
     switch await self.doRequest(
-      "\(RedditAPI.redditApiURLBase)/api/info",
+      "\(RedditAPI.redditApiURLBase)/api/info.json",
       method: .get,
       params: params,
       paramsLocation: .queryString,

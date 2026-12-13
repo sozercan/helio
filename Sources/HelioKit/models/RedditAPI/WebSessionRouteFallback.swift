@@ -201,8 +201,16 @@ final class WebSessionRouteHealth: Sendable {
       }
       return false
     }
-    if response.statusCode == 200, isHTML, let path = response.url?.path.lowercased(), path == "/login" || path.hasPrefix("/login/") {
-      return true
+    if response.statusCode == 200 {
+      if let trimmedPrefix {
+        if trimmedPrefix.hasPrefix("{") || trimmedPrefix.hasPrefix("[") {
+          return false
+        }
+        if trimmedPrefix.hasPrefix("<") {
+          return true
+        }
+      }
+      return isHTML
     }
     return false
   }

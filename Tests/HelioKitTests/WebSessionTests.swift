@@ -177,7 +177,7 @@ struct WebSessionRoutingTests {
     _ = await infoAPI.fetchInfoThings(fullnames: ["t3_abc123"], subredditNames: [], account: account)
     let infoRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(infoRequest.url?.host == "oauth.reddit.com")
-    #expect(infoRequest.url?.path == "/api/info")
+    #expect(infoRequest.url?.path == "/api/info.json")
     #expect(infoRequest.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(infoRequest.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
     #expect(infoRequest.value(forHTTPHeaderField: "Referer") == "https://oauth.reddit.com/")
