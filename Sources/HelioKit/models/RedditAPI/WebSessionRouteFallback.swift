@@ -187,12 +187,16 @@ final class WebSessionRouteHealth: Sendable {
     var cooledDownUntil: Date?
   }
 
+  static func utf8Head(_ data: Data, maxBytes: Int) -> String? {
+    (max(0, maxBytes - 3) ... maxBytes).reversed().lazy.compactMap { String(bytes: data.prefix($0), encoding: .utf8) }.first
+  }
+
   static func isRouteRefusal(response: HTTPURLResponse?, data: Data?) -> Bool {
     guard let response else { return false }
     let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
     let isHTML = contentType.contains("text/html") || contentType.contains("application/xhtml")
     let trimmedPrefix = data.flatMap {
-      String(data: $0.prefix(256), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+      utf8Head($0, maxBytes: 256)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     if response.statusCode == 403 {
       if let data, !data.isEmpty,

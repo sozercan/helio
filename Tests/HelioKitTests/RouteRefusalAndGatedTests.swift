@@ -125,6 +125,18 @@ struct RouteRefusalAndGatedTests {
     #expect(urls.last?.path == "/api/info/.json")
   }
 
+  @Test func anHTMLPageWithACharacterSplitAtTheReadLimitIsStillARefusal() throws {
+    var page = "<html><body><p>"
+    while page.utf8.count % 4 != 1 {
+      page += "x"
+    }
+    let body = Data((page + String(repeating: "😀", count: 100) + "</p></body></html>").utf8)
+    #expect(String(bytes: body.prefix(256), encoding: .utf8) == nil)
+    let url = try #require(URL(string: "https://oauth.reddit.com/api/info.json"))
+    let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]))
+    #expect(WebSessionRouteHealth.isRouteRefusal(response: response, data: body))
+  }
+
   @Test func classifiesA200ByWhatItHolds() throws {
     func response(_ contentType: String) throws -> HTTPURLResponse {
       let url = try #require(URL(string: "https://oauth.reddit.com/api/info"))
