@@ -97,6 +97,14 @@ struct ForYouFeedTests {
     #expect(RedditAPI.parseForYouPage(html).postIDs == ["t3_t"])
   }
 
+  @Test func signInIsReadFromThePostAttributesNotTheirText() {
+    let signedOut = Self.postTag("t", extra: #"post-title="Understanding user-logged-in state" data-note="a > user-logged-in""#) + #"<p>body mentions user-logged-in</p>"#
+    #expect(!RedditAPI.parseForYouPage(signedOut).signedIn)
+    #expect(RedditAPI.parseForYouPage(Self.postTag("t", extra: #"post-title="x" user-logged-in"#)).signedIn)
+    #expect(RedditAPI.parseForYouPage(#"<shreddit-app class="feed" user-logged-in>"# + Self.postTag("t")).signedIn)
+    #expect(RedditAPI.parseForYouPage(#"<shreddit-app user-logged-in="true">"#).signedIn)
+  }
+
   @Test func parserSeesTheLastPageAndASignedOutResponse() {
     let page = RedditAPI.parseForYouPage(Self.page(signedIn: false, hasMore: false))
     #expect(page.postIDs == ["t3_a", "t3_b", "t3_c"])

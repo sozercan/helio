@@ -19,9 +19,10 @@ extension RedditAPI {
   private static let forYouPostTag = try? NSRegularExpression(pattern: #"<shreddit-post\s([^>]*)>"#)
   private static let forYouPostID = try? NSRegularExpression(pattern: #"(?:^|\s)id="(t3_[a-z0-9]+)""#)
   private static let forYouPromoted = try? NSRegularExpression(pattern: #"(?:^|\s)(?:promoted|is-promoted)(?:[\s=]|$)"#)
+  private static let forYouLoggedIn = try? NSRegularExpression(pattern: #"<[a-zA-Z][\w-]*(?:\s+[^\s=>"'/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?)*?\s+user-logged-in(?:[\s=/>])"#)
 
   static func parseForYouPage(_ html: String) -> ForYouPage {
-    guard let forYouPostTag, let forYouPostID, let forYouPromoted else {
+    guard let forYouPostTag, let forYouPostID, let forYouPromoted, let forYouLoggedIn else {
       return ForYouPage(postIDs: [], hasMore: false, signedIn: false)
     }
     let text = html as NSString
@@ -42,7 +43,7 @@ extension RedditAPI {
     return ForYouPage(
       postIDs: ids,
       hasMore: html.contains("interest-home-feed?after="),
-      signedIn: html.contains(" user-logged-in"),
+      signedIn: forYouLoggedIn.firstMatch(in: html, range: NSRange(location: 0, length: text.length)) != nil,
     )
   }
 
