@@ -181,6 +181,17 @@ struct RouteRefusalAndGatedTests {
     #expect(!WebSessionRouteHealth.isSignedOutListing(nil))
   }
 
+  @Test func aCharacterSplitAtTheHeadsEdgeStillReadsAsSignedOut() {
+    var head = #"{"kind": "Listing", "data": {"modhash": "", "children": [{"data": {"title": ""#
+    while head.utf8.count % 4 != 1 {
+      head += "x"
+    }
+    let body = Data((head + String(repeating: "😀", count: 200) + #""}}]}}"#).utf8)
+    #expect(String(bytes: body.prefix(512), encoding: .utf8) == nil)
+    #expect(String(bytes: body.prefix(256), encoding: .utf8) == nil)
+    #expect(WebSessionRouteHealth.isSignedOutListing(body))
+  }
+
   @Test func classifiesA200ByWhatItHolds() throws {
     func response(_ contentType: String) throws -> HTTPURLResponse {
       let url = try #require(URL(string: "https://oauth.reddit.com/api/info"))

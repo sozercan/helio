@@ -194,7 +194,7 @@ final class WebSessionRouteHealth: Sendable {
   private static let modhash = try? NSRegularExpression(pattern: #""modhash"\s*:\s*"([^"]*)""#)
 
   static func isSignedOutListing(_ data: Data?) -> Bool {
-    guard let data, let modhash, let head = String(bytes: data.prefix(512), encoding: .utf8) ?? String(bytes: data.prefix(256), encoding: .utf8) else { return false }
+    guard let data, let modhash, let head = (509 ... 512).reversed().lazy.compactMap({ String(bytes: data.prefix($0), encoding: .utf8) }).first else { return false }
     let trimmed = head.drop { $0.isWhitespace }
     guard trimmed.first == "{" || trimmed.first == "[", head.contains(#""Listing""#), let match = modhash.firstMatch(in: head, range: NSRange(head.startIndex..., in: head)) else { return false }
     return match.range(at: 1).length == 0
