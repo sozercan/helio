@@ -12,18 +12,19 @@ extension RedditAPI {
 
   struct ForYouPage: Equatable {
     let postIDs: [String]
-    let hasMore: Bool
+    let nextCursor: String?
     let signedIn: Bool
   }
 
   private static let forYouPostTag = try? NSRegularExpression(pattern: #"<shreddit-post\s((?:[^>"]|"[^"]*")*)>"#)
   private static let forYouPostID = try? NSRegularExpression(pattern: #"(?:^|\s)id="(t3_[a-z0-9]+)""#)
   private static let forYouPromoted = try? NSRegularExpression(pattern: #"(?:^|\s)(?:promoted|is-promoted)(?:[\s=]|$)"#)
+  private static let forYouNextAfter = try? NSRegularExpression(pattern: #"interest-home-feed\?after=([^&"'\s]+)"#)
   private static let forYouLoggedIn = try? NSRegularExpression(pattern: #"<[a-zA-Z][\w-]*(?:\s+[^\s=>"'/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?)*?\s+user-logged-in(?:[\s=/>])"#)
 
   static func parseForYouPage(_ html: String) -> ForYouPage {
-    guard let forYouPostTag, let forYouPostID, let forYouPromoted, let forYouLoggedIn else {
-      return ForYouPage(postIDs: [], hasMore: false, signedIn: false)
+    guard let forYouPostTag, let forYouPostID, let forYouPromoted, let forYouNextAfter, let forYouLoggedIn else {
+      return ForYouPage(postIDs: [], nextCursor: nil, signedIn: false)
     }
     let text = html as NSString
     var ids: [String] = []
@@ -40,11 +41,25 @@ extension RedditAPI {
         ids.append(id)
       }
     }
+    let nextCursor: String? = if let next = forYouNextAfter.firstMatch(in: html, range: NSRange(location: 0, length: text.length)) {
+      decodeForYouCursor(text.substring(with: next.range(at: 1))) ?? ids.last
+    } else {
+      nil
+    }
     return ForYouPage(
       postIDs: ids,
-      hasMore: html.contains("interest-home-feed?after="),
+      nextCursor: nextCursor,
       signedIn: forYouLoggedIn.firstMatch(in: html, range: NSRange(location: 0, length: text.length)) != nil,
     )
+  }
+
+  static func decodeForYouCursor(_ raw: String) -> String? {
+    guard let encoded = raw.removingPercentEncoding,
+          let data = Data(base64Encoded: encoded),
+          let id = String(bytes: data, encoding: .utf8),
+          id.hasPrefix("t3_")
+    else { return nil }
+    return id
   }
 
   func fetchForYouPosts(after: String? = nil, altCredential: RedditCredential? = nil, visibility: PostVisibility? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
@@ -72,7 +87,7 @@ extension RedditAPI {
     }
 
     let page = Self.parseForYouPage(html)
-    Self.forYouLogger.info("For You page: \(html.utf8.count, privacy: .public) bytes, \(page.postIDs.count, privacy: .public) posts, signedIn \(page.signedIn, privacy: .public), more \(page.hasMore, privacy: .public)")
+    Self.forYouLogger.info("For You page: \(html.utf8.count, privacy: .public) bytes, \(page.postIDs.count, privacy: .public) posts, signedIn \(page.signedIn, privacy: .public), more \(page.nextCursor != nil, privacy: .public)")
     guard !page.postIDs.isEmpty, page.signedIn else { return nil }
     guard let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account) else {
       Self.forYouLogger.error("For You posts failed to load from /api/info")
@@ -94,7 +109,7 @@ extension RedditAPI {
     }
     visibility?.tally.add(hiddenCount)
     let children = page.postIDs.compactMap { posts[$0] }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
-    return (children, page.hasMore ? page.postIDs.last : nil)
+    return (children, page.nextCursor)
   }
 
   struct FetchForYouPayload: Encodable {

@@ -88,13 +88,21 @@ struct ForYouFeedTests {
   @Test func parserKeepsFeedOrderAndLeavesOutAdsPromotedPostsAndRepeats() {
     let page = RedditAPI.parseForYouPage(Self.page())
     #expect(page.postIDs == ["t3_a", "t3_b", "t3_c"])
-    #expect(page.hasMore)
+    #expect(page.nextCursor == "t3_c")
     #expect(page.signedIn)
   }
 
   @Test func aTitleSayingPromotedDoesNotHideThePost() {
     let html = Self.postTag("t", extra: #"post-title="I got promoted today" user-logged-in"#)
     #expect(RedditAPI.parseForYouPage(html).postIDs == ["t3_t"])
+  }
+
+  @Test func theCursorComesFromRedditsNextLink() {
+    let promotedLast = Self.postTag("a", extra: "user-logged-in") + Self.postTag("p", extra: "is-promoted")
+    let link = #"<faceplate-partial src="/svc/shreddit/feeds/interest-home-feed?after=dDNfcA%3D%3D&amp;distance=2"></faceplate-partial>"#
+    #expect(RedditAPI.parseForYouPage(promotedLast + link).nextCursor == "t3_p")
+    let unreadable = #"<faceplate-partial src="/svc/shreddit/feeds/interest-home-feed?after=not-base64"></faceplate-partial>"#
+    #expect(RedditAPI.parseForYouPage(promotedLast + unreadable).nextCursor == "t3_a")
   }
 
   @Test func aClosingBracketInsideATitleDoesntEndTheTag() {
@@ -114,7 +122,7 @@ struct ForYouFeedTests {
   @Test func parserSeesTheLastPageAndASignedOutResponse() {
     let page = RedditAPI.parseForYouPage(Self.page(signedIn: false, hasMore: false))
     #expect(page.postIDs == ["t3_a", "t3_b", "t3_c"])
-    #expect(!page.hasMore)
+    #expect(page.nextCursor == nil)
     #expect(!page.signedIn)
     #expect(RedditAPI.parseForYouPage("").postIDs.isEmpty)
   }
