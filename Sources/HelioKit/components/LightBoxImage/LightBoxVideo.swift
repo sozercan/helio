@@ -125,8 +125,7 @@ final class LightBoxVideo: MediaScrubbable {
   private func recover(failedToEnd: Bool = false) {
     guard failedToEnd ? !borrowed : holder.hasFailed else { return }
     let started = holder.reload { [weak self] in
-      guard let self, self.active, self.wantsPlayback else { return }
-      self.player?.play()
+      self?.applyPlaybackIntent()
     }
     if !started {
       failed = true
@@ -137,8 +136,16 @@ final class LightBoxVideo: MediaScrubbable {
     failed = false
     wantsPlayback = true
     holder.retry { [weak self] in
-      guard let self, self.active, self.wantsPlayback else { return }
-      self.player?.play()
+      self?.applyPlaybackIntent()
+    }
+  }
+
+  private func applyPlaybackIntent() {
+    guard active, let player else { return }
+    if wantsPlayback {
+      player.play()
+    } else {
+      player.pause()
     }
   }
 
@@ -227,11 +234,15 @@ final class LightBoxVideo: MediaScrubbable {
     layerView.playerLayer.player = nil
   }
 
+  func pause() {
+    wantsPlayback = false
+    player?.pause()
+  }
+
   func togglePlayback() {
     guard let player else { return }
     if isPlaying {
-      wantsPlayback = false
-      player.pause()
+      pause()
     } else {
       wantsPlayback = true
       play(player)

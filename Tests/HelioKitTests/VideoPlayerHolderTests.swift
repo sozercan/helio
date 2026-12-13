@@ -155,6 +155,32 @@ struct VideoPlayerHolderTests {
     #expect(fallbackAsset?.url == fallback)
   }
 
+  @Test func lightboxKeepsVideoPausedWhenAVPlayerUndoesThePauseDuringDASHRecovery() async throws {
+    let hls = try #require(URL(string: "https://v.redd.it/abc123/HLSPlaylist.m3u8"))
+    let manifest = "#EXTM3U\n#EXT-X-VERSION:4\n"
+    var recoveryContinuation: CheckedContinuation<RedditVideoPlaylistRecovery.RecoveredSource?, Never>?
+    let holder = VideoPlayerHolder(
+      url: hls,
+      recoverPlaylist: { _, _, _ in
+        await withCheckedContinuation { continuation in
+          Task { @MainActor in recoveryContinuation = continuation }
+        }
+      },
+    )
+    let video = LightBoxVideo(video: SharedVideo(url: hls, size: CGSize(width: 720, height: 1280)), holder: holder)
+    video.activate()
+    video.retry()
+    await waitUntil { recoveryContinuation != nil }
+
+    video.pause()
+    video.player?.rate = 1
+
+    recoveryContinuation?.resume(returning: .manifest(manifest, sourceURL: hls))
+    await waitUntil { (video.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == RedditVideoPlaylistRecovery.customScheme }
+    #expect(video.player?.rate == 0)
+    video.release()
+  }
+
   @Test func lightboxDoesNotRestartVideoPausedDuringDASHRecovery() async throws {
     let hls = try #require(URL(string: "https://v.redd.it/abc123/HLSPlaylist.m3u8"))
     let manifest = "#EXTM3U\n#EXT-X-VERSION:4\n"
