@@ -135,6 +135,7 @@ struct SwipeUI<T: GenericRedditEntityDataType, B: Hashable>: ViewModifier {
   private func handleDragChanged(_ val: DragGesture.Value) {
     let x = val.translation.width
     if offset == nil, x != 0 {
+      guard !BackSwipe.inProgress else { return }
       offset = x
     }
     if let offset {
