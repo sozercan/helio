@@ -88,6 +88,10 @@ extension RedditAPI {
         posts["t3_\(post.id)"] = post
       }
     }
+    guard !posts.isEmpty || hiddenCount > 0 else {
+      Self.forYouLogger.error("For You got no posts back from /api/info")
+      return nil
+    }
     visibility?.tally.add(hiddenCount)
     let children = page.postIDs.compactMap { posts[$0] }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
     return (children, page.hasMore ? page.postIDs.last : nil)

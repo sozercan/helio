@@ -156,6 +156,12 @@ struct ForYouFeedTests {
     #expect(visibility.tally.count == 3)
   }
 
+  @Test func anEmptyPostLookupFailsInsteadOfEndingTheFeed() async throws {
+    let account = webAccount()
+    let api = try RedditAPI(session: session(html: Self.page(), info: []), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    #expect(await api.fetchForYouPosts() == nil)
+  }
+
   @Test func theLastPageHasNoCursor() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(hasMore: false), info: [postJSON("a")]), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
