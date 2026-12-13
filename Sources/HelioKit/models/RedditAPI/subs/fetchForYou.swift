@@ -28,7 +28,8 @@ extension RedditAPI {
     for match in forYouPostTag.matches(in: html, range: NSRange(location: 0, length: text.length)) {
       let body = text.substring(with: match.range(at: 1))
       let whole = NSRange(location: 0, length: (body as NSString).length)
-      guard forYouPromoted.firstMatch(in: body, range: whole) == nil,
+      let attributeNames = body.replacingOccurrences(of: #""[^"]*""#, with: "\"\"", options: .regularExpression)
+      guard forYouPromoted.firstMatch(in: attributeNames, range: NSRange(location: 0, length: (attributeNames as NSString).length)) == nil,
             let idMatch = forYouPostID.firstMatch(in: body, range: whole)
       else { continue }
       let id = (body as NSString).substring(with: idMatch.range(at: 1))

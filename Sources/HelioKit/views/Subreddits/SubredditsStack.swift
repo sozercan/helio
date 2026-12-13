@@ -221,7 +221,7 @@ struct SubredditsStack: View {
       {
         router.fullPath.append(postDestination)
       }
-    } else if let feed = Self.launchFeed(defaultFeed: behaviorDefSettings.preferenceDefaultFeed, showsColumns: layout.showsColumns, current: router.firstSelected) {
+    } else if let feed = Self.launchFeed(defaultFeed: behaviorDefSettings.preferenceDefaultFeed, showsColumns: layout.showsColumns, current: router.firstSelected, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)) {
       router.firstSelected = feed
     }
     withAnimation {
@@ -229,8 +229,11 @@ struct SubredditsStack: View {
     }
   }
 
-  static func launchFeed(defaultFeed: String, showsColumns: Bool, current: Router.NavDest?) -> Router.NavDest? {
+  static func launchFeed(defaultFeed: String, showsColumns: Bool, current: Router.NavDest?, forYouAvailable: Bool = true) -> Router.NavDest? {
     guard current == nil else { return nil }
+    if defaultFeed == forYouKeyword, !forYouAvailable {
+      return .reddit(.subFeed(Subreddit(id: "home")))
+    }
     if defaultFeed != "subList" {
       return .reddit(.subFeed(QuickAction.subreddit(named: defaultFeed)))
     }

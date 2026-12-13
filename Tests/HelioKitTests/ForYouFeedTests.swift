@@ -92,6 +92,11 @@ struct ForYouFeedTests {
     #expect(page.signedIn)
   }
 
+  @Test func aTitleSayingPromotedDoesNotHideThePost() {
+    let html = Self.postTag("t", extra: #"post-title="I got promoted today" user-logged-in"#)
+    #expect(RedditAPI.parseForYouPage(html).postIDs == ["t3_t"])
+  }
+
   @Test func parserSeesTheLastPageAndASignedOutResponse() {
     let page = RedditAPI.parseForYouPage(Self.page(signedIn: false, hasMore: false))
     #expect(page.postIDs == ["t3_a", "t3_b", "t3_c"])
