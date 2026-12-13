@@ -1,5 +1,6 @@
 import Alamofire
 import Foundation
+import os
 
 actor RedditInfoLoader {
   static let shared = RedditInfoLoader()
@@ -164,20 +165,21 @@ actor RedditInfoLoader {
 }
 
 extension RedditAPI {
-  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> [RedditInfoLoader.Thing]? {
+  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential, webSessionHost: String? = nil) async -> [RedditInfoLoader.Thing]? {
     let params = subredditNames.isEmpty ? FetchInfoThingsPayload(id: fullnames.joined(separator: ",")) : FetchInfoThingsPayload(sr_name: subredditNames.joined(separator: ","))
     switch await self.doRequest(
-      "\(RedditAPI.redditApiURLBase)/api/info",
+      "\(RedditAPI.redditApiURLBase)/api/info\(webSessionHost == nil ? "" : ".json")",
       method: .get,
       params: params,
       paramsLocation: .queryString,
       decodable: InfoListing.self,
       altCredential: account,
-      webSessionAuth: .cookie(),
+      webSessionAuth: .cookie(host: webSessionHost),
     ) {
     case let .success(listing):
       return listing.data?.children?.compactMap(\.thing)
-    case .failure:
+    case let .failure(error):
+      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(String(describing: error), privacy: .public)")
       return nil
     }
   }

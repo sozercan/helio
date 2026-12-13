@@ -1,8 +1,10 @@
 import Foundation
+import os
 
 extension RedditAPI {
   static let forYouURL = "\(redditWWWApiURLBase)/svc/shreddit/feeds/interest-home-feed"
   static let forYouHost = "www.reddit.com"
+  private static let forYouLogger = Logger(subsystem: "com.sertacozercan.helio", category: "ForYou")
 
   static func supportsForYou(_ credential: RedditCredential?) -> Bool {
     credential?.isWebSession == true
@@ -52,17 +54,29 @@ extension RedditAPI {
     }
     guard let account, Self.supportsForYou(account) else { return nil }
     let params = FetchForYouPayload(after: after.map { Data($0.utf8).base64EncodedString() })
-    guard case let .success(html) = await doRequest(
+    let html: String
+    switch await doRequest(
       Self.forYouURL,
       method: .get,
       params: params,
       paramsLocation: .queryString,
       altCredential: account,
       webSessionAuth: .cookie(host: Self.forYouHost),
-    ) else { return nil }
+    ) {
+    case let .success(body):
+      html = body
+    case let .failure(error):
+      Self.forYouLogger.error("For You page failed: status \(error.responseCode ?? -1, privacy: .public) \(String(describing: error), privacy: .public)")
+      return nil
+    }
 
     let page = Self.parseForYouPage(html)
-    guard !page.postIDs.isEmpty, page.signedIn, let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account) else { return nil }
+    Self.forYouLogger.info("For You page: \(html.utf8.count, privacy: .public) bytes, \(page.postIDs.count, privacy: .public) posts, signedIn \(page.signedIn, privacy: .public), more \(page.hasMore, privacy: .public)")
+    guard !page.postIDs.isEmpty, page.signedIn else { return nil }
+    guard let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account, webSessionHost: Self.forYouHost) else {
+      Self.forYouLogger.error("For You posts failed to load from /api/info")
+      return nil
+    }
 
     var posts: [String: PostData] = [:]
     for case let .post(post) in things where !post.hidden {

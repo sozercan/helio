@@ -131,7 +131,8 @@ struct ForYouFeedTests {
     #expect(feed.value(forHTTPHeaderField: "Authorization") == nil)
 
     let info = try #require(requests.last?.url)
-    #expect(info.path == "/api/info")
+    #expect(info.host == "www.reddit.com")
+    #expect(info.path == "/api/info.json")
     #expect(URLComponents(url: info, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value == "t3_a,t3_b,t3_c")
   }
 
