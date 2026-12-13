@@ -73,7 +73,7 @@ extension RedditAPI {
     let page = Self.parseForYouPage(html)
     Self.forYouLogger.info("For You page: \(html.utf8.count, privacy: .public) bytes, \(page.postIDs.count, privacy: .public) posts, signedIn \(page.signedIn, privacy: .public), more \(page.hasMore, privacy: .public)")
     guard !page.postIDs.isEmpty, page.signedIn else { return nil }
-    guard let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account, webSessionHost: Self.forYouHost) else {
+    guard let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account) else {
       Self.forYouLogger.error("For You posts failed to load from /api/info")
       return nil
     }
