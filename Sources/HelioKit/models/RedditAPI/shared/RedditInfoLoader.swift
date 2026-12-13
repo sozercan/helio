@@ -179,7 +179,7 @@ extension RedditAPI {
     case let .success(listing):
       return listing.data?.children?.compactMap(\.thing)
     case let .failure(error):
-      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(String(describing: error), privacy: .public)")
+      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
       return nil
     }
   }

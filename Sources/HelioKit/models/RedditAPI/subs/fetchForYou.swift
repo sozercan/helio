@@ -1,3 +1,4 @@
+import Alamofire
 import Foundation
 import os
 
@@ -82,7 +83,7 @@ extension RedditAPI {
     case let .success(body):
       html = body
     case let .failure(error):
-      Self.forYouLogger.error("For You page failed: status \(error.responseCode ?? -1, privacy: .public) \(String(describing: error), privacy: .public)")
+      Self.forYouLogger.error("For You page failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
       return nil
     }
 
@@ -120,6 +121,18 @@ extension RedditAPI {
     enum CodingKeys: String, CodingKey {
       case after, feed
       case renderMode = "render-mode"
+    }
+  }
+}
+
+extension AFError {
+  var logKind: String {
+    switch self {
+    case .sessionTaskFailed: "network"
+    case .responseSerializationFailed: "decode"
+    case .responseValidationFailed: "status"
+    case .explicitlyCancelled: "cancelled"
+    default: "other"
     }
   }
 }
