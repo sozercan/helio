@@ -137,6 +137,61 @@ struct RouteRefusalAndGatedTests {
     #expect(WebSessionRouteHealth.isRouteRefusal(response: response, data: body))
   }
 
+  private static func listing(modhash: String) -> Data {
+    Data(#"{"kind": "Listing", "data": {"after": null, "dist": 0, "modhash": "\#(modhash)", "geo_filter": "", "children": []}}"#.utf8)
+  }
+
+  @Test func aSignedOutAnswerToTheSessionCookieTriesTheNextHost() async {
+    let account = webAccount()
+    let session = makeSession { request in
+      .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: request.url?.host == "oauth.reddit.com" ? "" : "placeholder-modhash"))
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
+    #expect(things != nil)
+    let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
+    #expect(hosts == ["oauth.reddit.com", "www.reddit.com"])
+  }
+
+  @Test func signedOutEverywhereFailsInsteadOfShowingSignedOutContent() async {
+    let account = webAccount()
+    let session = makeSession { _ in .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: "")) }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
+    #expect(things == nil)
+    let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
+    #expect(hosts == ["oauth.reddit.com", "www.reddit.com", "old.reddit.com"])
+  }
+
+  @Test func bearerRequestsDontJudgeTheModhash() async {
+    let account = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-access-token", refreshToken: "placeholder-grant", expiration: 3600, lastRefresh: Date(), userName: "placeholder_user")
+    let session = makeSession { _ in .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: "")) }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
+    #expect(things != nil)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
+  }
+
+  @Test func readsTheModhashOnlyFromAListingHead() {
+    #expect(WebSessionRouteHealth.isSignedOutListing(Self.listing(modhash: "")))
+    #expect(!WebSessionRouteHealth.isSignedOutListing(Self.listing(modhash: "placeholder-modhash")))
+    #expect(WebSessionRouteHealth.isSignedOutListing(Data(#"[{"kind": "Listing", "data": {"after": null, "modhash": "", "children": []}}]"#.utf8)))
+    #expect(!WebSessionRouteHealth.isSignedOutListing(Data(#"{"kind": "Listing", "data": {"after": null, "children": []}}"#.utf8)))
+    #expect(!WebSessionRouteHealth.isSignedOutListing(Data(#"{"json": {"errors": [], "data": {"modhash": ""}}}"#.utf8)))
+    #expect(!WebSessionRouteHealth.isSignedOutListing(nil))
+  }
+
+  @Test func aCharacterSplitAtTheHeadsEdgeStillReadsAsSignedOut() {
+    var head = #"{"kind": "Listing", "data": {"modhash": "", "children": [{"data": {"title": ""#
+    while head.utf8.count % 4 != 1 {
+      head += "x"
+    }
+    let body = Data((head + String(repeating: "😀", count: 200) + #""}}]}}"#).utf8)
+    #expect(String(bytes: body.prefix(512), encoding: .utf8) == nil)
+    #expect(String(bytes: body.prefix(256), encoding: .utf8) == nil)
+    #expect(WebSessionRouteHealth.isSignedOutListing(body))
+  }
+
   @Test func classifiesA200ByWhatItHolds() throws {
     func response(_ contentType: String) throws -> HTTPURLResponse {
       let url = try #require(URL(string: "https://oauth.reddit.com/api/info"))
