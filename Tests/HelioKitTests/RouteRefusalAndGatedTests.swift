@@ -107,6 +107,50 @@ struct RouteRefusalAndGatedTests {
     #expect(hosts == ["oauth.reddit.com", "oauth.reddit.com", "www.reddit.com"])
   }
 
+  @Test func anHTMLPageInsteadOfJSONTriesTheNextHost() async {
+    let account = webAccount()
+    let info = Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8)
+    let session = makeSession { request in
+      if request.url?.host == "oauth.reddit.com" {
+        return .init(statusCode: 200, contentType: "text/html; charset=utf-8", body: Data("<!DOCTYPE html><html><body>Reddit</body></html>".utf8))
+      }
+      return .init(statusCode: 200, contentType: "application/json", body: info)
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
+    #expect(things != nil)
+    let urls = RouteRefusalProtocol.requests.withLock { $0.compactMap(\.url) }
+    #expect(urls.map(\.host) == ["oauth.reddit.com", "www.reddit.com"])
+    #expect(urls.first?.path == "/api/info.json")
+    #expect(urls.last?.path == "/api/info/.json")
+  }
+
+  @Test func anHTMLPageWithACharacterSplitAtTheReadLimitIsStillARefusal() throws {
+    var page = "<html><body><p>"
+    while page.utf8.count % 4 != 1 {
+      page += "x"
+    }
+    let body = Data((page + String(repeating: "😀", count: 100) + "</p></body></html>").utf8)
+    #expect(String(bytes: body.prefix(256), encoding: .utf8) == nil)
+    let url = try #require(URL(string: "https://oauth.reddit.com/api/info.json"))
+    let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"]))
+    #expect(WebSessionRouteHealth.isRouteRefusal(response: response, data: body))
+  }
+
+  @Test func classifiesA200ByWhatItHolds() throws {
+    func response(_ contentType: String) throws -> HTTPURLResponse {
+      let url = try #require(URL(string: "https://oauth.reddit.com/api/info"))
+      return try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": contentType]))
+    }
+
+    #expect(try WebSessionRouteHealth.isRouteRefusal(response: response("text/html"), data: Data("  <body class=theme-beta>".utf8)))
+    #expect(try WebSessionRouteHealth.isRouteRefusal(response: response("application/octet-stream"), data: Data("<html></html>".utf8)))
+    #expect(try WebSessionRouteHealth.isRouteRefusal(response: response("text/html"), data: nil))
+    #expect(try !WebSessionRouteHealth.isRouteRefusal(response: response("text/html"), data: Data(#"{"kind":"Listing"}"#.utf8)))
+    #expect(try !WebSessionRouteHealth.isRouteRefusal(response: response("application/json"), data: Data("[]".utf8)))
+    #expect(try !WebSessionRouteHealth.isRouteRefusal(response: response("application/json"), data: Data()))
+  }
+
   @Test func failedProbeAfterCooldownReCoolsImmediately() {
     let clock = Clock()
     let health = WebSessionRouteHealth(now: { clock.now })

@@ -177,7 +177,7 @@ struct WebSessionRoutingTests {
     _ = await infoAPI.fetchInfoThings(fullnames: ["t3_abc123"], subredditNames: [], account: account)
     let infoRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(infoRequest.url?.host == "oauth.reddit.com")
-    #expect(infoRequest.url?.path == "/api/info")
+    #expect(infoRequest.url?.path == "/api/info.json")
     #expect(infoRequest.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(infoRequest.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
     #expect(infoRequest.value(forHTTPHeaderField: "Referer") == "https://oauth.reddit.com/")
@@ -395,6 +395,17 @@ struct WebSessionRoutingTests {
     #expect(WebSessionRoute.wwwDotJSONCookie.apply(to: "https://oauth.reddit.com/api/morechildren.json") == "https://www.reddit.com/api/morechildren/.json")
     #expect(!WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/vote"))
     #expect(WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/morechildren.json"))
+  }
+
+  @Test func logLabelsHoldNoUsernameOrCollectionName() {
+    func label(_ url: String) -> String {
+      WebSessionRoutePlanner.logLabel(forPattern: WebSessionRoutePlanner.patternKey(for: url))
+    }
+    #expect(label("https://oauth.reddit.com/user/placeholder_user/submitted.json") == "/user/*")
+    #expect(label("https://oauth.reddit.com/api/multi/user/placeholder_user/m/placeholder_multi") == "/api/multi/*")
+    #expect(label("https://oauth.reddit.com/api/info.json?id=t3_a") == "/api/info")
+    #expect(label("https://oauth.reddit.com/r/swift/comments/abc/x.json") == "/r/*/comments/*")
+    #expect(label("https://oauth.reddit.com/subreddits/search.json?q=x") == "/subreddits/search")
   }
 }
 
