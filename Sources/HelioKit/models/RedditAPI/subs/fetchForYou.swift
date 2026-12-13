@@ -16,7 +16,7 @@ extension RedditAPI {
     let signedIn: Bool
   }
 
-  private static let forYouPostTag = try? NSRegularExpression(pattern: #"<shreddit-post\s([^>]*)>"#)
+  private static let forYouPostTag = try? NSRegularExpression(pattern: #"<shreddit-post\s((?:[^>"]|"[^"]*")*)>"#)
   private static let forYouPostID = try? NSRegularExpression(pattern: #"(?:^|\s)id="(t3_[a-z0-9]+)""#)
   private static let forYouPromoted = try? NSRegularExpression(pattern: #"(?:^|\s)(?:promoted|is-promoted)(?:[\s=]|$)"#)
   private static let forYouLoggedIn = try? NSRegularExpression(pattern: #"<[a-zA-Z][\w-]*(?:\s+[^\s=>"'/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+))?)*?\s+user-logged-in(?:[\s=/>])"#)

@@ -97,6 +97,12 @@ struct ForYouFeedTests {
     #expect(RedditAPI.parseForYouPage(html).postIDs == ["t3_t"])
   }
 
+  @Test func aClosingBracketInsideATitleDoesntEndTheTag() {
+    let kept = #"<shreddit-post post-title="a > b" id="t3_k"></shreddit-post>"#
+    let promoted = #"<shreddit-post post-title="x > y" id="t3_p" is-promoted></shreddit-post>"#
+    #expect(RedditAPI.parseForYouPage(kept + promoted).postIDs == ["t3_k"])
+  }
+
   @Test func signInIsReadFromThePostAttributesNotTheirText() {
     let signedOut = Self.postTag("t", extra: #"post-title="Understanding user-logged-in state" data-note="a > user-logged-in""#) + #"<p>body mentions user-logged-in</p>"#
     #expect(!RedditAPI.parseForYouPage(signedOut).signedIn)
