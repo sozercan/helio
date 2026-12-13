@@ -125,14 +125,28 @@ struct Subreddits: View, Equatable {
     List(selection: selection) {
       PaneSearchRow(text: $searchText, isPresented: $searchPresented, focused: $searchFocused, prompt: "Search my subreddits", horizontalPadding: 0)
       if searchText.isEmpty {
-        VStack(spacing: 12) {
-          HStack(spacing: 12) {
-            feedTile("Home", icon: "house.fill", color: .blue, id: "home")
-            feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
-          }
-          HStack(spacing: 12) {
-            feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
-            feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+          if RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential(id: currentCredentialID)) {
+            GridRow {
+              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
+              feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, id: forYouKeyword)
+            }
+            GridRow {
+              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
+              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
+            }
+            GridRow {
+              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+            }
+          } else {
+            GridRow {
+              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
+              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
+            }
+            GridRow {
+              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
+              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+            }
           }
         }
         .environment(\.isInSidebar, false)

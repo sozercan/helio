@@ -666,6 +666,16 @@ struct LaunchFeedTests {
     #expect(SubredditsStack.launchFeed(defaultFeed: "popular", showsColumns: false, current: nil) == popular)
   }
 
+  @Test func forYouOpensHomeForAnAccountWithoutAWebSession() {
+    let forYou = Router.NavDest.reddit(.subFeed(Subreddit(id: forYouKeyword)))
+    #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil) == forYou)
+    #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: true) == forYou)
+    #expect(SubredditsStack.supportedFeed(home, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(nil, forYouAvailable: false) == nil)
+  }
+
   @Test func aFeedAlreadyChosenStays() {
     let chosen = Router.NavDest.reddit(.subFeed(Subreddit(id: "pics")))
     #expect(SubredditsStack.launchFeed(defaultFeed: "subList", showsColumns: true, current: chosen) == nil)

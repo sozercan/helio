@@ -13,7 +13,8 @@ struct SubredditPosts: View, Equatable {
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
   func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager<SubListingSortOption>.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let sorting, let result = await subreddit.fetchPosts(sort: sorting, after: lastElementId, searchText: searchQuery, contentWidth: context.contentWidth, flair: flair, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities = result.0 {
+    guard sorting != nil || subreddit.id == forYouKeyword else { return nil }
+    if let result = await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, searchText: searchQuery, contentWidth: context.contentWidth, flair: flair, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities = result.0 {
       return (entities, result.1)
     }
     return nil
@@ -26,6 +27,7 @@ struct SubredditPosts: View, Equatable {
   var titleFormatted: String {
     switch subreddit.id {
     case "home": "Home"
+    case forYouKeyword: String(localized: "For You")
     case "popular": "Popular"
     case "all": "All"
     case savedKeyword: "Saved"
@@ -34,7 +36,7 @@ struct SubredditPosts: View, Equatable {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
+    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subreddit.id == forYouKeyword ? nil : subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword || subreddit.id == forYouKeyword, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
       .sheet(isPresented: $submitting) {
         SubmitPostSheet(subreddit: subreddit.rawSubredditName)
       }

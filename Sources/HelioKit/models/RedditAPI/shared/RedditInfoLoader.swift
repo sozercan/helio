@@ -1,5 +1,6 @@
 import Alamofire
 import Foundation
+import os
 
 actor RedditInfoLoader {
   static let shared = RedditInfoLoader()
@@ -177,7 +178,8 @@ extension RedditAPI {
     ) {
     case let .success(listing):
       return listing.data?.children?.compactMap(\.thing)
-    case .failure:
+    case let .failure(error):
+      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
       return nil
     }
   }
