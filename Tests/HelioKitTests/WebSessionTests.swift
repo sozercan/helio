@@ -396,6 +396,17 @@ struct WebSessionRoutingTests {
     #expect(!WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/vote"))
     #expect(WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/morechildren.json"))
   }
+
+  @Test func logLabelsHoldNoUsernameOrCollectionName() {
+    func label(_ url: String) -> String {
+      WebSessionRoutePlanner.logLabel(forPattern: WebSessionRoutePlanner.patternKey(for: url))
+    }
+    #expect(label("https://oauth.reddit.com/user/placeholder_user/submitted.json") == "/user/*")
+    #expect(label("https://oauth.reddit.com/api/multi/user/placeholder_user/m/placeholder_multi") == "/api/multi/*")
+    #expect(label("https://oauth.reddit.com/api/info.json?id=t3_a") == "/api/info.json")
+    #expect(label("https://oauth.reddit.com/r/swift/comments/abc/x.json") == "/r/*/comments/*")
+    #expect(label("https://oauth.reddit.com/subreddits/search.json?q=x") == "/subreddits/search")
+  }
 }
 
 struct RateLimitTests {

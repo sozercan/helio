@@ -118,6 +118,19 @@ enum WebSessionRoutePlanner {
     return key
   }
 
+  static func logLabel(forPattern pattern: String) -> String {
+    let segments = pattern.split(separator: "/")
+    guard let first = segments.first, segments.count > 1 else { return pattern }
+    switch first {
+    case "r", "comments", "subreddits":
+      return pattern
+    case "api":
+      return segments.count == 2 ? pattern : "/api/\(segments[1])/*"
+    default:
+      return "/\(first)/*"
+    }
+  }
+
   static func primaryRoute(for defaultAuth: RedditAPI.WebSessionAuth) -> WebSessionRoute {
     switch defaultAuth {
     case .bearer:

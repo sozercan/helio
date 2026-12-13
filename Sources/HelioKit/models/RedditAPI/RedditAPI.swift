@@ -240,6 +240,7 @@ class RedditAPI {
     }
 
     let pattern = WebSessionRoutePlanner.patternKey(for: url)
+    let logLabel = WebSessionRoutePlanner.logLabel(forPattern: pattern)
     let authorization = credential.authorizationID
     let allRoutes = WebSessionRoutePlanner.routes(for: url, method: method, defaultAuth: defaultAuth)
     let candidateRoutes = routeHealth.orderedRoutes(allRoutes, account: credential.id, authorization: authorization, pattern: pattern)
@@ -254,9 +255,9 @@ class RedditAPI {
       let outcome = await perform(resolvedURL, route.webSessionAuth)
       switch outcome.result {
       case .success:
-        Self.routeLogger.debug("\(pattern, privacy: .public) answered by \(route.host, privacy: .public)")
+        Self.routeLogger.debug("\(logLabel, privacy: .public) answered by \(route.host, privacy: .public)")
         if !blockedRoutes.isEmpty {
-          Self.routeLogger.info("\(pattern, privacy: .public) answered by \(route.host, privacy: .public) after \(blockedRoutes.map(\.host).joined(separator: ","), privacy: .public) refused")
+          Self.routeLogger.info("\(logLabel, privacy: .public) answered by \(route.host, privacy: .public) after \(blockedRoutes.map(\.host).joined(separator: ","), privacy: .public) refused")
         }
         for blocked in blockedRoutes {
           routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: blocked)
@@ -268,7 +269,7 @@ class RedditAPI {
         guard outcome.isRouteRefusal else {
           return outcome.result
         }
-        Self.routeLogger.info("\(pattern, privacy: .public) refused by \(route.host, privacy: .public)")
+        Self.routeLogger.info("\(logLabel, privacy: .public) refused by \(route.host, privacy: .public)")
         if routeHealth.wasPreviouslyCooledDown(account: credential.id, authorization: authorization, pattern: pattern, route: route) {
           routeHealth.recordBlock(account: credential.id, authorization: authorization, pattern: pattern, route: route)
         } else {
