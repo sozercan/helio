@@ -62,6 +62,12 @@ struct SubredditsStack: View {
     .onChange(of: currentLayout.fitsSidebar, initial: true) { _, fits in
       columnVisibility = fits ? .all : .doubleColumn
     }
+    .onChange(of: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)) { _, available in
+      let supported = Self.supportedFeed(router.firstSelected, forYouAvailable: available)
+      if supported != router.firstSelected {
+        router.firstSelected = supported
+      }
+    }
   }
 
   private func updateLayout(for frame: CGRect, sizeClass: UserInterfaceSizeClass?, division: CGRect?) {
@@ -215,7 +221,7 @@ struct SubredditsStack: View {
       nil
     }
     if router.firstSelected == nil, let restoredDestination {
-      router.firstSelected = restoredDestination
+      router.firstSelected = Self.supportedFeed(restoredDestination, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential))
       if let openPost = savedSnapshot?.openPost,
          let postDestination = ReadingSessionStore.postDestination(for: openPost)
       {
@@ -231,13 +237,17 @@ struct SubredditsStack: View {
 
   static func launchFeed(defaultFeed: String, showsColumns: Bool, current: Router.NavDest?, forYouAvailable: Bool = true) -> Router.NavDest? {
     guard current == nil else { return nil }
-    if defaultFeed == forYouKeyword, !forYouAvailable {
-      return .reddit(.subFeed(Subreddit(id: "home")))
-    }
     if defaultFeed != "subList" {
-      return .reddit(.subFeed(QuickAction.subreddit(named: defaultFeed)))
+      return supportedFeed(.reddit(.subFeed(QuickAction.subreddit(named: defaultFeed))), forYouAvailable: forYouAvailable)
     }
     return showsColumns ? .reddit(.subFeed(Subreddit(id: "home"))) : nil
+  }
+
+  static func supportedFeed(_ dest: Router.NavDest?, forYouAvailable: Bool) -> Router.NavDest? {
+    if !forYouAvailable, case let .reddit(.subFeed(sub)) = dest, sub.id == forYouKeyword {
+      return .reddit(.subFeed(Subreddit(id: "home")))
+    }
+    return dest
   }
 
   private func sidebarSelection(inSidebar: Bool) -> Binding<Router.NavDest?> {

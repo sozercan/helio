@@ -46,7 +46,7 @@ extension RedditAPI {
     )
   }
 
-  func fetchForYouPosts(after: String? = nil, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
+  func fetchForYouPosts(after: String? = nil, altCredential: RedditCredential? = nil, visibility: PostVisibility? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
     let account = if let altCredential {
       altCredential
     } else {
@@ -79,9 +79,15 @@ extension RedditAPI {
     }
 
     var posts: [String: PostData] = [:]
-    for case let .post(post) in things where !post.hidden {
-      posts["t3_\(post.id)"] = post
+    var hiddenCount = 0
+    for case let .post(post) in things {
+      if post.hidden {
+        hiddenCount += 1
+      } else {
+        posts["t3_\(post.id)"] = post
+      }
     }
+    visibility?.tally.add(hiddenCount)
     let children = page.postIDs.compactMap { posts[$0] }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
     return (children, page.hasMore ? page.postIDs.last : nil)
   }

@@ -670,6 +670,10 @@ struct LaunchFeedTests {
     let forYou = Router.NavDest.reddit(.subFeed(Subreddit(id: forYouKeyword)))
     #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil) == forYou)
     #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: true) == forYou)
+    #expect(SubredditsStack.supportedFeed(home, forYouAvailable: false) == home)
+    #expect(SubredditsStack.supportedFeed(nil, forYouAvailable: false) == nil)
   }
 
   @Test func aFeedAlreadyChosenStays() {

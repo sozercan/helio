@@ -138,6 +138,16 @@ struct ForYouFeedTests {
     #expect(URLComponents(url: info, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value == "t3_a,t3_b,t3_c")
   }
 
+  @Test func aPageOfOnlyHiddenPostsCountsThemAsHidden() async throws {
+    let account = webAccount()
+    let api = try RedditAPI(session: session(html: Self.page(), info: [postJSON("a", hidden: true), postJSON("b", hidden: true), postJSON("c", hidden: true)]), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let visibility = PostVisibility()
+    let result = try #require(await api.fetchForYouPosts(visibility: visibility))
+    #expect(result.0?.isEmpty == true)
+    #expect(result.1 == "t3_c")
+    #expect(visibility.tally.count == 3)
+  }
+
   @Test func theLastPageHasNoCursor() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(hasMore: false), info: [postJSON("a")]), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
