@@ -5,14 +5,14 @@ final class PostCommentsPrefetch {
   static let shared = PostCommentsPrefetch()
 
   struct Request: Hashable, Sendable {
-    let account: UUID?
+    let account: RedditCredential.AuthorizationID?
     let postID: String
     let commentID: String?
     let sort: CommentSortOption
   }
 
   typealias Response = RedditAPI.FetchPostCommentsResponse
-  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request, _ credential: RedditCredential?) async -> Response?
+  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request, _ credential: RedditCredential) async -> Response?
 
   static let lifetime: TimeInterval = 10
 
@@ -42,7 +42,7 @@ final class PostCommentsPrefetch {
   }
 
   func request(postID: String, commentID: String?, sort: CommentSortOption) -> Request {
-    Request(account: credential()?.id, postID: postID, commentID: commentID, sort: sort)
+    Request(account: credential()?.authorizationID, postID: postID, commentID: commentID, sort: sort)
   }
 
   func start(for dest: Router.NavDest) {
@@ -57,12 +57,12 @@ final class PostCommentsPrefetch {
     }
     guard let subreddit = post.helioData?.subreddit else { return }
     let subredditName = post.data?.subreddit ?? subreddit.data?.display_name ?? subreddit.id
-    let credential = credential()
-    let request = Request(account: credential?.id, postID: post.id, commentID: commentID, sort: PostView.initialSort(for: post))
+    guard let credential = credential(), let authorization = credential.authorizationID else { return }
+    let request = Request(account: authorization, postID: post.id, commentID: commentID, sort: PostView.initialSort(for: post))
     start(request, subreddit: subredditName, credential: credential)
   }
 
-  func start(_ request: Request, subreddit: String, credential: RedditCredential?) {
+  func start(_ request: Request, subreddit: String, credential: RedditCredential) {
     let time = now()
     pending = pending.filter { time.timeIntervalSince($0.value.started) < Self.lifetime }
     guard pending[request] == nil else { return }
