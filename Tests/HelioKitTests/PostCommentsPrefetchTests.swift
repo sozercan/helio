@@ -6,7 +6,12 @@ import Testing
 @MainActor
 struct PostCommentsPrefetchTests {
   private final class Requests: Sendable {
-    private let sent = Mutex<[(subreddit: String, request: PostCommentsPrefetch.Request)]>([])
+    struct Sent {
+      let subreddit: String
+      let credential: UUID?
+    }
+
+    private let sent = Mutex<[Sent]>([])
     let firstSent = DispatchSemaphore(value: 0)
 
     var count: Int {
@@ -17,20 +22,24 @@ struct PostCommentsPrefetchTests {
       sent.withLock { $0.map(\.subreddit) }
     }
 
-    func record(_ subreddit: String, _ request: PostCommentsPrefetch.Request) {
-      sent.withLock { $0.append((subreddit, request)) }
+    var credentials: [UUID?] {
+      sent.withLock { $0.map(\.credential) }
+    }
+
+    func record(_ subreddit: String, _ request: PostCommentsPrefetch.Request, _ credential: RedditCredential?) {
+      sent.withLock { $0.append(Sent(subreddit: subreddit, credential: credential?.id)) }
       firstSent.signal()
     }
   }
 
-  private let account = UUID()
+  private let account = RedditCredential(apiAppID: "placeholder-app-id")
 
   private func prefetch(_ requests: Requests, now: @escaping () -> Date = { .now }) -> PostCommentsPrefetch {
     let account = account
-    return PostCommentsPrefetch(fetch: { subreddit, request in
-      requests.record(subreddit, request)
+    return PostCommentsPrefetch(fetch: { subreddit, request, credential in
+      requests.record(subreddit, request, credential)
       return nil
-    }, account: { account }, now: now)
+    }, credential: { account }, now: now, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
   }
 
   private func post(_ id: String = "abc") -> Post {
@@ -99,6 +108,41 @@ struct PostCommentsPrefetchTests {
     #expect(requests.firstSent.wait(timeout: .now() + 5) == .success)
   }
 
+  @Test func theRequestStaysWithTheAccountThatOpenedThePost() async {
+    let requests = Requests()
+    var selected = account
+    let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in
+      requests.record(subreddit, request, credential)
+      return nil
+    }, credential: { selected }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
+    let opened = post()
+    let sort = PostView.initialSort(for: opened)
+    prefetch.start(for: .reddit(.post(opened)))
+    let first = account
+    selected = RedditCredential(apiAppID: "other-placeholder-app-id")
+    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
+    let task = prefetch.take(.init(account: first.id, postID: opened.id, commentID: nil, sort: sort))
+    #expect(task != nil)
+    _ = await task?.value
+    #expect(requests.credentials == [first.id])
+  }
+
+  @Test(.timeLimit(.minutes(1))) func aResponseNoPageTakesIsDroppedAndItsRequestCancelled() async {
+    let (cancelled, signal) = AsyncStream.makeStream(of: Void.self)
+    let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
+      try? await Task.sleep(for: .seconds(30))
+      if Task.isCancelled {
+        signal.yield()
+      }
+      return nil
+    }, credential: { nil }, sleep: { _ in })
+    let opened = post()
+    prefetch.start(for: .reddit(.post(opened)))
+    var iterator = cancelled.makeAsyncIterator()
+    _ = await iterator.next()
+    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+  }
+
   @Test func theRouterReportsEveryPostItOpens() {
     let router = Router(id: "test")
     var opened: [Router.NavDest] = []
@@ -108,5 +152,18 @@ struct PostCommentsPrefetchTests {
     router.navigateTo(first)
     router.openAdjacentPost(second)
     #expect(opened == [first, second])
+  }
+
+  @Test func reselectingAPostAlreadyOnScreenSendsNothing() {
+    let router = Router(id: "test")
+    router.firstSelected = .reddit(.subFeed(Subreddit(id: "apple")))
+    router.showsPostBesideFeed = true
+    var opened: [Router.NavDest] = []
+    router.onOpen = { opened.append($0) }
+    let shown = Router.NavDest.reddit(.post(post("p1")))
+    router.navigateTo(shown, from: .feed)
+    router.navigateTo(shown, from: .feed)
+    router.openAdjacentPost(shown)
+    #expect(opened == [shown])
   }
 }

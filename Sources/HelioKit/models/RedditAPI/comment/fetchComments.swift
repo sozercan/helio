@@ -2,7 +2,7 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func fetchPost(subreddit: String, postID: String, commentID: String? = nil, sort: CommentSortOption = .confidence) async -> FetchPostCommentsResponse? {
+  func fetchPost(subreddit: String, postID: String, commentID: String? = nil, sort: CommentSortOption = .confidence, altCredential: RedditCredential? = nil) async -> FetchPostCommentsResponse? {
     let params = FetchPostCommentsPayload(sort: sort.rawVal.value, limit: 100, depth: 15)
     var specificComment = ""
     if let commentID {
@@ -14,6 +14,7 @@ extension RedditAPI {
       params: params,
       paramsLocation: .queryString,
       decodable: FetchPostCommentsResponse.self,
+      altCredential: altCredential,
       webSessionAuth: .cookie(host: "www.reddit.com"),
     ) {
     case let .success(data):

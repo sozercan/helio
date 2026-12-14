@@ -12,7 +12,7 @@ final class PostCommentsPrefetch {
   }
 
   typealias Response = RedditAPI.FetchPostCommentsResponse
-  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request) async -> Response?
+  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request, _ credential: RedditCredential?) async -> Response?
 
   static let lifetime: TimeInterval = 10
 
@@ -24,22 +24,25 @@ final class PostCommentsPrefetch {
   private var pending: [Request: Pending] = [:]
   private let fetch: Fetch
   private let now: () -> Date
-  private let account: @MainActor () -> UUID?
+  private let credential: @MainActor () -> RedditCredential?
+  private let sleep: @Sendable (TimeInterval) async -> Void
 
   init(
-    fetch: @escaping Fetch = { subreddit, request in
-      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort)
+    fetch: @escaping Fetch = { subreddit, request, credential in
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort, altCredential: credential)
     },
-    account: @escaping @MainActor () -> UUID? = { RedditCredentialsManager.shared.selectedCredential?.id },
+    credential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     now: @escaping () -> Date = { .now },
+    sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
   ) {
     self.fetch = fetch
-    self.account = account
+    self.credential = credential
     self.now = now
+    self.sleep = sleep
   }
 
   func request(postID: String, commentID: String?, sort: CommentSortOption) -> Request {
-    Request(account: account(), postID: postID, commentID: commentID, sort: sort)
+    Request(account: credential()?.id, postID: postID, commentID: commentID, sort: sort)
   }
 
   func start(for dest: Router.NavDest) {
@@ -54,15 +57,27 @@ final class PostCommentsPrefetch {
     }
     guard let subreddit = post.helioData?.subreddit else { return }
     let subredditName = post.data?.subreddit ?? subreddit.data?.display_name ?? subreddit.id
-    start(request(postID: post.id, commentID: commentID, sort: PostView.initialSort(for: post)), subreddit: subredditName)
+    let credential = credential()
+    let request = Request(account: credential?.id, postID: post.id, commentID: commentID, sort: PostView.initialSort(for: post))
+    start(request, subreddit: subredditName, credential: credential)
   }
 
-  func start(_ request: Request, subreddit: String) {
+  func start(_ request: Request, subreddit: String, credential: RedditCredential?) {
     let time = now()
     pending = pending.filter { time.timeIntervalSince($0.value.started) < Self.lifetime }
     guard pending[request] == nil else { return }
-    let fetch = fetch
-    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch(subreddit, request) }, started: time)
+    let fetch = fetch, sleep = sleep
+    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch(subreddit, request, credential) }, started: time)
+    Task { [weak self] in
+      await sleep(Self.lifetime)
+      self?.expire(request, startedAt: time)
+    }
+  }
+
+  private func expire(_ request: Request, startedAt time: Date) {
+    guard let entry = pending[request], entry.started == time else { return }
+    entry.task.cancel()
+    pending[request] = nil
   }
 
   func take(_ request: Request) -> Task<Response?, Never>? {

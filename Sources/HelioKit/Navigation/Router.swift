@@ -164,13 +164,19 @@ class Router: Hashable, Equatable, Identifiable {
       navigateTo(dest)
       return
     }
-    onOpen?(dest)
+    reportOpen(dest)
     let feedStack = Array(fullPath[..<(postColumnStart ?? fullPath.count)])
     fullPath = feedStack + [dest]
   }
 
+  private func reportOpen(_ dest: NavDest) {
+    if !fullPath.contains(dest) {
+      onOpen?(dest)
+    }
+  }
+
   func navigateTo(_ dest: NavDest, _ reset: Bool = false, from column: Column? = nil) {
-    onOpen?(dest)
+    reportOpen(dest)
     let explicitFeed = ReadingSessionStore.feedIdentifier(for: dest)
     setPath(reportingExplicitFeed: explicitFeed) {
       if reset {
