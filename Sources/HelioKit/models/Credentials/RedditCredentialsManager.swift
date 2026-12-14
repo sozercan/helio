@@ -33,7 +33,10 @@ final class RedditCredentialsManager {
   nonisolated static func selectedInstalled() async -> RedditCredential? {
     let credentials = await installedCredentials()
     let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    return credentials.first { $0.id == id } ?? credentials.first
+    if let selected = credentials.first(where: { $0.id == id }) {
+      return selected
+    }
+    return await MainActor.run { shared.selectedCredential }
   }
 
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"

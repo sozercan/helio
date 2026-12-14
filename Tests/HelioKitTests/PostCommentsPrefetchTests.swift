@@ -145,6 +145,25 @@ struct PostCommentsPrefetchTests {
     #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
+  @Test(.timeLimit(.minutes(1))) func anExpiredResponseIsCancelledWhenAPageAsksForIt() async {
+    let (cancelled, signal) = AsyncStream.makeStream(of: Void.self)
+    let account = account
+    var now = Date(timeIntervalSince1970: 0)
+    let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
+      try? await Task.sleep(for: .seconds(30))
+      if Task.isCancelled {
+        signal.yield()
+      }
+      return nil
+    }, credential: { account }, now: { now }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
+    let opened = post()
+    prefetch.start(for: .reddit(.post(opened)))
+    now += PostCommentsPrefetch.lifetime
+    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    var iterator = cancelled.makeAsyncIterator()
+    _ = await iterator.next()
+  }
+
   @Test func withoutASignedInAccountNothingIsPrefetched() {
     let requests = Requests()
     let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in

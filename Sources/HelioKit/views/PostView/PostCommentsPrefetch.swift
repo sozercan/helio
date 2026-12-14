@@ -64,7 +64,10 @@ final class PostCommentsPrefetch {
 
   func start(_ request: Request, subreddit: String, credential: RedditCredential) {
     let time = now()
-    pending = pending.filter { time.timeIntervalSince($0.value.started) < Self.lifetime }
+    for (key, entry) in pending where time.timeIntervalSince(entry.started) >= Self.lifetime {
+      entry.task.cancel()
+      pending[key] = nil
+    }
     guard pending[request] == nil else { return }
     let fetch = fetch, sleep = sleep
     pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch(subreddit, request, credential) }, started: time)
@@ -81,7 +84,11 @@ final class PostCommentsPrefetch {
   }
 
   func take(_ request: Request) -> Task<Response?, Never>? {
-    guard let entry = pending.removeValue(forKey: request), now().timeIntervalSince(entry.started) < Self.lifetime else { return nil }
+    guard let entry = pending.removeValue(forKey: request) else { return nil }
+    guard now().timeIntervalSince(entry.started) < Self.lifetime else {
+      entry.task.cancel()
+      return nil
+    }
     return entry.task
   }
 }
