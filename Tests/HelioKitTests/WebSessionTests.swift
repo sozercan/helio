@@ -284,6 +284,31 @@ struct WebSessionRoutingTests {
     #expect(requests[1].url?.path == "/subreddits/search/.json")
   }
 
+  @Test func discoverLoadsPopularSubredditsAndFallsBackToOldRedditJSONOn403() async {
+    let account = webAccount()
+    let listing = Data(#"{"kind":"Listing","data":{"children":[{"kind":"t5","data":{"id":"2qh1i","name":"t5_2qh1i","display_name":"placeholder_sub","url":"/r/placeholder_sub/","public_description":""}}],"after":"t5_next"}}"#.utf8)
+    let session = session(body: "") { request in
+      if request.url?.host == "oauth.reddit.com" {
+        return (403, Data("<html>blocked</html>".utf8))
+      }
+      return (200, listing)
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let result = await api.fetchPopularSubreddits(after: "t5_prev", limit: 25)
+    #expect(result?.0.map(\.display_name) == ["placeholder_sub"])
+    #expect(result?.1 == "t5_next")
+
+    let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
+    #expect(requests.count == 2)
+    #expect(requests[0].url?.host == "oauth.reddit.com")
+    #expect(requests[0].url?.path == "/subreddits/popular.json")
+    #expect(requests[0].url?.query?.contains("after=t5_prev") == true)
+    #expect(requests[0].value(forHTTPHeaderField: "Authorization") == nil)
+    #expect(requests[0].value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
+    #expect(requests[1].url?.host == "old.reddit.com")
+    #expect(requests[1].url?.path == "/subreddits/popular/.json")
+  }
+
   @Test func repeatedPrivateSubreddit403DoesNotSuppressPublicSubredditReads() async {
     let account = webAccount()
     let health = WebSessionRouteHealth()

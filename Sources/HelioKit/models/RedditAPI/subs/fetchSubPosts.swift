@@ -15,7 +15,7 @@ extension RedditAPI {
       return false
     }
     let lowered = trimmed.lowercased()
-    let virtualFeeds: Set = ["home", forYouKeyword.lowercased(), "all", "popular", "saved", savedKeyword.lowercased(), "mod", "friends"]
+    let virtualFeeds: Set = ["home", forYouKeyword.lowercased(), "all", "popular", "saved", savedKeyword.lowercased(), discoverKeyword.lowercased(), "mod", "friends"]
     return !virtualFeeds.contains(lowered)
   }
 

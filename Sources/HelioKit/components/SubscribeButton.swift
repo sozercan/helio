@@ -29,7 +29,7 @@ struct SubscribeButton: View {
               }
             } else {
               if isSmall {
-                Text("Sub")
+                Text("Subscribe")
               }
             }
           }
@@ -42,11 +42,11 @@ struct SubscribeButton: View {
         .transition(.scaleAndBlur)
       }
       .contentTransition(.symbolEffect)
-      .fontSize(16, isSmall ? .medium : .semibold)
+      .fontSize(isSmall ? 15 : 16, isSmall ? .medium : .semibold)
       .foregroundColor(subscribed ? .white : isSmall ? .accentColor : .primary)
-      .padding(.horizontal, isSmall ? 0 : 16)
+      .padding(.horizontal, isSmall ? 10 : 16)
       .padding(.vertical, isSmall ? 0 : 12)
-      .frame(width: isSmall ? 56 : nil, height: isSmall ? 28 : nil)
+      .frame(minWidth: isSmall ? 56 : nil, minHeight: isSmall ? 28 : nil)
       .background(RR(16, subscribed ? .green : isSmall ? .clear : .secondary.opacity(0.2)))
       .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(isSmall ? Color.accentColor.opacity(subscribed ? 0 : 1.5) : .secondary.opacity(subscribed ? 0 : 0.2), lineWidth: 2))
       .brightness(pressing ? -0.1 : 0)

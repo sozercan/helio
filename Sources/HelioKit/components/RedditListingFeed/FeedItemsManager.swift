@@ -334,6 +334,9 @@ class FeedItemsManager<S> {
     let visibility = currentVisibility()
     guard hidesRead || !visibility.isEmpty else { return entities }
     return entities.filter { entity in
+      if case let .subreddit(subreddit) = entity, let data = subreddit.data {
+        return !visibility.hides(data)
+      }
       guard case let .post(post) = entity, let data = post.data else { return true }
       if hidesRead, data.helioSeen ?? false {
         return false

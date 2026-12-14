@@ -191,6 +191,11 @@ extension Subreddit {
     return nil
   }
 
+  static func discoverEntities(_ subs: [SubredditData]) -> [RedditEntityType] {
+    subs.filter { $0.user_is_subscriber != true && $0.display_name?.lowercased() != "home" }
+      .map { .subreddit(Subreddit(data: $0)) }
+  }
+
   func cacheFlairsFromPosts(_ entities: [RedditEntityType]) async {
     var flairs: [String: (textColor: String?, bgColor: String?)] = [:]
     for entity in entities {
@@ -220,6 +225,12 @@ extension Subreddit {
   }
 
   func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
+    if id == discoverKeyword {
+      guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, altCredential: altCredential) else { return nil }
+      let entities = Self.discoverEntities(subs)
+      visibility.tally.add(subs.count - entities.count)
+      return (entities, next)
+    }
     let showAll = Defaults[.SubredditFeedDefSettings].showHiddenEnabled(for: settingsLookupKeys)
     let response = if id == forYouKeyword {
       await RedditAPI.shared.fetchForYouPosts(after: after, altCredential: altCredential, visibility: visibility)

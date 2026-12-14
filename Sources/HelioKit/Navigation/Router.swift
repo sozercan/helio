@@ -363,4 +363,4 @@ extension Router.NavDest {
   }
 }
 
-let builtInFeedIDs: Set<String> = ["home", forYouKeyword, "popular", "all", savedKeyword]
+let builtInFeedIDs: Set<String> = ["home", forYouKeyword, "popular", "all", savedKeyword, discoverKeyword]

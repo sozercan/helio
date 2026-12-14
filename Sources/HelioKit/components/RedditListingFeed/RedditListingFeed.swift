@@ -102,6 +102,11 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     subreddit?.supportsShowAllParameter ?? false
   }
 
+  private func offersFeedOptions(_ subreddit: Subreddit, filters: [ShallowCachedFilter]) -> Bool {
+    !PostLayout.available(for: subreddit.settingsKey).isEmpty || !filters.isEmpty || itemsManager.selectedFilter != nil
+      || supportsPerSubredditPreferences || supportsShowHiddenForCurrentAccount
+  }
+
   private struct ReloadKey: Equatable {
     let authorization: RedditCredential.AuthorizationID?
     let showHidden: Bool
@@ -353,7 +358,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             FeedSortMenu(sorting: Bindable(itemsManager).sorting)
           }
         }
-        if ScreenAction.showsInNavigationBar, let subreddit {
+        if ScreenAction.showsInNavigationBar, let subreddit, offersFeedOptions(subreddit, filters: shallowCachedFilters) {
           ToolbarItem(placement: .topBarTrailing) {
             FeedOptionsMenu(
               subId: subreddit.settingsKey,
@@ -607,22 +612,24 @@ extension RedditListingFeed {
       let currentBlur = feedDefSettings.effectiveBlurNSFW(for: lookupKeys, globalDefault: postLinkDefSettings.blurNSFW)
       let canShowHidden = supportsShowHiddenForCurrentAccount
       let currentShowHidden = feedDefSettings.showHiddenEnabled(for: lookupKeys)
-      actions.append(.feedOptions(
-        layout: PostLayout.of(subKey, compactPerSubreddit: compactPerSubreddit, compactByDefault: compactByDefault, canvasSubreddits: canvasSubreddits),
-        layouts: PostLayout.available(for: subKey),
-        setLayout: { $0.save(for: subKey) },
-        filters: filters,
-        selected: manager.selectedFilter,
-        select: { manager.selectedFilter = $0 },
-        blurNSFW: canBlurPerSub ? currentBlur : nil,
-        toggleBlurNSFW: canBlurPerSub ? {
-          Defaults[.SubredditFeedDefSettings].setBlurNSFW(!currentBlur, canonicalKey: subKey, aliases: lookupKeys)
-        } : nil,
-        showHidden: canShowHidden ? currentShowHidden : nil,
-        toggleShowHidden: canShowHidden ? {
-          Defaults[.SubredditFeedDefSettings].setShowHidden(!currentShowHidden, canonicalKey: subKey, aliases: lookupKeys)
-        } : nil,
-      ))
+      if offersFeedOptions(subreddit, filters: filters) {
+        actions.append(.feedOptions(
+          layout: PostLayout.of(subKey, compactPerSubreddit: compactPerSubreddit, compactByDefault: compactByDefault, canvasSubreddits: canvasSubreddits),
+          layouts: PostLayout.available(for: subKey),
+          setLayout: { $0.save(for: subKey) },
+          filters: filters,
+          selected: manager.selectedFilter,
+          select: { manager.selectedFilter = $0 },
+          blurNSFW: canBlurPerSub ? currentBlur : nil,
+          toggleBlurNSFW: canBlurPerSub ? {
+            Defaults[.SubredditFeedDefSettings].setBlurNSFW(!currentBlur, canonicalKey: subKey, aliases: lookupKeys)
+          } : nil,
+          showHidden: canShowHidden ? currentShowHidden : nil,
+          toggleShowHidden: canShowHidden ? {
+            Defaults[.SubredditFeedDefSettings].setShowHidden(!currentShowHidden, canonicalKey: subKey, aliases: lookupKeys)
+          } : nil,
+        ))
+      }
       if subreddit.data != nil {
         actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
       }

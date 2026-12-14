@@ -90,7 +90,13 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 - **API-key accounts** have no web session, so the For You tile, feed switcher entry and fetch are limited to web-session accounts (`RedditAPI.supportsForYou`).
 - **Cost**: each page is two requests, the fragment on `www.reddit.com` (about 600 KB for 25 posts) and `/api/info.json` on `oauth.reddit.com`. The fragment's markup is not a public contract, so a fragment with no post IDs fails the page (the error row with Retry) instead of reading as an empty feed, and a fixture test pins the expected shape.
 
-### 6. Post Submission and Image Uploads
+### 6. Discover
+
+- **Source** (`Sources/HelioKit/models/RedditAPI/subs/fetchPopularSubreddits.swift`): the Discover tile lists Reddit's popular communities from the Data API's `/subreddits/popular`, one request per page of 25, paged with Reddit's `after`. It works for web-session and API-key accounts alike. Web sessions use cookies on `oauth.reddit.com` and fall back to `old.reddit.com/.json` like subreddit search, since Reddit can answer either route with a block page.
+- **No outside lists**: Reddit has no trending-subreddits API, and the trending lists other clients use are hosted by third parties, which the privacy promise rules out. A random-subreddit row was left out too: Reddit no longer serves `/r/random` or `/r/randnsfw`.
+- **What's left out**: communities the account already joined (`user_is_subscriber`), since the popular list barely changes and would mostly repeat the user's own subscriptions. They are counted in the feed's hidden tally, so a page of only joined communities moves on to the next page. Communities marked `over18` go through the feed's shared content filter (`PostVisibility.hides(_: SubredditData)`) while Hide NSFW is on, so turning it on also drops rows already shown. Discover offers no post layouts and so no Feed Options menu: community rows look the same in every layout, and Canvas draws only posts. A community joined from Discover stays until the next refresh. r/home is left out too: Reddit lists it among popular communities, and next to the main page's Home tile it reads as the Home feed.
+
+### 7. Post Submission and Image Uploads
 
 - **Image posts** (`Sources/HelioKit/models/RedditAPI/subs/submitPost.swift`) follow Reddit's own flow. `POST /api/media/asset.json` returns an upload lease for Reddit's media bucket on Amazon S3 (`reddit-uploaded-media.*.amazonaws.com`). The image goes there as a multipart form, and `/api/submit` (`kind=image`) points at the uploaded key.
 - That bucket is the one non-`reddit.com` host Helio contacts on the user's behalf. Helio uploads only to an `https` lease whose host matches it (`RedditAPI.isRedditUploadHost`), and the upload carries only the lease's own fields, with no Reddit token or cookie.

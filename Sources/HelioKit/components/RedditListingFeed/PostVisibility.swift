@@ -31,6 +31,10 @@ struct PostVisibility: Sendable {
       || blockedAuthors.contains(data.author.lowercased())
   }
 
+  func hides(_ subreddit: SubredditData) -> Bool {
+    content.hides(subreddit)
+  }
+
   func visible(_ datas: [PostData]) -> [PostData] {
     guard !isEmpty else { return datas }
     let shown = datas.filter { !hides($0) }
