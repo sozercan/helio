@@ -139,7 +139,7 @@ extension FeedRequestTests {
       reads.withLock { $0 += 1 }
       return second
     })
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .best, currentCredential: { selected }, fetchFn: { after, sorting, _, _, context in
+    let manager = FeedItemsManager(sorting: .best, currentCredential: { selected }, fetchFn: { after, sorting, _, _, context in
       selected = second
       let result = await api.fetchSubPosts(savedKeyword, limit: context.limit, sort: sorting ?? .best, after: after, altCredential: context.credential)
       selected = first

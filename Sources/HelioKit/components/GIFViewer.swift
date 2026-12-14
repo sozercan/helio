@@ -1,24 +1,13 @@
 import Gifu
-import Nuke
-import NukeUI
 import SwiftUI
 
 public struct GIFImage: UIViewRepresentable {
-  private enum Source {
-    case data(Data)
-    case url(URL)
-    case imageName(String)
-  }
-
-  private let source: Source
-  private var loopCount = 0
-  private var size: CGSize = .zero
+  private let data: Data
+  private let size: CGSize
 
   public init(data: Data, size: CGSize? = nil) {
-    self.source = .data(data)
-    if let size {
-      self.size = size
-    }
+    self.data = data
+    self.size = size ?? .zero
   }
 
   public func makeUIView(context: Context) -> GIFImageView {
@@ -36,23 +25,8 @@ public struct GIFImage: UIViewRepresentable {
   }
 
   public func updateUIView(_ view: GIFImageView, context: Context) {
-    switch source {
-    case let .data(data):
-      view.animate(withGIFData: data, loopCount: loopCount)
-    case let .url(url):
-      view.animate(withGIFURL: url, loopCount: loopCount)
-    case let .imageName(imageName):
-      view.animate(withGIFNamed: imageName, loopCount: loopCount)
-    }
-    view.contentMode = .scaleAspectFill
-    view.clipsToBounds = true
-    view.frame.size = self.size
-    view.translatesAutoresizingMaskIntoConstraints = false
-    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    view.setContentHuggingPriority(.required, for: .horizontal)
-    view.setContentHuggingPriority(.required, for: .vertical)
-    view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-    view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+    view.animate(withGIFData: data, loopCount: 0)
+    view.frame.size = size
   }
 
   public static func dismantleUIView(
@@ -60,18 +34,5 @@ public struct GIFImage: UIViewRepresentable {
     coordinator: Coordinator,
   ) {
     uiView.prepareForReuse()
-  }
-}
-
-class LoadingImgView: UIImageView {
-  init() {
-    let loadingImg = UIImage(named: "loader")
-    super.init(image: loadingImg)
-    self.frame = .init(origin: .zero, size: CGSize(width: 75, height: 75))
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
   }
 }

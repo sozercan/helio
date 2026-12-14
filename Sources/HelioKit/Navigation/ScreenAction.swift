@@ -89,15 +89,14 @@ struct ScreenAction: Identifiable, Equatable {
 }
 
 extension ScreenAction {
-  static func sortPosts<S: Sorting>(_ sorting: S?, set: @escaping (S) -> Void) -> ScreenAction {
-    let cases = Array(S.allCases)
-    let flat: [Entry] = cases.filter { $0.meta.children == nil }.map { opt in
+  static func sortPosts(_ sorting: SubListingSortOption?, set: @escaping (SubListingSortOption) -> Void) -> ScreenAction {
+    let flat: [Entry] = SubListingSortOption.simple.map { opt in
       .choice(opt.meta.label, systemImage: opt.meta.icon, isOn: sorting == opt) { set(opt) }
     }
-    let nested: [Entry] = cases.filter { $0.meta.children != nil }.map { opt in
-      .submenu(opt.meta.label, systemImage: opt.meta.icon, (opt.meta.children ?? []).compactMap { child in
-        guard let value = child.valueWithParent as? S else { return nil }
-        return .choice(child.meta.label, systemImage: child.meta.icon, isOn: sorting == value) { set(value) }
+    let nested: [Entry] = SubListingSortOption.ranged.map { group in
+      .submenu(group.parent.meta.label, systemImage: group.parent.meta.icon, SubListingSortOption.TopListingSortOption.allCases.map { range in
+        let value = group.option(range)
+        return .choice(range.rawValue.capitalized, systemImage: range.icon, isOn: sorting == value) { set(value) }
       })
     }
     return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down", content: .menu(flat + nested))

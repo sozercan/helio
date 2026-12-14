@@ -36,7 +36,7 @@ struct BoxedTests {
     #expect(MemoryLayout<BadgeTheme>.size < 128)
     #expect(MemoryLayout<CommentsSectionTheme>.size < 64)
     #expect(MemoryLayout<SubPostsListTheme>.size < 128)
-    #expect(MemoryLayout<SwipeActionsSet>.size < 64)
+    #expect(MemoryLayout<SwipeActionsSet<PostSwipe>>.size < 64)
   }
 
   @Test func aNestedChangeLeavesTheTheme() {
@@ -47,7 +47,7 @@ struct BoxedTests {
   }
 
   @Test func swipeActionsDecodeAsTheyWereSaved() throws {
-    let decoded = try JSONDecoder().decode(SwipeActionsSet.self, from: JSONEncoder().encode(DEFAULT_POST_SWIPE_ACTIONS))
+    let decoded = try JSONDecoder().decode(SwipeActionsSet<PostSwipe>.self, from: JSONEncoder().encode(DEFAULT_POST_SWIPE_ACTIONS))
     #expect(decoded == DEFAULT_POST_SWIPE_ACTIONS)
     #expect(decoded.leftFirst.id == DEFAULT_POST_SWIPE_ACTIONS.leftFirst.id)
   }

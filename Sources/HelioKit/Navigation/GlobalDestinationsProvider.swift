@@ -13,7 +13,6 @@ struct GlobalDestinationsProvider<C: View>: View {
         GeometryReader { geo in
           Group {
             switch data {
-            case let .editingTheme(theme): ThemeEditPanel(theme: theme)
             case let .editingCredential(cred): CredentialEditStack(credential: cred).id("editing-credential-view-\(cred.id)")
             case .onboarding: Onboarding().interactiveDismissDisabled(true)
             case let .redditSignIn(cred): NavigationStack { RedditWebLoginView(credential: cred ?? RedditCredential(), showsCancel: true) }

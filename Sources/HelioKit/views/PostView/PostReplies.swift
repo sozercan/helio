@@ -11,7 +11,7 @@ struct PostReplies: View {
   var sort: CommentSortOption
   var proxy: ScrollViewProxy
   var collapseAutoModerator: Bool
-  var commentSwipeActions: SwipeActionsSet
+  var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
 
   @Binding var topVisibleCommentId: String?

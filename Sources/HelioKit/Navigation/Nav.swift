@@ -42,7 +42,6 @@ class Nav: Identifiable, Equatable {
     case onboarding
     case redditSignIn(RedditCredential?)
     case editingCredential(RedditCredential)
-    case editingTheme(HelioTheme)
     case selectText(String)
     case translateText(String)
     case report(Post)
@@ -56,7 +55,6 @@ class Nav: Identifiable, Equatable {
       case let .editingCredential(cred): newID = cred.id.uuidString
       case .onboarding: newID = "onboarding"
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"
-      case let .editingTheme(theme): newID = theme.id
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
       case let .report(post): newID = "report-\(post.id)"

@@ -15,20 +15,16 @@ struct FeedItemsManagerTests {
 
   func ids(_ entities: [RedditEntityType]) -> [String] {
     entities.compactMap {
-      if case let .post(post) = $0 {
-        post.data?.id
-      } else {
-        nil
-      }
+      guard case let .post(post) = $0 else { return nil }
+      return post.data?.id
     }
   }
 
-  private func makeManager(hideReadPosts: Bool, pages: [String: ([RedditEntityType], String?)]) -> (FeedItemsManager<SubListingSortOption>, () -> [String?]) {
+  private func makeManager(hideReadPosts: Bool, pages: [String: ([RedditEntityType], String?)]) -> (FeedItemsManager, () -> [String?]) {
     var requested: [String?] = []
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, hideReadPosts: hideReadPosts, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, hideReadPosts: hideReadPosts, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
       requested.append(after)
-      let page = pages[after ?? "first"] ?? ([], nil)
-      return (page.0, page.1)
+      return pages[after ?? "first"] ?? ([], nil)
     })
     manager.chunkSize = 2
     return (manager, { requested })
@@ -98,7 +94,7 @@ struct FeedItemsManagerTests {
     )
     let contentFilter = ContentFilter(ContentFilterDefSettings(users: ["filtered_user"]))
 
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideReadPosts: false,
       hideFilteredContent: true,
@@ -182,7 +178,7 @@ struct FeedItemsManagerTests {
     var requests: [Request] = []
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    func fetch(_ after: String?, _ sorting: SubListingSortOption?, _ query: String?, _ flair: String?, _ context: FeedItemsManager<SubListingSortOption>.FetchContext) async -> Page {
+    func fetch(_ after: String?, _ sorting: SubListingSortOption?, _ query: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> Page {
       await withCheckedContinuation { continuation in
         requests.append(Request(after: after, sorting: sorting, query: query, limit: context.limit, credential: context.credential, continuation: continuation))
         let ready = waiters.filter { requests.count >= $0.count }
@@ -205,7 +201,7 @@ struct FeedItemsManagerTests {
 
   @Test(arguments: [false, true]) func newerRefreshOwnsTheFeedEvenWhenOlderFetchCompletes(fails: Bool) async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let old = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -223,7 +219,7 @@ struct FeedItemsManagerTests {
 
   @Test func supersededPageDoesNotAppendOrReleaseTheNewRefresh() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -246,7 +242,7 @@ struct FeedItemsManagerTests {
 
   @Test func appearingRowsReserveOnlyOnePageRequest() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -264,7 +260,7 @@ struct FeedItemsManagerTests {
 
   @Test func cancelledCallerDoesNotStartARequest() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     let task = Task { await manager.reload() }
     task.cancel()
     await task.value
@@ -274,7 +270,7 @@ struct FeedItemsManagerTests {
   @Test func hiddenPagesUseOneQuerySnapshot() async {
     await withHideOnRead(true) {
       let fetch = ControlledFetch()
-      let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, hideReadPosts: true, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+      let manager = FeedItemsManager(sorting: nil, hideReadPosts: true, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
       manager.chunkSize = 2
       manager.searchQuery.setNow("original")
       let task = Task { await manager.reload() }
@@ -293,7 +289,7 @@ struct FeedItemsManagerTests {
   @Test func hiddenPagesKeepTheirLimitUntilTheNextRequestChain() async {
     await withHideOnRead(true) {
       let fetch = ControlledFetch()
-      let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, hideReadPosts: true, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+      let manager = FeedItemsManager(sorting: nil, hideReadPosts: true, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
       manager.chunkSize = 2
       let task = Task { await manager.reload() }
       await fetch.waitForRequests(1)
@@ -321,7 +317,7 @@ struct FeedItemsManagerTests {
   @Test(arguments: [false, true]) func aReplacedGrantCannotPublishBeforeTheViewReloads(fails: Bool) async {
     let fetch = ControlledFetch()
     var account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-original-grant")
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
     let old = Task { await manager.reload() }
     await fetch.waitForRequests(1)
     account.refreshToken = "placeholder-replacement-grant"
@@ -335,7 +331,7 @@ struct FeedItemsManagerTests {
   @Test func paginationAfterSameIDReauthorizationStartsWithoutTheOldCursor() async {
     let fetch = ControlledFetch()
     var account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-original-grant")
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -352,9 +348,20 @@ struct FeedItemsManagerTests {
     #expect(ids(manager.entities) == ["same", "new"])
   }
 
+  @Test func appearingRowDoesNotPrefetchAfterAnAccountChangeClearsTheFeed() async {
+    var account: RedditCredential? = Self.testCredential
+    let rows = (0 ..< 5).map { post("old-\($0)", read: false) }
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { account }, fetchFn: { _, _, _, _, _ in (rows, "old-cursor") })
+    await manager.reload()
+    account = nil
+    manager.elementAppeared(entity: rows[4])
+    #expect(manager.entities.isEmpty)
+    #expect(manager.displayMode == .error(.reload))
+  }
+
   @Test func repeatedAppearanceLoadsOnlyOnce() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     let first = Task { await manager.loadIfNeeded() }
     await fetch.waitForRequests(1)
     await manager.loadIfNeeded()
@@ -368,12 +375,12 @@ struct FeedItemsManagerTests {
 
   @Test func retryRestartsTheFailedFirstPage() async {
     var cursors: [String?] = []
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
       cursors.append(after)
       return cursors.count == 1 ? nil : ([self.post("a", read: false)], nil)
     })
     await manager.reload()
-    #expect(manager.displayMode == .error)
+    #expect(manager.displayMode == .error(.reload))
     await manager.retry()
     #expect(cursors == [nil, nil])
     #expect(manager.displayMode == .endOfFeed)
@@ -382,7 +389,7 @@ struct FeedItemsManagerTests {
 
   @Test func retryResumesTheFailedPageWithoutLosingExistingItems() async {
     var cursors: [String?] = []
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: { after, _, _, _, _ in
       cursors.append(after)
       if after == nil {
         return ([self.post("a", read: false), self.post("b", read: false)], "p2")
@@ -392,7 +399,7 @@ struct FeedItemsManagerTests {
     manager.chunkSize = 2
     await manager.reload()
     await manager.loadMore()
-    #expect(manager.displayMode == .error)
+    #expect(manager.displayMode == .error(.page))
     manager.elementAppeared(entity: manager.entities[1])
     #expect(cursors == [nil, "p2"])
     await manager.retry()
@@ -403,7 +410,7 @@ struct FeedItemsManagerTests {
 
   @Test func clearingAFeedClearsItsCursorAndDeduplicationIndex() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -452,7 +459,7 @@ extension FeedItemsManagerTests {
   @Test func retryingAFailedQueryChangeStartsFromTheFirstPage() async {
     var newSortFails = true
     var requests: [String] = []
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: { after, sorting, _, _, _ in
+    let manager = FeedItemsManager(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: { after, sorting, _, _, _ in
       let sort = sorting == .hot ? "hot" : "new"
       requests.append("\(sort)/\(after ?? "first")")
       if sorting == .hot {
@@ -465,7 +472,7 @@ extension FeedItemsManagerTests {
 
     manager.sorting = .new
     await manager.reload()
-    #expect(manager.displayMode == .error)
+    #expect(manager.displayMode == .error(.reload))
     #expect(ids(manager.entities) == ["hot1"])
     #expect(manager.lastElementId == "h2")
 
@@ -479,7 +486,7 @@ extension FeedItemsManagerTests {
 
   @Test(arguments: [false, true]) func aSupersededQueryChangeCannotReplaceTheNewList(fails: Bool) async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 1
     let old = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -499,7 +506,7 @@ extension FeedItemsManagerTests {
 
   @Test func aSupersededFirstPageDoesntFreeTheLoadMoreSlot() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 2
     let old = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -526,7 +533,7 @@ extension FeedItemsManagerTests {
 
   @Test func holdsLoadMoreUntilTheNewFirstPageLands() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 1
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -553,7 +560,7 @@ extension FeedItemsManagerTests {
 
   @Test(arguments: [false, true]) func aRefreshCarriesOverTheLoadMoreItReplaces(fails: Bool) async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 1
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
@@ -596,7 +603,7 @@ extension FeedItemsManagerTests {
 
   @Test func loadingMoreUsesTheQueryTheListWasFetchedWith() async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: .hot, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     manager.chunkSize = 1
     manager.searchQuery.setNow("original")
     let first = Task { await manager.reload() }
@@ -637,20 +644,20 @@ extension FeedItemsManagerTests {
 extension FeedItemsManagerTests {
   @Test func signedOutRequestsFailWithoutCallingTheAdapter() async {
     var dispatched = false
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { nil }, fetchFn: { _, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { nil }, fetchFn: { _, _, _, _, _ in
       dispatched = true
       return ([], nil)
     })
     await manager.reload()
     #expect(!dispatched)
-    #expect(manager.displayMode == .error)
+    #expect(manager.displayMode == .error(.reload))
     #expect(manager.entities.isEmpty && manager.lastElementId == nil)
   }
 
   @Test func pageChainsCaptureTheCurrentTokenWithoutChangingAuthorization() async {
     let fetch = ControlledFetch()
     var account = Self.testCredential
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
     fetch.complete(0, with: ([post("first", read: false)], "p2"))
@@ -670,7 +677,7 @@ extension FeedItemsManagerTests {
 extension FeedItemsManagerTests {
   @Test(arguments: [false, true]) func nonClearingRefreshKeepsRowsVisibleUntilItFinishes(fails: Bool) async {
     let fetch = ControlledFetch()
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { Self.testCredential }, fetchFn: fetch.fetch)
     let first = Task { await manager.reload() }
     await fetch.waitForRequests(1)
     fetch.complete(0, with: ([post("visible", read: false)], nil))
@@ -682,7 +689,7 @@ extension FeedItemsManagerTests {
     fetch.complete(1, with: fails ? nil : ([post("replacement", read: false)], nil))
     await refresh.value
     #expect(ids(manager.entities) == (fails ? ["visible"] : ["replacement"]))
-    #expect(manager.displayMode == (fails ? .error : .endOfFeed))
+    #expect(manager.displayMode == (fails ? .error(.reload) : .endOfFeed))
   }
 
   @Test func deduplicatesRepeatedPostsWithinTheFirstPage() async {
@@ -702,7 +709,7 @@ extension FeedItemsManagerTests {
       var limitedUntil: Date?
       var requested: [String?] = []
       var sleepContinuation: CheckedContinuation<Void, Never>?
-      let manager = FeedItemsManager<SubListingSortOption>(
+      let manager = FeedItemsManager(
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
@@ -728,14 +735,14 @@ extension FeedItemsManagerTests {
       limitedUntil = Date().addingTimeInterval(60)
       await manager.loadMore()
       #expect(requested == [nil])
-      #expect(manager.displayMode == .error)
+      #expect(manager.displayMode == .error(.page))
 
       limitedUntil = nil
       for _ in 0 ..< 50 where sleepContinuation == nil {
         try? await Task.sleep(for: .milliseconds(10))
       }
       sleepContinuation?.resume()
-      for _ in 0 ..< 50 where manager.displayMode == .error || requested.count < 2 {
+      for _ in 0 ..< 50 where manager.displayMode == .error(.page) || requested.count < 2 {
         try? await Task.sleep(for: .milliseconds(10))
       }
 
@@ -750,7 +757,7 @@ extension FeedItemsManagerTests {
       var limitedUntil: Date?
       var attempts = 0
       var sleepContinuation: CheckedContinuation<Void, Never>?
-      let manager = FeedItemsManager<SubListingSortOption>(
+      let manager = FeedItemsManager(
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
@@ -772,14 +779,14 @@ extension FeedItemsManagerTests {
 
       await manager.reload()
       #expect(attempts == 1)
-      #expect(manager.displayMode == .error)
+      #expect(manager.displayMode == .error(.reload))
 
       limitedUntil = nil
       for _ in 0 ..< 50 where sleepContinuation == nil {
         try? await Task.sleep(for: .milliseconds(10))
       }
       sleepContinuation?.resume()
-      for _ in 0 ..< 50 where manager.displayMode == .error || attempts < 2 {
+      for _ in 0 ..< 50 where manager.displayMode == .error(.reload) || attempts < 2 {
         try? await Task.sleep(for: .milliseconds(10))
       }
 
@@ -794,7 +801,7 @@ extension FeedItemsManagerTests {
       let fetch = ControlledFetch()
       var limitedUntil: Date?
       var sleepContinuation: CheckedContinuation<Void, Never>?
-      let manager = FeedItemsManager<SubListingSortOption>(
+      let manager = FeedItemsManager(
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
@@ -812,7 +819,7 @@ extension FeedItemsManagerTests {
 
       limitedUntil = Date().addingTimeInterval(60)
       await manager.reload()
-      #expect(manager.displayMode == .error)
+      #expect(manager.displayMode == .error(.reload))
 
       limitedUntil = nil
       for _ in 0 ..< 50 where sleepContinuation == nil {
@@ -837,7 +844,7 @@ extension FeedItemsManagerTests {
       var limitedUntil: Date?
       var sleepContinuations: [CheckedContinuation<Void, Never>] = []
       var requests: [(after: String?, sorting: SubListingSortOption?)] = []
-      let manager = FeedItemsManager<SubListingSortOption>(
+      let manager = FeedItemsManager(
         sorting: .hot,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
@@ -865,7 +872,7 @@ extension FeedItemsManagerTests {
       limitedUntil = Date().addingTimeInterval(60)
       manager.sorting = .new
       await manager.reload(clearItems: false)
-      #expect(manager.displayMode == .error)
+      #expect(manager.displayMode == .error(.reload))
 
       limitedUntil = nil
       await manager.loadMore()

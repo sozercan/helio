@@ -1,10 +1,6 @@
 import Foundation
 
-struct SubPostsListTheme: Codable, Equatable, Hashable {
-  enum CodingKeys: String, CodingKey {
-    case theme, spacing, divider, bg, stickyFilters, filterText, filterPadding, filterOpacity
-  }
-
+struct SubPostsListTheme: Codable, Hashable {
   @Boxed var theme: PostLinkTheme
   var spacing: CGFloat
   @Boxed var divider: LineTheme
@@ -13,30 +9,9 @@ struct SubPostsListTheme: Codable, Equatable, Hashable {
   @Boxed var filterText: ThemeText
   var filterPadding: ThemePadding
   var filterOpacity: CGFloat
+}
 
-  init(theme: PostLinkTheme, spacing: CGFloat, divider: LineTheme, bg: ThemeBG, stickyFilters: Bool, filterText: ThemeText, filterPadding: ThemePadding, filterOpacity: CGFloat) {
-    self.theme = theme
-    self.spacing = spacing
-    self.divider = divider
-    self.bg = bg
-    self.stickyFilters = stickyFilters
-    self.filterText = filterText
-    self.filterPadding = filterPadding
-    self.filterOpacity = filterOpacity
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(theme, forKey: .theme)
-    try container.encodeIfPresent(spacing, forKey: .spacing)
-    try container.encodeIfPresent(divider, forKey: .divider)
-    try container.encodeIfPresent(bg, forKey: .bg)
-    try container.encodeIfPresent(stickyFilters, forKey: .stickyFilters)
-    try container.encodeIfPresent(filterText, forKey: .filterText)
-    try container.encodeIfPresent(filterPadding, forKey: .filterPadding)
-    try container.encodeIfPresent(filterOpacity, forKey: .filterOpacity)
-  }
-
+extension SubPostsListTheme {
   init(from decoder: Decoder) throws {
     let t = defaultTheme.postLinks
     let container = try decoder.container(keyedBy: CodingKeys.self)

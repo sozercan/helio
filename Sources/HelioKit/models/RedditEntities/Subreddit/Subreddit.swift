@@ -288,17 +288,23 @@ struct SubListingSort: Codable, Identifiable {
   }
 }
 
-enum SubListingSortOption: Sorting {
+enum SubListingSortOption: Codable, Hashable, Defaults.Serializable {
   case best, hot, new, rising, controversial(TopListingSortOption), top(TopListingSortOption)
 
-  var meta: SortingOption {
+  static let simple: [Self] = [.best, .hot, .new, .rising]
+  static let ranged: [(parent: Self, option: (TopListingSortOption) -> Self)] = [
+    (.controversial(.day), Self.controversial),
+    (.top(.all), Self.top),
+  ]
+
+  var meta: (label: String, icon: String) {
     switch self {
-    case .best: SortingOption(icon: "trophy", label: "Best", apiValue: "best")
-    case let .controversial(range): SortingOption(icon: "figure.fencing", label: "Controversial", apiValue: "controversial/\(range.meta.apiValue)", children: TopListingSortOption.allCases.map(ControversialListingSortOption.init))
-    case .hot: SortingOption(icon: "flame", label: "Hot", apiValue: "hot")
-    case .new: SortingOption(icon: "newspaper", label: "New", apiValue: "new")
-    case .rising: SortingOption(icon: "chart.line.uptrend.xyaxis", label: "Rising", apiValue: "rising")
-    case let .top(subOption): SortingOption(icon: subOption.meta.icon, label: "Top", apiValue: "top/\(subOption.meta.apiValue)", children: Array(TopListingSortOption.allCases))
+    case .best: ("Best", "trophy")
+    case .hot: ("Hot", "flame")
+    case .new: ("New", "newspaper")
+    case .rising: ("Rising", "chart.line.uptrend.xyaxis")
+    case .controversial: ("Controversial", "figure.fencing")
+    case let .top(range): ("Top", range.icon)
     }
   }
 
@@ -318,42 +324,18 @@ enum SubListingSortOption: Sorting {
     }
   }
 
-  enum TopListingSortOption: String, Sorting, CaseIterable {
+  enum TopListingSortOption: String, Codable, CaseIterable {
     case hour, day, week, month, year, all
 
-    var valueWithParent: (any Sorting)? {
-      SubListingSortOption.top(self)
-    }
-
-    var meta: SortingOption {
+    var icon: String {
       switch self {
-      case .hour: SortingOption(icon: "clock", label: "Hour", apiValue: "hour")
-      case .day: SortingOption(icon: "sun.max", label: "Day", apiValue: "day")
-      case .week: SortingOption(icon: "clock.arrow.2.circlepath", label: "Week", apiValue: "week")
-      case .month: SortingOption(icon: "calendar", label: "Month", apiValue: "month")
-      case .year: SortingOption(icon: "globe.americas.fill", label: "Year", apiValue: "year")
-      case .all: SortingOption(icon: "arrow.up.circle.badge.clock", label: "All", apiValue: "all")
+      case .hour: "clock"
+      case .day: "sun.max"
+      case .week: "clock.arrow.2.circlepath"
+      case .month: "calendar"
+      case .year: "globe.americas.fill"
+      case .all: "arrow.up.circle.badge.clock"
       }
-    }
-  }
-
-  struct ControversialListingSortOption: Sorting {
-    let range: TopListingSortOption
-
-    init(_ range: TopListingSortOption) {
-      self.range = range
-    }
-
-    static var allCases: [Self] {
-      TopListingSortOption.allCases.map(Self.init)
-    }
-
-    var valueWithParent: (any Sorting)? {
-      SubListingSortOption.controversial(range)
-    }
-
-    var meta: SortingOption {
-      range.meta
     }
   }
 
@@ -382,28 +364,6 @@ enum SubListingSortOption: Sorting {
       let nested = try container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
       self = try .top(nested.decode(TopListingSortOption.self, forKey: .range))
     }
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    switch self {
-    case .best: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .best)
-    case .hot: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .hot)
-    case .new: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .new)
-    case .rising: _ = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .rising)
-    case let .controversial(range):
-      var nested = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .controversial)
-      try nested.encode(range, forKey: .range)
-    case let .top(range):
-      var nested = container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
-      try nested.encode(range, forKey: .range)
-    }
-  }
-}
-
-extension SubListingSortOption: CaseIterable {
-  static var allCases: [SubListingSortOption] {
-    [.best, .hot, .new, .rising, .controversial(.day), .top(.all)]
   }
 }
 

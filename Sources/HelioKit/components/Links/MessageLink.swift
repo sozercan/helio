@@ -55,13 +55,7 @@ struct MessageLink: View {
             reply?()
           }
         },
-        actionsSet: SwipeActionsSet(
-          id: "message-link-actions",
-          leftFirst: AnySwipeAction(NoneAction()),
-          leftSecond: AnySwipeAction(NoneAction()),
-          rightFirst: AnySwipeAction(ToggleReadMessageAction()),
-          rightSecond: AnySwipeAction(NoneAction()),
-        ),
+        actionsSet: SwipeActionsSet<MessageSwipe>(id: "message-link-actions", rightFirst: .toggleRead),
         entity: message,
       )
       .contextMenu {

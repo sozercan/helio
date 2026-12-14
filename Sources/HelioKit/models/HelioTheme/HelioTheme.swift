@@ -1,13 +1,12 @@
 import Defaults
 import Foundation
-import SwiftUI
 
-struct HelioTheme: Codable, Identifiable, Hashable, Equatable, Defaults.Serializable {
+struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
   enum CodingKeys: String, CodingKey {
     case metadata, id, postLinks, posts, comments, lists, general
   }
 
-  private final class Parts {
+  private struct Parts: Encodable, Hashable {
     var metadata: HelioThemeMeta
     var id: String
     var postLinks: SubPostsListTheme
@@ -15,92 +14,43 @@ struct HelioTheme: Codable, Identifiable, Hashable, Equatable, Defaults.Serializ
     var comments: CommentsSectionTheme
     var lists: ListsTheme
     var general: GeneralTheme
-
-    init(metadata: HelioThemeMeta, id: String, postLinks: SubPostsListTheme, posts: PostTheme, comments: CommentsSectionTheme, lists: ListsTheme, general: GeneralTheme) {
-      self.metadata = metadata
-      self.id = id
-      self.postLinks = postLinks
-      self.posts = posts
-      self.comments = comments
-      self.lists = lists
-      self.general = general
-    }
-
-    func copy() -> Parts {
-      Parts(metadata: metadata, id: id, postLinks: postLinks, posts: posts, comments: comments, lists: lists, general: general)
-    }
   }
 
-  private var parts: Parts
+  @Boxed private var parts: Parts
 
   var metadata: HelioThemeMeta {
     get { parts.metadata }
-    set { uniqueParts().metadata = newValue }
+    set { parts.metadata = newValue }
   }
 
   var id: String {
     get { parts.id }
-    set { uniqueParts().id = newValue }
+    set { parts.id = newValue }
   }
 
   var postLinks: SubPostsListTheme {
     get { parts.postLinks }
-    set { uniqueParts().postLinks = newValue }
+    set { parts.postLinks = newValue }
   }
 
   var posts: PostTheme {
     get { parts.posts }
-    set { uniqueParts().posts = newValue }
+    set { parts.posts = newValue }
   }
 
   var comments: CommentsSectionTheme {
     get { parts.comments }
-    set { uniqueParts().comments = newValue }
+    set { parts.comments = newValue }
   }
 
   var lists: ListsTheme {
     get { parts.lists }
-    set { uniqueParts().lists = newValue }
+    set { parts.lists = newValue }
   }
 
   var general: GeneralTheme {
     get { parts.general }
-    set { uniqueParts().general = newValue }
-  }
-
-  private mutating func uniqueParts() -> Parts {
-    if !isKnownUniquelyReferenced(&parts) {
-      parts = parts.copy()
-    }
-    return parts
-  }
-
-  static func == (lhs: HelioTheme, rhs: HelioTheme) -> Bool {
-    lhs.parts === rhs.parts || (lhs.metadata == rhs.metadata && lhs.id == rhs.id && lhs.postLinks == rhs.postLinks && lhs.posts == rhs.posts && lhs.comments == rhs.comments && lhs.lists == rhs.lists && lhs.general == rhs.general)
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(metadata)
-    hasher.combine(id)
-    hasher.combine(postLinks)
-    hasher.combine(posts)
-    hasher.combine(comments)
-    hasher.combine(lists)
-    hasher.combine(general)
-  }
-
-  func save() {
-    guard let index = Defaults[.ThemesDefSettings].themesPresets.firstIndex(where: { $0.id == self.id }) else { return }
-    Defaults[.ThemesDefSettings].themesPresets[index] = self
-  }
-
-  func duplicate() -> HelioTheme {
-    var copy = self
-    copy.id = UUID().uuidString
-    if copy.metadata.name == "Default" {
-      copy.metadata.name = randomWord().capitalized
-    }
-    return copy
+    set { parts.general = newValue }
   }
 
   init(
@@ -116,14 +66,7 @@ struct HelioTheme: Codable, Identifiable, Hashable, Equatable, Defaults.Serializ
   }
 
   func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(metadata, forKey: .metadata)
-    try container.encodeIfPresent(id, forKey: .id)
-    try container.encodeIfPresent(postLinks, forKey: .postLinks)
-    try container.encodeIfPresent(posts, forKey: .posts)
-    try container.encodeIfPresent(comments, forKey: .comments)
-    try container.encodeIfPresent(lists, forKey: .lists)
-    try container.encodeIfPresent(general, forKey: .general)
+    try parts.encode(to: encoder)
   }
 
   init(from decoder: Decoder) throws {

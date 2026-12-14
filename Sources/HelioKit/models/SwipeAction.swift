@@ -1,553 +1,175 @@
-import Defaults
 import Foundation
-import SwiftUI
+import UIKit
 
-struct SwipeActionItem: Codable, Hashable, Defaults.Serializable {
-  var normal: String
-  var active: String
+struct SwipeActionsSet<Action: SwipeAction>: Codable, Hashable {
+  let id: String
+  var leftFirst: Action = .none
+  var leftSecond: Action = .none
+  var rightFirst: Action = .none
+  var rightSecond: Action = .none
 
-  init(normal: String, active: String) {
-    self.normal = normal
-    self.active = active
-  }
-
-  init(normal: String) {
-    self.normal = normal
-    self.active = normal
-  }
+  var hasLeftActions: Bool { leftFirst != .none || leftSecond != .none }
+  var hasRightActions: Bool { rightFirst != .none || rightSecond != .none }
+  var hasAnyActions: Bool { hasLeftActions || hasRightActions }
 }
 
-struct SwipeActionsSet: Codable, Defaults.Serializable, Equatable, Hashable, Identifiable {
-  static func == (prev: SwipeActionsSet, next: SwipeActionsSet) -> Bool {
-    prev.id == next.id && prev.leftFirst == next.leftFirst && prev.leftSecond == next.leftSecond && prev.rightFirst == next.rightFirst && prev.rightSecond == next.rightSecond
-  }
-
-  var id: String
-  @Boxed var leftFirst: AnySwipeAction
-  @Boxed var leftSecond: AnySwipeAction
-  @Boxed var rightFirst: AnySwipeAction
-  @Boxed var rightSecond: AnySwipeAction
-
-  var hasLeftActions: Bool {
-    leftFirst.id != "none" || leftSecond.id != "none"
-  }
-
-  var hasRightActions: Bool {
-    rightFirst.id != "none" || rightSecond.id != "none"
-  }
-
-  var hasAnyActions: Bool {
-    hasLeftActions || hasRightActions
-  }
+protocol SwipeAction: RawRepresentable, CaseIterable, Codable, Hashable, Identifiable where RawValue == String, AllCases == [Self] {
+  associatedtype Entity: AnyObject
+  static var none: Self { get }
+  var command: SwipeCommand<Entity> { get }
 }
 
-let allPostSwipeActions: [AnySwipeAction] = [
-  AnySwipeAction(UpvotePostAction()),
-  AnySwipeAction(DownvotePostAction()),
-  AnySwipeAction(SavePostAction()),
-  AnySwipeAction(SeenPostAction()),
-  AnySwipeAction(FilterSubredditAction()),
-  AnySwipeAction(HidePostAction()),
-  AnySwipeAction(ReplyPostAction()),
-  AnySwipeAction(NoneAction()),
-]
+private enum SwipeKey: CodingKey { case base, id }
 
-let allCommentSwipeActions: [AnySwipeAction] = [
-  AnySwipeAction(UpvoteCommentAction()), AnySwipeAction(DownvoteCommentAction()), AnySwipeAction(EditCommentAction()), AnySwipeAction(ReplyCommentAction()), AnySwipeAction(SaveCommentAction()), AnySwipeAction(SelectTextCommentAction()), AnySwipeAction(CopyCommentAction()), AnySwipeAction(DeleteCommentAction()), AnySwipeAction(CollapseCommentAction()), AnySwipeAction(NoneAction()),
-]
-
-let allSwipeActions = allPostSwipeActions + allCommentSwipeActions
-
-struct AnySwipeAction: Codable, Defaults.Serializable, Identifiable, Hashable, Equatable {
-  static func == (lhs: AnySwipeAction, rhs: AnySwipeAction) -> Bool {
-    lhs.id == rhs.id
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(id)
-  }
-
-  var id: String {
-    base.id
-  }
-
-  var label: String {
-    base.label
-  }
-
-  var icon: SwipeActionItem {
-    base.icon
-  }
-
-  var color: SwipeActionItem {
-    base.color
-  }
-
-  var bgColor: SwipeActionItem {
-    base.bgColor
-  }
-
-  let actionClosure: (Any) async -> Void
-  let activeClosure: (Any) -> Bool
-  let enabledClosure: @MainActor (Any) -> Bool
-
-  private let base: Base
-
-  init<T: SwipeAction>(_ base: T) where T: Codable {
-    self.base = Base(base)
-    self.actionClosure = { entity in
-      guard let entity = entity as? GenericRedditEntity<T.EntityType, T.EntityHelioDataType> else { return }
-      await base.action(entity)
-    }
-    self.activeClosure = { entity in
-      guard let entity = entity as? GenericRedditEntity<T.EntityType, T.EntityHelioDataType> else { return false }
-      return base.active(entity)
-    }
-    self.enabledClosure = { entity in
-      guard let entity = entity as? GenericRedditEntity<T.EntityType, T.EntityHelioDataType> else { return false }
-      return base.enabled(entity)
-    }
-  }
+extension SwipeAction {
+  var id: String { rawValue }
 
   init(from decoder: Decoder) throws {
-    let values = try decoder.container(keyedBy: CodingKeys.self)
-    let newBase = try values.decode(Base.self, forKey: .base)
-
-    if let swipeAction = allSwipeActions.first(where: { $0.id == newBase.id }) {
-      base = swipeAction.base
-      actionClosure = swipeAction.actionClosure
-      activeClosure = swipeAction.activeClosure
-      enabledClosure = swipeAction.enabledClosure
-    } else {
-      base = newBase
-      actionClosure = { _ in }
-      activeClosure = { _ in false }
-      enabledClosure = { _ in true }
-    }
+    let base = try decoder.container(keyedBy: SwipeKey.self).nestedContainer(keyedBy: SwipeKey.self, forKey: .base)
+    self = try Self(rawValue: base.decode(String.self, forKey: .id)) ?? .none
   }
 
   func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(base, forKey: .base)
+    var container = encoder.container(keyedBy: SwipeKey.self)
+    let base = container.superEncoder(forKey: .base)
+    var fields = base.container(keyedBy: SwipeKey.self)
+    try fields.encode(id, forKey: .id)
+    try command.style.encode(to: base)
   }
+}
 
-  func action(_ entity: Any) async {
-    await actionClosure(entity)
-  }
+struct SwipeStyle: Encodable {
+  struct Pair: Encodable {
+    let normal: String
+    let active: String
 
-  func active(_ entity: Any) -> Bool {
-    activeClosure(entity)
-  }
-
-  @MainActor
-  func enabled(_ entity: Any) -> Bool {
-    enabledClosure(entity)
-  }
-
-  private struct Base: Codable, Defaults.Serializable {
-    var id: String
-    var label: String
-    var icon: SwipeActionItem
-    var color: SwipeActionItem
-    var bgColor: SwipeActionItem
-
-    init(_ base: some SwipeAction & Codable) {
-      self.id = base.id
-      self.label = base.label
-      self.icon = base.icon
-      self.color = base.color
-      self.bgColor = base.bgColor
+    init(_ normal: String, _ active: String? = nil) {
+      self.normal = normal
+      self.active = active ?? normal
     }
   }
 
-  enum CodingKeys: String, CodingKey {
-    case base
+  let label: String
+  let icon: Pair
+  let color: Pair
+  let bgColor: Pair
+
+  init(_ label: String, _ icon: String, _ activeIcon: String? = nil, color: String = "0B84FE", background: String = "353439", activeBackground: String? = nil) {
+    self.label = label
+    self.icon = Pair(icon, activeIcon)
+    self.color = Pair(color)
+    self.bgColor = Pair(background, activeBackground)
+  }
+
+  static let upvote = Self("Upvote", "arrow.up", "arrow.uturn.backward", color: "FFFFFF", background: "FEA00A", activeBackground: "FF463B")
+  static let downvote = Self("Downvote", "arrow.down", "arrow.uturn.backward", color: "FFFFFF", background: "0B84FE", activeBackground: "FF463B")
+  static let save = Self("Save", "bookmark.fill", "bookmark.slash.fill", color: "FFFFFF", background: "2FD058", activeBackground: "FF463B")
+  static let reply = Self("Reply", "arrowshape.turn.up.left.fill")
+}
+
+struct SwipeCommand<Entity> {
+  let style: SwipeStyle
+  let enabled: @MainActor (Entity) -> Bool
+  let active: @MainActor (Entity) -> Bool
+  let run: @MainActor (Entity, ReplyModalInstance) async -> Void
+
+  init(_ style: SwipeStyle, enabled: @escaping @MainActor (Entity) -> Bool = { _ in true }, active: @escaping @MainActor (Entity) -> Bool = { _ in false }, run: @escaping @MainActor (Entity, ReplyModalInstance) async -> Void) {
+    self.style = style
+    self.enabled = enabled
+    self.active = active
+    self.run = run
+  }
+
+  static var none: Self {
+    Self(.init("None", "circle.dashed", color: "7F7F80", background: "000000"), enabled: { _ in false }, run: { _, _ in })
   }
 }
 
-protocol SwipeAction: Codable, Identifiable, Defaults.Serializable {
-  var id: String { get }
-  var label: String { get }
-  var icon: SwipeActionItem { get }
-  var color: SwipeActionItem { get }
-  var bgColor: SwipeActionItem { get }
-  associatedtype EntityType: GenericRedditEntityDataType
-  associatedtype EntityHelioDataType: Hashable
-  func action(_ entity: GenericRedditEntity<EntityType, EntityHelioDataType>) async
-  func active(_ entity: GenericRedditEntity<EntityType, EntityHelioDataType>) -> Bool
-  @MainActor
-  func enabled(_ entity: GenericRedditEntity<EntityType, EntityHelioDataType>) -> Bool
-}
+enum PostSwipe: String, SwipeAction {
+  case upvote = "upvote-post-swipe-action"
+  case downvote = "downvote-post-swipe-action"
+  case save = "save-post-swipe-action"
+  case seen = "seen-post-swipe-action"
+  case filter = "filter-subreddit-swipe-action"
+  case hide = "hide-post-swipe-action"
+  case reply = "reply-post-swipe-action"
+  case none
 
-struct UpvotePostAction: SwipeAction {
-  var id = "upvote-post-swipe-action"
-  var label = "Upvote"
-  var icon = SwipeActionItem(normal: "arrow.up", active: "arrow.uturn.backward")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "FEA00A", active: "FF463B")
-  func action(_ entity: Post) async {
-    _ = await entity.vote(.up)
-  }
-
-  func active(_ entity: Post) -> Bool {
-    entity.data?.likes == true
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct DownvotePostAction: SwipeAction {
-  var id = "downvote-post-swipe-action"
-  var label = "Downvote"
-  var icon = SwipeActionItem(normal: "arrow.down", active: "arrow.uturn.backward")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "0B84FE", active: "FF463B")
-  func action(_ entity: Post) async {
-    _ = await entity.vote(.down)
-  }
-
-  func active(_ entity: Post) -> Bool {
-    entity.data?.likes == false
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct SavePostAction: SwipeAction {
-  var id = "save-post-swipe-action"
-  var label = "Save"
-  var icon = SwipeActionItem(normal: "bookmark.fill", active: "bookmark.slash.fill")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "2FD058", active: "FF463B")
-  func action(_ entity: Post) async {
-    _ = await entity.saveToggle()
-  }
-
-  func active(_ entity: Post) -> Bool {
-    entity.data?.saved == true
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct HidePostAction: SwipeAction {
-  var id = "hide-post-swipe-action"
-  var label = "Hide"
-  var icon = SwipeActionItem(normal: "eye.slash.fill", active: "eye.fill")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "8E8E93")
-  func action(_ entity: Post) async {
-    _ = await entity.toggleHidden()
-  }
-
-  @MainActor
-  func active(_ entity: Post) -> Bool {
-    entity.isHiddenByUser
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct ReplyPostAction: SwipeAction {
-  var id = "reply-post-swipe-action"
-  var label = "Reply"
-  var icon = SwipeActionItem(normal: "arrowshape.turn.up.left.fill")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Post) async {
-    await MainActor.run {
-      ReplyModalInstance.forAction.enable(.post(entity))
+  var command: SwipeCommand<Post> {
+    switch self {
+    case .upvote: .init(.upvote, active: { $0.data?.likes == true }, run: { post, _ in _ = await post.vote(.up) })
+    case .downvote: .init(.downvote, active: { $0.data?.likes == false }, run: { post, _ in _ = await post.vote(.down) })
+    case .save: .init(.save, active: { $0.data?.saved == true }, run: { post, _ in _ = await post.saveToggle() })
+    case .seen: .init(.init("See/Unsee", "eye.fill", "eye.slash.fill"), active: { $0.data?.helioSeen == true }, run: { post, _ in
+        await post.toggleSeen(optimistic: true)
+      })
+    case .filter: .init(.init("Filter Subreddit", "hand.raised.fill", "hand.raised.slash.fill"), active: { post in
+        post.data.map { UserCollectionsStore.shared.isSubredditFiltered($0.subreddit) } ?? false
+      }, run: { post, _ in
+        if let subreddit = post.data?.subreddit {
+          await post.toggleFilterSubreddit(subreddit)
+        }
+      })
+    case .hide: .init(.init("Hide", "eye.slash.fill", "eye.fill", color: "FFFFFF", background: "8E8E93"), active: { $0.isHiddenByUser }, run: { post, _ in
+        _ = await post.toggleHidden()
+      })
+    case .reply: .init(.reply) { $1.subject = .post($0) }
+    case .none: .none
     }
   }
-
-  func active(_ entity: Post) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
 }
 
-struct SeenPostAction: SwipeAction {
-  var id = "seen-post-swipe-action"
-  var label = "See/Unsee"
-  var icon = SwipeActionItem(normal: "eye.fill", active: "eye.slash.fill")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Post) async {
-    await entity.toggleSeen(optimistic: true)
+enum CommentSwipe: String, SwipeAction {
+  case upvote = "upvote-comment-swipe-action"
+  case downvote = "downvote-comment-swipe-action"
+  case edit = "edit-comment-swipe-action"
+  case reply = "reply-comment-swipe-action"
+  case save = "save-comment-swipe-action"
+  case selectText = "select-text-comment-swipe-action"
+  case copy = "copy-comment-swipe-action"
+  case delete = "delete-comment-swipe-action"
+  case collapse = "collapse-comment-swipe-action"
+  case none
+
+  @MainActor private static func isAuthor(_ comment: Comment) -> Bool {
+    guard let author = comment.data?.author else { return false }
+    return author == RedditCredentialsManager.profile.user?.data?.name
   }
 
-  func active(_ entity: Post) -> Bool {
-    entity.data?.helioSeen ?? false
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct FilterSubredditAction: SwipeAction {
-  var id = "filter-subreddit-swipe-action"
-  var label = "Filter Subreddit"
-  var icon = SwipeActionItem(normal: "hand.raised.fill", active: "hand.raised.slash.fill")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Post) async {
-    if let subreddit = entity.data?.subreddit {
-      Task(priority: .background) {
-        await entity.toggleFilterSubreddit(subreddit)
+  var command: SwipeCommand<Comment> {
+    switch self {
+    case .upvote: .init(.upvote, active: { $0.data?.likes == true }, run: { comment, _ in _ = await comment.vote(action: .up) })
+    case .downvote: .init(.downvote, active: { $0.data?.likes == false }, run: { comment, _ in _ = await comment.vote(action: .down) })
+    case .save: .init(.save, active: { $0.data?.saved == true }, run: { comment, _ in _ = await comment.saveToggle() })
+    case .edit: .init(.init("Edit comment", "pencil"), enabled: Self.isAuthor) { $1.subject = .commentEdit($0) }
+    case .reply: .init(.reply) { $1.subject = .comment($0) }
+    case .selectText: .init(.init("Select text", "selection.pin.in.out")) { comment, _ in
+        comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
+    case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
+        UIPasteboard.general.string = MarkdownUtil.plainText(comment.data?.body ?? "")
+      }
+    case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, _ in
+        _ = await comment.del()
+      }
+    case .collapse: .init(.init("Collapse comment", "eye.slash.fill", color: "FFFFFF", background: "FEA00A", activeBackground: "FF463B")) { comment, _ in
+        comment.toggleCollapsed(optimistic: true)
+      }
+    case .none: .none
     }
   }
+}
 
-  func active(_ entity: Post) -> Bool {
-    if let subreddit = entity.data?.subreddit {
-      return UserCollectionsStore.shared.isSubredditFiltered(subreddit)
+enum MessageSwipe: String, SwipeAction {
+  case toggleRead = "toggle-read-message-swipe-action"
+  case none
+
+  var command: SwipeCommand<Message> {
+    switch self {
+    case .toggleRead: .init(.init("Read/Unread", "eye.fill", "eye.slash.fill", color: "FFFFFF", background: "0B84FE"), active: { $0.data?.new != true }, run: { message, _ in
+        _ = await message.toggleRead()
+      })
+    case .none: .none
     }
-
-    return false
-  }
-
-  @MainActor
-  func enabled(_ entity: Post) -> Bool {
-    true
-  }
-}
-
-struct UpvoteCommentAction: SwipeAction {
-  var id = "upvote-comment-swipe-action"
-  var label = "Upvote"
-  var icon = SwipeActionItem(normal: "arrow.up", active: "arrow.uturn.backward")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "FEA00A", active: "FF463B")
-  func action(_ entity: Comment) async {
-    _ = await entity.vote(action: .up)
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    entity.data?.likes == true
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct DownvoteCommentAction: SwipeAction {
-  var id = "downvote-comment-swipe-action"
-  var label = "Downvote"
-  var icon = SwipeActionItem(normal: "arrow.down", active: "arrow.uturn.backward")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "0B84FE", active: "FF463B")
-  func action(_ entity: Comment) async {
-    _ = await entity.vote(action: .down)
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    entity.data?.likes == false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct ReplyCommentAction: SwipeAction {
-  var id = "reply-comment-swipe-action"
-  var label = "Reply"
-  var icon = SwipeActionItem(normal: "arrowshape.turn.up.left.fill")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Comment) async {
-    await MainActor.run {
-      ReplyModalInstance.forAction.enable(.comment(entity))
-    }
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct SaveCommentAction: SwipeAction {
-  var id = "save-comment-swipe-action"
-  var label = "Save"
-  var icon = SwipeActionItem(normal: "bookmark.fill", active: "bookmark.slash.fill")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "2FD058", active: "FF463B")
-  func action(_ entity: Comment) async {
-    _ = await entity.saveToggle()
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    entity.data?.saved == true
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct SelectTextCommentAction: SwipeAction {
-  var id = "select-text-comment-swipe-action"
-  var label = "Select text"
-  var icon = SwipeActionItem(normal: "selection.pin.in.out")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Comment) async {
-    entity.data?.helioSelecting = !(entity.data?.helioSelecting ?? false)
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct CopyCommentAction: SwipeAction {
-  var id = "copy-comment-swipe-action"
-  var label = "Copy text"
-  var icon = SwipeActionItem(normal: "clipboard.fill")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Comment) async {
-    UIPasteboard.general.string = MarkdownUtil.plainText(entity.data?.body ?? "")
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct EditCommentAction: SwipeAction {
-  var id = "edit-comment-swipe-action"
-  var label = "Edit comment"
-  var icon = SwipeActionItem(normal: "pencil")
-  var color = SwipeActionItem(normal: "0B84FE")
-  var bgColor = SwipeActionItem(normal: "353439")
-  func action(_ entity: Comment) async {
-    await MainActor.run {
-      ReplyModalInstance.forAction.enable(.commentEdit(entity))
-    }
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    entity.data?.author == RedditCredentialsManager.profile.user?.data?.name
-  }
-}
-
-struct DeleteCommentAction: SwipeAction {
-  var id = "delete-comment-swipe-action"
-  var label = "Delete comment"
-  var icon = SwipeActionItem(normal: "trash")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "FF463B")
-  func action(_ entity: Comment) async {
-    _ = await entity.del()
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    entity.data?.author == RedditCredentialsManager.profile.user?.data?.name
-  }
-}
-
-struct CollapseCommentAction: SwipeAction {
-  var id = "collapse-comment-swipe-action"
-  var label = "Collapse comment"
-  var icon = SwipeActionItem(normal: "eye.slash.fill")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "FEA00A", active: "FF463B")
-  @MainActor
-  func action(_ entity: Comment) async {
-    entity.toggleCollapsed(optimistic: true)
-  }
-
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    true
-  }
-}
-
-struct NoneAction: SwipeAction {
-  var id = "none"
-  var label = "None"
-  var icon = SwipeActionItem(normal: "circle.dashed")
-  var color = SwipeActionItem(normal: "7F7F80")
-  var bgColor = SwipeActionItem(normal: "000000")
-  func action(_ entity: Comment) async {}
-  func active(_ entity: Comment) -> Bool {
-    false
-  }
-
-  @MainActor
-  func enabled(_ entity: Comment) -> Bool {
-    false
-  }
-}
-
-struct ToggleReadMessageAction: SwipeAction {
-  var id = "toggle-read-message-swipe-action"
-  var label = "Read/Unread"
-  var icon = SwipeActionItem(normal: "eye.fill", active: "eye.slash.fill")
-  var color = SwipeActionItem(normal: "FFFFFF")
-  var bgColor = SwipeActionItem(normal: "0B84FE")
-  func action(_ entity: Message) async {
-    _ = await entity.toggleRead()
-  }
-
-  func active(_ entity: Message) -> Bool {
-    !(entity.data?.new ?? false)
-  }
-
-  @MainActor
-  func enabled(_ entity: Message) -> Bool {
-    true
   }
 }

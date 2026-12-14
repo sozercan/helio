@@ -245,8 +245,8 @@ struct RelayoutTests {
     let credential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
     var capturedWidths: [Double] = []
     let fetchedPost = try post()
-    var managerRef: FeedItemsManager<SubListingSortOption>?
-    let manager = FeedItemsManager<SubListingSortOption>(sorting: .best, contentWidth: 400, currentCredential: { credential }, fetchFn: { _, _, _, _, context in
+    var managerRef: FeedItemsManager?
+    let manager = FeedItemsManager(sorting: .best, contentWidth: 400, currentCredential: { credential }, fetchFn: { _, _, _, _, context in
       capturedWidths.append(context.contentWidth)
       fetchedPost.setupHelioData(contentWidth: context.contentWidth, theme: self.theme, fetchAvatar: false)
       managerRef?.contentWidth = 700

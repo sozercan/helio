@@ -25,4 +25,18 @@ struct HelioThemeTests {
     changedBack.posts.commentsDistance -= 1
     #expect(changedBack == defaultTheme)
   }
+
+  @Test func legacyThemesKeepDefaultsAndOmitAbsentOptionalFields() throws {
+    let data = Data(#"{"metadata":{"name":"Saved"},"id":"saved","postLinks":{"theme":{"cornerRadius":11}}}"#.utf8)
+    let theme = try JSONDecoder().decode(HelioTheme.self, from: data)
+    #expect(theme.metadata.name == "Saved")
+    #expect(theme.postLinks.theme.cornerRadius == 11)
+    #expect(theme.postLinks.theme.titleFlair == nil)
+    #expect(theme.posts == defaultTheme.posts)
+    let encoded = try JSONEncoder().encode(theme)
+    #expect(try JSONDecoder().decode(HelioTheme.self, from: encoded) == theme)
+    let link = try JSONEncoder().encode(theme.postLinks.theme)
+    let json = try #require(String(data: link, encoding: .utf8))
+    #expect(!json.contains(#""titleFlair""#))
+  }
 }

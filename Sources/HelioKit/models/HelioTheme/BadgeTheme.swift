@@ -1,11 +1,7 @@
 import Foundation
 import SwiftUI
 
-struct BadgeTheme: Codable, Hashable, Equatable {
-  enum CodingKeys: String, CodingKey {
-    case avatar, authorText, subColor, flairText, flairBackground, statsText, spacing, forceSubsAsTags, upvoteText, downvoteText, newCommentsText, scoreText
-  }
-
+struct BadgeTheme: Codable, Hashable {
   var avatar: AvatarTheme
   @Boxed var authorText: ThemeText
   @Boxed var subColor: ColorSchemes<ThemeColor>
@@ -14,10 +10,10 @@ struct BadgeTheme: Codable, Hashable, Equatable {
   @Boxed var statsText: ThemeText
   var spacing: CGFloat
   var forceSubsAsTags: Bool
-  @Boxed var upvoteText: ColorSchemes<ThemeColor>?
-  @Boxed var downvoteText: ColorSchemes<ThemeColor>?
-  @Boxed var newCommentsText: ColorSchemes<ThemeColor>?
-  @Boxed var scoreText: ColorSchemes<ThemeColor>?
+  @Boxed var upvoteText: ColorSchemes<ThemeColor>? = nil
+  @Boxed var downvoteText: ColorSchemes<ThemeColor>? = nil
+  @Boxed var newCommentsText: ColorSchemes<ThemeColor>? = nil
+  @Boxed var scoreText: ColorSchemes<ThemeColor>? = nil
 
   var neutralScoreColor: Color {
     scoreText?.color() ?? .gray
@@ -38,38 +34,19 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     default: neutral
     }
   }
+}
 
-  init(avatar: AvatarTheme, authorText: ThemeText, subColor: ColorSchemes<ThemeColor>, flairText: ThemeText, flairBackground: ColorSchemes<ThemeColor>, statsText: ThemeText, spacing: CGFloat, forceSubsAsTags: Bool, upvoteText: ColorSchemes<ThemeColor>? = nil, downvoteText: ColorSchemes<ThemeColor>? = nil, newCommentsText: ColorSchemes<ThemeColor>? = nil, scoreText: ColorSchemes<ThemeColor>? = nil) {
-    self.avatar = avatar
-    self.authorText = authorText
-    self.subColor = subColor
-    self.flairText = flairText
-    self.flairBackground = flairBackground
-    self.statsText = statsText
-    self.spacing = spacing
-    self.forceSubsAsTags = forceSubsAsTags
-    self.upvoteText = upvoteText
-    self.downvoteText = downvoteText
-    self.newCommentsText = newCommentsText
-    self.scoreText = scoreText
+extension Color {
+  func readableSymbolColor(in colorScheme: ColorScheme) -> Color {
+    var environment = EnvironmentValues()
+    environment.colorScheme = colorScheme
+    let fill = resolve(in: environment)
+    let luminance = 0.2126 * Double(fill.linearRed) + 0.7152 * Double(fill.linearGreen) + 0.0722 * Double(fill.linearBlue)
+    return luminance > 0.3 ? .black : .white
   }
+}
 
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(avatar, forKey: .avatar)
-    try container.encodeIfPresent(authorText, forKey: .authorText)
-    try container.encodeIfPresent(subColor, forKey: .subColor)
-    try container.encodeIfPresent(flairText, forKey: .flairText)
-    try container.encodeIfPresent(flairBackground, forKey: .flairBackground)
-    try container.encodeIfPresent(statsText, forKey: .statsText)
-    try container.encodeIfPresent(spacing, forKey: .spacing)
-    try container.encodeIfPresent(forceSubsAsTags, forKey: .forceSubsAsTags)
-    try container.encodeIfPresent(upvoteText, forKey: .upvoteText)
-    try container.encodeIfPresent(downvoteText, forKey: .downvoteText)
-    try container.encodeIfPresent(newCommentsText, forKey: .newCommentsText)
-    try container.encodeIfPresent(scoreText, forKey: .scoreText)
-  }
-
+extension BadgeTheme {
   init(from decoder: Decoder) throws {
     let t = badgeTheme
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -85,15 +62,5 @@ struct BadgeTheme: Codable, Hashable, Equatable {
     self.downvoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .downvoteText)
     self.newCommentsText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .newCommentsText)
     self.scoreText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .scoreText)
-  }
-}
-
-extension Color {
-  func readableSymbolColor(in colorScheme: ColorScheme) -> Color {
-    var environment = EnvironmentValues()
-    environment.colorScheme = colorScheme
-    let fill = resolve(in: environment)
-    let luminance = 0.2126 * Double(fill.linearRed) + 0.7152 * Double(fill.linearGreen) + 0.0722 * Double(fill.linearBlue)
-    return luminance > 0.3 ? .black : .white
   }
 }

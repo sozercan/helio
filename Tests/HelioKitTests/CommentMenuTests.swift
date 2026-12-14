@@ -5,7 +5,7 @@ import Testing
 struct CommentMenuTests {
   @Test func selectTextAppearsOnceInTheCommentMenu() {
     let ids = CommentLinkActions.swipeActions.map(\.id)
-    #expect(!ids.contains(SelectTextCommentAction().id))
-    #expect(ids.count == allCommentSwipeActions.count - 1)
+    #expect(!ids.contains(CommentSwipe.selectText.id))
+    #expect(ids.count == CommentSwipe.allCases.count - 1)
   }
 }

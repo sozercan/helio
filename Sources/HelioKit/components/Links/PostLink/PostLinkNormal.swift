@@ -135,7 +135,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
         }
       }
       .postLinkStyle(post: post, sub: sub, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
-      .swipyUI(onTap: openPost, actionsSet: defSettings.swipeActions, entity: post, secondary: secondary)
+      .swipyUI(onTap: openPost, actionsSet: defSettings.swipeActions, entity: post)
     }
   }
 }

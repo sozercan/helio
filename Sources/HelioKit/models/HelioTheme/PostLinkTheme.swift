@@ -1,10 +1,6 @@
 import Foundation
 
-struct PostLinkTheme: Codable, Hashable, Equatable {
-  enum CodingKeys: String, CodingKey {
-    case cornerRadius, mediaCornerRadius, innerPadding, outerHPadding, stickyPostBorderColor, titleText, bodyText, linespacing, badge, verticalElementsSpacing, bg, unseenType, unseenFadeOpacity, compactSelftextPostLinkPlaceholderImg, showDivider, titleFlair
-  }
-
+struct PostLinkTheme: Codable, Hashable {
   var cornerRadius: CGFloat
   var mediaCornerRadius: CGFloat
   var innerPadding: ThemePadding
@@ -20,51 +16,33 @@ struct PostLinkTheme: Codable, Hashable, Equatable {
   var unseenFadeOpacity: CGFloat
   @Boxed var compactSelftextPostLinkPlaceholderImg: CompactSelftextPostLinkPlaceholderImg
   var showDivider: Bool
-  @Boxed var titleFlair: TitleFlair?
+  @Boxed var titleFlair: TitleFlair? = nil
 
   var titleStyle: TitleStyle {
     .init(text: titleText, flair: titleFlair)
   }
 
-  init(cornerRadius: CGFloat, mediaCornerRadius: CGFloat, innerPadding: ThemePadding, outerHPadding: CGFloat, stickyPostBorderColor: LineTheme, titleText: ThemeText, bodyText: ThemeText, linespacing: CGFloat, badge: BadgeTheme, verticalElementsSpacing: CGFloat, bg: ThemeForegroundBG, unseenType: UnseenType, unseenFadeOpacity: CGFloat, compactSelftextPostLinkPlaceholderImg: CompactSelftextPostLinkPlaceholderImg, showDivider: Bool, titleFlair: TitleFlair? = nil) {
-    self.cornerRadius = cornerRadius
-    self.mediaCornerRadius = mediaCornerRadius
-    self.innerPadding = innerPadding
-    self.outerHPadding = outerHPadding
-    self.stickyPostBorderColor = stickyPostBorderColor
-    self.titleText = titleText
-    self.bodyText = bodyText
-    self.linespacing = linespacing
-    self.badge = badge
-    self.verticalElementsSpacing = verticalElementsSpacing
-    self.bg = bg
-    self.unseenType = unseenType
-    self.unseenFadeOpacity = unseenFadeOpacity
-    self.compactSelftextPostLinkPlaceholderImg = compactSelftextPostLinkPlaceholderImg
-    self.showDivider = showDivider
-    self.titleFlair = titleFlair
+  struct TitleFlair: Codable, Hashable {
+    var text: ThemeColor
+    var background: ThemeColor
+    var nsfwBackground: ThemeColor?
   }
 
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(cornerRadius, forKey: .cornerRadius)
-    try container.encodeIfPresent(mediaCornerRadius, forKey: .mediaCornerRadius)
-    try container.encodeIfPresent(innerPadding, forKey: .innerPadding)
-    try container.encodeIfPresent(outerHPadding, forKey: .outerHPadding)
-    try container.encodeIfPresent(stickyPostBorderColor, forKey: .stickyPostBorderColor)
-    try container.encodeIfPresent(titleText, forKey: .titleText)
-    try container.encodeIfPresent(bodyText, forKey: .bodyText)
-    try container.encodeIfPresent(linespacing, forKey: .linespacing)
-    try container.encodeIfPresent(badge, forKey: .badge)
-    try container.encodeIfPresent(verticalElementsSpacing, forKey: .verticalElementsSpacing)
-    try container.encodeIfPresent(bg, forKey: .bg)
-    try container.encodeIfPresent(unseenType, forKey: .unseenType)
-    try container.encodeIfPresent(unseenFadeOpacity, forKey: .unseenFadeOpacity)
-    try container.encodeIfPresent(compactSelftextPostLinkPlaceholderImg, forKey: .compactSelftextPostLinkPlaceholderImg)
-    try container.encodeIfPresent(showDivider, forKey: .showDivider)
-    try container.encodeIfPresent(titleFlair, forKey: .titleFlair)
+  struct TitleStyle: Hashable {
+    let text: ThemeText
+    let flair: TitleFlair?
   }
 
+  struct CompactSelftextPostLinkPlaceholderImg: Codable, Hashable {
+    var type: ImgType
+    var color: ColorSchemes<ThemeColor>
+    enum ImgType: String, Codable, Hashable {
+      case helio, icon
+    }
+  }
+}
+
+extension PostLinkTheme {
   init(from decoder: Decoder) throws {
     let t = defaultTheme.postLinks.theme
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -84,24 +62,5 @@ struct PostLinkTheme: Codable, Hashable, Equatable {
     self.compactSelftextPostLinkPlaceholderImg = try container.decodeIfPresent(CompactSelftextPostLinkPlaceholderImg.self, forKey: .compactSelftextPostLinkPlaceholderImg) ?? t.compactSelftextPostLinkPlaceholderImg
     self.showDivider = try container.decodeIfPresent(Bool.self, forKey: .showDivider) ?? t.showDivider
     self.titleFlair = try container.decodeIfPresent(TitleFlair.self, forKey: .titleFlair)
-  }
-
-  struct TitleFlair: Codable, Hashable, Equatable {
-    var text: ThemeColor
-    var background: ThemeColor
-    var nsfwBackground: ThemeColor?
-  }
-
-  struct TitleStyle: Hashable {
-    let text: ThemeText
-    let flair: TitleFlair?
-  }
-
-  struct CompactSelftextPostLinkPlaceholderImg: Codable, Hashable, Equatable {
-    var type: ImgType
-    var color: ColorSchemes<ThemeColor>
-    enum ImgType: String, Codable, Hashable, Equatable {
-      case helio, icon
-    }
   }
 }

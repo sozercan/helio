@@ -98,7 +98,7 @@ final class ModerationFeedback {
 struct ModQueueView: View {
   @Environment(\.useTheme) private var selectedTheme
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager<SubListingSortOption>.FetchContext) async -> ([RedditEntityType]?, String?)? {
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
     let tally = context.visibility.tally
     guard let (items, next) = await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, altCredential: context.credential, skipped: { tally.add($0) }), let items else { return nil }
     let entities: [RedditEntityType] = items.map { item in

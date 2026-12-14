@@ -110,69 +110,8 @@ struct BehaviorPanel: View {
           Toggle("Save sort per subreddit", isOn: $subredditFeedDefSettings.perSubredditSort)
           Toggle("Open media from feed", isOn: $postLinkDefSettings.isMediaTappable)
 
-          Menu {
-            ForEach(Array(SubListingSortOption.allCases), id: \.self) { opt in
-              if let children = opt.meta.children {
-                Menu {
-                  ForEach(children, id: \.self.meta.apiValue) { child in
-                    if let val = child.valueWithParent as? SubListingSortOption {
-                      Button(child.meta.label, systemImage: child.meta.icon) {
-                        subredditFeedDefSettings.preferredSort = val
-                      }
-                    }
-                  }
-                } label: {
-                  Label(opt.meta.label, systemImage: opt.meta.icon)
-                }
-              } else {
-                Button(opt.meta.label, systemImage: opt.meta.icon) {
-                  subredditFeedDefSettings.preferredSort = opt
-                }
-              }
-            }
-          } label: {
-            Button {} label: {
-              HStack {
-                Text("Default post sorting")
-                Spacer()
-                Image(systemName: subredditFeedDefSettings.preferredSort.meta.icon)
-                  .foregroundStyle(Color.accentColor)
-              }
-              .foregroundColor(.primary)
-            }
-          }
-
-          Menu {
-            ForEach(Array(SubListingSortOption.allCases), id: \.self) { opt in
-              if let children = opt.meta.children {
-                Menu {
-                  ForEach(children, id: \.self.meta.apiValue) { child in
-                    if let val = child.valueWithParent as? SubListingSortOption {
-                      Button(child.meta.label, systemImage: child.meta.icon) {
-                        subredditFeedDefSettings.preferredSearchSort = val
-                      }
-                    }
-                  }
-                } label: {
-                  Label(opt.meta.label, systemImage: opt.meta.icon)
-                }
-              } else {
-                Button(opt.meta.label, systemImage: opt.meta.icon) {
-                  subredditFeedDefSettings.preferredSearchSort = opt
-                }
-              }
-            }
-          } label: {
-            Button {} label: {
-              HStack {
-                Text("Default search sorting")
-                Spacer()
-                Image(systemName: subredditFeedDefSettings.preferredSearchSort.meta.icon)
-                  .foregroundStyle(Color.accentColor)
-              }
-              .foregroundColor(.primary)
-            }
-          }
+          FeedSortMenu(sorting: $subredditFeedDefSettings.preferredSort, title: "Default post sorting")
+          FeedSortMenu(sorting: $subredditFeedDefSettings.preferredSearchSort, title: "Default search sorting")
 
           VStack(alignment: .leading) {
             HStack {

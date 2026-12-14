@@ -11,8 +11,6 @@ private func scheme(_ light: String, _ dark: String) -> ColorSchemes<ThemeColor>
 let themeFontPrimary = scheme("000000", "D0D1D6")
 let themeFontSecondary = scheme("666666", "94969D")
 let themeFontTertiary = scheme("6E6F75", "8A8C93")
-let themeCellBG = scheme("FFFFFF", "000000")
-let themeBandColor = scheme("F2F3F7", "1A1A1A")
 let themeAccentColor = scheme("007AFF", "2399FF")
 let themeQuoteText = scheme("6B6E78", "9294A0")
 let rainbowIndentColors: [ColorSchemes<ThemeColor>] = [
@@ -72,13 +70,8 @@ extension Color {
   }
 }
 
-let listSectionBGTheme: ColorSchemes<ThemeColor> = .init(light: .init(hex: "ffffff"), dark: .init(hex: "1C1C1E"))
-let defaultBG = scheme("F2F3F7", "000000")
 private let clearColor: ColorSchemes<ThemeColor> = .init(light: .init(hex: "ffffff", alpha: 0), dark: .init(hex: "ffffff", alpha: 0))
 let defaultThemeDividerColor = scheme("CCCCCC", "323740")
-let listDefaultBGImage: ColorSchemes<String> = .init(light: "helioNoBG", dark: "helioNoBG")
-let defaultFancyDivider: LineTheme = .init(style: .fancy, thickness: 8, color: themeBandColor)
-let defaultThemeBG: ThemeBG = .color(defaultBG)
 
 let badgeTheme: BadgeTheme = defaultTheme.postLinks.theme.badge
 

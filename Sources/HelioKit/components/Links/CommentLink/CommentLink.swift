@@ -56,7 +56,7 @@ struct CommentLink: View, Equatable {
   var commentHelioData: CommentHelioData
   var children: [Comment]
   var collapseAutoModerator: Bool?
-  var commentSwipeActions: SwipeActionsSet?
+  var commentSwipeActions: SwipeActionsSet<CommentSwipe>?
 
   var body: some View {
     if let data = comment.data {

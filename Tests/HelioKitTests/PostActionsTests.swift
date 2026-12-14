@@ -184,7 +184,7 @@ struct PostActionsTests {
       post.data = PostData.fixture(id: id)
       return .post(post)
     }
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hiddenContent: { hidden.snapshot },
       moderationApplies: { false },

@@ -43,13 +43,13 @@ struct CommentLinkContent: View {
   var avatarsURL: [String: String]?
   var hiddenReplyCount = 0
   var collapseAutoModerator: Bool?
-  var commentSwipeActions: SwipeActionsSet?
+  var commentSwipeActions: SwipeActionsSet<CommentSwipe>?
 
   @State private var offsetX: CGFloat = 0
   @State private var highlight = false
   @State private var showSpoiler = false
   @State private var showAbsoluteTimestamp = false
-  @State private var fallbackSwipeActions: SwipeActionsSet?
+  @State private var fallbackSwipeActions: SwipeActionsSet<CommentSwipe>?
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentTypeSize) private var dynamicTypeSize
@@ -365,28 +365,13 @@ struct CommentLinkContent: View {
 
 struct CommentLinkActions: View {
   @Environment(\.nav) private var nav
-  @Environment(\.replyModal) private var replies
   var comment: Comment
   var data: CommentData
 
-  static let swipeActions = allCommentSwipeActions.filter { $0.id != SelectTextCommentAction().id }
+  static let swipeActions = CommentSwipe.allCases.filter { $0 != .selectText }
 
   var body: some View {
-    ForEach(Self.swipeActions) { action in
-      let active = action.active(comment)
-      if action.enabled(comment) {
-        Button {
-          ReplyModalInstance.$source.withValue(replies) {
-            Task(priority: .background) {
-              await action.action(comment)
-            }
-          }
-        } label: {
-          Label(active ? "Undo \(action.label.lowercased())" : action.label, systemImage: active ? action.icon.active : action.icon.normal)
-            .foregroundStyle(action.bgColor.normal == "353439" ? action.color.normal == "FFFFFF" ? Color.blue : Color.hex(action.color.normal) : Color.hex(action.bgColor.normal))
-        }
-      }
-    }
+    SwipeMenu(actions: Self.swipeActions, entity: comment)
 
     if let body = data.body, !body.isEmpty {
       Button {

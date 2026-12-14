@@ -38,7 +38,7 @@ struct CompactPostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serial
 struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var compactMode: CompactPostLinkDefSettings = .init()
   var showAuthor: Bool = true
-  var swipeActions: SwipeActionsSet = DEFAULT_POST_SWIPE_ACTIONS
+  var swipeActions = DEFAULT_POST_SWIPE_ACTIONS
   var showVotesCluster: Bool = true
   var showUpVoteRatio: Bool = false
   var blurNSFW: Bool = true

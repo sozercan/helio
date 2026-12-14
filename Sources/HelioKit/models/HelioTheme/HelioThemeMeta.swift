@@ -1,33 +1,14 @@
 import Foundation
 
-struct HelioThemeMeta: Codable, Hashable, Equatable {
-  enum CodingKeys: String, CodingKey {
-    case name, description, color, icon, author
-  }
+struct HelioThemeMeta: Codable, Hashable {
+  var name: String = randomWord()
+  var description: String = ""
+  var color: ThemeColor = .init(hex: "0B84FE")
+  var icon: String = "paintbrush.fill"
+  var author: String = ""
+}
 
-  var name: String
-  var description: String
-  var color: ThemeColor
-  var icon: String
-  var author: String
-
-  init(name: String = randomWord(), description: String = "", color: ThemeColor = .init(hex: "0B84FE"), icon: String = "paintbrush.fill", author: String = "") {
-    self.name = name
-    self.description = description
-    self.color = color
-    self.icon = icon
-    self.author = author
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(name, forKey: .name)
-    try container.encodeIfPresent(description, forKey: .description)
-    try container.encodeIfPresent(color, forKey: .color)
-    try container.encodeIfPresent(icon, forKey: .icon)
-    try container.encodeIfPresent(author, forKey: .author)
-  }
-
+extension HelioThemeMeta {
   init(from decoder: Decoder) throws {
     let t = HelioThemeMeta()
     let container = try decoder.container(keyedBy: CodingKeys.self)
