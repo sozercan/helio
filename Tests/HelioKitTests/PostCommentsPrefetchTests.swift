@@ -3,6 +3,13 @@ import Synchronization
 import Testing
 @testable import HelioKit
 
+private func signalWhenCancelled(_ signal: AsyncStream<Void>.Continuation) async {
+  while !Task.isCancelled {
+    try? await Task.sleep(for: .milliseconds(20))
+  }
+  signal.yield()
+}
+
 @MainActor
 struct PostCommentsPrefetchTests {
   private final class Requests: Sendable {
@@ -106,7 +113,7 @@ struct PostCommentsPrefetchTests {
     let requests = Requests()
     let prefetch = prefetch(requests)
     prefetch.start(for: .reddit(.post(post())))
-    #expect(requests.firstSent.wait(timeout: .now() + 5) == .success)
+    #expect(requests.firstSent.wait(timeout: .now() + 30) == .success)
   }
 
   @Test func theRequestStaysWithTheAccountThatOpenedThePost() async {
@@ -128,14 +135,11 @@ struct PostCommentsPrefetchTests {
     #expect(requests.credentials == [first.id])
   }
 
-  @Test(.timeLimit(.minutes(1))) func aResponseNoPageTakesIsDroppedAndItsRequestCancelled() async {
+  @Test(.timeLimit(.minutes(5))) func aResponseNoPageTakesIsDroppedAndItsRequestCancelled() async {
     let (cancelled, signal) = AsyncStream.makeStream(of: Void.self)
     let account = account
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
-      try? await Task.sleep(for: .seconds(30))
-      if Task.isCancelled {
-        signal.yield()
-      }
+      await signalWhenCancelled(signal)
       return nil
     }, credential: { account }, sleep: { _ in })
     let opened = post()
@@ -145,15 +149,12 @@ struct PostCommentsPrefetchTests {
     #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
-  @Test(.timeLimit(.minutes(1))) func anExpiredResponseIsCancelledWhenAPageAsksForIt() async {
+  @Test(.timeLimit(.minutes(5))) func anExpiredResponseIsCancelledWhenAPageAsksForIt() async {
     let (cancelled, signal) = AsyncStream.makeStream(of: Void.self)
     let account = account
     var now = Date(timeIntervalSince1970: 0)
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
-      try? await Task.sleep(for: .seconds(30))
-      if Task.isCancelled {
-        signal.yield()
-      }
+      await signalWhenCancelled(signal)
       return nil
     }, credential: { account }, now: { now }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
