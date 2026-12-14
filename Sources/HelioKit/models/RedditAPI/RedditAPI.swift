@@ -24,7 +24,7 @@ class RedditAPI {
     session: Session = AF,
     routeHealth: WebSessionRouteHealth = .shared,
     currentAccount: @escaping @Sendable () async -> RedditCredential? = {
-      await MainActor.run { RedditCredentialsManager.shared.selectedCredential }
+      await RedditCredentialsManager.selectedInstalled()
     },
   ) {
     self.session = session
@@ -90,7 +90,7 @@ class RedditAPI {
 
   private func currentWebSession(for credential: RedditCredential) async -> (cookies: String, userAgent: String)? {
     guard let authorization = credential.authorizationID else { return nil }
-    let installed = await MainActor.run { RedditCredentialsManager.getById(credential.id) }
+    let installed = await RedditCredentialsManager.installed(credential.id)
     let current = if let installed, installed.authorizationID == authorization {
       installed
     } else {

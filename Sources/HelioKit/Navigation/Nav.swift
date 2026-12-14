@@ -143,6 +143,10 @@ class Nav: Identifiable, Equatable {
     router.onFeedCleared = { [weak self] in
       self?.lastVisitedFeedByTab.removeValue(forKey: tab)
     }
+    router.onOpen = { dest in
+      guard Thread.isMainThread else { return }
+      MainActor.assumeIsolated { PostCommentsPrefetch.shared.start(for: dest) }
+    }
   }
 
   private func recordVisitedFeed(_ feedName: String, for tab: TabIdentifier, isExplicitSelection: Bool) {

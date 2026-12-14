@@ -100,6 +100,7 @@ class Router: Hashable, Equatable, Identifiable {
   @ObservationIgnored var onFeedVisit: ((String, Bool) -> Void)?
   @ObservationIgnored var onFeedCleared: (() -> Void)?
   @ObservationIgnored var onPathChanged: (() -> Void)?
+  @ObservationIgnored var onOpen: ((NavDest) -> Void)?
 
   var fullPath: [NavDest] = [] {
     didSet {
@@ -163,11 +164,13 @@ class Router: Hashable, Equatable, Identifiable {
       navigateTo(dest)
       return
     }
+    onOpen?(dest)
     let feedStack = Array(fullPath[..<(postColumnStart ?? fullPath.count)])
     fullPath = feedStack + [dest]
   }
 
   func navigateTo(_ dest: NavDest, _ reset: Bool = false, from column: Column? = nil) {
+    onOpen?(dest)
     let explicitFeed = ReadingSessionStore.feedIdentifier(for: dest)
     setPath(reportingExplicitFeed: explicitFeed) {
       if reset {

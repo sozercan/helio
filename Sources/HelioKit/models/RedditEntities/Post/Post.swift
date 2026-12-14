@@ -507,10 +507,21 @@ extension Post {
     return result
   }
 
-  func refreshPost(commentID: String? = nil, sort: CommentSortOption = .confidence, subreddit: String? = nil, full: Bool = true, appliesDetails: @MainActor @escaping () -> Bool = { true }) async -> ([Comment]?, String?)? {
-    guard let subreddit = data?.subreddit ?? subreddit,
-          let response = await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort)
-    else { return nil }
+  func refreshPost(
+    commentID: String? = nil,
+    sort: CommentSortOption = .confidence,
+    subreddit: String? = nil,
+    full: Bool = true,
+    prefetched: Task<RedditAPI.FetchPostCommentsResponse?, Never>? = nil,
+    appliesDetails: @MainActor @escaping () -> Bool = { true },
+  ) async -> ([Comment]?, String?)? {
+    guard let subreddit = data?.subreddit ?? subreddit else { return nil }
+    let fetched = if let prefetched {
+      await prefetched.value
+    } else {
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort)
+    }
+    guard let response = fetched else { return nil }
 
     if full, let actualData = response.post {
       await MainActor.run {

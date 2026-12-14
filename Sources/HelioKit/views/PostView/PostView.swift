@@ -78,10 +78,7 @@ struct PostView: View, Equatable {
     self.isPreview = isPreview
     self.highlightID = highlightID
 
-    let defSettings = CachedDefaults[.PostPageDefSettings]
-    let commentsDefSettings = CachedDefaults[.CommentsSectionDefSettings]
-
-    let sort = defSettings.perPostSort ? (defSettings.postSorts[post.id] ?? commentsDefSettings.preferredSort) : commentsDefSettings.preferredSort
+    let sort = Self.initialSort(for: post)
     #if targetEnvironment(macCatalyst)
       let startHidden = false
     #else
@@ -90,10 +87,18 @@ struct PostView: View, Equatable {
     _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID ?? "")", owner: post) { PostSession(sort: sort, hideElements: startHidden) })
   }
 
-  func asyncFetch(full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil) async {
+  static func initialSort(for post: Post) -> CommentSortOption {
+    let defSettings = CachedDefaults[.PostPageDefSettings]
+    let preferred = CachedDefaults[.CommentsSectionDefSettings].preferredSort
+    return defSettings.perPostSort ? (defSettings.postSorts[post.id] ?? preferred) : preferred
+  }
+
+  func asyncFetch(full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil, takesPrefetch: Bool = false) async {
     let request = commentsLoad.begin()
     let commentID = ignoreSpecificComment ? nil : highlightID
-    let result = await post.refreshPost(commentID: commentID, sort: sort, subreddit: subreddit.data?.display_name ?? subreddit.id, full: full, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    let prefetch = PostCommentsPrefetch.shared
+    let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(postID: post.id, commentID: commentID, sort: sort)) : nil
+    let result = await post.refreshPost(commentID: commentID, sort: sort, subreddit: subreddit.data?.display_name ?? subreddit.id, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     guard commentsLoad.isCurrent(request) else { return }
     guard let result, let newComments = result.0 else {
       commentsLoad.finish(failed: true)
@@ -266,7 +271,7 @@ struct PostView: View, Equatable {
         post.layoutIfNeeded(contentWidth: min(windowMetrics.contentWidth, ReadableWidth.max))
         if !commentsLoad.started {
           seenComments = post.helioData?.seenComments
-          Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy) }
+          Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy, takesPrefetch: true) }
         }
 
         Task(priority: .background) {
