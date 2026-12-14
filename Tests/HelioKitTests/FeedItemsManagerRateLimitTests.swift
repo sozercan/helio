@@ -11,7 +11,7 @@ extension FeedItemsManagerTests {
       var hostsChecked: [String?] = []
       var attempts = 0
       var sleepContinuation: CheckedContinuation<Void, Never>?
-      let manager = FeedItemsManager<SubListingSortOption>(
+      let manager = FeedItemsManager(
         sorting: nil,
         hideReadPosts: false,
         currentCredential: { Self.testCredential },
@@ -36,7 +36,7 @@ extension FeedItemsManagerTests {
 
       await manager.reload()
       #expect(attempts == 1)
-      #expect(manager.displayMode == .error)
+      #expect(manager.displayMode == .error(.reload))
       #expect(hostsChecked == [RedditRateLimit.apiHost, nil])
 
       fallbackLimitedUntil = nil
@@ -44,7 +44,7 @@ extension FeedItemsManagerTests {
         try? await Task.sleep(for: .milliseconds(10))
       }
       sleepContinuation?.resume()
-      for _ in 0 ..< 50 where manager.displayMode == .error || attempts < 2 {
+      for _ in 0 ..< 50 where manager.displayMode == .error(.reload) || attempts < 2 {
         try? await Task.sleep(for: .milliseconds(10))
       }
 

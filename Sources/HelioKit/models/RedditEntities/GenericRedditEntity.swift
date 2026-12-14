@@ -13,10 +13,6 @@ class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifi
     hasher.combine(typePrefix)
   }
 
-  static func placeholder() -> GenericRedditEntity<T, B> {
-    GenericRedditEntity<T, B>(id: "none", typePrefix: nil)
-  }
-
   static func == (lhs: GenericRedditEntity<T, B>, rhs: GenericRedditEntity<T, B>) -> Bool {
     lhs === rhs || (lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.data?.id == rhs.data?.id)
   }

@@ -1,27 +1,12 @@
 import Foundation
 
-struct ListsTheme: Codable, Hashable, Equatable {
-  enum CodingKeys: String, CodingKey {
-    case bg, foreground, dividersColors
-  }
-
+struct ListsTheme: Codable, Hashable {
   var bg: ThemeBG
   var foreground: ThemeForegroundBG
   var dividersColors: ColorSchemes<ThemeColor>
+}
 
-  init(bg: ThemeBG, foreground: ThemeForegroundBG, dividersColors: ColorSchemes<ThemeColor>) {
-    self.bg = bg
-    self.foreground = foreground
-    self.dividersColors = dividersColors
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(bg, forKey: .bg)
-    try container.encodeIfPresent(foreground, forKey: .foreground)
-    try container.encodeIfPresent(dividersColors, forKey: .dividersColors)
-  }
-
+extension ListsTheme {
   init(from decoder: Decoder) throws {
     let t = defaultTheme.lists
     let container = try decoder.container(keyedBy: CodingKeys.self)

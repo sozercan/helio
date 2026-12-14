@@ -37,9 +37,9 @@ struct SubListingSortOptionTests {
   }
 
   @Test func controversialRangesNestUnderControversial() {
-    let children = SubListingSortOption.controversial(.day).meta.children ?? []
-    let values = children.compactMap { $0.valueWithParent as? SubListingSortOption }
-    #expect(values == SubListingSortOption.TopListingSortOption.allCases.map { .controversial($0) })
+    let values = SubListingSortOption.ranged.first?.option
+    #expect(values?(.week) == .controversial(.week))
+    #expect(SubListingSortOption.ranged.last?.option(.month) == .top(.month))
   }
 
   @Test func searchUsesRedditSearchSorts() {

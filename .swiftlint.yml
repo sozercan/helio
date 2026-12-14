@@ -28,6 +28,7 @@ opt_in_rules:
   - contains_over_first_not_nil
   - empty_count
   - empty_string
+  - enum_case_associated_values_count
   - first_where
   - last_where
   - modifier_order

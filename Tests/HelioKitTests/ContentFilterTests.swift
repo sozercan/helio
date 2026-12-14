@@ -60,7 +60,7 @@ struct ContentFilterTests {
       item.data = PostData.fixture(id: id, title: title)
       return .post(item)
     }
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredContent: true,
       contentFilter: { ContentFilter(ContentFilterDefSettings(keywords: ["election"])) },

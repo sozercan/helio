@@ -2,7 +2,7 @@ import Defaults
 import SwiftData
 import SwiftUI
 
-struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
+struct RedditListingFeed<Header: View, Footer: View>: View {
   @Environment(\.nav) private var nav
   private var showSubInPosts: Bool
   private var title: String
@@ -16,7 +16,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   private var onRefresh: (() async -> Void)?
   private let moderationApplies: @MainActor () -> Bool
   private let hidesUnhidden: @MainActor () -> Bool
-  private let fetch: FeedItemsManager<S>.ItemsFetchFn
+  private let fetch: FeedItemsManager.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
   @Default(.GeneralDefSettings) private var generalDefSettings
 
@@ -24,7 +24,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
     RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
   }
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager<S>.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: S? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil, onRefresh: (() async -> Void)? = nil) where S == SubListingSortOption {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil, onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
@@ -56,8 +56,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
 
   @SilentState private var fetchedFilters: Bool = false
 
-  @State private var lease: ScreenStateLease<FeedItemsManager<S>>
-  private var itemsManager: FeedItemsManager<S> {
+  @State private var lease: ScreenStateLease<FeedItemsManager>
+  private var itemsManager: FeedItemsManager {
     lease.model
   }
 
@@ -318,7 +318,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
               }
             }
 
-            if itemsManager.displayMode == .error {
+            if itemsManager.displayMode.isError {
               feedErrorSection
             }
           }
@@ -353,9 +353,9 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
             }
           }
         }
-        if ScreenAction.showsInNavigationBar, itemsManager.sorting != nil {
+        if ScreenAction.showsInNavigationBar, let sorting = Binding(Bindable(itemsManager).sorting) {
           ToolbarItem(placement: .topBarTrailing) {
-            FeedSortMenu(sorting: Bindable(itemsManager).sorting)
+            FeedSortMenu(sorting: sorting)
           }
         }
         if ScreenAction.showsInNavigationBar, let subreddit, offersFeedOptions(subreddit, filters: shallowCachedFilters) {
@@ -480,7 +480,7 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
           proxy.scrollTo(request.postID, anchor: .top)
         }
       }
-      .onChange(of: [itemsManager.searchQuery.debounced, itemsManager.selectedFilter?.text, itemsManager.selectedFilter?.type.rawValue, itemsManager.sorting?.meta.apiValue]) {
+      .onChange(of: itemsManager.query) {
         Task { await refetch() }
       }
       .onGeometryChange(for: CGFloat?.self) { canvas ? $0.frame(in: .global).minX : nil } action: { newMinX in
@@ -493,8 +493,8 @@ struct RedditListingFeed<Header: View, Footer: View, S: Sorting>: View {
   }
 }
 
-private struct FeedWindowHeightSync<S>: View {
-  let manager: FeedItemsManager<S>
+private struct FeedWindowHeightSync: View {
+  let manager: FeedItemsManager
   @Environment(\.windowMetrics) private var windowMetrics
 
   var body: some View {
@@ -520,7 +520,7 @@ extension RedditListingFeed {
       restoredPersistedAnchor = true
       return
     }
-    guard itemsManager.displayMode != .error, itemsManager.displayMode != .loading else {
+    guard !itemsManager.displayMode.isError, itemsManager.displayMode != .loading else {
       return
     }
 
@@ -535,7 +535,7 @@ extension RedditListingFeed {
       guard restoreAnchorGeneration == generation,
             Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
       else { return }
-      if itemsManager.displayMode == .error {
+      if itemsManager.displayMode.isError {
         restoredPersistedAnchor = false
         return
       }
@@ -638,32 +638,37 @@ extension RedditListingFeed {
   }
 }
 
-private struct FeedSortMenu<S: Sorting>: View {
-  @Binding var sorting: S?
+struct FeedSortMenu: View {
+  @Binding var sorting: SubListingSortOption
+  var title: LocalizedStringKey?
 
   var body: some View {
     Menu {
       Picker("Sort", selection: $sorting) {
-        ForEach(Array(S.allCases).filter { $0.meta.children == nil }, id: \.self) { opt in
-          Label(opt.meta.label, systemImage: opt.meta.icon)
-            .tag(Optional(opt))
+        ForEach(SubListingSortOption.simple, id: \.self) { option in
+          Label(option.meta.label, systemImage: option.meta.icon).tag(option)
         }
       }
-      ForEach(Array(S.allCases).filter { $0.meta.children != nil }, id: \.self) { opt in
+      ForEach(SubListingSortOption.ranged, id: \.parent) { group in
         Picker(selection: $sorting) {
-          ForEach(opt.meta.children ?? [], id: \.self.meta.apiValue) { child in
-            if let val = child.valueWithParent as? S {
-              Label(child.meta.label, systemImage: child.meta.icon)
-                .tag(Optional(val))
-            }
+          ForEach(SubListingSortOption.TopListingSortOption.allCases, id: \.self) { range in
+            Label(range.rawValue.capitalized, systemImage: range.icon).tag(group.option(range))
           }
         } label: {
-          Label(opt.meta.label, systemImage: opt.meta.icon)
+          Label(group.parent.meta.label, systemImage: group.parent.meta.icon)
         }
         .pickerStyle(.menu)
       }
     } label: {
-      Label("Sort", systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down")
+      if let title {
+        HStack {
+          Text(title).foregroundStyle(.primary)
+          Spacer()
+          Image(systemName: sorting.meta.icon).foregroundStyle(Color.accentColor)
+        }
+      } else {
+        Label("Sort", systemImage: sorting.meta.icon)
+      }
     }
   }
 }
@@ -773,8 +778,8 @@ private extension View {
   }
 }
 
-private struct DropsFilteredPosts<S: Sorting>: ViewModifier {
-  let manager: FeedItemsManager<S>
+private struct DropsFilteredPosts: ViewModifier {
+  let manager: FeedItemsManager
   @Default(.ContentFilterDefSettings) private var contentFilterSettings
 
   private struct Snapshot: Equatable {

@@ -98,7 +98,7 @@ struct CommentTreeRowView: View, Equatable {
   var highlightID: String?
   var seenComments: String?
   var collapseAutoModerator: Bool
-  var commentSwipeActions: SwipeActionsSet
+  var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Binding var comments: [Comment]
   @Environment(\.useTheme) private var selectedTheme
 

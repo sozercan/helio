@@ -90,8 +90,6 @@ struct RouterDestinationView: View {
         FilteredSubredditsSettings()
       case .faq:
         FAQPanel()
-      case .themes:
-        ThemesPanel()
       case .webExtensions:
         WebExtensionsPanel()
       }

@@ -12,26 +12,11 @@ struct PostLinkContextPreview: View {
 
 struct PostLinkContext: View {
   @Environment(\.nav) private var nav
-  @Environment(\.replyModal) private var replies
   var post: Post
   var body: some View {
     OpenInNewWindowButton(route: WindowRoute(post: post))
 
-    ForEach(allPostSwipeActions) { action in
-      let active = action.active(post)
-      if action.enabled(post) {
-        Button {
-          ReplyModalInstance.$source.withValue(replies) {
-            Task(priority: .background) {
-              await action.action(post)
-            }
-          }
-        } label: {
-          Label(active ? "Undo \(action.label.lowercased())" : action.label, systemImage: active ? action.icon.active : action.icon.normal)
-            .foregroundColor(action.bgColor.normal == "353439" ? action.color.normal == "FFFFFF" ? Color.accentColor : Color.hex(action.color.normal) : Color.hex(action.bgColor.normal))
-        }
-      }
-    }
+    SwipeMenu(actions: PostSwipe.allCases, entity: post)
 
     if let selftext = post.data?.selftext, !selftext.isEmpty {
       Button {

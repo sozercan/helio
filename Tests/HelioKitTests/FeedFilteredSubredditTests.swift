@@ -25,7 +25,7 @@ struct FeedFilteredSubredditTests {
   }
 
   @Test func hidesPostsFromFilteredSubreddits() async {
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredSubreddits: true,
       filteredSubreddits: { ["pics"] },
@@ -41,7 +41,7 @@ struct FeedFilteredSubredditTests {
 
   @Test func skipsPagesWhosePostsWereAllFiltered() async {
     var requested: [String?] = []
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredSubreddits: true,
       filteredSubreddits: { ["pics"] },
@@ -59,7 +59,7 @@ struct FeedFilteredSubredditTests {
   }
 
   @Test func keepsFilteredSubredditsInFeedsThatDontHideThem() async {
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       filteredSubreddits: { ["pics"] },
       currentCredential: { Self.testCredential },
@@ -72,7 +72,7 @@ struct FeedFilteredSubredditTests {
 
   @Test func dropsLoadedPostsWhenASubredditIsFiltered() async {
     var filtered: Set<String> = []
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredSubreddits: true,
       filteredSubreddits: { filtered },
@@ -96,7 +96,7 @@ struct FeedFilteredSubredditTests {
 
   @Test func passesTheFilterToFetchersAndKeepsPagingPastPagesTheyHid() async {
     var requested: [String?] = []
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredSubreddits: true,
       filteredSubreddits: { ["pics"] },
@@ -121,7 +121,7 @@ struct FeedFilteredSubredditTests {
 
   @Test func feedsWithoutFilteringPassAnEmptyFilter() async {
     var visibility: PostVisibility?
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       filteredSubreddits: { ["pics"] },
       currentCredential: { Self.testCredential },

@@ -29,7 +29,7 @@ struct DiscoverFeedTests {
   @Test func hidesNSFWCommunitiesAndDropsShownOnesWhenNSFWIsFilteredOut() async throws {
     var hideNSFW = false
     let rows = try Subreddit.discoverEntities([sub("placeholder_a", over18: false), sub("placeholder_nsfw", over18: true)])
-    let manager = FeedItemsManager<SubListingSortOption>(
+    let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredContent: true,
       contentFilter: { ContentFilter(ContentFilterDefSettings(hideNSFW: hideNSFW)) },

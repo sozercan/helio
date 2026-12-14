@@ -3,20 +3,20 @@ import Foundation
 import SwiftUI
 import UIKit
 
-let DEFAULT_POST_SWIPE_ACTIONS = SwipeActionsSet(
+let DEFAULT_POST_SWIPE_ACTIONS = SwipeActionsSet<PostSwipe>(
   id: "post-swipe-actions",
-  leftFirst: AnySwipeAction(UpvotePostAction()),
-  leftSecond: AnySwipeAction(SavePostAction()),
-  rightFirst: AnySwipeAction(DownvotePostAction()),
-  rightSecond: AnySwipeAction(SeenPostAction()),
+  leftFirst: .upvote,
+  leftSecond: .save,
+  rightFirst: .downvote,
+  rightSecond: .seen,
 )
 
-let DEFAULT_COMMENT_SWIPE_ACTIONS = SwipeActionsSet(
+let DEFAULT_COMMENT_SWIPE_ACTIONS = SwipeActionsSet<CommentSwipe>(
   id: "comment-swipe-actions",
-  leftFirst: AnySwipeAction(UpvoteCommentAction()),
-  leftSecond: AnySwipeAction(SaveCommentAction()),
-  rightFirst: AnySwipeAction(DownvoteCommentAction()),
-  rightSecond: AnySwipeAction(ReplyCommentAction()),
+  leftFirst: .upvote,
+  leftSecond: .save,
+  rightFirst: .downvote,
+  rightSecond: .reply,
 )
 
 extension Defaults.Keys {

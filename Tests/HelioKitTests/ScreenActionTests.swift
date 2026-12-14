@@ -106,7 +106,7 @@ struct ScreenActionTests {
         false
       }
     }
-    #expect(submenus.count == SubListingSortOption.allCases.count { $0.meta.children != nil })
+    #expect(submenus.count == 2)
     if case let .choice(_, _, isOn, select) = entries.first {
       #expect(isOn)
       select()

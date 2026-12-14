@@ -1,111 +1,37 @@
 import SwiftUI
 
 struct ReplyModalPresenter: ViewModifier {
-  @Environment(\.replyModal) private var shared
+  @Environment(\.replyModal) private var replies
+
   func body(content: Content) -> some View {
-    content
-      .sheet(isPresented: Binding(get: { shared.isShowing == .post }, set: {
-        if !$0 {
-          shared.disable()
-        }
-      })) {
-        ReplyModalPost(post: shared.subjectPost)
+    content.sheet(item: Bindable(replies).subject) { subject in
+      switch subject {
+      case let .post(post): ReplyModalPost(post: post)
+      case let .comment(comment): ReplyModalComment(comment: comment)
+      case let .commentEdit(comment): EditReplyModalComment(comment: comment)
       }
-      .sheet(isPresented: Binding(get: { shared.isShowing == .comment }, set: {
-        if !$0 {
-          shared.disable()
-        }
-      })) {
-        ReplyModalComment(comment: shared.subjectComment)
-      }
-      .sheet(isPresented: Binding(get: { shared.isShowing == .commentEdit }, set: {
-        if !$0 {
-          shared.disable()
-        }
-      })) {
-        EditReplyModalComment(comment: shared.subjectCommentEdit)
-      }
+    }
   }
 }
 
 extension View {
   func replyModalPresenter() -> some View {
-    self
-      .modifier(ReplyModalPresenter())
+    modifier(ReplyModalPresenter())
   }
 }
 
 @MainActor
 @Observable
 final class ReplyModalInstance {
-  @TaskLocal static var source: ReplyModalInstance?
+  var subject: Subject?
 
-  static var forAction: ReplyModalInstance {
-    source ?? WindowState.active.replies
-  }
-
-  private static let placeholderPost = Post.placeholder()
-  private static let placeholderComment = Comment.placeholder()
-  private(set) var subjectPost: Post = ReplyModalInstance.placeholderPost
-  private(set) var subjectComment: Comment = ReplyModalInstance.placeholderComment
-  private(set) var subjectCommentEdit: Comment = ReplyModalInstance.placeholderComment
-  private(set) var isShowing: Showing = .none {
-    didSet {
-      if isShowing == .none {
-        self.clearSubjects()
-      }
-    }
-  }
-
-  func enable(_ subject: Subject) {
-    switch subject {
-    case let .commentEdit(comment):
-      subjectCommentEdit = comment
-      doThisAfter(0.0) {
-        withAnimation(spring) {
-          self.isShowing = .commentEdit
-        }
-      }
-    case let .comment(comment):
-      subjectComment = comment
-      doThisAfter(0.0) {
-        withAnimation(spring) {
-          self.isShowing = .comment
-        }
-      }
-    case let .post(post):
-      subjectPost = post
-      doThisAfter(0.0) {
-        withAnimation(spring) {
-          self.isShowing = .post
-        }
-      }
-    }
-  }
-
-  func disable() {
-    withAnimation(spring) { self.isShowing = .none }
-    self.clearSubjects()
-  }
-
-  private func clearSubjects() {
-    doThisAfter(0.4) {
-      self.subjectPost = ReplyModalInstance.placeholderPost
-      self.subjectComment = ReplyModalInstance.placeholderComment
-      self.subjectCommentEdit = ReplyModalInstance.placeholderComment
-    }
-  }
-
-  enum Subject {
+  enum Subject: Hashable, Identifiable {
     case post(Post)
     case comment(Comment)
     case commentEdit(Comment)
-  }
 
-  enum Showing: String {
-    case post
-    case comment
-    case commentEdit
-    case none
+    var id: Self {
+      self
+    }
   }
 }

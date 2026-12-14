@@ -218,7 +218,7 @@ struct RouterTests {
   @Test func backPopsEveryScreenOfAPlainStack() {
     let router = Router(id: "test")
     router.navigateTo(.setting(.appearance))
-    router.navigateTo(.setting(.themes))
+    router.navigateTo(.setting(.themeGallery))
     router.goBack()
     router.goBack()
     #expect(router.fullPath.isEmpty)
@@ -462,45 +462,45 @@ struct RouterTests {
   }
 
   @Test func swipeActionsSetReportsActiveDirections() {
-    let none = AnySwipeAction(NoneAction())
-    let upvote = AnySwipeAction(UpvotePostAction())
+    let none = PostSwipe.none
+    let upvote = PostSwipe.upvote
 
     let allNone = SwipeActionsSet(id: "none", leftFirst: none, leftSecond: none, rightFirst: none, rightSecond: none)
     #expect(!allNone.hasLeftActions)
     #expect(!allNone.hasRightActions)
     #expect(!allNone.hasAnyActions)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: allNone) == 0)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: allNone) == 0)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: allNone) == 0)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: allNone) == 0)
 
     let leftOnly = SwipeActionsSet(id: "left", leftFirst: upvote, leftSecond: none, rightFirst: none, rightSecond: none)
     #expect(leftOnly.hasLeftActions)
     #expect(!leftOnly.hasRightActions)
     #expect(leftOnly.hasAnyActions)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: leftOnly) == 0)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: leftOnly) == -50)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: leftOnly) == 0)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: leftOnly) == -50)
 
     let rightOnly = SwipeActionsSet(id: "right", leftFirst: none, leftSecond: none, rightFirst: upvote, rightSecond: none)
     #expect(!rightOnly.hasLeftActions)
     #expect(rightOnly.hasRightActions)
     #expect(rightOnly.hasAnyActions)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: rightOnly) == 50)
-    #expect(SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: rightOnly) == 0)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: 80, initialOffset: 30, actionsSet: rightOnly) == 50)
+    #expect(SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: -80, initialOffset: -30, actionsSet: rightOnly) == 0)
   }
 
   @Test @MainActor func reversingAnArmedOneSidedSwipeToZeroClearsActionInsteadOfTriggering() {
-    let none = AnySwipeAction(NoneAction())
-    let upvote = AnySwipeAction(UpvotePostAction())
+    let none = PostSwipe.none
+    let upvote = PostSwipe.upvote
     let leftOnly = SwipeActionsSet(id: "left", leftFirst: upvote, leftSecond: none, rightFirst: none, rightSecond: none)
     let post = Post(id: "abc", subID: "apple")
     post.data = PostData.fixture(id: "abc")
 
-    let armedOffset = SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: -120, initialOffset: -30, actionsSet: leftOnly)
+    let armedOffset = SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: -120, initialOffset: -30, actionsSet: leftOnly)
     #expect(armedOffset == -90)
-    #expect(SwipeUI<PostData, PostHelioData>.triggeredAction(for: armedOffset, actionsSet: leftOnly, entity: post) == .leftFirst)
+    #expect(SwipeUI<PostSwipe>.triggeredAction(for: armedOffset, actionsSet: leftOnly, entity: post) == .first(.upvote))
 
-    let reversedOffset = SwipeUI<PostData, PostHelioData>.clampedDragOffset(translationWidth: 20, initialOffset: -30, actionsSet: leftOnly)
+    let reversedOffset = SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: 20, initialOffset: -30, actionsSet: leftOnly)
     #expect(reversedOffset == 0)
-    #expect(SwipeUI<PostData, PostHelioData>.triggeredAction(for: reversedOffset, actionsSet: leftOnly, entity: post) == .none)
+    #expect(SwipeUI<PostSwipe>.triggeredAction(for: reversedOffset, actionsSet: leftOnly, entity: post) == .idle)
   }
 }
 

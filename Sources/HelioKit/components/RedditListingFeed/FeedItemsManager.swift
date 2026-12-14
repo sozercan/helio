@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor
 @Observable
-class FeedItemsManager<S> {
+final class FeedItemsManager {
   struct FetchContext {
     let limit: Int
     let credential: RedditCredential
@@ -12,32 +12,63 @@ class FeedItemsManager<S> {
     var visibility = PostVisibility()
   }
 
-  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: S?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
+  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
 
-  enum DisplayMode: String { case loading, empty, items, endOfFeed, error, onlyHiddenPosts }
+  enum Load { case reload, page }
 
-  @ObservationIgnored private var currentTask: Task<Void, Never>?
+  enum DisplayMode: Equatable {
+    case loading, empty, items, endOfFeed, onlyHiddenPosts, error(Load)
+
+    var isError: Bool {
+      if case .error = self {
+        return true
+      }
+      return false
+    }
+  }
+
+  private struct Fetch {
+    let id: UUID
+    let load: Load
+    let task: Task<Void, Never>
+  }
+
+  @ObservationIgnored private var current: Fetch?
   @ObservationIgnored private var rateLimitRetryTask: Task<Void, Never>?
-  @ObservationIgnored private var currentRequestID: UUID?
-  @ObservationIgnored private var currentTaskIsReload = false
   @ObservationIgnored private var loadMoreHeldBack = false
-  @ObservationIgnored private var listRequest: Request?
+  @ObservationIgnored private var listQuery: Query?
+
+  struct Query: Equatable {
+    let sorting: SubListingSortOption?
+    let text: String
+    let filterType: CachedFilter.FilterType?
+    let filterText: String?
+
+    var search: String? {
+      filterType == .custom ? filterText : text.isEmpty ? nil : text
+    }
+
+    var flair: String? {
+      filterType == .custom ? nil : filterText
+    }
+  }
+
+  var query: Query {
+    Query(sorting: sorting, text: searchQuery.debounced, filterType: selectedFilter?.type, filterText: selectedFilter?.text)
+  }
 
   private struct Request {
-    let sorting: S?
-    let searchQuery: String?
-    let flair: String?
+    let query: Query
     let chunkSize: Int
-    let credential: RedditCredential?
+    let credential: RedditCredential
     var authorization: RedditCredential.AuthorizationID? {
-      credential?.authorizationID
+      credential.authorizationID
     }
   }
 
   @ObservationIgnored private(set) var initialLoadStarted = false
   private(set) var displayMode: DisplayMode = .loading
   private(set) var isLoadingMore = false
-  @ObservationIgnored private var failedLoadingMore = false
   private(set) var entities: [RedditEntityType] = [] {
     didSet { indexByID = Dictionary(entities.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }) }
   }
@@ -45,7 +76,7 @@ class FeedItemsManager<S> {
   @ObservationIgnored private var indexByID: [String: Int] = [:]
   private var loadedEntitiesIds: Set<String> = []
   private(set) var lastElementId: String?
-  var sorting: S?
+  var sorting: SubListingSortOption?
 
   var searchQuery = Debouncer("")
   var selectedFilter: ShallowCachedFilter?
@@ -71,7 +102,7 @@ class FeedItemsManager<S> {
   private let maxHiddenPagesInARow = 5
 
   init(
-    sorting: S?,
+    sorting: SubListingSortOption?,
     hideReadPosts: Bool = false,
     hideFilteredSubreddits: Bool = false,
     filteredSubreddits: @escaping @MainActor () -> Set<String> = { UserCollectionsStore.shared.filteredSubredditKeys },
@@ -122,7 +153,7 @@ class FeedItemsManager<S> {
 
   func reload(clearItems: Bool = false) async {
     guard !Task.isCancelled else { return }
-    await startFetch(loadingMore: false, clearItems: clearItems)?.value
+    await startFetch(.reload, clearItems: clearItems)?.value
   }
 
   var canLoadMore: Bool {
@@ -130,115 +161,98 @@ class FeedItemsManager<S> {
   }
 
   func loadMore() async {
-    await fetchCaller(loadingMore: true)
+    guard !Task.isCancelled else { return }
+    await startFetch(.page)?.value
   }
 
   func retry() async {
-    await fetchCaller(loadingMore: failedLoadingMore)
+    guard !Task.isCancelled, case let .error(load) = displayMode else { return }
+    await startFetch(load)?.value
   }
 
-  private func fetchCaller(loadingMore: Bool) async {
-    guard !Task.isCancelled else { return }
-    await startFetch(loadingMore: loadingMore)?.value
-  }
-
-  private func startFetch(loadingMore: Bool, clearItems: Bool = false) -> Task<Void, Never>? {
+  private func startFetch(_ requested: Load, clearItems: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
     let accountChanged = initialLoadStarted && authorization != currentAuthorization
-    let paging = loadingMore && !accountChanged
-    if paging {
-      if let currentTask {
-        if currentTaskIsReload, !entities.isEmpty {
+    let load: Load = accountChanged ? .reload : requested
+    switch load {
+    case .page:
+      if let current {
+        if current.load == .reload, !entities.isEmpty {
           loadMoreHeldBack = true
         }
-        return currentTask
+        return current.task
       }
-      guard lastElementId != nil, displayMode == .items || displayMode == .onlyHiddenPosts || displayMode == .error else { return nil }
-      guard !(displayMode == .error && !failedLoadingMore) else {
+      if displayMode == .error(.reload) {
         loadMoreHeldBack = loadMoreHeldBack || !entities.isEmpty
         return nil
       }
-      if let credential, let resetAt = rateLimitedUntil(credential, RedditRateLimit.apiHost) {
-        holdRateLimitedFetch(paging: true, clearList: false, resetAt: resetAt, authorization: currentAuthorization)
-        return nil
-      }
-    } else {
+      guard canLoadMore || (displayMode == .error(.page) && lastElementId != nil) else { return nil }
+    case .reload:
       if clearItems || accountChanged {
         loadMoreHeldBack = false
-        listRequest = nil
-      } else if currentTask != nil, !currentTaskIsReload {
+        listQuery = nil
+        entities = []
+        loadedEntitiesIds = []
+        lastElementId = nil
+      } else if current?.load == .page {
         loadMoreHeldBack = true
       }
-      currentTask?.cancel()
-      if let credential, let resetAt = rateLimitedUntil(credential, RedditRateLimit.apiHost) {
-        holdRateLimitedFetch(paging: false, clearList: clearItems || accountChanged, resetAt: resetAt, authorization: currentAuthorization)
-        return nil
-      }
+      current?.task.cancel()
+      current = nil
     }
 
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
-
     initialLoadStarted = true
-    isLoadingMore = paging
-    if clearItems || accountChanged {
-      entities = []
-      loadedEntitiesIds = []
-      lastElementId = nil
+    authorization = currentAuthorization
+    let resetAt = credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) }
+    guard let credential, resetAt == nil else {
+      isLoadingMore = false
+      withAnimation { displayMode = .error(load) }
+      if let resetAt {
+        scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization)
+      }
+      return nil
     }
+
+    let paging = load == .page
+    isLoadingMore = paging
     withAnimation { displayMode = paging || !entities.isEmpty ? .items : .loading }
     let requestID = UUID()
-    currentRequestID = requestID
-    let request = if paging, let listRequest {
-      Request(sorting: listRequest.sorting, searchQuery: listRequest.searchQuery, flair: listRequest.flair, chunkSize: chunkSize, credential: credential)
-    } else {
-      Request(
-        sorting: sorting,
-        searchQuery: selectedFilter?.type == .custom ? selectedFilter?.text : searchQuery.debounced.isEmpty ? nil : searchQuery.debounced,
-        flair: selectedFilter?.type != .custom ? selectedFilter?.text : nil,
-        chunkSize: chunkSize,
-        credential: credential,
-      )
-    }
-    authorization = currentAuthorization
+    let request = Request(query: paging ? listQuery ?? query : query, chunkSize: chunkSize, credential: credential)
     let after = paging ? lastElementId : nil
     let task = Task {
-      await self.fetchPage(loadingMore: paging, after: after, hiddenPagesInARow: 0, request: request, requestID: requestID)
-      if self.currentRequestID == requestID {
-        self.currentTask = nil
-        self.currentRequestID = nil
-        self.currentTaskIsReload = false
-        self.isLoadingMore = false
-        if self.displayMode == .error, let credential = request.credential, let resetAt = self.rateLimitedUntil(credential, nil) {
-          self.scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
-        } else if !paging, self.displayMode != .error {
-          let resumePaging = self.loadMoreHeldBack
-          self.loadMoreHeldBack = false
-          if resumePaging, self.displayMode == .items, self.currentCredential()?.authorizationID == request.authorization, !Task.isCancelled {
-            await self.startFetch(loadingMore: true)?.value
-          }
+      await fetchPage(after: after, hiddenPagesInARow: 0, request: request, requestID: requestID)
+      guard current?.id == requestID else { return }
+      current = nil
+      isLoadingMore = false
+      if displayMode.isError, let resetAt = rateLimitedUntil(credential, nil) {
+        scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
+      } else if !paging, !displayMode.isError {
+        let resumePaging = loadMoreHeldBack
+        loadMoreHeldBack = false
+        if resumePaging, displayMode == .items, currentCredential()?.authorizationID == request.authorization, !Task.isCancelled {
+          await startFetch(.page)?.value
         }
       }
     }
-    currentTaskIsReload = !paging
-    currentTask = task
+    current = Fetch(id: requestID, load: load, task: task)
     return task
   }
 
-  private func fetchPage(loadingMore: Bool, after lastElementId: String?, hiddenPagesInARow: Int, request: Request, requestID: UUID) async {
-    guard currentRequestID == requestID, !Task.isCancelled, currentCredential()?.authorizationID == request.authorization else { return }
-    guard let credential = request.credential else {
-      failedLoadingMore = loadingMore
-      withAnimation { displayMode = .error }
-      return
+  private func fetchPage(after cursor: String?, hiddenPagesInARow: Int, request: Request, requestID: UUID) async {
+    func isCurrent() -> Bool {
+      current?.id == requestID && !Task.isCancelled && currentCredential()?.authorizationID == request.authorization
     }
+    guard isCurrent() else { return }
     let visibility = currentVisibility()
-    let result = await fetchFn(lastElementId, request.sorting, request.searchQuery, request.flair, FetchContext(limit: request.chunkSize, credential: credential, contentWidth: contentWidth, visibility: visibility))
-    guard currentRequestID == requestID, !Task.isCancelled, currentCredential()?.authorizationID == request.authorization else { return }
+    let query = request.query
+    let context = FetchContext(limit: request.chunkSize, credential: request.credential, contentWidth: contentWidth, visibility: visibility)
+    let result = await fetchFn(cursor, query.sorting, query.search, query.flair, context)
+    guard isCurrent() else { return }
     guard let (fetchedEntities, after) = result, let fetchedEntities else {
-      failedLoadingMore = loadingMore
-      withAnimation { displayMode = .error }
+      withAnimation { displayMode = .error(cursor == nil ? .reload : .page) }
       return
     }
 
@@ -255,54 +269,24 @@ class FeedItemsManager<S> {
     }
     let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || hiddenBeforeInit > 0) && !reachedEnd
     let skipPage = onlyHiddenPosts && hiddenPagesInARow < maxHiddenPagesInARow
-    let gaveUp = onlyHiddenPosts && !skipPage
 
-    if !loadingMore {
-      listRequest = request
-      var newLoadedEntitiesIds: Set<String> = []
-      let uniqueEntities = shownEntities.filter { newLoadedEntitiesIds.insert($0.fullname).inserted }
-      displayMode = skipPage ? .items : gaveUp ? .onlyHiddenPosts : uniqueEntities.isEmpty ? .empty : reachedEnd ? .endOfFeed : .items
-      entities = uniqueEntities
-      self.lastElementId = after
-      loadedEntitiesIds = newLoadedEntitiesIds
+    if cursor == nil {
+      listQuery = request.query
+      loadedEntitiesIds = []
+    }
+    let unique = shownEntities.filter { loadedEntitiesIds.insert($0.fullname).inserted }
+    entities = cursor == nil ? unique : entities + unique
+    lastElementId = after
+    if reachedEnd {
+      displayMode = entities.isEmpty ? .empty : .endOfFeed
     } else {
-      var newLoadedEntitiesIds = loadedEntitiesIds
-      var newEntities = entities
-      for entity in shownEntities where newLoadedEntitiesIds.insert(entity.fullname).inserted {
-        newEntities.append(entity)
-      }
-      displayMode = reachedEnd ? (newEntities.isEmpty ? .empty : .endOfFeed) : gaveUp ? .onlyHiddenPosts : .items
-      entities = newEntities
-      self.lastElementId = after
-      loadedEntitiesIds = newLoadedEntitiesIds
+      displayMode = onlyHiddenPosts && !skipPage ? .onlyHiddenPosts : .items
     }
 
     if skipPage {
       isLoadingMore = true
-      await fetchPage(loadingMore: true, after: after, hiddenPagesInARow: hiddenPagesInARow + 1, request: request, requestID: requestID)
+      await fetchPage(after: after, hiddenPagesInARow: hiddenPagesInARow + 1, request: request, requestID: requestID)
     }
-  }
-
-  private func holdRateLimitedFetch(paging: Bool, clearList: Bool, resetAt: Date, authorization: RedditCredential.AuthorizationID?) {
-    if paging {
-      failedLoadingMore = true
-      withAnimation { displayMode = .error }
-    } else {
-      currentTask = nil
-      currentRequestID = nil
-      currentTaskIsReload = false
-      isLoadingMore = false
-      initialLoadStarted = true
-      self.authorization = authorization
-      if clearList {
-        entities = []
-        loadedEntitiesIds = []
-        lastElementId = nil
-      }
-      failedLoadingMore = false
-      withAnimation { displayMode = .error }
-    }
-    scheduleRateLimitRetry(until: resetAt, authorization: authorization)
   }
 
   private func scheduleRateLimitRetry(until resetAt: Date, authorization: RedditCredential.AuthorizationID?) {
@@ -312,7 +296,7 @@ class FeedItemsManager<S> {
       await sleepUntil(resetAt)
       guard let self, !Task.isCancelled else { return }
       self.rateLimitRetryTask = nil
-      guard self.displayMode == .error, self.currentTask == nil, self.currentCredential()?.authorizationID == authorization else { return }
+      guard self.displayMode.isError, self.current == nil, self.currentCredential()?.authorizationID == authorization else { return }
       await self.retry()
     }
   }
@@ -349,7 +333,7 @@ class FeedItemsManager<S> {
     let remaining = withoutHiddenPosts(entities, includingRead: false)
     guard remaining.count != entities.count else { return }
     withAnimation { entities = remaining }
-    guard remaining.isEmpty, currentTask == nil else { return }
+    guard remaining.isEmpty, current == nil else { return }
     if canLoadMore {
       await loadMore()
     } else if displayMode == .endOfFeed || displayMode == .items {
@@ -360,20 +344,17 @@ class FeedItemsManager<S> {
   func elementAppeared(entity: RedditEntityType, prefetchMedia: Bool = true) {
     guard let index = indexByID[entity.id] else { return }
     if !entities.isEmpty, index >= entities.count - 7 {
-      if currentTask != nil, currentTaskIsReload {
+      if current?.load == .reload {
         loadMoreHeldBack = true
-      } else if displayMode == .items, currentTask == nil {
-        startFetch(loadingMore: true)
+      } else if displayMode == .items, current == nil {
+        _ = startFetch(.page)
       }
     }
-    guard prefetchMedia else { return }
+    guard prefetchMedia, entities.indices.contains(index) else { return }
 
-    let start = index - prefetchRange < 0 ? 0 : index - prefetchRange
-    let end = index + (prefetchRange + 1) > entities.count ? entities.count : index + (prefetchRange + 1)
-    let toPrefetch = start < end ? Array(entities[start ..< end]) : []
-    let reqs = getImgReqsFrom(toPrefetch)
-
-    Post.prefetcher.startPrefetching(with: reqs)
+    let start = max(0, index - prefetchRange)
+    let end = min(entities.count, index + prefetchRange + 1)
+    Post.prefetcher.startPrefetching(with: imageRequests(in: entities[start ..< end]))
   }
 
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
@@ -408,47 +389,26 @@ class FeedItemsManager<S> {
   }
 
   func elementDisappeared(entity: RedditEntityType) {
-    let reqs = getImgReqsFrom([entity])
-    Post.prefetcher.stopPrefetching(with: reqs)
+    Post.prefetcher.stopPrefetching(with: imageRequests(in: [entity]))
   }
 
-  private func getImgReqsFrom(_ entities: [RedditEntityType]) -> [ImageRequest] {
-    entities.reduce([] as [ImageRequest]) { partialResult, entity in
-      var newPartial = partialResult
-      switch entity {
-      case let .post(post):
-        if let avatarImgReq = post.helioData?.avatarImageRequest {
-          newPartial.append(avatarImgReq)
+  private func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
+    var requests: [ImageRequest] = []
+    for case let .post(post) in entities {
+      guard let data = post.helioData else { continue }
+      if let avatar = data.avatarImageRequest {
+        requests.append(avatar)
+      }
+      switch data.extractedMedia {
+      case let .imgs(images): requests.append(contentsOf: images.map(\.request))
+      case let .link(link):
+        if let image = link.imageReq {
+          requests.append(image)
         }
-        if let extractedMedia = post.helioData?.extractedMedia {
-          switch extractedMedia {
-          case let .comment(comment):
-            break
-          case let .imgs(imgsExtracted):
-            newPartial = newPartial + imgsExtracted.map(\.request)
-          case let .link(link):
-            if let imgReq = link.imageReq {
-              newPartial.append(imgReq)
-            }
-          case let .video(video):
-            break
-          case let .yt(video):
-            newPartial.append(video.thumbnailRequest)
-          case .streamable:
-            break
-          case .repost:
-            break
-          case .post:
-            break
-          case .subreddit:
-            break
-          case .user:
-            break
-          }
-        }
+      case let .yt(video): requests.append(video.thumbnailRequest)
       default: break
       }
-      return newPartial
     }
+    return requests
   }
 }

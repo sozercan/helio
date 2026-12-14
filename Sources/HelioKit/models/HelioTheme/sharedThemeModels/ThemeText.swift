@@ -1,27 +1,12 @@
 import Foundation
 
-struct ThemeText: Codable, Hashable, Equatable {
-  enum CodingKeys: String, CodingKey {
-    case size, color, weight
-  }
-
+struct ThemeText: Codable, Hashable {
   var size: CGFloat
   var color: ColorSchemes<ThemeColor>
   var weight: CodableFontWeight = .regular
+}
 
-  init(size: CGFloat, color: ColorSchemes<ThemeColor>, weight: CodableFontWeight = .regular) {
-    self.size = size
-    self.color = color
-    self.weight = weight
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encodeIfPresent(size, forKey: .size)
-    try container.encodeIfPresent(color, forKey: .color)
-    try container.encodeIfPresent(weight, forKey: .weight)
-  }
-
+extension ThemeText {
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     self.size = try container.decodeIfPresent(CGFloat.self, forKey: .size) ?? 16

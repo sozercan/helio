@@ -48,3 +48,9 @@ extension Boxed: Codable where Value: Codable {
     try container.encode(wrappedValue)
   }
 }
+
+extension KeyedEncodingContainer {
+  mutating func encode(_ value: Boxed<(some Codable)?>, forKey key: Key) throws {
+    try encodeIfPresent(value.wrappedValue, forKey: key)
+  }
+}

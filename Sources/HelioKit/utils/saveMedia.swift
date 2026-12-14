@@ -5,11 +5,6 @@ import Photos
 import UIKit
 import UniformTypeIdentifiers
 
-enum MediaType {
-  case image
-  case video
-}
-
 enum OriginalMediaFormat {
   static func detectedUTType(for data: Data, fallbackURL: URL? = nil) -> UTType? {
     if let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -34,38 +29,6 @@ enum OriginalMediaFormat {
 
 func saveImage(_ url: URL) async -> Bool {
   await saveImages([url]) == 1
-}
-
-func saveMedia(_ urlString: String, _ mediaType: MediaType, _ completion: ((Bool) -> Void)? = nil) {
-  guard let url = URL(string: urlString) else {
-    completion?(false)
-    return
-  }
-
-  switch mediaType {
-  case .image:
-    Task {
-      let saved = await saveImage(url)
-      await MainActor.run {
-        completion?(saved)
-      }
-    }
-  case .video:
-    Task {
-      let saved: Bool
-      do {
-        try await PHPhotoLibrary.shared().performChanges {
-          PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
-        }
-        saved = true
-      } catch {
-        saved = false
-      }
-      await MainActor.run {
-        completion?(saved)
-      }
-    }
-  }
 }
 
 func downloadOriginalImageData(url: URL) async -> Data? {

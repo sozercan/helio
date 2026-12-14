@@ -14,7 +14,7 @@ struct Inbox: View {
     self._router = .init(initialValue: router)
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager<SubListingSortOption>.FetchContext) async -> ([RedditEntityType]?, String?)? {
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
     let folder = folder
     guard let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: context.limit, altCredential: context.credential), let entities = result.0 else {
       return nil

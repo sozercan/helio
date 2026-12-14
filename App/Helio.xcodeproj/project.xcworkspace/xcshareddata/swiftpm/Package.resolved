@@ -1,5 +1,5 @@
 {
-  "originHash" : "08bb8098179ddd87aa3143ef21fbbdda0131c656e950ddea3a0d8c1513e9ed45",
+  "originHash" : "2145b96b7af845068bb28916a521ece32084de98b370e3836a7109bf309705cf",
   "pins" : [
     {
       "identity" : "alamofire",
@@ -143,15 +143,6 @@
       "state" : {
         "revision" : "01d2f67c9573bb1ed891b8bee1540b68ea016577",
         "version" : "1.8.0"
-      }
-    },
-    {
-      "identity" : "symbolpicker",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/xnth97/SymbolPicker.git",
-      "state" : {
-        "revision" : "8bb08c982235b8e601bc500a41e770d7e198759b",
-        "version" : "1.6.2"
       }
     },
     {

@@ -16,7 +16,6 @@ https://github.com/swiftlang/swift-cmark
 https://github.com/gonzalezreal/swift-markdown-ui
 https://github.com/malcommac/SwiftDate.git
 https://github.com/haoking/SwiftyUI.git
-https://github.com/xnth97/SymbolPicker.git
 https://github.com/SvenTiigi/WhatsNewKit.git
 https://github.com/SvenTiigi/YouTubePlayerKit.git
 https://github.com/marmelroy/Zip.git

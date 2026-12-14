@@ -295,7 +295,7 @@ class Router: Hashable, Equatable, Identifiable {
         self.rawValue
       }
 
-      case behavior, appearance, credentials, about, commentSwipe, postSwipe, faq, general, themes, filteredSubreddits, webExtensions, themeGallery
+      case behavior, appearance, credentials, about, commentSwipe, postSwipe, faq, general, filteredSubreddits, webExtensions, themeGallery
     }
   }
 
