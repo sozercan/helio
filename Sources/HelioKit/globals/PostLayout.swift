@@ -26,7 +26,11 @@ enum PostLayout: String, CaseIterable, Identifiable {
   }
 
   static func available(for subId: String) -> [PostLayout] {
-    subId == savedKeyword || subId == discoverKeyword ? [.large, .compact] : allCases
+    switch subId {
+    case savedKeyword: [.large, .compact]
+    case discoverKeyword: []
+    default: allCases
+    }
   }
 
   static func isCanvas(_ subId: String, canvasSubreddits: Set<String>) -> Bool {

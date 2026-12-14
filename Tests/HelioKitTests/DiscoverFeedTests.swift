@@ -47,8 +47,8 @@ struct DiscoverFeedTests {
     #expect(names(manager.entities) == ["placeholder_a"])
   }
 
-  @Test func offersNoCanvasLayoutBecauseItDrawsOnlyPosts() {
-    #expect(PostLayout.available(for: discoverKeyword) == [.large, .compact])
+  @Test func offersNoLayoutsBecauseCommunityRowsHaveOnlyOneLook() {
+    #expect(PostLayout.available(for: discoverKeyword).isEmpty)
     #expect(!PostLayout.isCanvas(discoverKeyword, canvasSubreddits: [discoverKeyword]))
   }
 
