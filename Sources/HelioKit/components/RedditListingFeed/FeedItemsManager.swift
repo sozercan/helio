@@ -20,7 +20,9 @@ final class FeedItemsManager {
     case loading, empty, items, endOfFeed, onlyHiddenPosts, error(Load)
 
     var isError: Bool {
-      if case .error = self { return true }
+      if case .error = self {
+        return true
+      }
       return false
     }
   }
@@ -42,8 +44,13 @@ final class FeedItemsManager {
     let filterType: CachedFilter.FilterType?
     let filterText: String?
 
-    var search: String? { filterType == .custom ? filterText : text.isEmpty ? nil : text }
-    var flair: String? { filterType == .custom ? nil : filterText }
+    var search: String? {
+      filterType == .custom ? filterText : text.isEmpty ? nil : text
+    }
+
+    var flair: String? {
+      filterType == .custom ? nil : filterText
+    }
   }
 
   var query: Query {
@@ -54,7 +61,9 @@ final class FeedItemsManager {
     let query: Query
     let chunkSize: Int
     let credential: RedditCredential
-    var authorization: RedditCredential.AuthorizationID? { credential.authorizationID }
+    var authorization: RedditCredential.AuthorizationID? {
+      credential.authorizationID
+    }
   }
 
   @ObservationIgnored private(set) var initialLoadStarted = false
@@ -387,11 +396,15 @@ final class FeedItemsManager {
     var requests: [ImageRequest] = []
     for case let .post(post) in entities {
       guard let data = post.helioData else { continue }
-      if let avatar = data.avatarImageRequest { requests.append(avatar) }
+      if let avatar = data.avatarImageRequest {
+        requests.append(avatar)
+      }
       switch data.extractedMedia {
       case let .imgs(images): requests.append(contentsOf: images.map(\.request))
       case let .link(link):
-        if let image = link.imageReq { requests.append(image) }
+        if let image = link.imageReq {
+          requests.append(image)
+        }
       case let .yt(video): requests.append(video.thumbnailRequest)
       default: break
       }

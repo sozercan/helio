@@ -30,6 +30,8 @@ final class ReplyModalInstance {
     case comment(Comment)
     case commentEdit(Comment)
 
-    var id: Self { self }
+    var id: Self {
+      self
+    }
   }
 }

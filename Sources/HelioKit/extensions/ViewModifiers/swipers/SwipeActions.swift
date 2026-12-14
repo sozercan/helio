@@ -38,9 +38,17 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
   weak var entity: Action.Entity?
   let skipAnimation: Bool
 
-  private var drag: Binding<CGFloat> { controlledDragAmount ?? $dragAmount }
-  private var gestureActive: Bool { !enableSwipeAnywhere && actionsSet.hasAnyActions }
-  private static var threshold: CGFloat { 75 }
+  private var drag: Binding<CGFloat> {
+    controlledDragAmount ?? $dragAmount
+  }
+
+  private var gestureActive: Bool {
+    !enableSwipeAnywhere && actionsSet.hasAnyActions
+  }
+
+  private static var threshold: CGFloat {
+    75
+  }
 
   static func clampedDragOffset(translationWidth x: CGFloat, initialOffset offset: CGFloat, actionsSet: SwipeActionsSet<Action>) -> CGFloat {
     let delta = x - offset
@@ -51,7 +59,9 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
   static func triggeredAction(for offset: CGFloat, actionsSet: SwipeActionsSet<Action>, entity: Action.Entity?) -> SwipeTrigger<Action> {
     guard let entity, abs(offset) >= threshold else { return .idle }
     let second = offset > 0 ? actionsSet.rightSecond : actionsSet.leftSecond
-    if abs(offset) >= 2 * threshold, second.command.enabled(entity) { return .second(second) }
+    if abs(offset) >= 2 * threshold, second.command.enabled(entity) {
+      return .second(second)
+    }
     let first = offset > 0 ? actionsSet.rightFirst : actionsSet.leftFirst
     return first.command.enabled(entity) ? .first(first) : .idle
   }
@@ -82,7 +92,9 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
 
   private func handleDragOffsetChange(_ x: CGFloat) {
     guard controlledIsSource else { return }
-    if x != 0 { enableBG = true }
+    if x != 0 {
+      enableBG = true
+    }
     let next = Self.triggeredAction(for: x, actionsSet: actionsSet, entity: entity)
     guard next != trigger else { return }
     let animation: Animation = switch next {

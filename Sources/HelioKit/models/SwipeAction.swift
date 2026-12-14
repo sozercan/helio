@@ -8,9 +8,17 @@ struct SwipeActionsSet<Action: SwipeAction>: Codable, Hashable {
   var rightFirst: Action = .none
   var rightSecond: Action = .none
 
-  var hasLeftActions: Bool { leftFirst != .none || leftSecond != .none }
-  var hasRightActions: Bool { rightFirst != .none || rightSecond != .none }
-  var hasAnyActions: Bool { hasLeftActions || hasRightActions }
+  var hasLeftActions: Bool {
+    leftFirst != .none || leftSecond != .none
+  }
+
+  var hasRightActions: Bool {
+    rightFirst != .none || rightSecond != .none
+  }
+
+  var hasAnyActions: Bool {
+    hasLeftActions || hasRightActions
+  }
 }
 
 protocol SwipeAction: RawRepresentable, CaseIterable, Codable, Hashable, Identifiable where RawValue == String, AllCases == [Self] {
@@ -22,7 +30,9 @@ protocol SwipeAction: RawRepresentable, CaseIterable, Codable, Hashable, Identif
 private enum SwipeKey: CodingKey { case base, id }
 
 extension SwipeAction {
-  var id: String { rawValue }
+  var id: String {
+    rawValue
+  }
 
   init(from decoder: Decoder) throws {
     let base = try decoder.container(keyedBy: SwipeKey.self).nestedContainer(keyedBy: SwipeKey.self, forKey: .base)
