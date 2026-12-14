@@ -93,8 +93,8 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 ### 6. Discover
 
 - **Source** (`Sources/HelioKit/models/RedditAPI/subs/fetchPopularSubreddits.swift`): the Discover tile lists Reddit's popular communities from the Data API's `/subreddits/popular`, one request per page of 25, paged with Reddit's `after`. It works for web-session and API-key accounts alike. Web sessions use cookies on `oauth.reddit.com` and fall back to `old.reddit.com/.json` like subreddit search, since Reddit can answer either route with a block page.
-- **No outside lists**: Reddit has no trending-subreddits API, and the trending lists other clients use are hosted by third parties, which the privacy promise rules out. A random-subreddit row was left out too: Reddit no longer serves `/r/randnsfw`, and `/r/random` wasn't verified.
-- **NSFW**: with the content filter's Hide NSFW on, communities marked `over18` are dropped and counted in the feed's hidden tally, so a page of only NSFW communities moves on to the next page. r/home is left out too: Reddit lists it among popular communities, and next to the main page's Home tile it reads as the Home feed.
+- **No outside lists**: Reddit has no trending-subreddits API, and the trending lists other clients use are hosted by third parties, which the privacy promise rules out. A random-subreddit row was left out too: Reddit no longer serves `/r/random` or `/r/randnsfw`.
+- **What's left out**: communities the account already joined (`user_is_subscriber`), since the popular list barely changes and would mostly repeat the user's own subscriptions; communities marked `over18` while the content filter's Hide NSFW is on. Both are counted in the feed's hidden tally, so a page of only left-out communities moves on to the next page. A community joined from Discover stays until the next refresh. r/home is left out too: Reddit lists it among popular communities, and next to the main page's Home tile it reads as the Home feed.
 
 ### 7. Post Submission and Image Uploads
 
