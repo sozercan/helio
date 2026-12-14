@@ -7,14 +7,28 @@ import os
 import SwiftUI
 import Synchronization
 
-private let installedSnapshot = Mutex<[RedditCredential]?>(nil)
+final class InstalledCredentials: Sendable {
+  private let credentials = Mutex<[RedditCredential]?>(nil)
 
-private func installedCredentials() async -> [RedditCredential] {
-  if let credentials = installedSnapshot.withLock({ $0 }) {
-    return credentials
+  var current: [RedditCredential]? {
+    credentials.withLock { $0 }
   }
-  return await MainActor.run { RedditCredentialsManager.shared.credentials }
+
+  func publish(_ updated: [RedditCredential]) {
+    credentials.withLock { $0 = updated }
+  }
+
+  func installed(_ id: UUID) -> RedditCredential? {
+    current?.first { $0.id == id }
+  }
+
+  func selected(_ id: UUID?) -> RedditCredential? {
+    guard let id else { return nil }
+    return installed(id)
+  }
 }
+
+private let liveInstalled = InstalledCredentials()
 
 @MainActor
 @Observable
@@ -27,13 +41,14 @@ final class RedditCredentialsManager {
   }
 
   nonisolated static func installed(_ credID: UUID) async -> RedditCredential? {
-    await installedCredentials().first { $0.id == credID }
+    if liveInstalled.current != nil {
+      return liveInstalled.installed(credID)
+    }
+    return await MainActor.run { getById(credID) }
   }
 
   nonisolated static func selectedInstalled() async -> RedditCredential? {
-    let credentials = await installedCredentials()
-    let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    if let selected = credentials.first(where: { $0.id == id }) {
+    if let selected = liveInstalled.selected(Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
       return selected
     }
     return await MainActor.run { shared.selectedCredential }
@@ -43,7 +58,7 @@ final class RedditCredentialsManager {
   static let keychainServiceString = "com.sertacozercan.helio.reddit-multi-credentials"
   private let persistence: CredentialStore?
   private let reloadSelectedProfile: @MainActor () -> Void
-  private let publishesSnapshot: Bool
+  private let installed: InstalledCredentials?
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
   @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
@@ -76,12 +91,13 @@ final class RedditCredentialsManager {
     }
   }
 
-  init(credentials: [RedditCredential], reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
+  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
     persistence = nil
-    publishesSnapshot = false
+    self.installed = installed
     self.reloadSelectedProfile = reloadSelectedProfile
     self.credentials = credentials
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
+    installed?.publish(credentials)
   }
 
   nonisolated func containsAuthorization(_ authorization: RedditCredential.AuthorizationID) -> Bool {
@@ -101,9 +117,7 @@ final class RedditCredentialsManager {
       authorizations.withLock { $0 = ids }
     }
     credentials = updated
-    if publishesSnapshot {
-      installedSnapshot.withLock { $0 = updated }
-    }
+    installed?.publish(updated)
   }
 
   func backfillUserName(_ name: String, for authorization: RedditCredential.AuthorizationID) {
@@ -127,7 +141,7 @@ final class RedditCredentialsManager {
   init() {
     let store = CredentialStores.live(service: Self.keychainServiceString)
     persistence = store
-    publishesSnapshot = true
+    installed = liveInstalled
     reloadSelectedProfile = { Self.profile.reload() }
     let okc = Keychain(service: Self.oldKeychainServiceString)
 
@@ -162,7 +176,7 @@ final class RedditCredentialsManager {
     }
 
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
-    installedSnapshot.withLock { [credentials] in $0 = credentials }
+    liveInstalled.publish(credentials)
   }
 
   static let subsSyncInterval: TimeInterval = 60 * 60
