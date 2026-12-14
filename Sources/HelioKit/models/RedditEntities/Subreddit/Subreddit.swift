@@ -191,11 +191,9 @@ extension Subreddit {
     return nil
   }
 
-  static func discoverEntities(_ subs: [SubredditData], hideNSFW: Bool) -> [RedditEntityType] {
-    subs.filter { sub in
-      !(hideNSFW && sub.over18 == true) && sub.user_is_subscriber != true && sub.display_name?.lowercased() != "home"
-    }
-    .map { .subreddit(Subreddit(data: $0)) }
+  static func discoverEntities(_ subs: [SubredditData]) -> [RedditEntityType] {
+    subs.filter { $0.user_is_subscriber != true && $0.display_name?.lowercased() != "home" }
+      .map { .subreddit(Subreddit(data: $0)) }
   }
 
   func cacheFlairsFromPosts(_ entities: [RedditEntityType]) async {
@@ -229,7 +227,7 @@ extension Subreddit {
   func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
     if id == discoverKeyword {
       guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, altCredential: altCredential) else { return nil }
-      let entities = Self.discoverEntities(subs, hideNSFW: CachedDefaults[.ContentFilterDefSettings].hideNSFW)
+      let entities = Self.discoverEntities(subs)
       visibility.tally.add(subs.count - entities.count)
       return (entities, next)
     }

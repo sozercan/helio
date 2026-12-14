@@ -60,6 +60,10 @@ struct ContentFilter: Sendable {
     keywordPatterns.isEmpty && users.isEmpty && domains.isEmpty && flairs.isEmpty && !hideNSFW && !hideSpoilers
   }
 
+  func hides(_ subreddit: SubredditData) -> Bool {
+    hideNSFW && (subreddit.over18 ?? false)
+  }
+
   func hides(_ post: PostData) -> Bool {
     let parent = post.crosspost_parent_list?.first
     if hideNSFW, (post.over_18 ?? false) || (parent?.over_18 ?? false) {
