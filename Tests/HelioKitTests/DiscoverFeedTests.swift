@@ -24,6 +24,11 @@ struct DiscoverFeedTests {
     #expect(names(Subreddit.discoverEntities(subs, hideNSFW: true)) == ["placeholder_a"])
   }
 
+  @Test func leavesOutRHomeSoItIsntMistakenForTheHomeFeed() throws {
+    let subs = try [sub("home", over18: false), sub("placeholder_a", over18: false)]
+    #expect(names(Subreddit.discoverEntities(subs, hideNSFW: false)) == ["placeholder_a"])
+  }
+
   @Test func discoverIsABuiltInFeedWithoutSortOrPosting() {
     let discover = Subreddit(id: discoverKeyword)
     #expect(Router.NavDest.reddit(.subFeed(discover)).subredditFeedName == "feed:\(discoverKeyword)")

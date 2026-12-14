@@ -25,8 +25,10 @@ struct SubredditLink: View {
           HStack {
             Text("r/\(data.display_name ?? "?")")
               .fontSize(18, .semibold)
+              .lineLimit(1)
             Spacer()
             SubscribeButton(subreddit: sub, isSmall: true)
+              .fixedSize()
               .frame(height: 24)
           }
           Text("\(formatBigNumber(data.subscribers ?? 0)) subscribers")

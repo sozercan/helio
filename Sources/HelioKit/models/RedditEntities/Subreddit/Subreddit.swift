@@ -192,7 +192,7 @@ extension Subreddit {
   }
 
   static func discoverEntities(_ subs: [SubredditData], hideNSFW: Bool) -> [RedditEntityType] {
-    subs.filter { !(hideNSFW && $0.over18 == true) }.map { .subreddit(Subreddit(data: $0)) }
+    subs.filter { !(hideNSFW && $0.over18 == true) && $0.display_name?.lowercased() != "home" }.map { .subreddit(Subreddit(data: $0)) }
   }
 
   func cacheFlairsFromPosts(_ entities: [RedditEntityType]) async {
