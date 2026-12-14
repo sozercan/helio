@@ -69,6 +69,31 @@ struct CredentialStoreMutationTests {
     }
   }
 
+  @Test func theRequestPathsCopyFollowsEveryAccountChange() throws {
+    let account = credential()
+    let other = credential("placeholder-other-grant")
+    let authorization = try #require(account.authorizationID)
+    let installed = InstalledCredentials()
+    let manager = RedditCredentialsManager(credentials: [], installed: installed)
+
+    withSelection(nil) {
+      #expect(installed.current == [])
+      manager.saveCred(account)
+      #expect(installed.current == manager.credentials)
+      manager.updateAccessToken(token(), for: authorization)
+      #expect(installed.installed(account.id)?.accessToken == token())
+      manager.saveCred(other)
+      #expect(installed.current == manager.credentials)
+      #expect(installed.selected(other.id) == other)
+      manager.deleteCred(account)
+      #expect(installed.current == [other])
+      #expect(installed.selected(account.id) == nil)
+      #expect(installed.selected(nil) == nil)
+      manager.wipeAllCredentials()
+      #expect(installed.current == [])
+    }
+  }
+
   @Test func refreshMergesIntoAnAlreadySavedMetadataEdit() throws {
     let account = credential()
     let authorization = try #require(account.authorizationID)

@@ -7,6 +7,29 @@ import os
 import SwiftUI
 import Synchronization
 
+final class InstalledCredentials: Sendable {
+  private let credentials = Mutex<[RedditCredential]?>(nil)
+
+  var current: [RedditCredential]? {
+    credentials.withLock { $0 }
+  }
+
+  func publish(_ updated: [RedditCredential]) {
+    credentials.withLock { $0 = updated }
+  }
+
+  func installed(_ id: UUID) -> RedditCredential? {
+    current?.first { $0.id == id }
+  }
+
+  func selected(_ id: UUID?) -> RedditCredential? {
+    guard let id else { return nil }
+    return installed(id)
+  }
+}
+
+private let liveInstalled = InstalledCredentials()
+
 @MainActor
 @Observable
 final class RedditCredentialsManager {
@@ -17,10 +40,25 @@ final class RedditCredentialsManager {
     RedditCredentialsManager.shared.credentials.first(where: { $0.id == credID })
   }
 
+  nonisolated static func installed(_ credID: UUID) async -> RedditCredential? {
+    if liveInstalled.current != nil {
+      return liveInstalled.installed(credID)
+    }
+    return await MainActor.run { getById(credID) }
+  }
+
+  nonisolated static func selectedInstalled() async -> RedditCredential? {
+    if let selected = liveInstalled.selected(Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
+      return selected
+    }
+    return await MainActor.run { shared.selectedCredential }
+  }
+
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"
   static let keychainServiceString = "com.sertacozercan.helio.reddit-multi-credentials"
   private let persistence: CredentialStore?
   private let reloadSelectedProfile: @MainActor () -> Void
+  private let installed: InstalledCredentials?
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
   @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
@@ -53,11 +91,13 @@ final class RedditCredentialsManager {
     }
   }
 
-  init(credentials: [RedditCredential], reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
+  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
     persistence = nil
+    self.installed = installed
     self.reloadSelectedProfile = reloadSelectedProfile
     self.credentials = credentials
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
+    installed?.publish(credentials)
   }
 
   nonisolated func containsAuthorization(_ authorization: RedditCredential.AuthorizationID) -> Bool {
@@ -77,6 +117,7 @@ final class RedditCredentialsManager {
       authorizations.withLock { $0 = ids }
     }
     credentials = updated
+    installed?.publish(updated)
   }
 
   func backfillUserName(_ name: String, for authorization: RedditCredential.AuthorizationID) {
@@ -100,6 +141,7 @@ final class RedditCredentialsManager {
   init() {
     let store = CredentialStores.live(service: Self.keychainServiceString)
     persistence = store
+    installed = liveInstalled
     reloadSelectedProfile = { Self.profile.reload() }
     let okc = Keychain(service: Self.oldKeychainServiceString)
 
@@ -134,6 +176,7 @@ final class RedditCredentialsManager {
     }
 
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
+    liveInstalled.publish(credentials)
   }
 
   static let subsSyncInterval: TimeInterval = 60 * 60

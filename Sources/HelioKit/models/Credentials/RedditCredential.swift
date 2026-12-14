@@ -226,7 +226,7 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
 
   func getUpToDateToken(forceRenew: Bool = false, saveToken: Bool = true, rejectedToken: String? = nil) async -> AccessToken? {
     guard let authorization = authorizationID else { return nil }
-    let installed = await MainActor.run { RedditCredentialsManager.getById(id) }
+    let installed = await RedditCredentialsManager.installed(id)
     let current = if let installed, installed.authorizationID == authorization {
       installed
     } else {
