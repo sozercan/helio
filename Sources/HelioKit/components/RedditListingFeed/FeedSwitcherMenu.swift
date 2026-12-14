@@ -16,6 +16,7 @@ struct FeedSwitcherMenu: View {
     Feed(id: "popular", title: "Popular", icon: "flame"),
     Feed(id: "all", title: "All", icon: "globe.americas"),
     Feed(id: savedKeyword, title: "Saved", icon: "bookmark"),
+    Feed(id: discoverKeyword, title: "Discover", icon: "binoculars"),
   ]
 
   static func feedID(for subreddit: Subreddit?) -> String? {

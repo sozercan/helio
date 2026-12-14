@@ -18,7 +18,8 @@ let colorLottieKeypath = AnimationKeypath(keypath: "**.Color")
 let emptyColorLottieKeypath = AnimationKeypath(keypath: "**.EmptyKeyPath")
 let savedKeyword = "helioSaved"
 let forYouKeyword = "helioForYou"
-let feedsAndSuch = ["home", forYouKeyword, savedKeyword, "all", "popular"]
+let discoverKeyword = "helioDiscover"
+let feedsAndSuch = ["home", forYouKeyword, savedKeyword, "all", "popular", discoverKeyword]
 let IMAGES_FORMATS = [".gif", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".svg", ".ico", ".heic", ".heif"]
 let VIDEOS_FORMATS = [".mov", ".mp4", ".avi", ".mkv", ".flv", ".wmv", ".mpg", ".mpeg", ".webm"]
 

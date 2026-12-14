@@ -137,6 +137,7 @@ struct Subreddits: View, Equatable {
             }
             GridRow {
               feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
             }
           } else {
             GridRow {
@@ -146,6 +147,9 @@ struct Subreddits: View, Equatable {
             GridRow {
               feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
               feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+            }
+            GridRow {
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
             }
           }
         }
