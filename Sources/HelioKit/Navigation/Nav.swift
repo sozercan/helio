@@ -17,12 +17,20 @@ class Nav: Identifiable, Equatable {
       MainActor.assumeIsolated {
         let account = RedditCredentialsManager.shared.selectedCredential
         let profile = RedditCredentialsManager.profile
-        return account?.userName ?? (account?.authorizationID != nil && profile.authorizationID == account?.authorizationID ? profile.user?.data?.name : nil)
+        return Self.signedInUserName(account: account?.authorizationID, accountName: account?.userName, profile: profile.authorizationID, profileName: profile.user?.data?.name)
       }
     } else {
       nil
     }
     to(dest, reset, from: column, signedInUserName: signedInUserName)
+  }
+
+  static func signedInUserName<Authorization: Equatable>(account: Authorization?, accountName: String?, profile: Authorization?, profileName: String?) -> String? {
+    if let accountName {
+      return accountName
+    }
+    guard let account, profile == account else { return nil }
+    return profileName
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
