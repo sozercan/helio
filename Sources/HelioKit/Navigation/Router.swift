@@ -264,6 +264,12 @@ class Router: Hashable, Equatable, Identifiable {
     case setting(Setting)
     case web(URL)
 
+    func isProfile(of userName: String?) -> Bool {
+      guard case let .reddit(.user(user)) = self, let userName,
+            let name = user.data?.name ?? (user.id.isEmpty ? nil : user.id) else { return false }
+      return name.caseInsensitiveCompare(userName) == .orderedSame
+    }
+
     var opensInPostColumn: Bool {
       switch self {
       case .reddit(.post), .reddit(.postHighlighted), .web: true
