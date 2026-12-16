@@ -682,3 +682,24 @@ struct LaunchFeedTests {
     #expect(SubredditsStack.launchFeed(defaultFeed: "popular", showsColumns: false, current: chosen) == nil)
   }
 }
+
+struct OwnProfileNavigationTests {
+  private let me = Router.NavDest.reddit(.user(User(id: "Placeholder_User")))
+  private let someone = Router.NavDest.reddit(.user(User(id: "someone")))
+  private let post = Router.NavDest.reddit(.post(Post(id: "abc", subID: "apple")))
+
+  @Test func openingYourOwnProfileInMeReturnsToItsRoot() {
+    let nav = Nav(activeTab: .me)
+    nav.to(post, signedInUserName: "placeholder_user")
+    nav.to(me, signedInUserName: "placeholder_user")
+    #expect(nav[.me].fullPath.isEmpty)
+    nav.to(someone, signedInUserName: "placeholder_user")
+    #expect(nav[.me].fullPath == [someone])
+  }
+
+  @Test func yourOwnProfileStillOpensOutsideMe() {
+    let nav = Nav(activeTab: .posts)
+    nav.to(me, signedInUserName: "placeholder_user")
+    #expect(nav[.posts].fullPath == [me])
+  }
+}

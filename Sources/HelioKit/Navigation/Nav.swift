@@ -13,7 +13,20 @@ class Nav: Identifiable, Equatable {
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
+    let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
+      MainActor.assumeIsolated { RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName }
+    } else {
+      nil
+    }
+    to(dest, reset, from: column, signedInUserName: signedInUserName)
+  }
+
+  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
     cancelPendingShareLinkResolution()
+    if activeTab == .me, dest.isProfile(of: signedInUserName) {
+      activeRouter.resetNavPath()
+      return
+    }
     activeRouter.navigateTo(dest, reset, from: column)
   }
 
