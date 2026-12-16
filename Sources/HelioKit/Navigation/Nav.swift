@@ -14,7 +14,11 @@ class Nav: Identifiable, Equatable {
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
     let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
-      MainActor.assumeIsolated { RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName }
+      MainActor.assumeIsolated {
+        let account = RedditCredentialsManager.shared.selectedCredential
+        let profile = RedditCredentialsManager.profile
+        return account?.userName ?? (account?.authorizationID != nil && profile.authorizationID == account?.authorizationID ? profile.user?.data?.name : nil)
+      }
     } else {
       nil
     }
