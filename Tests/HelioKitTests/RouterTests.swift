@@ -697,6 +697,17 @@ struct OwnProfileNavigationTests {
     #expect(nav[.me].fullPath == [someone])
   }
 
+  @Test func aLoadedProfileMatchesByUsernameNotRedditID() throws {
+    let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"abc123","name":"Placeholder_User"}"#.utf8))
+    let loaded = Router.NavDest.reddit(.user(User(data: data)))
+    #expect(loaded.isProfile(of: "placeholder_user"))
+    #expect(!loaded.isProfile(of: "abc123"))
+    let nav = Nav(activeTab: .me)
+    nav.to(post, signedInUserName: "placeholder_user")
+    nav.to(loaded, signedInUserName: "placeholder_user")
+    #expect(nav[.me].fullPath.isEmpty)
+  }
+
   @Test func yourNameComesFromTheSelectedAccount() {
     #expect(Nav.signedInUserName(account: "new", accountName: "new_user", profile: "old", profileName: "old_user") == "new_user")
     #expect(Nav.signedInUserName(account: "new", accountName: nil, profile: "new", profileName: "new_user") == "new_user")
