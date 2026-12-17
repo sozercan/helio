@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Testing
 @testable import HelioKit
@@ -59,6 +60,45 @@ struct InboxNotificationTargetTests {
     #expect(stale.message == nil)
     nav.activeTab = .posts
     #expect(nav.inboxRoute.message == nil)
+  }
+
+  @Test(arguments: [false, true])
+  func notificationSurvivesRestorationAndStaysWithItsWindowAndAccount(switchAccount: Bool) throws {
+    let previousSelection = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    let previousWindow = WindowState.current
+    let previousMetrics = WindowMetrics.current
+    defer {
+      Defaults[.GeneralDefSettings].redditCredentialSelectedID = previousSelection
+      previousWindow?.activate()
+      WindowMetrics.current = previousMetrics
+    }
+
+    let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
+    let notified = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
+    let manager = RedditCredentialsManager(credentials: [first, notified])
+    Defaults[.GeneralDefSettings].redditCredentialSelectedID = first.id
+    let auth = try #require(notified.authorizationID)
+    let window = WindowState(preparedBeforeWindow: true)
+    let other = WindowState()
+    window.activate()
+    InboxNotifier.openNotification(.message("t4_abc"), account: notified.id, authorization: InboxNotificationPlan.baselineKey(for: auth), in: manager)
+    window.open(.subreddit("example"))
+    autoSelectCredentialIfNil(manager: manager)
+    #expect(manager.selectedCredential?.id == notified.id)
+    #expect(window.nav.activeTab == .inbox)
+    #expect(window.nav.inboxRoute.authorization == auth)
+    let requestID = window.nav.inboxRoute.id
+
+    other.activate()
+    if switchAccount {
+      Defaults[.GeneralDefSettings].redditCredentialSelectedID = first.id
+    }
+    let messages = try [message("t4_abc")]
+    let result = window.nav.inboxRoute.takeMessage(from: messages, requestID: requestID, authorization: manager.selectedCredential?.authorizationID)
+    #expect(result?.name == (switchAccount ? nil : "t4_abc"))
+    #expect(window.nav.inboxRoute.message == nil)
+    #expect(other.nav.activeTab == .posts)
+    #expect(other.nav.inboxRoute.message == nil)
   }
 
   @Test func failedInboxLoadKeepsThePrivateMessageForRetry() throws {

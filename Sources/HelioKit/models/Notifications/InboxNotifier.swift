@@ -343,10 +343,14 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     let account = (userInfo[Self.accountKey] as? String).flatMap(UUID.init(uuidString:))
     let authorization = userInfo[Self.authorizationKey] as? String
     await MainActor.run {
-      guard let match = Self.credential(for: account, authorization: authorization, in: RedditCredentialsManager.shared.validCredentials), let grant = match.authorizationID else { return }
-      Defaults[.GeneralDefSettings].redditCredentialSelectedID = match.id
-      WindowState.active.nav.openInboxNotification(target, for: grant)
+      Self.openNotification(target, account: account, authorization: authorization, in: .shared)
     }
+  }
+
+  static func openNotification(_ target: InboxNotificationTarget?, account: UUID?, authorization: String?, in manager: RedditCredentialsManager) {
+    guard let match = credential(for: account, authorization: authorization, in: manager.validCredentials), let grant = match.authorizationID else { return }
+    Defaults[.GeneralDefSettings].redditCredentialSelectedID = match.id
+    WindowState.active.nav.openInboxNotification(target, for: grant)
   }
 
   nonisolated static func credential(for account: UUID?, authorization: String?, in credentials: [RedditCredential]) -> RedditCredential? {
