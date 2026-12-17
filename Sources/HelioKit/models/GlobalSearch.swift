@@ -28,7 +28,8 @@ final class GlobalSearch {
 
   enum Trigger { case edit, submit, refresh }
 
-  typealias Fetch = @MainActor (Query, FeedItemsManager.FetchContext) async -> [RedditEntityType]?
+  typealias Page = (entities: [RedditEntityType], after: String?)
+  typealias Fetch = @MainActor (Query, String?, FeedItemsManager.FetchContext) async -> Page?
 
   private(set) lazy var manager = FeedItemsManager(
     sorting: nil,
@@ -36,9 +37,9 @@ final class GlobalSearch {
     hideFilteredContent: true,
     contentFilter: contentFilter,
     currentCredential: currentCredential,
-    fetchFn: { [weak self] _, _, _, _, context in
-      guard let self, let rows = await self.fetch(self.active, context) else { return nil }
-      return (rows, nil)
+    fetchFn: { [weak self] after, _, _, _, context in
+      guard let self, let page = await self.fetch(self.active, after, context) else { return nil }
+      return (page.entities, page.after == after ? nil : page.after)
     },
   )
   let subreddit = Subreddit(id: "all")
@@ -59,20 +60,24 @@ final class GlobalSearch {
       return credential
     }
     self.contentFilter = contentFilter
-    self.fetch = fetch ?? { [subreddit] query, context in
+    self.fetch = fetch ?? { [subreddit] query, after, context in
       switch query.type {
       case .subreddit:
-        return await RedditAPI.shared.searchSubreddits(query.text, altCredential: context.credential)?.map { .subreddit(Subreddit(data: $0)) }
+        guard let communities = await RedditAPI.shared.searchSubreddits(query.text, altCredential: context.credential) else { return nil }
+        return (communities.map { .subreddit(Subreddit(data: $0)) }, nil)
       case .user:
-        return await RedditAPI.shared.searchUsers(query.text, altCredential: context.credential)?.map { .user(User(data: $0)) }
+        guard let users = await RedditAPI.shared.searchUsers(query.text, altCredential: context.credential) else { return nil }
+        return (users.map { .user(User(data: $0)) }, nil)
       case .post:
-        let result = await subreddit.fetchPosts(searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility)
-        return result?.0?.filter { entity in
+        guard let (entities, next) = await subreddit.fetchPosts(after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities else { return nil }
+        let posts = entities.filter { entity in
           if case .post = entity {
             return true
           }
           return false
         }
+        context.visibility.tally.add(entities.count - posts.count)
+        return (posts, next)
       }
     }
   }

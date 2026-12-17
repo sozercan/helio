@@ -74,6 +74,7 @@ struct Search: View {
       resultRow(entity)
         .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
         .listRowInsets(EdgeInsets())
+        .onAppear { manager.elementAppeared(entity: entity, prefetchMedia: false) }
     }
     switch manager.displayMode {
     case .loading:
@@ -89,7 +90,22 @@ struct Search: View {
         .buttonStyle(.actionSecondary)
       }
       .frame(maxWidth: .infinity)
-    case .items, .onlyHiddenPosts, .endOfFeed:
+    case .items, .onlyHiddenPosts:
+      if manager.isLoadingMore {
+        ProgressView().frame(maxWidth: .infinity)
+      } else if manager.canLoadMore {
+        VStack(spacing: 10) {
+          if manager.displayMode == .onlyHiddenPosts {
+            Text("Only filtered results so far").foregroundStyle(.secondary)
+          }
+          Button("Load more", systemImage: "arrow.down") {
+            Task { await manager.loadMore() }
+          }
+          .buttonStyle(.actionSecondary)
+        }
+        .frame(maxWidth: .infinity)
+      }
+    case .endOfFeed:
       EmptyView()
     }
   }
