@@ -52,6 +52,7 @@ final class GlobalSearch {
   init(
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     contentFilter: @escaping @MainActor () -> ContentFilter = { ContentFilter(CachedDefaults[.ContentFilterDefSettings]) },
+    directoryAPI: RedditAPI = .shared,
     fetch: Fetch? = nil,
   ) {
     let authorization = currentCredential()?.authorizationID
@@ -63,10 +64,10 @@ final class GlobalSearch {
     self.fetch = fetch ?? { [subreddit] query, after, context in
       switch query.type {
       case .subreddit:
-        guard let communities = await RedditAPI.shared.searchSubreddits(query.text, altCredential: context.credential) else { return nil }
-        return (communities.map { .subreddit(Subreddit(data: $0)) }, nil)
+        guard let page = await directoryAPI.searchSubreddits(query.text, after: after, limit: context.limit, altCredential: context.credential) else { return nil }
+        return (page.communities.map { .subreddit(Subreddit(data: $0)) }, page.after)
       case .user:
-        guard let users = await RedditAPI.shared.searchUsers(query.text, altCredential: context.credential) else { return nil }
+        guard let users = await directoryAPI.searchUsers(query.text, altCredential: context.credential) else { return nil }
         return (users.map { .user(User(data: $0)) }, nil)
       case .post:
         guard let (entities, next) = await subreddit.fetchPosts(after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities else { return nil }
