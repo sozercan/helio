@@ -61,6 +61,18 @@ struct InboxNotificationTargetTests {
     #expect(nav.inboxRoute.message == nil)
   }
 
+  @Test func failedInboxLoadKeepsThePrivateMessageForRetry() throws {
+    let auth = try grant()
+    var route = InboxRoute(message: "t4_abc", authorization: auth)
+    let requestID = route.id
+    #expect(route.takeMessage(from: nil, requestID: requestID, authorization: auth) == nil)
+    #expect(route.message == "t4_abc")
+
+    let messages = try [message("t4_other"), message("t4_abc")]
+    #expect(route.takeMessage(from: messages, requestID: requestID, authorization: auth)?.name == "t4_abc")
+    #expect(route.message == nil)
+  }
+
   @Test func missingDataFallsBackToInbox() throws {
     let nav = Nav()
     let auth = try grant()

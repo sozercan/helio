@@ -42,8 +42,8 @@ struct InboxRoute {
   var message: String?
   var authorization: RedditCredential.AuthorizationID?
 
-  mutating func takeMessage(from messages: [MessageData], requestID: UUID, authorization: RedditCredential.AuthorizationID?) -> MessageData? {
-    guard id == requestID, let message else { return nil }
+  mutating func takeMessage(from messages: [MessageData]?, requestID: UUID, authorization: RedditCredential.AuthorizationID?) -> MessageData? {
+    guard id == requestID, let message, let messages else { return nil }
     self.message = nil
     guard let authorization, self.authorization == authorization else { return nil }
     return messages.first { $0.name == message }

@@ -31,7 +31,7 @@ struct Inbox: View {
     let lookingForMessage = after == nil && route.message != nil && context.credential.authorizationID == route.authorization
     let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: lookingForMessage ? InboxNotifier.pageLimit : context.limit, altCredential: context.credential)
     guard !Task.isCancelled, nav.inboxRoute.id == route.id else { return nil }
-    if lookingForMessage, let message = nav.inboxRoute.takeMessage(from: result?.0 ?? [], requestID: route.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID),
+    if lookingForMessage, let message = nav.inboxRoute.takeMessage(from: result?.0, requestID: route.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID),
        nav.activeTab == .inbox, router.isAtRoot, composing == nil
     {
       composing = ComposeSheetItem(mode: .reply(Message(data: message)), account: ComposerAccount(context.credential))
