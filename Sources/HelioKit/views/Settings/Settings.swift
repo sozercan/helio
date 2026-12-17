@@ -17,22 +17,22 @@ struct Settings: View {
       List {
         Group {
           Section {
-            WSNavigationLink(.setting(.general), "General", icon: "gear")
-            WSNavigationLink(.setting(.behavior), "Behavior", icon: "arrow.triangle.turn.up.right.diamond.fill")
-            WSNavigationLink(.setting(.appearance), "Appearance", icon: "theatermask.and.paintbrush.fill")
-            WSNavigationLink(.setting(.credentials), "Credentials", icon: "key.horizontal.fill")
-            WSNavigationLink(.setting(.webExtensions), "Extensions", icon: "puzzlepiece.extension.fill")
+            WSNavigationLink(.setting(.general), String(localized: "General"), icon: "gear")
+            WSNavigationLink(.setting(.behavior), String(localized: "Behavior"), icon: "arrow.triangle.turn.up.right.diamond.fill")
+            WSNavigationLink(.setting(.appearance), String(localized: "Appearance"), icon: "theatermask.and.paintbrush.fill")
+            WSNavigationLink(.setting(.credentials), String(localized: "Credentials"), icon: "key.horizontal.fill")
+            WSNavigationLink(.setting(.webExtensions), String(localized: "Extensions"), icon: "puzzlepiece.extension.fill")
           }
 
           Section {
-            WSNavigationLink(.setting(.faq), "FAQ", icon: "exclamationmark.questionmark")
-            WSNavigationLink(.setting(.about), "About", icon: "cup.and.saucer.fill")
-            WSListButton("Whats New", icon: "star") {
+            WSNavigationLink(.setting(.faq), String(localized: "FAQ"), icon: "exclamationmark.questionmark")
+            WSNavigationLink(.setting(.about), String(localized: "About"), icon: "cup.and.saucer.fill")
+            WSListButton(String(localized: "What’s New"), icon: "star") {
               presentingWhatsNew.toggle()
             }
             .disabled(getCurrentChangelog().isEmpty)
 
-            WSListButton("Report a Bug", icon: "ladybug.fill") {
+            WSListButton(String(localized: "Report a Bug"), icon: "ladybug.fill") {
               openURL(URL(string: "https://github.com/sozercan/helio/issues")!)
             }
           }

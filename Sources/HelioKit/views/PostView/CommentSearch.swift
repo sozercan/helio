@@ -47,7 +47,8 @@ enum CommentSearch {
   private static func combineContent(_ comment: Comment, into hasher: inout Hasher) {
     hasher.combine(comment.id)
     hasher.combine(comment.kind)
-    hasher.combine(comment.data?.body?.utf8.count)
+    hasher.combine(comment.data?.body)
+    hasher.combine(comment.data?.author)
     for child in comment.childrenHelio {
       combineContent(child, into: &hasher)
     }

@@ -13,7 +13,14 @@ final class UserCollectionsStore: @unchecked Sendable {
   private static let legacyLikedKeys = ["likedButNotSubbed", "Defaults_likedButNotSubbed"]
   private static let legacyMigrationMarkerKey = "UserCollectionsStore.migratedFromUserDefaults.v1"
 
-  static let managedBackupKeys: Set<String> = Set(legacyFilteredKeys + legacyLikedKeys + [legacyMigrationMarkerKey])
+  static func containsCollections(_ settings: [String: Any]) -> Bool {
+    (legacyFilteredKeys + legacyLikedKeys).contains { settings[$0] != nil }
+  }
+
+  static func validBackupEntries(_ settings: [String: Any]) -> Bool {
+    legacyFilteredKeys.compactMap { settings[$0] }.allSatisfy { decodeLegacyArray(String.self, from: $0) != nil }
+      && legacyLikedKeys.compactMap { settings[$0] }.allSatisfy { decodeLegacyArray(Subreddit.self, from: $0) != nil }
+  }
 
   private struct BackingState {
     var filteredSubreddits: [String]

@@ -2,12 +2,13 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func searchUsers(_ query: String) async -> [UserData]? {
+  func searchUsers(_ query: String, altCredential: RedditCredential? = nil) async -> [UserData]? {
     let params = SearchUserPayload(q: query)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/users/search", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<UserData, BannedUser>>.self) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/users/search", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<UserData, BannedUser>>.self, altCredential: altCredential) {
     case let .success(data):
+      guard let children = data.data?.children else { return nil }
       var result: [UserData] = []
-      data.data?.children?.forEach { x in
+      for x in children {
         switch x.data {
         case let .first(el):
           result.append(el)
@@ -18,8 +19,7 @@ extension RedditAPI {
         }
       }
       return result
-    case let .failure(error):
-      print(error)
+    case .failure:
       return nil
     }
   }

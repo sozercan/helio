@@ -10,7 +10,7 @@ struct CredentialsPanelEmptyView: View {
           .fontSize(96)
           .foregroundStyle(.secondary)
         VStack(spacing: 4) {
-          Text("Omg, no credentials!")
+          Text("No accounts yet")
             .fontSize(24, .bold)
           Text("Sign in to start using Helio.").fontSize(16, .medium).opacity(0.75)
         }
@@ -32,7 +32,7 @@ struct CredentialsPanelEmptyView: View {
           nav.present(.onboarding)
         }, label: {
           Label {
-            Text("Restart welcome tutorial")
+            Text("Show welcome screen")
           } icon: {
             Image(systemName: "sun.max.fill")
           }

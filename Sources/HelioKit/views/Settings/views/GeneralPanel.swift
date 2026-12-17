@@ -11,8 +11,9 @@ struct GeneralPanel: View {
   @State private var totalCacheSize: String = ""
   @Environment(\.useTheme) private var theme
   @Environment(\.nav) private var nav
-  @State var isMoving: Bool = false
-  @State var settingsFileURL: String = ""
+  @State private var backup: SettingsBackup?
+  @State private var exporting = false
+  @State private var backupMessage: String?
   @State var doImport: Bool = false
   @State private var exportingDiagnostics = false
   @State private var diagnosticsError: String?
@@ -45,37 +46,44 @@ struct GeneralPanel: View {
 
         Section("Backup") {
           WListButton {
-            let date = Date()
-            let file = exportUserDefaultsToJSON(fileName: "HelioSettings-" + date.ISO8601Format() + ".json")
-            if let file {
-              isMoving.toggle()
-              settingsFileURL = file
+            do {
+              backup = try SettingsBackup()
+              exporting = true
+            } catch {
+              backupMessage = String(localized: "Couldn’t export settings. Try again.")
             }
           } label: {
             Label("Export Settings", systemImage: "arrowshape.turn.up.left")
           }
-          .fileMover(isPresented: $isMoving, file: URL(string: settingsFileURL), onCompletion: { _ in
-          })
+          .fileExporter(isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "HelioSettings-" + Date().ISO8601Format()) { result in
+            switch result {
+            case .success: backupMessage = String(localized: "Settings exported.")
+            case .failure: backupMessage = String(localized: "Couldn’t export settings. Try again.")
+            }
+          }
 
           WListButton {
-            doImport.toggle()
+            doImport = true
           } label: {
             Label("Import Settings", systemImage: "square.and.arrow.down")
           }
         }
-        .fileImporter(isPresented: $doImport, allowedContentTypes: [UTType.json], allowsMultipleSelection: false, onCompletion: { result in
-          switch result {
-          case let .success(file):
-            let success = importUserDefaultsFromJSON(jsonFilePath: file[0])
-            if success {
-              print("success")
-            } else {
-              print("error")
-            }
-          case let .failure(error):
-            print(error.localizedDescription)
+        .fileImporter(isPresented: $doImport, allowedContentTypes: [.json]) { result in
+          do {
+            let url = try result.get()
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            try SettingsBackup.restore(Data(contentsOf: url))
+            backupMessage = String(localized: "Settings imported.")
+          } catch {
+            backupMessage = String(localized: "Couldn’t import settings. Check the file and try again.")
           }
-        })
+        }
+        .alert("Backup", isPresented: Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })) {
+          Button("OK") {}
+        } message: {
+          Text(backupMessage ?? "")
+        }
 
         Section("Diagnostics") {
           WListButton {
@@ -104,7 +112,7 @@ struct GeneralPanel: View {
             clearCache()
             resetCaches()
           } label: {
-            Label("Clear Cache (" + totalCacheSize + ")", systemImage: "trash")
+            Label("Clear Cache (\(totalCacheSize))", systemImage: "trash")
               .foregroundColor(.red)
           }
           .task {
@@ -121,7 +129,7 @@ struct GeneralPanel: View {
           WListButton {
             userCollections.clearLikedButNotSubbed()
           } label: {
-            Label("Clear " + String(userCollections.likedButNotSubbed.count) + " Local Favorites", systemImage: "heart.slash.fill")
+            Label("Clear \(userCollections.likedButNotSubbed.count) Local Favorites", systemImage: "heart.slash.fill")
               .foregroundColor(.red)
           }
         }
@@ -221,7 +229,7 @@ struct GeneralPanel: View {
 
     appCacheDirectories().forEach(flushFilesInDirectoryButNotFolders)
 
-    resetCoreData(keeping: ["SeenPost"])
+    clearCachedEntities()
 
     totalCacheSize = "0 bytes"
     print("Cache cleared successfully.")

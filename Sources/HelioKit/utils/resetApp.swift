@@ -21,10 +21,14 @@ func resetCaches() {
   Caches.streamable.removeAll()
 }
 
-func resetCoreData(keeping: Set<String> = [], container: NSPersistentContainer = PersistenceController.shared.container) {
+func clearCachedEntities(container: NSPersistentContainer = PersistenceController.shared.container) {
+  resetCoreData(deleting: ["CachedFilter", "CachedMulti", "CachedSub"], container: container)
+}
+
+func resetCoreData(deleting names: Set<String>? = nil, container: NSPersistentContainer = PersistenceController.shared.container) {
   let entities = container.managedObjectModel.entities
   let usesSQLite = container.persistentStoreCoordinator.persistentStores.allSatisfy { $0.type == NSSQLiteStoreType }
-  for entity in entities where !keeping.contains(entity.name ?? "") {
+  for entity in entities where names?.contains(entity.name ?? "") ?? true {
     if let name = entity.name {
       delete(entityName: name)
     }
@@ -61,6 +65,6 @@ func resetCoreData(keeping: Set<String> = [], container: NSPersistentContainer =
 }
 
 func clearReadHistory() {
-  resetCoreData(keeping: Set(PersistenceController.shared.container.managedObjectModel.entities.compactMap(\.name)).subtracting(["SeenPost"]))
+  resetCoreData(deleting: ["SeenPost"])
   RecentlyReadStore.shared.clearAll()
 }

@@ -124,7 +124,7 @@ struct CommentLinkContent: View {
                   .foregroundStyle(theme.theme.badge.statsText.color())
                   .padding(.horizontal, 6)
                   .background(theme.theme.loadMoreBackground(), in: Capsule(style: .continuous))
-                  .accessibilityLabel("\(hiddenReplyCount) hidden \(hiddenReplyCount == 1 ? "reply" : "replies")")
+                  .accessibilityLabel("Hidden replies: \(hiddenReplyCount)")
               }
               if !selectable, !isPreview {
                 Menu {

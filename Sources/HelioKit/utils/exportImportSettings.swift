@@ -1,86 +1,85 @@
+import Defaults
 import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
 
-func exportUserDefaultsToJSON(fileName: String) -> String? {
-  let userDefaults = UserDefaults.standard
-  let userDefaultsDictionary = userDefaults.dictionaryRepresentation()
+struct SettingsBackup: FileDocument {
+  static let readableContentTypes = [UTType.json]
+  let data: Data
 
-  var serializedDictionary: [String: Any] = [:]
+  init(defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared) throws {
+    let keys = Defaults.Keys.resettablePreferences + [Defaults.Keys.ThemesDefSettings]
+    var settings = collections.exportEntries()
+    for key in keys {
+      settings[key.name] = defaults.object(forKey: key.name)
+    }
+    guard settings["filteredSubreddits"] != nil, settings["likedButNotSubbed"] != nil,
+          JSONSerialization.isValidJSONObject(settings) else { throw CocoaError(.fileWriteUnknown) }
+    data = try JSONSerialization.data(withJSONObject: ["helioSettingsVersion": 1, "settings": settings], options: [.prettyPrinted, .sortedKeys])
+  }
 
-  for (key, value) in userDefaultsDictionary {
-    if let date = value as? Date {
-      serializedDictionary[key] = date.iso8601String
+  init(configuration: ReadConfiguration) throws {
+    guard let contents = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+    data = contents
+  }
+
+  func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+    FileWrapper(regularFileWithContents: data)
+  }
+
+  static func restore(_ data: Data, defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared) throws {
+    let invalid = CocoaError(.fileReadCorruptFile)
+    guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid }
+    let settings: [String: Any]
+    if let version = root["helioSettingsVersion"] {
+      guard version as? Int == 1, let nested = root["settings"] as? [String: Any] else { throw invalid }
+      settings = nested
     } else {
-      serializedDictionary[key] = value
+      settings = root
     }
-  }
 
-  for (key, value) in UserCollectionsStore.shared.exportEntries() {
-    serializedDictionary[key] = value
-  }
-
-  do {
-    let jsonData = try JSONSerialization.data(withJSONObject: serializedDictionary, options: .prettyPrinted)
-
-    if let documentsDirectory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-      let fileURL = documentsDirectory.appendingPathComponent(fileName)
-
-      try jsonData.write(to: fileURL)
-
-      print("UserDefaults exported to: \(fileURL.absoluteString)")
-      return fileURL.absoluteString
+    var validated = [String: Any]()
+    func check<Value: Codable & Defaults.Serializable>(_ key: Defaults.Key<Value>) throws -> Value? {
+      guard let raw = settings[key.name] else { return nil }
+      guard let string = raw as? String else { throw invalid }
+      let value = try JSONDecoder().decode(Value.self, from: Data(string.utf8))
+      validated[key.name] = string
+      return value
     }
-  } catch {
-    print("Error exporting UserDefaults to JSON: \(error)")
-  }
 
-  return nil
-}
-
-func importUserDefaultsFromJSON(jsonFilePath: URL) -> Bool {
-  let gotAccess = jsonFilePath.startAccessingSecurityScopedResource()
-  if !gotAccess {
-    print("Can't get file access")
-    return false
-  }
-  do {
-    let jsonData = try Data(contentsOf: jsonFilePath)
-
-    if let jsonObject = try JSONSerialization.jsonObject(with: jsonData, options: []) as? [String: Any] {
-      let collectionKeys = UserCollectionsStore.managedBackupKeys
-      for (key, value) in jsonObject where !collectionKeys.contains(key) {
-        if let dateStr = value as? String,
-           let date = Date.dateFromISO8601String(dateStr)
-        {
-          UserDefaults.standard.set(date, forKey: key)
-        } else {
-          UserDefaults.standard.set(value, forKey: key)
-        }
-      }
-
-      let importedCollections = UserCollectionsStore.shared.importEntries(from: jsonObject)
-      UserDefaults.standard.synchronize()
-
-      print("UserDefaults imported from: \(jsonFilePath)")
-      jsonFilePath.stopAccessingSecurityScopedResource()
-      return importedCollections
+    _ = try check(.PostLinkDefSettings)
+    _ = try check(.VideoDefSettings)
+    _ = try check(.AppearanceDefSettings)
+    _ = try check(.CommentLinkDefSettings)
+    _ = try check(.CommentsSectionDefSettings)
+    _ = try check(.PostPageDefSettings)
+    _ = try check(.darkBackground)
+    _ = try check(.ContentFilterDefSettings)
+    _ = try check(.ThemesDefSettings)
+    if let feed = try check(.SubredditFeedDefSettings), !(1 ... 100).contains(feed.chunkLoadSize) { throw invalid }
+    if var behavior = try check(.BehaviorDefSettings) {
+      let key = Defaults.Keys.BehaviorDefSettings.name
+      let current = defaults.string(forKey: key).flatMap { try? JSONDecoder().decode(BehaviorDefSettings.self, from: Data($0.utf8)) }
+      behavior.iCloudSyncCredentials = (current ?? BehaviorDefSettings()).iCloudSyncCredentials
+      guard let encoded = try String(bytes: JSONEncoder().encode(behavior), encoding: .utf8) else { throw invalid }
+      validated[key] = encoded
     }
-  } catch {
-    print("Error importing UserDefaults from JSON: \(error)")
-    jsonFilePath.stopAccessingSecurityScopedResource()
-  }
-  return false
-}
+    let size = Defaults.Keys.contentTextSizeAdjustment.name
+    if let raw = settings[size] {
+      guard let value = raw as? Int, ContentTextScale.adjustmentRange.contains(value) else { throw invalid }
+      validated[size] = value
+    }
+    let canvas = Defaults.Keys.canvasSubreddits.name
+    if let raw = settings[canvas] {
+      guard let names = raw as? [String] else { throw invalid }
+      validated[canvas] = names
+    }
 
-extension Date {
-  var iso8601String: String {
-    let formatter = ISO8601DateFormatter()
-    return formatter.string(from: self)
-  }
-}
-
-extension Date {
-  static func dateFromISO8601String(_ iso8601String: String) -> Date? {
-    let formatter = ISO8601DateFormatter()
-    return formatter.date(from: iso8601String)
+    guard !validated.isEmpty || UserCollectionsStore.containsCollections(settings),
+          UserCollectionsStore.validBackupEntries(settings) else { throw invalid }
+    guard collections.importEntries(from: settings) else { throw CocoaError(.fileWriteUnknown) }
+    for (key, value) in validated {
+      defaults.set(value, forKey: key)
+    }
   }
 }
