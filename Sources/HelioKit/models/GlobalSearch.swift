@@ -20,6 +20,7 @@ final class GlobalSearch {
   struct Query: Equatable {
     var text = ""
     var type: SearchType = .subreddit
+    var sorting: SubListingSortOption = .best
 
     var trimmed: String {
       text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,10 +68,11 @@ final class GlobalSearch {
         guard let page = await directoryAPI.searchSubreddits(query.text, after: after, limit: context.limit, altCredential: context.credential) else { return nil }
         return (page.communities.map { .subreddit(Subreddit(data: $0)) }, page.after)
       case .user:
-        guard let users = await directoryAPI.searchUsers(query.text, altCredential: context.credential) else { return nil }
-        return (users.map { .user(User(data: $0)) }, nil)
+        guard let page = await directoryAPI.searchUsers(query.text, after: after, limit: context.limit, altCredential: context.credential) else { return nil }
+        context.visibility.tally.add(page.unavailable)
+        return (page.users.map { .user(User(data: $0)) }, page.after)
       case .post:
-        guard let (entities, next) = await subreddit.fetchPosts(after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities else { return nil }
+        guard let (entities, next) = await subreddit.fetchPosts(sort: query.sorting, after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities else { return nil }
         let posts = entities.filter { entity in
           if case .post = entity {
             return true
@@ -96,7 +98,7 @@ final class GlobalSearch {
 
   @discardableResult
   func run(_ input: Query, trigger: Trigger = .edit) -> Task<Void, Never>? {
-    let query = Query(text: input.trimmed, type: input.type)
+    let query = Query(text: input.trimmed, type: input.type, sorting: input.type == .post ? input.sorting : .best)
     if query != active {
       active = query
       manager.discardResults()

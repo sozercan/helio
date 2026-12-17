@@ -137,10 +137,22 @@ extension ScreenAction {
     return ScreenAction(id: .feedOptions, title: "Feed Options", systemImage: selected == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill", content: .menu(entries))
   }
 
-  static func sortComments(_ sort: CommentSortOption?, set: @escaping (CommentSortOption) -> Void) -> ScreenAction {
-    ScreenAction(id: .sortComments, title: "Sort Comments", systemImage: sort?.rawVal.icon ?? "arrow.up.arrow.down", content: .menu(CommentSortOption.allCases.map { opt in
+  static func sortComments(_ sort: CommentSortOption?, jumpMode: CommentSkipperMode? = nil, setCollapsed: ((Bool) -> Void)? = nil, set: @escaping (CommentSortOption) -> Void) -> ScreenAction {
+    var entries: [Entry] = CommentSortOption.allCases.map { opt in
       .choice(opt.rawVal.value.capitalized, systemImage: opt.rawVal.icon, isOn: sort == opt) { set(opt) }
-    }))
+    }
+    if let jumpMode {
+      entries.append(.submenu(String(localized: "Jump to"), systemImage: "chevron.down", CommentSkipperMode.allCases.map { mode in
+        .choice(mode.label, isOn: mode == jumpMode) { Defaults[.CommentsSectionDefSettings].commentSkipperMode = mode }
+      }))
+    }
+    if let setCollapsed {
+      entries.append(.section(nil, [
+        .choice(String(localized: "Collapse threads"), isOn: false) { setCollapsed(true) },
+        .choice(String(localized: "Expand threads"), isOn: false) { setCollapsed(false) },
+      ]))
+    }
+    return ScreenAction(id: .sortComments, title: String(localized: "Sort Comments"), systemImage: sort?.rawVal.icon ?? "arrow.up.arrow.down", content: .menu(entries))
   }
 
   static func findInComments(_ start: @escaping () -> Void) -> ScreenAction {

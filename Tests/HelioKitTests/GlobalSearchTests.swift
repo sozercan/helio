@@ -107,4 +107,64 @@ struct GlobalSearchTests {
     await pending?.value
     #expect(!requested)
   }
+
+  @Test func pagingKeepsTheQueryAndRetryResumesItsCursor() async {
+    var calls: [String?] = []
+    let search = GlobalSearch(currentCredential: { Self.account }, fetch: { query, cursor, _ in
+      calls.append(cursor)
+      #expect(query.type == .post)
+      if query.sorting == .new {
+        return ([.post(Post(id: "latest"))], nil)
+      }
+      #expect(query.sorting == .top(.week))
+      if cursor == nil {
+        return ([.post(Post(id: "first"))], "next")
+      }
+      if calls.count == 2 {
+        return nil
+      }
+      return ([.post(Post(id: "first")), .post(Post(id: "second"))], "next")
+    })
+    let query = GlobalSearch.Query(text: "test", type: .post, sorting: .top(.week))
+    await search.run(query, trigger: .submit)?.value
+    await search.manager.loadMore()
+    #expect(search.manager.displayMode == .error(.page))
+    #expect(search.posts.map(\.id) == ["first"])
+    await search.manager.retry()
+    #expect(search.posts.map(\.id) == ["first", "second"])
+    #expect(search.manager.displayMode == .endOfFeed)
+    await search.run(.init(text: "test", type: .post, sorting: .new), trigger: .submit)?.value
+    #expect(search.posts.map(\.id) == ["latest"])
+    #expect(calls == [nil, "next", "next", nil])
+  }
+
+  @Test func filteredPagesCanContinueWithoutVisibleRows() async {
+    var calls = 0
+    let search = GlobalSearch(currentCredential: { Self.account }, fetch: { _, _, context in
+      calls += 1
+      if calls <= 6 {
+        context.visibility.tally.add(1)
+        return ([], "cursor-\(calls)")
+      }
+      return ([.user(User(id: "visible"))], nil)
+    })
+    await search.run(.init(text: "sample", type: .user), trigger: .submit)?.value
+    #expect(search.manager.displayMode == .onlyHiddenPosts)
+    #expect(search.manager.entities.isEmpty)
+    await search.manager.loadMore()
+    #expect(search.manager.entities.map(\.id) == ["visible"])
+    #expect(search.manager.displayMode == .endOfFeed)
+  }
+
+  @Test func searchOrdersUseRedditSortAndTimeParameters() {
+    typealias Order = SearchSortMenu.Order
+    for order in Order.allCases {
+      let payload = RedditAPI.AdvancedPostsSearch(after: "next", subreddit: "all", flairs: nil, searchQuery: "term", sortOption: order.option(.month))
+      #expect(payload.sort == order.rawValue)
+      #expect(payload.after == "next")
+      #expect(payload.time == (order == .top || order == .relevance ? "month" : ""))
+    }
+    #expect(Order.relevance.option(.all) == .best)
+    #expect(Order.top.option(.hour) == .top(.hour))
+  }
 }

@@ -13,46 +13,59 @@ struct CommentSkipper: View {
   var reader: ScrollViewProxy
 
   @Default(.CommentsSectionDefSettings) private var commentsSectionDefSettings
-  @State private var lastNewCommentTarget: String?
+  @State private var lastTarget: String?
 
   var body: some View {
     let mode = commentsSectionDefSettings.commentSkipperMode
-    let newTargets = mode == .newComments
+    let targets = mode != .threads
       ? CommentJumpNavigator.targetIDs(
         roots: comments,
-        mode: .newComments,
+        mode: mode,
         seenComments: seenComments,
         activeUsername: activeUsername,
       )
       : []
-    let isNewModeActive = !newTargets.isEmpty
+    let hasMatches = !targets.isEmpty
+    let isOP = mode == .originalPoster
+    let position = lastTarget.flatMap { targets.firstIndex(of: $0) }.map { $0 + 1 }
 
     VStack(spacing: 1) {
-      if isNewModeActive {
-        Text("NEW")
+      if hasMatches {
+        Text(isOP ? String(localized: "OP") : String(localized: "NEW"))
           .font(.system(size: 8, weight: .bold))
           .tracking(0.4)
+        Group {
+          if let position {
+            Text("\(position)/\(targets.count)")
+          } else {
+            Text(targets.count, format: .number)
+          }
+        }
+        .font(.caption2.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.65)
       }
       Image(systemName: "chevron.down")
-        .fontSize(isNewModeActive ? 16 : 20, .semibold)
+        .fontSize(hasMatches ? 16 : 20, .semibold)
     }
+    .frame(width: 50)
     .frame(width: 56, height: 56)
     .contentShape(Circle())
-    .foregroundStyle(isNewModeActive ? Color.accentColor : .primary)
+    .foregroundStyle(hasMatches ? Color.accentColor : .primary)
     .floating()
     .gesture(
       LongPressGesture(minimumDuration: 0.35)
         .onEnded { _ in
           Hap.shared.play(intensity: 0.75, sharpness: 0.9)
           withAnimation {
-            jump(direction: -1, newTargets: newTargets)
+            jump(direction: -1, targets: targets)
           }
         }
         .exclusively(
           before: TapGesture().onEnded {
             Hap.shared.play(intensity: 0.75, sharpness: 0.9)
             withAnimation {
-              jump(direction: 1, newTargets: newTargets)
+              jump(direction: 1, targets: targets)
             }
           },
         ),
@@ -61,45 +74,47 @@ struct CommentSkipper: View {
     .onKeyPress(keys: [.space, .return]) { _ in
       Hap.shared.play(intensity: 0.75, sharpness: 0.9)
       withAnimation {
-        jump(direction: 1, newTargets: newTargets)
+        jump(direction: 1, targets: targets)
       }
       return .handled
     }
     .onChange(of: userScrollGeneration) { _, _ in
-      lastNewCommentTarget = nil
+      lastTarget = nil
     }
     .onChange(of: mode) { _, _ in
-      lastNewCommentTarget = nil
+      lastTarget = nil
     }
     .accessibilityElement(children: .ignore)
     .accessibilityAddTraits(.isButton)
-    .accessibilityLabel(isNewModeActive ? "Jump to Next New Comment" : "Jump to Next Comment")
+    .accessibilityLabel(Text(hasMatches ? (isOP ? "Next comment by the original poster" : "Jump to Next New Comment") : "Jump to Next Comment"))
+    .accessibilityValue(position.map { Text("\($0) of \(targets.count)") } ?? (hasMatches ? Text(targets.count, format: .number) : Text("")))
     .accessibilityHint("Long press to jump to previous")
     .accessibilityAction {
       Hap.shared.play(intensity: 0.75, sharpness: 0.9)
       withAnimation {
-        jump(direction: 1, newTargets: newTargets)
+        jump(direction: 1, targets: targets)
       }
     }
-    .accessibilityAction(named: isNewModeActive ? "Jump to Previous New Comment" : "Jump to Previous Comment") {
+    .accessibilityAction(named: hasMatches ? (isOP ? "Previous comment by the original poster" : "Jump to Previous New Comment") : "Jump to Previous Comment") {
       Hap.shared.play(intensity: 0.75, sharpness: 0.9)
       withAnimation {
-        jump(direction: -1, newTargets: newTargets)
+        jump(direction: -1, targets: targets)
       }
     }
   }
 
-  private func jump(direction: Int, newTargets: [String]) {
-    if !newTargets.isEmpty {
-      let reusableCursor = lastNewCommentTarget.flatMap { newTargets.contains($0) ? $0 : nil }
+  private func jump(direction: Int, targets: [String]) {
+    if !targets.isEmpty {
+      let reusableCursor = lastTarget.flatMap { targets.contains($0) ? $0 : nil }
       let current = reusableCursor ?? currentVisibleCommentID() ?? topVisibleCommentId
       let ordered = reusableCursor == nil ? CommentJumpNavigator.orderedCommentIDs(roots: comments) : []
-      guard let next = CommentJumpNavigator.step(targets: newTargets, orderedIDs: ordered, currentID: current, direction: direction) else { return }
+      guard let next = CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: current, direction: direction) else { return }
       reader.scrollTo(next, anchor: .top)
-      lastNewCommentTarget = next
+      lastTarget = next
       return
     }
 
+    guard !comments.isEmpty else { return }
     let threadTargets = comments.map(\.id)
     if direction < 0 {
       let current = topVisibleCommentId ?? previousScrollTarget

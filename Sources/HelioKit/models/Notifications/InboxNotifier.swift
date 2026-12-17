@@ -39,6 +39,7 @@ struct InboxNotificationPlan: Equatable {
     let accountID: UUID
     let title: String
     let body: String
+    let target: InboxNotificationTarget?
   }
 
   var items: [Item]
@@ -72,7 +73,7 @@ struct InboxNotificationPlan: Equatable {
         let key = key(accountID: accountID, fullname: fullname)
         guard !seen.contains(key), planned.insert(key).inserted else { continue }
         if announce, isBaselined {
-          items.append(Item(key: key, accountID: accountID, title: title(for: message), body: body(for: message)))
+          items.append(Item(key: key, accountID: accountID, title: title(for: message), body: body(for: message), target: InboxNotificationTarget(message: message)))
         } else {
           silent.append(key)
         }
@@ -300,7 +301,8 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       content.body = item.body
       content.sound = .default
       content.threadIdentifier = item.accountID.uuidString
-      var userInfo = [Self.accountKey: item.accountID.uuidString]
+      var userInfo = item.target?.userInfo ?? [:]
+      userInfo[Self.accountKey] = item.accountID.uuidString
       if let authorization = loadedAccounts.first(where: { $0.id == item.accountID })?.authorizationID {
         userInfo[Self.authorizationKey] = InboxNotificationPlan.baselineKey(for: authorization)
       }
@@ -337,16 +339,18 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let userInfo = response.notification.request.content.userInfo
+    let target = InboxNotificationTarget(userInfo: userInfo)
     let account = (userInfo[Self.accountKey] as? String).flatMap(UUID.init(uuidString:))
     let authorization = userInfo[Self.authorizationKey] as? String
     await MainActor.run {
-      guard let match = Self.credential(for: account, authorization: authorization, in: RedditCredentialsManager.shared.validCredentials) else { return }
-      Defaults[.GeneralDefSettings].redditCredentialSelectedID = match.id
-      let nav = WindowState.active.nav
-      nav[.inbox].fullPath = []
-      nav.activeTab = .inbox
-      InboxRefreshSignal.shared.request(showing: .all)
+      Self.openNotification(target, account: account, authorization: authorization, in: .shared)
     }
+  }
+
+  static func openNotification(_ target: InboxNotificationTarget?, account: UUID?, authorization: String?, in manager: RedditCredentialsManager) {
+    guard let match = credential(for: account, authorization: authorization, in: manager.validCredentials), let grant = match.authorizationID else { return }
+    Defaults[.GeneralDefSettings].redditCredentialSelectedID = match.id
+    WindowState.active.nav.openInboxNotification(target, for: grant)
   }
 
   nonisolated static func credential(for account: UUID?, authorization: String?, in credentials: [RedditCredential]) -> RedditCredential? {
@@ -368,10 +372,8 @@ final class InboxRefreshSignal {
   static let shared = InboxRefreshSignal()
 
   private(set) var generation = 0
-  private(set) var folder: InboxFolder?
 
-  func request(showing folder: InboxFolder? = nil) {
-    self.folder = folder
+  func request() {
     generation += 1
   }
 }

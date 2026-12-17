@@ -99,6 +99,9 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
 - **Search placement, coalescing, focus, and history**:
   - `Search` uses `.searchable(..., placement: .navigationBarDrawer(displayMode: .always))` because toolbar placement hid the field on iPhone inside the tab view. `RedditListingFeed` also specifies `.navigationBarDrawer` to work around an iOS 26+ split-view toolbar bug where dismissing search immediately re-focuses it.
   - Global search treats the text and category as one query. Typing debounces for 250 ms. Selecting history or submitting starts immediately and coalesces the corresponding edit. Each authorization gets its own search instance. Changing queries discards outstanding work and uses the same filtering, retry and late-response checks as feeds.
+  - Category searches page through Reddit cursors, with a manual load action for short or fully filtered pages. A sort or time change restarts post results. Relevance uses the existing search mapping for Best and ranged Controversial, so saved preferences continue to work.
+  - Recently Read matches all query terms against title, author and community locally. Temporary keyword filters store an absolute expiry, separate from permanent keywords. Each new filter snapshot ignores expired mutes. Already filtered pages stay stable until reloaded.
+  - The comment jump button follows visible replies in reading order, using Reddit’s submitter flag for the original poster. Bulk collapse and expand affect loaded root threads in this view only, preserving individually saved collapse preferences.
   - Opening the Search tab focuses the field only when empty; the Search quick action always focuses it.
   - Favorite searches in `SearchHistory` are exempt from the `maxRecents` pruning cap.
 - **Three-mode Posts tab and layout state handoff**:

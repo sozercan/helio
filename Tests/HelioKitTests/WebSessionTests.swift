@@ -299,6 +299,24 @@ struct WebSessionRoutingTests {
     #expect(request.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
   }
 
+  @Test func globalSearchForwardsCursorsAndPageSize() async throws {
+    let account = apiAccount()
+    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":"next"}}"#), currentAccount: { account })
+    let subs = await api.searchSubreddits("term", after: "previous", limit: 15)
+    let users = await api.searchUsers("term", after: "previous", limit: 15)
+    #expect(subs?.after == "next")
+    #expect(users?.after == "next")
+    let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
+    #expect(requests.count == 2)
+    for request in requests {
+      let url = try #require(request.url)
+      let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+      #expect(items.contains(URLQueryItem(name: "after", value: "previous")))
+      #expect(items.contains(URLQueryItem(name: "limit", value: "15")))
+      #expect(items.contains(URLQueryItem(name: "q", value: "term")))
+    }
+  }
+
   @Test func webSessionSearchSubredditsFallsBackToOldRedditJSONOn403() async {
     let account = webAccount()
     let emptyListing = Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8)

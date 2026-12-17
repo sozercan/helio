@@ -7,20 +7,7 @@ enum CommentJumpNavigator {
   }
 
   static func orderedCommentIDs(roots: [Comment]) -> [String] {
-    var out: [String] = []
-    for root in roots {
-      appendVisibleIDs(root, into: &out)
-    }
-    return out
-  }
-
-  private static func appendVisibleIDs(_ comment: Comment, into out: inout [String]) {
-    guard let data = comment.data, comment.kind != "more" else { return }
-    out.append(comment.id)
-    guard !(data.collapsed ?? false) else { return }
-    for child in comment.childrenHelio {
-      appendVisibleIDs(child, into: &out)
-    }
+    visibleTargets(roots) { _ in true }
   }
 
   static func targetIDs(
@@ -32,36 +19,40 @@ enum CommentJumpNavigator {
     switch mode {
     case .threads:
       return roots.map(\.id)
+    case .originalPoster:
+      return visibleTargets(roots) { $0.is_submitter == true }
     case .newComments:
       guard let seenComments else { return [] }
       let seen = parseSeenCommentIDs(seenComments)
-      let normalizedUser = activeUsername?.lowercased()
-      var results: [String] = []
-      for root in roots {
-        appendNewCommentIDs(root, seen: seen, activeUsername: normalizedUser, into: &results)
+      let user = activeUsername?.lowercased()
+      return visibleTargets(roots) { data in
+        let own = user?.isEmpty == false && data.author?.lowercased() == user
+        return !seen.contains(data.id) && !own
       }
-      return results
     }
   }
 
-  private static func appendNewCommentIDs(
-    _ comment: Comment,
-    seen: Set<String>,
-    activeUsername: String?,
-    into results: inout [String],
-  ) {
-    guard let data = comment.data, comment.kind != "more" else { return }
-    let isOwn = if let activeUsername, !activeUsername.isEmpty {
-      data.author?.lowercased() == activeUsername
-    } else {
-      false
+  private static func visibleTargets(_ roots: [Comment], matching predicate: (CommentData) -> Bool) -> [String] {
+    var results: [String] = []
+    func visit(_ comment: Comment) {
+      guard let data = comment.data, comment.kind != "more" else { return }
+      if predicate(data) {
+        results.append(comment.id)
+      }
+      guard data.collapsed != true else { return }
+      for child in comment.childrenHelio {
+        visit(child)
+      }
     }
-    if !seen.contains(data.id), !isOwn {
-      results.append(comment.id)
+    for root in roots {
+      visit(root)
     }
-    guard !(data.collapsed ?? false) else { return }
-    for child in comment.childrenHelio {
-      appendNewCommentIDs(child, seen: seen, activeUsername: activeUsername, into: &results)
+    return results
+  }
+
+  static func setThreadsCollapsed(_ collapsed: Bool, roots: [Comment]) {
+    for root in roots where root.kind != "more" && !root.childrenHelio.isEmpty {
+      root.data?.collapsed = collapsed
     }
   }
 

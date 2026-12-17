@@ -40,6 +40,7 @@ struct GeneralPanel: View {
 
         Section {
           Toggle("Sync credentials", systemImage: "person.2.badge.key.fill", isOn: $behaviorDefSettings.iCloudSyncCredentials)
+            .id("Sync credentials")
         } header: {
           Text("iCloud")
         }
@@ -55,6 +56,7 @@ struct GeneralPanel: View {
           } label: {
             Label("Export Settings", systemImage: "arrowshape.turn.up.left")
           }
+          .id("Export Settings")
           .fileExporter(isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "HelioSettings-" + Date().ISO8601Format()) { result in
             switch result {
             case .success: backupMessage = String(localized: "Settings exported.")
@@ -67,6 +69,7 @@ struct GeneralPanel: View {
           } label: {
             Label("Import Settings", systemImage: "square.and.arrow.down")
           }
+          .id("Import Settings")
         }
         .fileImporter(isPresented: $doImport, allowedContentTypes: [.json]) { result in
           do {
@@ -105,6 +108,7 @@ struct GeneralPanel: View {
               }
             }
           }
+          .id("Export Redacted Diagnostics")
           .disabled(exportingDiagnostics)
         }
 
@@ -115,6 +119,7 @@ struct GeneralPanel: View {
             Label("Reset preferences", systemImage: "trash")
               .foregroundColor(.red)
           }
+          .id("Reset preferences")
 
           WListButton {
             clearCache()
@@ -123,6 +128,7 @@ struct GeneralPanel: View {
             Label("Clear Cache (\(totalCacheSize))", systemImage: "trash")
               .foregroundColor(.red)
           }
+          .id("Clear Cache")
           .task {
             await calculateTotalCacheSize()
           }
@@ -133,6 +139,7 @@ struct GeneralPanel: View {
             Label("Clear read history", systemImage: "eye.slash")
               .foregroundColor(.red)
           }
+          .id("Clear read history")
 
           WListButton {
             userCollections.clearLikedButNotSubbed()
@@ -140,6 +147,7 @@ struct GeneralPanel: View {
             Label("Clear \(userCollections.likedButNotSubbed.count) Local Favorites", systemImage: "heart.slash.fill")
               .foregroundColor(.red)
           }
+          .id("Local Favorites")
         }
       }
       .themedListSection()

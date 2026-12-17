@@ -67,7 +67,7 @@ struct Tabber: View {
 
       Tab("Inbox", systemImage: "bell.fill", value: Nav.TabIdentifier.inbox) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
-          Inbox(router: nav[.inbox])
+          Inbox(window: window)
         }
         .columnContentWidth()
         .hidesTabBarOnMac()
