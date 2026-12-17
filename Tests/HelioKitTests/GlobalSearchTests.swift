@@ -55,6 +55,26 @@ struct GlobalSearchTests {
     #expect(!search.manager.initialLoadStarted)
   }
 
+  @Test func postSearchSkipsFilteredPagesAndResumesFromTheLastCursor() async {
+    var cursors: [String?] = []
+    let filter = ContentFilter(ContentFilterDefSettings(keywords: ["spoiler"]))
+    let search = GlobalSearch(currentCredential: { Self.account }, contentFilter: { filter }, fetch: { query, cursor, _ in
+      cursors.append(cursor)
+      #expect(query.text == "test")
+      guard let cursor else {
+        let hidden = Post(id: "hidden")
+        hidden.data = PostData.fixture(id: "hidden", title: "Spoiler")
+        return ([.post(hidden)], "next")
+      }
+      #expect(cursor == "next")
+      return ([.post(Post(id: "visible"))], nil)
+    })
+    await search.run(.init(text: "test", type: .post), trigger: .submit)?.value
+    #expect(cursors == [nil, "next"])
+    #expect(search.posts.map(\.id) == ["visible"])
+    #expect(search.manager.displayMode == .endOfFeed)
+  }
+
   @Test func failedSearchCanRetryAndFiltersPosts() async {
     var requests = 0
     let filter = ContentFilter(ContentFilterDefSettings(keywords: ["spoiler"]))
