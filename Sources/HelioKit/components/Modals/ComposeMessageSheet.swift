@@ -22,8 +22,14 @@ struct ComposeMessageSheet: View {
   @State private var subject = ""
   @State private var text = ""
   @State private var sending = false
-  @State private var account = ComposerAccount.selected
+  @State private var account: ComposerAccount?
   @State private var error: String?
+
+  init(mode: Mode, account: ComposerAccount?, sent: @escaping () -> Void = {}) {
+    self.mode = mode
+    _account = State(initialValue: account)
+    self.sent = sent
+  }
 
   private var isReply: Bool {
     if case .reply = mode {
@@ -65,8 +71,10 @@ struct ComposeMessageSheet: View {
           Section("Replying to") {
             VStack(alignment: .leading, spacing: 4) {
               Text(message.data?.subject ?? "Message").fontWeight(.semibold)
+              if let author = message.data?.author {
+                Text("u/\(author)").font(.caption)
+              }
               Text((message.data?.body ?? "").md())
-                .lineLimit(4)
                 .foregroundStyle(.secondary)
             }
           }

@@ -37,7 +37,7 @@ struct CommentSearchBar: View {
       HStack(spacing: 6) {
         Image(systemName: "magnifyingglass")
           .foregroundStyle(.secondary)
-        TextField("Find in comments", text: $query)
+        TextField("Find in loaded comments", text: $query)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .submitLabel(.search)

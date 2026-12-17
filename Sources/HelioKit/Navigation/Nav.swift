@@ -96,6 +96,9 @@ class Nav: Identifiable, Equatable {
   var activeTab: TabIdentifier {
     willSet {
       cancelPendingShareLinkResolution()
+      if activeTab == .inbox, newValue != .inbox {
+        inboxRoute.message = nil
+      }
       if activeTab == newValue {
         if _suppressNextSameTabReset {
           _suppressNextSameTabReset = false
@@ -116,6 +119,7 @@ class Nav: Identifiable, Equatable {
 
   var routers: [TabIdentifier: Router]
 
+  var inboxRoute = InboxRoute()
   var searchFocusRequest = 0
 
   private func switchTab(to tab: TabIdentifier) {

@@ -6,6 +6,8 @@ struct Settings: View {
   @State var router: Router
   @Environment(\.openURL) private var openURL
   @Environment(\.useTheme) private var selectedTheme
+  @State private var query = ""
+  @State private var selected: SettingsSearchResult?
   @State private var presentingWhatsNew: Bool = false
 
   init(router: Router) {
@@ -15,7 +17,7 @@ struct Settings: View {
   var body: some View {
     NavigationStack(path: $router.fullPath) {
       List {
-        Group {
+        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           Section {
             WSNavigationLink(.setting(.general), String(localized: "General"), icon: "gear")
             WSNavigationLink(.setting(.behavior), String(localized: "Behavior"), icon: "arrow.triangle.turn.up.right.diamond.fill")
@@ -36,9 +38,23 @@ struct Settings: View {
               openURL(URL(string: "https://github.com/sozercan/helio/issues")!)
             }
           }
+        } else {
+          let results = SettingsSearchResult.matching(query)
+          if results.isEmpty {
+            ContentUnavailableView.search(text: query)
+          }
+          ForEach(results) { result in
+            WListButton(showArrow: true) {
+              selected = result
+              router.fullPath.append(.setting(result.panel))
+            } label: {
+              Text(result.title)
+            }
+          }
         }
       }
       .themedListSection()
+      .searchable(text: $query, prompt: "Search settings")
       .sheet(isPresented: $presentingWhatsNew) {
         if let isNew = getCurrentChangelog().first {
           WhatsNewView(whatsNew: isNew)
@@ -49,9 +65,25 @@ struct Settings: View {
       .navigationTitle("Settings")
       .readableWidth()
       .attachViewControllerToRouter(tabID: .settings)
-      .injectInTabDestinations()
+      .onChange(of: router.fullPath.isEmpty) { _, empty in
+        if empty {
+          selected = nil
+        }
+      }
+      .navigationDestination(for: Router.NavDest.self) { destination in
+        ScrollViewReader { proxy in
+          RouterDestinationView(dest: destination)
+            .task {
+              guard let selected, destination == .setting(selected.panel) else { return }
+              await Task.yield()
+              guard !Task.isCancelled else { return }
+              proxy.scrollTo(selected.id, anchor: .center)
+              self.selected = nil
+            }
+        }
+      }
       #if targetEnvironment(macCatalyst)
-        .navigationBarTitleDisplayMode(.inline)
+      .navigationBarTitleDisplayMode(.inline)
       #endif
     }
   }

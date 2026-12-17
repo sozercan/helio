@@ -1,8 +1,10 @@
 import Defaults
+import Foundation
 
 enum CommentSkipperMode: String, CaseIterable, Equatable, Hashable, Codable, Defaults.Serializable, Identifiable {
   case threads
   case newComments
+  case originalPoster
 
   var id: String {
     rawValue
@@ -11,9 +13,11 @@ enum CommentSkipperMode: String, CaseIterable, Equatable, Hashable, Codable, Def
   var label: String {
     switch self {
     case .threads:
-      "Threads"
+      String(localized: "Threads")
     case .newComments:
-      "New Comments"
+      String(localized: "New Comments")
+    case .originalPoster:
+      String(localized: "Original Poster")
     }
   }
 }

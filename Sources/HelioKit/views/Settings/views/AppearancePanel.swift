@@ -43,6 +43,7 @@ struct AppearancePanel: View {
               Text(option.label).tag(option)
             }
           }
+          .id("Dark Background")
           .pickerStyle(.inline)
           .labelsHidden()
         } header: {
@@ -64,6 +65,7 @@ struct AppearancePanel: View {
 
         Section {
           TextSizeControl(adjustment: $textSizeAdjustment, titleSize: theme.postLinks.theme.titleText.size)
+            .id("Text Size")
         } header: {
           Text("Text Size")
         } footer: {

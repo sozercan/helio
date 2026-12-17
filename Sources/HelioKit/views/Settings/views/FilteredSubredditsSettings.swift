@@ -6,6 +6,7 @@ struct FilteredSubredditsSettings: View {
   @Default(.ContentFilterDefSettings) private var contentFilters
   @State private var adding: FilterKind?
   @State private var newEntry = ""
+  @State private var temporaryKeyword = ""
   @Environment(\.useTheme) private var theme
 
   enum FilterKind: String, Identifiable, CaseIterable {
@@ -97,15 +98,60 @@ struct FilteredSubredditsSettings: View {
     }
   }
 
+  private func mute(forDays days: Int) {
+    let keyword = temporaryKeyword.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !keyword.isEmpty else { return }
+    let now = Date()
+    var active = contentFilters.mutedKeywords.filter { $0.value > now && $0.key.caseInsensitiveCompare(keyword) != .orderedSame }
+    active[keyword] = now.addingTimeInterval(Double(days) * 86400)
+    contentFilters.mutedKeywords = active
+    temporaryKeyword = ""
+  }
+
+  private var temporaryFilters: some View {
+    Section {
+      TimelineView(.periodic(from: .now, by: 60)) { timeline in
+        let active = contentFilters.mutedKeywords.filter { $0.value > timeline.date }.sorted { $0.value < $1.value }
+        ForEach(active, id: \.key) { item in
+          HStack {
+            VStack(alignment: .leading) {
+              Text(item.key)
+              Text(item.value, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Unmute") { contentFilters.mutedKeywords[item.key] = nil }
+              .buttonStyle(.borderless)
+          }
+        }
+      }
+      TextField("Enter a word or phrase", text: $temporaryKeyword)
+        .id("Temporary keywords")
+      Menu("Mute for…") {
+        Button("24 hours") { mute(forDays: 1) }
+        Button("7 days") { mute(forDays: 7) }
+      }
+      .disabled(temporaryKeyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    } header: {
+      Text("Temporary keywords")
+    } footer: {
+      Text("Hide matching post titles until the mute expires. Reload to see them again.")
+    }
+    .themedListSection()
+  }
+
   var body: some View {
     List {
       Section {
         Toggle("Hide NSFW posts", isOn: $contentFilters.hideNSFW)
+          .id("Hide NSFW posts")
         Toggle("Hide spoilers", isOn: $contentFilters.hideSpoilers)
+          .id("Hide spoilers")
       } footer: {
         Text("Filters apply to feeds and search results. Saved and profiles are excluded. You can still open a filtered subreddit directly.")
       }
       .themedListSection()
+
+      temporaryFilters
 
       ForEach(FilterKind.allCases) { kind in
         Section {

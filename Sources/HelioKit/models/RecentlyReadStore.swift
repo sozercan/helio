@@ -14,6 +14,14 @@ struct RecentlyReadEntry: Codable, Equatable, Hashable, Identifiable, Sendable {
   let title: String
   let author: String
   let readAt: Date
+
+  func matches(_ query: String) -> Bool {
+    let terms = query.split(whereSeparator: \.isWhitespace)
+    let fields = [title, "r/\(subreddit)", "u/\(author)"]
+    return terms.allSatisfy { term in
+      fields.contains { $0.localizedStandardContains(String(term)) }
+    }
+  }
 }
 
 @Observable
@@ -248,6 +256,7 @@ struct RecentlyReadView: View {
   @Environment(\.useTheme) private var theme
   @Default(.GeneralDefSettings) private var generalDefSettings
   @State private var store = RecentlyReadStore.shared
+  @State private var query = ""
 
   private var accountID: UUID? {
     generalDefSettings.redditCredentialSelectedID
@@ -258,8 +267,10 @@ struct RecentlyReadView: View {
   }
 
   var body: some View {
+    let history = entries
+    let results = query.isEmpty ? history : history.filter { $0.matches(query) }
     Group {
-      if entries.isEmpty {
+      if history.isEmpty {
         ContentUnavailableView(
           "No Recently Read Posts",
           systemImage: "clock.arrow.circlepath",
@@ -267,7 +278,7 @@ struct RecentlyReadView: View {
         )
       } else {
         List {
-          ForEach(entries) { entry in
+          ForEach(results) { entry in
             Button {
               let post = Post(id: entry.postID, subID: entry.subreddit)
               nav.to(.reddit(.post(post)), from: navColumn)
@@ -299,12 +310,18 @@ struct RecentlyReadView: View {
           }
         }
         .themedListBG(theme.lists.bg)
+        .overlay {
+          if results.isEmpty {
+            ContentUnavailableView.search(text: query)
+          }
+        }
       }
     }
+    .searchable(text: $query, prompt: "Title, community, or author")
     .navigationTitle("Recently Read")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      if !entries.isEmpty {
+      if !history.isEmpty, query.isEmpty {
         ToolbarItem(placement: .topBarTrailing) {
           Button("Clear", role: .destructive) {
             store.clear(accountID: accountID)

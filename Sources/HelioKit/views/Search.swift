@@ -5,7 +5,7 @@ struct Search: View {
   @Environment(\.nav) private var nav
   @Environment(\.commandTargets) private var commandTargets
   @State var router: Router
-  @State private var query = GlobalSearch.Query()
+  @State private var query = GlobalSearch.Query(sorting: Defaults[.SubredditFeedDefSettings].preferredSearchSort)
   @State private var search = GlobalSearch()
   @State private var searchViewLoaded: Bool = false
   @State private var searchPresented = false
@@ -27,7 +27,7 @@ struct Search: View {
   }
 
   private func repeatSearch(_ item: SearchHistoryItem) {
-    query = .init(text: item.query, type: item.type)
+    query = .init(text: item.query, type: item.type, sorting: query.sorting)
     rememberSearch()
     search.run(query, trigger: .submit)
     UIApplication.shared.dismissKeyboard()
@@ -74,6 +74,7 @@ struct Search: View {
       resultRow(entity)
         .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
         .listRowInsets(EdgeInsets())
+        .onAppear { manager.elementAppeared(entity: entity, prefetchMedia: false) }
     }
     switch manager.displayMode {
     case .loading:
@@ -89,7 +90,22 @@ struct Search: View {
         .buttonStyle(.actionSecondary)
       }
       .frame(maxWidth: .infinity)
-    case .items, .onlyHiddenPosts, .endOfFeed:
+    case .items, .onlyHiddenPosts:
+      if manager.isLoadingMore {
+        ProgressView().frame(maxWidth: .infinity)
+      } else if manager.canLoadMore {
+        VStack(spacing: 10) {
+          if manager.displayMode == .onlyHiddenPosts {
+            Text("Only filtered results so far").foregroundStyle(.secondary)
+          }
+          Button("Load more", systemImage: "arrow.down") {
+            Task { await manager.loadMore() }
+          }
+          .buttonStyle(.actionSecondary)
+        }
+        .frame(maxWidth: .infinity)
+      }
+    case .endOfFeed:
       EmptyView()
     }
   }
@@ -127,6 +143,9 @@ struct Search: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .id("options")
+            if query.type == .post {
+              SearchSortMenu(sorting: $query.sorting)
+            }
           }
 
           if query.trimmed.isEmpty {
@@ -189,6 +208,7 @@ struct Search: View {
       .onChange(of: contentWidth, initial: true) { search.manager.contentWidth = contentWidth }
       .onChange(of: windowMetrics.size.height, initial: true) { search.manager.windowHeight = windowMetrics.size.height }
       .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
+      .onChange(of: feedDefSettings.preferredSearchSort) { _, value in query.sorting = value }
       .onChange(of: query) { search.run(query) }
       .onAppear {
         if !searchViewLoaded {

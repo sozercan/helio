@@ -218,7 +218,7 @@ struct PostView: View, Equatable {
       .navigationTitle(navTitle)
       .navigationSubtitle(navSubtitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding) }
+      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding, setCollapsed: setCollapsed) }
       .onChange(of: sort) { _ in
         updatePost()
       }
@@ -307,7 +307,7 @@ struct PostView: View, Equatable {
   private var actions: [ScreenAction] {
     var actions: [ScreenAction] = []
     if !hideElements {
-      actions.append(.sortComments(sort) { opt in
+      actions.append(.sortComments(sort, jumpMode: jumpMode, setCollapsed: setCollapsed) { opt in
         sort = opt
         Defaults[.PostPageDefSettings].postSorts[post.id] = opt
       })
@@ -319,6 +319,14 @@ struct PostView: View, Equatable {
       actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
     }
     return actions
+  }
+
+  private var jumpMode: CommentSkipperMode? {
+    commentsSectionDefSettings.commentSkipper ? commentsSectionDefSettings.commentSkipperMode : nil
+  }
+
+  private func setCollapsed(_ collapsed: Bool) {
+    CommentJumpNavigator.setThreadsCollapsed(collapsed, roots: comments)
   }
 
   private func startFinding() {
@@ -525,6 +533,8 @@ private struct Toolbar: ToolbarContent {
   @Binding var sort: CommentSortOption
   var column: Router.Column?
   var findInComments: () -> Void
+  var setCollapsed: (Bool) -> Void
+  @Default(.CommentsSectionDefSettings) private var settings
 
   var body: some ToolbarContent {
     if ScreenAction.showsInNavigationBar {
@@ -547,6 +557,16 @@ private struct Toolbar: ToolbarContent {
             }
           }
           Section {
+            if settings.commentSkipper {
+              Picker("Jump to", selection: $settings.commentSkipperMode) {
+                ForEach(CommentSkipperMode.allCases) { mode in
+                  Text(mode.label).tag(mode)
+                }
+              }
+              .pickerStyle(.menu)
+            }
+            Button("Collapse threads", systemImage: "arrow.down.right.and.arrow.up.left") { setCollapsed(true) }
+            Button("Expand threads", systemImage: "arrow.up.left.and.arrow.down.right") { setCollapsed(false) }
             Button("Find in Comments", systemImage: "text.magnifyingglass", action: findInComments)
           }
         }

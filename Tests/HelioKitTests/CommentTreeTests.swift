@@ -15,6 +15,33 @@ struct CommentTreeTests {
     return comment
   }
 
+  @Test func bulkCollapseKeepsNestedPreferencesAndLeavesAloneLeafComments() {
+    let nested = comment("nested", collapsed: true)
+    let root = comment("root", children: [nested])
+    let leaf = comment("leaf")
+    let roots = [root, leaf]
+    CommentJumpNavigator.setThreadsCollapsed(true, roots: roots)
+    #expect(CommentJumpNavigator.orderedCommentIDs(roots: roots) == [root.id, leaf.id])
+    #expect(leaf.data?.collapsed == false)
+    CommentJumpNavigator.setThreadsCollapsed(false, roots: roots)
+    #expect(CommentJumpNavigator.orderedCommentIDs(roots: roots) == [root.id, nested.id, leaf.id])
+    #expect(nested.data?.collapsed == true)
+  }
+
+  @Test func originalPosterNavigationUsesVisibleRepliesInOrder() {
+    let nested = comment("nested")
+    nested.data?.is_submitter = true
+    let root = comment("root", children: [nested])
+    let next = comment("next")
+    next.data?.is_submitter = true
+    func targets() -> [String] {
+      CommentJumpNavigator.targetIDs(roots: [root, next], mode: .originalPoster, seenComments: nil, activeUsername: nil)
+    }
+    #expect(targets() == [nested.id, next.id])
+    root.data?.collapsed = true
+    #expect(targets() == [next.id])
+  }
+
   private func labels(_ rows: [CommentRow]) -> [String] {
     rows.map { row in
       let id = row.comment.data?.id ?? "?"

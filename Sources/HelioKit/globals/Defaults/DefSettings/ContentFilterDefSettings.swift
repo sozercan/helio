@@ -2,6 +2,7 @@ import Defaults
 import Foundation
 
 struct ContentFilterDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
+  var mutedKeywords: [String: Date] = [:]
   var keywords: [String] = []
   var users: [String] = []
   var domains: [String] = []
@@ -10,7 +11,7 @@ struct ContentFilterDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   var hideSpoilers = false
 
   enum CodingKeys: String, CodingKey {
-    case keywords, users, domains, flairs, hideNSFW, hideSpoilers
+    case mutedKeywords, keywords, users, domains, flairs, hideNSFW, hideSpoilers
   }
 
   init(keywords: [String] = [], users: [String] = [], domains: [String] = [], flairs: [String] = [], hideNSFW: Bool = false, hideSpoilers: Bool = false) {
@@ -24,6 +25,7 @@ struct ContentFilterDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    mutedKeywords = try container.decodeIfPresent([String: Date].self, forKey: .mutedKeywords) ?? [:]
     keywords = try container.decodeIfPresent([String].self, forKey: .keywords) ?? []
     users = try container.decodeIfPresent([String].self, forKey: .users) ?? []
     domains = try container.decodeIfPresent([String].self, forKey: .domains) ?? []
@@ -33,7 +35,7 @@ struct ContentFilterDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   }
 
   var isEmpty: Bool {
-    keywords.isEmpty && users.isEmpty && domains.isEmpty && flairs.isEmpty && !hideNSFW && !hideSpoilers
+    !mutedKeywords.values.contains(where: { $0 > Date() }) && keywords.isEmpty && users.isEmpty && domains.isEmpty && flairs.isEmpty && !hideNSFW && !hideSpoilers
   }
 }
 
@@ -47,8 +49,9 @@ struct ContentFilter: Sendable {
 
   static let none = ContentFilter(ContentFilterDefSettings())
 
-  init(_ settings: ContentFilterDefSettings) {
-    keywordPatterns = settings.keywords.compactMap(Self.pattern)
+  init(_ settings: ContentFilterDefSettings, now: Date = Date()) {
+    let active = settings.mutedKeywords.compactMap { $0.value > now ? $0.key : nil }
+    keywordPatterns = (settings.keywords + active).compactMap(Self.pattern)
     users = Set(settings.users.map { Self.normalizedUser($0) }.filter { !$0.isEmpty })
     domains = settings.domains.map { Self.normalizedDomain($0) }.filter { !$0.isEmpty }
     flairs = Set(settings.flairs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })

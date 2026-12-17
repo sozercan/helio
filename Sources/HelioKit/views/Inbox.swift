@@ -3,8 +3,12 @@ import SwiftUI
 
 struct Inbox: View {
   @State var router: Router
-  @State private var folder = InboxFolder.all
-  @State private var composing: ComposeMessageSheet.Mode?
+  @Environment(\.nav) private var nav
+  private var folder: InboxFolder {
+    nav.inboxRoute.folder
+  }
+
+  @State private var composing: ComposeSheetItem?
   @State private var refreshFeed = false
   @State private var readAll = InboxReadAll()
 
@@ -14,11 +18,25 @@ struct Inbox: View {
     self._router = .init(initialValue: router)
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    let folder = folder
-    guard let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: context.limit, altCredential: context.credential), let entities = result.0 else {
-      return nil
+  private func fetcher(_ routeID: UUID) -> FeedItemsManager.ItemsFetchFn {
+    { after, _, _, _, context in
+      guard routeID == nav.inboxRoute.id else { return nil }
+      return await fetchPage(after, context: context)
     }
+  }
+
+  private func fetchPage(_ after: String?, context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
+    let route = nav.inboxRoute
+    let folder = route.folder
+    let lookingForMessage = after == nil && route.message != nil && context.credential.authorizationID == route.authorization
+    let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: lookingForMessage ? InboxNotifier.pageLimit : context.limit, altCredential: context.credential)
+    guard !Task.isCancelled, nav.inboxRoute.id == route.id else { return nil }
+    if lookingForMessage, let message = nav.inboxRoute.takeMessage(from: result?.0 ?? [], requestID: route.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID),
+       nav.activeTab == .inbox, router.isAtRoot, composing == nil
+    {
+      composing = ComposeSheetItem(mode: .reply(Message(data: message)), account: ComposerAccount(context.credential))
+    }
+    guard let result, let entities = result.0 else { return nil }
     if after == nil, folder.marksRead {
       RedditCredentialsManager.profile.markInboxRead(for: context.credential.authorizationID)
     }
@@ -32,9 +50,9 @@ struct Inbox: View {
 
   private var actions: [ScreenAction] {
     [
-      .inboxFolder(folder) { folder = $0 },
+      .inboxFolder(folder) { nav.inboxRoute = InboxRoute(folder: $0) },
       .markAllRead { markAllRead() },
-      .composeMessage { composing = .new(recipient: "") },
+      .composeMessage { composing = ComposeSheetItem(mode: .new(recipient: ""), account: .selected) },
     ]
   }
 
@@ -51,23 +69,17 @@ struct Inbox: View {
 
   var body: some View {
     NavigationStack(path: $router.fullPath) {
-      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
-        .id(folder)
-        .onChange(of: InboxRefreshSignal.shared.generation) {
-          if let requested = InboxRefreshSignal.shared.folder, requested != folder {
-            folder = requested
-          } else {
-            refreshFeed = true
-          }
-        }
-        .environment(\.composeMessage) { composing = $0 }
+      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
+        .id(nav.inboxRoute.id)
+        .onChange(of: InboxRefreshSignal.shared.generation) { refreshFeed = true }
+        .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: .selected) }
         .environment(\.inboxReadAll, readAll)
         .readableWidth()
         .injectInTabDestinations()
         .attachViewControllerToRouter(tabID: .inbox)
     }
-    .sheet(item: Binding(get: { composing.map(ComposeSheetItem.init) }, set: { composing = $0?.mode })) { item in
-      ComposeMessageSheet(mode: item.mode) {
+    .sheet(item: $composing) { item in
+      ComposeMessageSheet(mode: item.mode, account: item.account) {
         if folder == .sent || folder == .messages {
           refreshFeed = true
         }
@@ -78,6 +90,7 @@ struct Inbox: View {
 
 private struct ComposeSheetItem: Identifiable {
   let mode: ComposeMessageSheet.Mode
+  let account: ComposerAccount?
 
   var id: String {
     switch mode {
