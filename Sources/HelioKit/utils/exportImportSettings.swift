@@ -47,7 +47,9 @@ struct SettingsBackup: FileDocument {
       return value
     }
 
-    _ = try check(.PostLinkDefSettings)
+    if let posts = try check(.PostLinkDefSettings), !PostLinkDefSettings.mediaHeightRange.contains(posts.maxMediaHeightScreenPercentage) {
+      throw invalid
+    }
     _ = try check(.VideoDefSettings)
     _ = try check(.AppearanceDefSettings)
     _ = try check(.CommentLinkDefSettings)
