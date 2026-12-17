@@ -167,11 +167,17 @@ struct SubmitPostSheet: View {
     }
   }
 
+  static func draftPredicate(for subreddit: String, account: ComposerAccount, legacy: Bool) -> NSPredicate {
+    let keys = legacy ? [subreddit] : account.draftKeys(for: subreddit)
+    return NSCompoundPredicate(orPredicateWithSubpredicates: keys.map {
+      NSPredicate(format: "subredditName ==[c] %@", $0)
+    })
+  }
+
   private func storedDraft(legacy: Bool = false) -> PostDraft? {
     guard let account else { return nil }
     let request = PostDraft.fetchRequest()
-    let keys = legacy ? [subreddit] : account.draftKeys(for: subreddit)
-    request.predicate = NSPredicate(format: "subredditName IN[c] %@", keys)
+    request.predicate = Self.draftPredicate(for: subreddit, account: account, legacy: legacy)
     request.fetchLimit = 1
     request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
     return try? viewContext.fetch(request).first
@@ -183,7 +189,7 @@ struct SubmitPostSheet: View {
       offerRecovery = storedDraft(legacy: true) != nil
       return
     }
-    saved.subredditName = account.draftKeys(for: subreddit).first
+    saved.subredditName = account.draftKeys(for: subreddit.lowercased()).first
     draft = saved
     submission.title = saved.title ?? ""
     submission.text = saved.text ?? ""
@@ -201,7 +207,7 @@ struct SubmitPostSheet: View {
   }
 
   private func saveDraft() {
-    guard let key = account?.draftKeys(for: subreddit).first else { return }
+    guard let key = account?.draftKeys(for: subreddit.lowercased()).first else { return }
     let isEmpty = submission.title.isEmpty && submission.text.isEmpty && submission.url.isEmpty
     if isEmpty {
       deleteDraft()

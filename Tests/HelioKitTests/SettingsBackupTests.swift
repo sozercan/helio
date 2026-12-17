@@ -135,6 +135,38 @@ struct DraftAndCacheTests {
     #expect(remaining == ["PostDraft", "ReplyDraft", "SeenPost", "CollapsedComment"])
   }
 
+  @Test func sqliteFindsPostDraftsAcrossSubredditCapitalizationWithinTheirScope() throws {
+    let entity = NSEntityDescription()
+    entity.name = "PostDraft"
+    entity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
+    let name = NSAttributeDescription()
+    name.name = "subredditName"
+    name.attributeType = .stringAttributeType
+    entity.properties = [name]
+    let model = NSManagedObjectModel()
+    model.entities = [entity]
+    let container = NSPersistentContainer(name: "Test", managedObjectModel: model)
+    try container.persistentStoreCoordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: URL(fileURLWithPath: "/dev/null"))
+    let context = container.viewContext
+    var credential = RedditCredential(apiAppID: "example", refreshToken: "placeholder", userName: "example")
+    let author = try #require(ComposerAccount(credential))
+    credential.id = UUID()
+    let other = try #require(ComposerAccount(credential))
+    let keys = author.draftKeys(for: "ExampleSub")
+    for key in keys + other.draftKeys(for: "ExampleSub") + ["ExampleSub"] {
+      NSManagedObject(entity: entity, insertInto: context).setValue(key, forKey: "subredditName")
+    }
+    try context.save()
+    context.reset()
+    let request = NSFetchRequest<NSManagedObject>(entityName: "PostDraft")
+    func matches(legacy: Bool) throws -> Set<String> {
+      request.predicate = SubmitPostSheet.draftPredicate(for: "examplesub", account: author, legacy: legacy)
+      return try Set(context.fetch(request).compactMap { $0.value(forKey: "subredditName") as? String })
+    }
+    #expect(try matches(legacy: false) == Set(keys))
+    #expect(try matches(legacy: true) == ["ExampleSub"])
+  }
+
   @Test func draftKeysSeparateAccountsAndSurviveProfileLoading() throws {
     var first = RedditCredential(apiAppID: "example", refreshToken: "placeholder")
     let anonymous = try #require(ComposerAccount(first))
