@@ -56,7 +56,9 @@ struct SettingsBackup: FileDocument {
     _ = try check(.darkBackground)
     _ = try check(.ContentFilterDefSettings)
     _ = try check(.ThemesDefSettings)
-    if let feed = try check(.SubredditFeedDefSettings), !(1 ... 100).contains(feed.chunkLoadSize) { throw invalid }
+    if let feed = try check(.SubredditFeedDefSettings), !(1 ... 100).contains(feed.chunkLoadSize) {
+      throw invalid
+    }
     if var behavior = try check(.BehaviorDefSettings) {
       let key = Defaults.Keys.BehaviorDefSettings.name
       let current = defaults.string(forKey: key).flatMap { try? JSONDecoder().decode(BehaviorDefSettings.self, from: Data($0.utf8)) }

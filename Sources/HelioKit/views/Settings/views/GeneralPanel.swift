@@ -72,14 +72,22 @@ struct GeneralPanel: View {
           do {
             let url = try result.get()
             let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            defer {
+              if scoped {
+                url.stopAccessingSecurityScopedResource()
+              }
+            }
             try SettingsBackup.restore(Data(contentsOf: url))
             backupMessage = String(localized: "Settings imported.")
           } catch {
             backupMessage = String(localized: "Couldn’t import settings. Check the file and try again.")
           }
         }
-        .alert("Backup", isPresented: Binding(get: { backupMessage != nil }, set: { if !$0 { backupMessage = nil } })) {
+        .alert("Backup", isPresented: Binding(get: { backupMessage != nil }, set: {
+          if !$0 {
+            backupMessage = nil
+          }
+        })) {
           Button("OK") {}
         } message: {
           Text(backupMessage ?? "")

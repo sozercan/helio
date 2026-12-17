@@ -68,7 +68,9 @@ final class GlobalSearch {
       case .post:
         let result = await subreddit.fetchPosts(searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility)
         return result?.0?.filter { entity in
-          if case .post = entity { return true }
+          if case .post = entity {
+            return true
+          }
           return false
         }
       }
