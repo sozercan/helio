@@ -2,8 +2,12 @@ import Defaults
 import SwiftUI
 
 struct Inbox: View {
-  @State var router: Router
-  @Environment(\.nav) private var nav
+  let window: WindowState
+
+  private var nav: Nav {
+    window.nav
+  }
+
   private var folder: InboxFolder {
     nav.inboxRoute.folder
   }
@@ -13,10 +17,6 @@ struct Inbox: View {
   @State private var readAll = InboxReadAll()
 
   @Environment(\.useTheme) private var selectedTheme
-
-  init(router: Router) {
-    self._router = .init(initialValue: router)
-  }
 
   private func fetcher(_ routeID: UUID) -> FeedItemsManager.ItemsFetchFn {
     { after, _, _, _, context in
@@ -49,7 +49,7 @@ struct Inbox: View {
   private func presentPendingReply() {
     guard nav.inboxRoute.pendingReply != nil else { return }
     let account = ComposerAccount.selected
-    guard let message = nav.takePendingInboxReply(for: account?.authorization, composing: composing != nil) else { return }
+    guard let message = window.takePendingInboxReply(for: account?.authorization, composing: composing != nil) else { return }
     composing = ComposeSheetItem(mode: .reply(Message(data: message)), account: account)
   }
 
@@ -73,6 +73,7 @@ struct Inbox: View {
   }
 
   var body: some View {
+    @Bindable var router = nav[.inbox]
     NavigationStack(path: $router.fullPath) {
       RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
         .id(nav.inboxRoute.id)
@@ -83,8 +84,8 @@ struct Inbox: View {
         .injectInTabDestinations()
         .attachViewControllerToRouter(tabID: .inbox)
     }
-    .onChange(of: nav.presentingSheet == nil) { _, dismissed in
-      if dismissed {
+    .onChange(of: window.isInboxReplyBlocked, initial: true) { _, blocked in
+      if !blocked {
         presentPendingReply()
       }
     }

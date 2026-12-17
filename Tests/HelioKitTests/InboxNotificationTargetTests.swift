@@ -45,7 +45,8 @@ struct InboxNotificationTargetTests {
     let messages = try [message("t4_wrong"), message("t4_abc")]
     let payload = try #require(InboxNotificationTarget(message: messages[1])?.userInfo)
     #expect(payload == ["fullname": "t4_abc"])
-    let nav = Nav()
+    let window = WindowState()
+    let nav = window.nav
     nav.openInboxNotification(InboxNotificationTarget(userInfo: payload), for: auth)
     let firstID = nav.inboxRoute.id
     nav.openInboxNotification(.message("t4_abc"), for: auth)
@@ -54,9 +55,9 @@ struct InboxNotificationTargetTests {
     nav.inboxRoute.resolveMessage(from: messages, requestID: firstID, authorization: auth)
     #expect(nav.inboxRoute.pendingReply == nil)
     nav.inboxRoute.resolveMessage(from: messages, requestID: currentID, authorization: auth)
-    #expect(nav.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
+    #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
     nav.inboxRoute.resolveMessage(from: messages, requestID: currentID, authorization: auth)
-    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     let other = try grant("b")
     stale.resolveMessage(from: messages, requestID: currentID, authorization: other)
     #expect(stale.pendingReply == nil)
@@ -98,7 +99,7 @@ struct InboxNotificationTargetTests {
     }
     let messages = try [message("t4_abc")]
     window.nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: manager.selectedCredential?.authorizationID)
-    let result = window.nav.takePendingInboxReply(for: manager.selectedCredential?.authorizationID, composing: false)
+    let result = window.takePendingInboxReply(for: manager.selectedCredential?.authorizationID, composing: false)
     #expect(result?.name == (switchAccount ? nil : "t4_abc"))
     #expect(window.nav.inboxRoute.message == nil)
     #expect(other.nav.activeTab == .posts)
@@ -107,42 +108,70 @@ struct InboxNotificationTargetTests {
 
   @Test func notificationWaitsForComposerDismissalWithoutAnotherLookup() throws {
     let auth = try grant()
-    let nav = Nav()
+    let window = WindowState()
+    let nav = window.nav
     nav.openInboxNotification(.message("t4_abc"), for: auth)
     let requestID = nav.inboxRoute.id
     let messages = try [message("t4_abc")]
     nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
     #expect(nav.inboxRoute.message == nil)
-    #expect(nav.takePendingInboxReply(for: auth, composing: true) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: true) == nil)
     nav.present(.composeMessage("placeholder"))
-    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     nav.present(nil)
-    #expect(nav.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
-    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
+    #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
+  }
+
+  @Test func notificationWaitsForTheReplyEditorInItsOwnWindow() throws {
+    let auth = try grant()
+    let window = WindowState()
+    let other = WindowState()
+    let comment = Comment(data: CommentData(id: "test"))
+    other.replies.subject = .comment(comment)
+    let subjects: [ReplyModalInstance.Subject] = [.post(Post(id: "post")), .comment(comment), .commentEdit(comment)]
+    for subject in subjects {
+      window.replies.subject = subject
+      window.nav.openInboxNotification(.message("t4_abc"), for: auth)
+      let requestID = window.nav.inboxRoute.id
+      let messages = try [message("t4_abc")]
+      window.nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
+      #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
+      #expect(window.replies.subject == subject)
+
+      let modal = window.commandTargets.register(.init(kind: .modal))
+      window.replies.subject = nil
+      #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
+      window.commandTargets.unregister(modal)
+      #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
+      #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
+      #expect(other.replies.subject == .comment(comment))
+    }
   }
 
   @Test func deferredMessageCannotFollowAnAccountTabOrNotificationChange() throws {
     let auth = try grant()
     let other = try grant("b")
     let messages = try [message("t4_abc")]
-    let nav = Nav()
+    let window = WindowState()
+    let nav = window.nav
     func deferReply() {
       nav.openInboxNotification(.message("t4_abc"), for: auth)
       let requestID = nav.inboxRoute.id
       nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
-      #expect(nav.takePendingInboxReply(for: auth, composing: true) == nil)
+      #expect(window.takePendingInboxReply(for: auth, composing: true) == nil)
     }
 
     deferReply()
-    #expect(nav.takePendingInboxReply(for: other, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: other, composing: false) == nil)
     #expect(nav.inboxRoute.pendingReply == nil)
     deferReply()
     nav.activeTab = .posts
     nav.activeTab = .inbox
-    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     deferReply()
     nav.openInboxNotification(.message("t4_new"), for: auth)
-    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     #expect(nav.inboxRoute.message == "t4_new")
   }
 

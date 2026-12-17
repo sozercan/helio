@@ -51,19 +51,25 @@ struct InboxRoute {
   }
 }
 
-@MainActor
-extension Nav {
-  func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {
-    guard let reply = inboxRoute.pendingReply else { return nil }
-    guard activeTab == .inbox, self[.inbox].isAtRoot, let authorization, inboxRoute.authorization == authorization else {
-      inboxRoute.pendingReply = nil
-      return nil
-    }
-    guard !composing, presentingSheet == nil else { return nil }
-    inboxRoute.pendingReply = nil
-    return reply
+extension WindowState {
+  var isInboxReplyBlocked: Bool {
+    replies.subject != nil || commandTargets.isCoveredObservably(nav: nav)
   }
 
+  func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {
+    guard let reply = nav.inboxRoute.pendingReply else { return nil }
+    guard nav.activeTab == .inbox, nav[.inbox].isAtRoot, let authorization, nav.inboxRoute.authorization == authorization else {
+      nav.inboxRoute.pendingReply = nil
+      return nil
+    }
+    guard !composing, !isInboxReplyBlocked else { return nil }
+    nav.inboxRoute.pendingReply = nil
+    return reply
+  }
+}
+
+@MainActor
+extension Nav {
   func openInboxNotification(_ target: InboxNotificationTarget?, for authorization: RedditCredential.AuthorizationID) {
     self[.inbox].fullPath = []
     switch target {
