@@ -49,6 +49,36 @@ struct SettingsBackupTests {
     }
   }
 
+  @Test(arguments: [9.99, 10, 110, 110.01, 1e100], [false, true])
+  func validatesMediaHeightBeforeApplyingAnyChanges(height: Double, legacy: Bool) throws {
+    try withStore { defaults, collections in
+      let key = Defaults.Key<PostLinkDefSettings>(Defaults.Keys.PostLinkDefSettings.name, default: .init(), suite: defaults)
+      Defaults[key].maxMediaHeightScreenPercentage = 80
+      let posts = PostLinkDefSettings(maxMediaHeightScreenPercentage: height)
+      let encoded = try #require(try String(bytes: JSONEncoder().encode(posts), encoding: .utf8))
+      let settings: [String: Any] = [key.name: encoded, "filteredSubreddits": ["example"]]
+      let payload: [String: Any] = legacy ? settings : ["helioSettingsVersion": 1, "settings": settings]
+      let data = try JSONSerialization.data(withJSONObject: payload)
+      if height == 10 || height == 110 {
+        try SettingsBackup.restore(data, defaults: defaults, collections: collections)
+        #expect(Defaults[key].maxMediaHeightScreenPercentage == height)
+        #expect(collections.filteredSubreddits == ["example"])
+      } else {
+        #expect(throws: CocoaError(.fileReadCorruptFile)) { try SettingsBackup.restore(data, defaults: defaults, collections: collections) }
+        #expect(Defaults[key].maxMediaHeightScreenPercentage == 80)
+        #expect(collections.filteredSubreddits.isEmpty)
+      }
+    }
+  }
+
+  @Test func mediaHeightSliderRecoversFromAnInvalidSavedValue() {
+    var posts = PostLinkDefSettings(maxMediaHeightScreenPercentage: 1e100)
+    #expect(posts.mediaHeightForSlider == 100)
+    posts.mediaHeightForSlider = 110
+    #expect(posts.maxMediaHeightScreenPercentage == 110)
+    #expect(posts.mediaHeightForSlider == 110)
+  }
+
   @Test func validatesAllSettingsAndCollectionsBeforeWriting() throws {
     try withStore { defaults, collections in
       let name = Defaults.Keys.contentTextSizeAdjustment.name
