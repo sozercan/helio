@@ -43,7 +43,7 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
 
 **Reading**
 - Feeds for Home, Reddit's For You, Popular, All, Saved, Discover (Reddit's popular communities), your subscriptions and multireddits, with every sort and time range, and a canvas view of large thumbnails.
-- Filter posts by keyword, user, domain or flair, hide NSFW posts or spoilers, and hide posts you've read (read history stays on the device).
+- Filter posts by keyword, user, domain or flair, hide NSFW posts or spoilers, and hide posts you've read.
 - Comments with a jump to new ones since your last visit, find in comments, and on-device Apple Translation for posts and comments.
 - Images, galleries, videos and GIFs (including Redgifs and Imgur), full screen with swiping through the feed and scrubbing by dragging sideways.
 - Subreddit info and wikis, user profiles, and search with recent and favorite searches.
@@ -72,8 +72,8 @@ Privacy is the point of Helio, not a setting.
 
 - **No analytics or tracking.** No telemetry and no usage data.
 - **No ads.** No advertising SDKs of any kind.
-- **No third parties.** No third-party SDKs, services or app backend.
-- **Only Reddit sees your account.** Sign-in and every account request go to Reddit's own endpoints. Images, videos and link previews load from the sites that host them, as they would in a browser.
+- **No Helio server.** Sign-in and account requests go directly to Reddit. Images, videos and link previews load from the sites that host them.
+- **Reading history.** Helio saves the Recently Read list locally. In builds with iCloud support, iCloud may sync which posts and comments you’ve read across your devices.
 - **Open source.** Read the code to check all of the above.
 
 ## Install

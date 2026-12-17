@@ -21,7 +21,7 @@ struct AboutPanel: View {
             }
           }
 
-          Text("Helio is a privacy-focused, open-source Reddit client. No analytics, no tracking, no ads, no third-party data collection. Your data stays on your device.")
+          Text("Helio is an open-source Reddit client. It saves your Recently Read list on this device.")
 
           WListButton {
             openURL(URL(string: "https://github.com/sozercan/helio")!)
@@ -34,7 +34,7 @@ struct AboutPanel: View {
           Label("No analytics or tracking", systemImage: "eye.slash.fill")
           Label("No ads or ad networks", systemImage: "xmark.shield.fill")
           Label("No third-party data collection", systemImage: "lock.shield.fill")
-          Label("Communicates only with Reddit", systemImage: "network")
+          Label("iCloud may sync which posts and comments you’ve read", systemImage: "icloud")
         }
 
         Section {
