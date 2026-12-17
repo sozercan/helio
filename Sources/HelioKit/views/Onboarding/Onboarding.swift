@@ -14,7 +14,7 @@ struct Onboarding: View {
           .font(.largeTitle.bold())
         Text("Browse Reddit without ads or analytics.")
           .font(.headline)
-        Text("Sign in on Reddit’s website. Your reading history stays on this device.")
+        Text("Sign in on Reddit’s website. No API key required.")
           .foregroundStyle(.secondary)
 
         Button("Sign in with Reddit") {
