@@ -41,17 +41,29 @@ struct InboxRoute {
   var folder = InboxFolder.all
   var message: String?
   var authorization: RedditCredential.AuthorizationID?
+  var pendingReply: MessageData?
 
-  mutating func takeMessage(from messages: [MessageData]?, requestID: UUID, authorization: RedditCredential.AuthorizationID?) -> MessageData? {
-    guard id == requestID, let message, let messages else { return nil }
+  mutating func resolveMessage(from messages: [MessageData]?, requestID: UUID, authorization: RedditCredential.AuthorizationID?) {
+    guard id == requestID, let message, let messages else { return }
     self.message = nil
-    guard let authorization, self.authorization == authorization else { return nil }
-    return messages.first { $0.name == message }
+    guard let authorization, self.authorization == authorization else { return }
+    pendingReply = messages.first { $0.name == message }
   }
 }
 
 @MainActor
 extension Nav {
+  func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {
+    guard let reply = inboxRoute.pendingReply else { return nil }
+    guard activeTab == .inbox, self[.inbox].isAtRoot, let authorization, inboxRoute.authorization == authorization else {
+      inboxRoute.pendingReply = nil
+      return nil
+    }
+    guard !composing, presentingSheet == nil else { return nil }
+    inboxRoute.pendingReply = nil
+    return reply
+  }
+
   func openInboxNotification(_ target: InboxNotificationTarget?, for authorization: RedditCredential.AuthorizationID) {
     self[.inbox].fullPath = []
     switch target {

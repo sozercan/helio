@@ -30,13 +30,11 @@ struct Inbox: View {
     let folder = route.folder
     let lookingForMessage = after == nil && route.message != nil && context.credential.authorizationID == route.authorization
     let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: lookingForMessage ? InboxNotifier.pageLimit : context.limit, altCredential: context.credential)
-    guard !Task.isCancelled, nav.inboxRoute.id == route.id else { return nil }
-    if lookingForMessage, let message = nav.inboxRoute.takeMessage(from: result?.0, requestID: route.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID),
-       nav.activeTab == .inbox, router.isAtRoot, composing == nil
-    {
-      composing = ComposeSheetItem(mode: .reply(Message(data: message)), account: ComposerAccount(context.credential))
+    guard !Task.isCancelled, nav.inboxRoute.id == route.id, let result, let entities = result.0 else { return nil }
+    if lookingForMessage {
+      nav.inboxRoute.resolveMessage(from: entities, requestID: route.id, authorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID)
+      presentPendingReply()
     }
-    guard let result, let entities = result.0 else { return nil }
     if after == nil, folder.marksRead {
       RedditCredentialsManager.profile.markInboxRead(for: context.credential.authorizationID)
     }
@@ -46,6 +44,13 @@ struct Inbox: View {
       data.helioFetchedAt = fetchedAt
       return RedditEntityType.message(Message(data: data))
     }, result.1)
+  }
+
+  private func presentPendingReply() {
+    guard nav.inboxRoute.pendingReply != nil else { return }
+    let account = ComposerAccount.selected
+    guard let message = nav.takePendingInboxReply(for: account?.authorization, composing: composing != nil) else { return }
+    composing = ComposeSheetItem(mode: .reply(Message(data: message)), account: account)
   }
 
   private var actions: [ScreenAction] {
@@ -78,7 +83,12 @@ struct Inbox: View {
         .injectInTabDestinations()
         .attachViewControllerToRouter(tabID: .inbox)
     }
-    .sheet(item: $composing) { item in
+    .onChange(of: nav.presentingSheet == nil) { _, dismissed in
+      if dismissed {
+        presentPendingReply()
+      }
+    }
+    .sheet(item: $composing, onDismiss: presentPendingReply) { item in
       ComposeMessageSheet(mode: item.mode, account: item.account) {
         if folder == .sent || folder == .messages {
           refreshFeed = true

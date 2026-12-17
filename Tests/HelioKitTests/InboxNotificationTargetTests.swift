@@ -49,14 +49,17 @@ struct InboxNotificationTargetTests {
     nav.openInboxNotification(InboxNotificationTarget(userInfo: payload), for: auth)
     let firstID = nav.inboxRoute.id
     nav.openInboxNotification(.message("t4_abc"), for: auth)
-    var current = nav.inboxRoute
-    let currentID = current.id
-    #expect(current.takeMessage(from: messages, requestID: firstID, authorization: auth) == nil)
-    #expect(current.takeMessage(from: messages, requestID: currentID, authorization: auth)?.name == "t4_abc")
-    #expect(current.takeMessage(from: messages, requestID: currentID, authorization: auth) == nil)
     var stale = nav.inboxRoute
+    let currentID = nav.inboxRoute.id
+    nav.inboxRoute.resolveMessage(from: messages, requestID: firstID, authorization: auth)
+    #expect(nav.inboxRoute.pendingReply == nil)
+    nav.inboxRoute.resolveMessage(from: messages, requestID: currentID, authorization: auth)
+    #expect(nav.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
+    nav.inboxRoute.resolveMessage(from: messages, requestID: currentID, authorization: auth)
+    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
     let other = try grant("b")
-    #expect(stale.takeMessage(from: messages, requestID: currentID, authorization: other) == nil)
+    stale.resolveMessage(from: messages, requestID: currentID, authorization: other)
+    #expect(stale.pendingReply == nil)
     #expect(stale.message == nil)
     nav.activeTab = .posts
     #expect(nav.inboxRoute.message == nil)
@@ -94,22 +97,66 @@ struct InboxNotificationTargetTests {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = first.id
     }
     let messages = try [message("t4_abc")]
-    let result = window.nav.inboxRoute.takeMessage(from: messages, requestID: requestID, authorization: manager.selectedCredential?.authorizationID)
+    window.nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: manager.selectedCredential?.authorizationID)
+    let result = window.nav.takePendingInboxReply(for: manager.selectedCredential?.authorizationID, composing: false)
     #expect(result?.name == (switchAccount ? nil : "t4_abc"))
     #expect(window.nav.inboxRoute.message == nil)
     #expect(other.nav.activeTab == .posts)
     #expect(other.nav.inboxRoute.message == nil)
   }
 
+  @Test func notificationWaitsForComposerDismissalWithoutAnotherLookup() throws {
+    let auth = try grant()
+    let nav = Nav()
+    nav.openInboxNotification(.message("t4_abc"), for: auth)
+    let requestID = nav.inboxRoute.id
+    let messages = try [message("t4_abc")]
+    nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
+    #expect(nav.inboxRoute.message == nil)
+    #expect(nav.takePendingInboxReply(for: auth, composing: true) == nil)
+    nav.present(.composeMessage("placeholder"))
+    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    nav.present(nil)
+    #expect(nav.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
+    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+  }
+
+  @Test func deferredMessageCannotFollowAnAccountTabOrNotificationChange() throws {
+    let auth = try grant()
+    let other = try grant("b")
+    let messages = try [message("t4_abc")]
+    let nav = Nav()
+    func deferReply() {
+      nav.openInboxNotification(.message("t4_abc"), for: auth)
+      let requestID = nav.inboxRoute.id
+      nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
+      #expect(nav.takePendingInboxReply(for: auth, composing: true) == nil)
+    }
+
+    deferReply()
+    #expect(nav.takePendingInboxReply(for: other, composing: false) == nil)
+    #expect(nav.inboxRoute.pendingReply == nil)
+    deferReply()
+    nav.activeTab = .posts
+    nav.activeTab = .inbox
+    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    deferReply()
+    nav.openInboxNotification(.message("t4_new"), for: auth)
+    #expect(nav.takePendingInboxReply(for: auth, composing: false) == nil)
+    #expect(nav.inboxRoute.message == "t4_new")
+  }
+
   @Test func failedInboxLoadKeepsThePrivateMessageForRetry() throws {
     let auth = try grant()
     var route = InboxRoute(message: "t4_abc", authorization: auth)
     let requestID = route.id
-    #expect(route.takeMessage(from: nil, requestID: requestID, authorization: auth) == nil)
+    route.resolveMessage(from: nil, requestID: requestID, authorization: auth)
+    #expect(route.pendingReply == nil)
     #expect(route.message == "t4_abc")
 
     let messages = try [message("t4_other"), message("t4_abc")]
-    #expect(route.takeMessage(from: messages, requestID: requestID, authorization: auth)?.name == "t4_abc")
+    route.resolveMessage(from: messages, requestID: requestID, authorization: auth)
+    #expect(route.pendingReply?.name == "t4_abc")
     #expect(route.message == nil)
   }
 
@@ -127,7 +174,8 @@ struct InboxNotificationTargetTests {
     #expect(InboxNotificationTarget(userInfo: ["fullname": "t1_abc", "postID": "p1", "subreddit": "/example"]) == nil)
     var missing = InboxRoute(message: "t4_old", authorization: auth)
     let requestID = missing.id
-    #expect(missing.takeMessage(from: [], requestID: requestID, authorization: auth) == nil)
+    missing.resolveMessage(from: [], requestID: requestID, authorization: auth)
+    #expect(missing.pendingReply == nil)
     #expect(missing.message == nil)
   }
 }

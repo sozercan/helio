@@ -98,6 +98,7 @@ class Nav: Identifiable, Equatable {
       cancelPendingShareLinkResolution()
       if activeTab == .inbox, newValue != .inbox {
         inboxRoute.message = nil
+        inboxRoute.pendingReply = nil
       }
       if activeTab == newValue {
         if _suppressNextSameTabReset {
