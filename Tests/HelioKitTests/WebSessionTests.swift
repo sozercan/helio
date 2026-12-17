@@ -251,6 +251,42 @@ struct WebSessionRoutingTests {
     #expect(requests.first?.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
   }
 
+  @Test(arguments: [false, true]) @MainActor
+  func subredditSearchSkipsFilteredPagesAndKeepsPaging(webSession: Bool) async throws {
+    let account = webSession ? webAccount() : apiAccount()
+    let session = session(body: "") { request in
+      let items = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems }
+      let after = items?.first { $0.name == "after" }?.value
+      let id: String
+      switch after {
+      case nil: id = "hidden"
+      case "t5_hidden": id = "visible"
+      case "t5_visible": id = "last"
+      default: return (400, Data())
+      }
+      let next = id == "last" ? "null" : #""t5_\#(id)""#
+      let body = #"{"kind":"Listing","data":{"children":[{"kind":"t5","data":{"id":"\#(id)","name":"t5_\#(id)","display_name":"\#(id)","url":"/r/\#(id)/","public_description":"","over18":\#(id == "hidden")}}],"after":\#(next)}}"#
+      return (200, Data(body.utf8))
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let search = GlobalSearch(currentCredential: { account }, contentFilter: { ContentFilter(ContentFilterDefSettings(hideNSFW: true)) }, directoryAPI: api)
+    search.manager.chunkSize = 15
+    await search.run(.init(text: "term", type: .subreddit), trigger: .submit)?.value
+    #expect(search.manager.entities.map(\.id) == ["visible"])
+    #expect(search.manager.canLoadMore)
+    await search.manager.loadMore()
+    #expect(search.manager.entities.map(\.id) == ["visible", "last"])
+    #expect(search.manager.displayMode == .endOfFeed)
+    let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
+    #expect(requests.count == 3)
+    for request in requests {
+      let url = try #require(request.url)
+      let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+      #expect(items.contains(URLQueryItem(name: "limit", value: "15")))
+      #expect(items.contains(URLQueryItem(name: "q", value: "term")))
+    }
+  }
+
   @Test func webSessionSearchSubredditsUsesCookieOnOAuth() async throws {
     let account = webAccount()
     let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
