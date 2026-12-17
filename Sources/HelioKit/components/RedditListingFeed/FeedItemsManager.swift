@@ -146,6 +146,21 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
   }
 
+  func discardResults() {
+    current?.task.cancel()
+    current = nil
+    rateLimitRetryTask?.cancel()
+    rateLimitRetryTask = nil
+    isLoadingMore = false
+    initialLoadStarted = false
+    loadMoreHeldBack = false
+    listQuery = nil
+    entities = []
+    loadedEntitiesIds = []
+    lastElementId = nil
+    displayMode = .loading
+  }
+
   func loadIfNeeded() async {
     guard !initialLoadStarted else { return }
     await reload()
@@ -190,11 +205,7 @@ final class FeedItemsManager {
       guard canLoadMore || (displayMode == .error(.page) && lastElementId != nil) else { return nil }
     case .reload:
       if clearItems || accountChanged {
-        loadMoreHeldBack = false
-        listQuery = nil
-        entities = []
-        loadedEntitiesIds = []
-        lastElementId = nil
+        discardResults()
       } else if current?.load == .page {
         loadMoreHeldBack = true
       }

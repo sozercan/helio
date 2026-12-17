@@ -22,6 +22,7 @@ struct ComposeMessageSheet: View {
   @State private var subject = ""
   @State private var text = ""
   @State private var sending = false
+  @State private var account = ComposerAccount.selected
   @State private var error: String?
 
   private var isReply: Bool {
@@ -51,6 +52,7 @@ struct ComposeMessageSheet: View {
   var body: some View {
     NavigationStack {
       Form {
+        account?.label
         switch mode {
         case .new:
           Section {
@@ -96,7 +98,7 @@ struct ComposeMessageSheet: View {
               sending = true
               Task { await send() }
             }
-            .disabled(!canSend)
+            .disabled(account?.currentCredential == nil || !canSend)
           }
         }
       }
@@ -114,9 +116,10 @@ struct ComposeMessageSheet: View {
     sending = true
     error = nil
     defer { sending = false }
+    guard let credential = account?.currentCredential else { return }
     switch mode {
     case .new:
-      switch await RedditAPI.shared.composeMessage(to: Self.cleanedRecipient(recipient), subject: subject, text: text) {
+      switch await RedditAPI.shared.composeMessage(to: Self.cleanedRecipient(recipient), subject: subject, text: text, altCredential: credential) {
       case .sent:
         sent()
         dismiss()
@@ -127,7 +130,7 @@ struct ComposeMessageSheet: View {
       }
     case let .reply(message):
       guard let fullname = message.data?.name else { return }
-      switch await RedditAPI.shared.replyToMessage(fullname, text: text) {
+      switch await RedditAPI.shared.replyToMessage(fullname, text: text, altCredential: credential) {
       case .sent:
         sent()
         dismiss()

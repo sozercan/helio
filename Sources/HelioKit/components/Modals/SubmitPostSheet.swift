@@ -17,6 +17,8 @@ struct SubmitPostSheet: View {
   @State private var error: String?
   @State private var draft: PostDraft?
   @State private var posted = false
+  @State private var account = ComposerAccount.selected
+  @State private var offerRecovery = false
 
   static let titleLimit = 300
 
@@ -40,6 +42,7 @@ struct SubmitPostSheet: View {
   var body: some View {
     NavigationStack {
       Form {
+        account?.label
         Section {
           Picker("Type", selection: $submission.kind) {
             ForEach(RedditAPI.SubmitKind.allCases) { kind in
@@ -121,13 +124,14 @@ struct SubmitPostSheet: View {
             ProgressView()
           } else {
             Button("Post") { Task { await post() } }
-              .disabled(!Self.canPost(submission, hasImage: imageData != nil))
+              .disabled(account?.currentCredential == nil || !Self.canPost(submission, hasImage: imageData != nil))
           }
         }
       }
       .interactiveDismissDisabled(posting)
     }
     .commandTarget(CommandTargets.Target(kind: .modal))
+    .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
     .task {
       loadDraft()
       if let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit) {
@@ -163,15 +167,29 @@ struct SubmitPostSheet: View {
     }
   }
 
-  private func storedDraft() -> PostDraft? {
+  static func draftPredicate(for subreddit: String, account: ComposerAccount, legacy: Bool) -> NSPredicate {
+    let keys = legacy ? [subreddit] : account.draftKeys(for: subreddit)
+    return NSCompoundPredicate(orPredicateWithSubpredicates: keys.map {
+      NSPredicate(format: "subredditName ==[c] %@", $0)
+    })
+  }
+
+  private func storedDraft(legacy: Bool = false) -> PostDraft? {
+    guard let account else { return nil }
     let request = PostDraft.fetchRequest()
-    request.predicate = NSPredicate(format: "subredditName ==[c] %@", subreddit)
+    request.predicate = Self.draftPredicate(for: subreddit, account: account, legacy: legacy)
+    request.fetchLimit = 1
     request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
     return try? viewContext.fetch(request).first
   }
 
-  private func loadDraft() {
-    guard let saved = storedDraft() else { return }
+  private func loadDraft(recover: Bool = false) {
+    guard let account, account.currentCredential != nil, draft == nil else { return }
+    guard let saved = storedDraft() ?? (recover ? storedDraft(legacy: true) : nil) else {
+      offerRecovery = storedDraft(legacy: true) != nil
+      return
+    }
+    saved.subredditName = account.draftKeys(for: subreddit.lowercased()).first
     draft = saved
     submission.title = saved.title ?? ""
     submission.text = saved.text ?? ""
@@ -189,6 +207,7 @@ struct SubmitPostSheet: View {
   }
 
   private func saveDraft() {
+    guard let key = account?.draftKeys(for: subreddit.lowercased()).first else { return }
     let isEmpty = submission.title.isEmpty && submission.text.isEmpty && submission.url.isEmpty
     if isEmpty {
       deleteDraft()
@@ -196,7 +215,7 @@ struct SubmitPostSheet: View {
     }
     let target = draft.flatMap { $0.isDeleted ? nil : $0 } ?? storedDraft() ?? PostDraft(context: viewContext)
     target.uuid = target.uuid ?? UUID()
-    target.subredditName = subreddit
+    target.subredditName = key
     target.title = submission.title
     target.text = submission.text
     target.url = submission.url
@@ -221,7 +240,7 @@ struct SubmitPostSheet: View {
   }
 
   private func post() async {
-    guard let credential = RedditCredentialsManager.shared.selectedCredential else { return }
+    guard let credential = account?.currentCredential else { return }
     posting = true
     error = nil
     defer { posting = false }

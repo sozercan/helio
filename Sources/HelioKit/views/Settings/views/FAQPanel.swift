@@ -7,8 +7,7 @@ struct FAQPanel: View {
     List {
       Section {
         QuestionAnswer(question: "What's Helio Everywhere?", answer: "Helio Everywhere is a Safari extension that automatically redirects Reddit links to Helio.", systemImage: "safari")
-        QuestionAnswer(question: "Is Helio against Reddit's TOS?", answer: "Helio uses your own Reddit API key, which is within Reddit's API terms. It's open source and free, and works similarly to any other API client.", systemImage: "checkmark.shield")
-        QuestionAnswer(question: "Why do I need my own API key?", answer: "Reddit requires each app to use API credentials. Helio lets you create your own so you're not dependent on anyone else's quota or keys.", systemImage: "key.horizontal")
+        QuestionAnswer(question: "Do I need an API key?", answer: "No. Sign in with Reddit, or use your own API key if you already have one.", systemImage: "key.horizontal")
         QuestionAnswer(question: "Where do I report bugs?", answer: "File an issue on GitHub at [sozercan/helio](https://github.com/sozercan/helio/issues).", systemImage: "ladybug")
         QuestionAnswer(question: "Where does Helio come from?", answer: "Helio is maintained by [sozercan](https://github.com/sozercan). It builds on the open-source Winston app and its community.", systemImage: "person")
       }
@@ -20,8 +19,8 @@ struct FAQPanel: View {
 }
 
 struct QuestionAnswer: View {
-  var question: String
-  var answer: String
+  var question: LocalizedStringKey
+  var answer: LocalizedStringKey
   var systemImage: String?
   var body: some View {
     VStack {
@@ -29,14 +28,14 @@ struct QuestionAnswer: View {
         if let systemImage {
           Image(systemName: systemImage)
         }
-        Text(.init(question))
+        Text(question)
         Spacer()
       }
       .fontWeight(.bold)
       .font(.system(.headline))
       .padding(.bottom, 5)
       HStack {
-        Text(.init(answer))
+        Text(answer)
         Spacer()
       }
     }

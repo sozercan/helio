@@ -778,7 +778,7 @@ private extension View {
   }
 }
 
-private struct DropsFilteredPosts: ViewModifier {
+struct DropsFilteredPosts: ViewModifier {
   let manager: FeedItemsManager
   @Default(.ContentFilterDefSettings) private var contentFilterSettings
 

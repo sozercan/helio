@@ -1,17 +1,17 @@
+import CoreData
 import Defaults
-import NukeUI
 import SwiftUI
 
 struct EditReplyModalComment: View {
   var comment: Comment
 
-  func action(text: String) async -> RedditAPI.CommentWriteResult {
+  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard comment.typePrefix != nil else { return .failed }
-    return await comment.edit(text)
+    return await comment.edit(text, credential: credential)
   }
 
   var body: some View {
-    ReplyModal(title: "Editing", loadingLabel: "Updating...", submitBtnLabel: "Update comment", draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body) {
+    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body) {
       EmptyView()
     }
   }
@@ -20,9 +20,9 @@ struct EditReplyModalComment: View {
 struct ReplyModalComment: View {
   var comment: Comment
 
-  func action(text: String) async -> RedditAPI.CommentWriteResult {
+  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard comment.typePrefix != nil else { return .failed }
-    return await comment.reply(text)
+    return await comment.reply(text, credential: credential)
   }
 
   var body: some View {
@@ -40,8 +40,8 @@ struct ReplyModalPost: View {
   var post: Post
   var updateComments: (() -> Void)?
 
-  func action(text: String) async -> RedditAPI.CommentWriteResult {
-    await post.reply(text, updateComments: updateComments)
+  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
+    await post.reply(text, credential: credential, updateComments: updateComments)
   }
 
   var body: some View {
@@ -57,7 +57,7 @@ struct ReplyModal<Content: View>: View {
   var draftKey: String
   private let initialText: String
   var title: String
-  var action: (String) async -> RedditAPI.CommentWriteResult
+  var action: (String, RedditCredential) async -> RedditAPI.CommentWriteResult
   let content: (() -> Content)?
 
   @State private var alertExit = false
@@ -70,9 +70,10 @@ struct ReplyModal<Content: View>: View {
   @State private var submitError: String?
   @State private var selection: PresentationDetent = .medium
   @Environment(\.useTheme) private var selectedTheme
-  @FetchRequest(sortDescriptors: []) var drafts: FetchedResults<ReplyDraft>
+  @State private var account = ComposerAccount.selected
+  @State private var offerRecovery = false
 
-  init(title: String = "Replying", loadingLabel: String = "Commenting...", submitBtnLabel: String = "Send", draftKey: String, action: @escaping (String) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
+  init(title: String = String(localized: "Replying"), loadingLabel: String = String(localized: "Commenting..."), submitBtnLabel: String = String(localized: "Send"), draftKey: String, action: @escaping (String, RedditCredential) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
     self.title = title
     self.loadingLabel = loadingLabel
     self.submitBtnLabel = submitBtnLabel
@@ -83,15 +84,46 @@ struct ReplyModal<Content: View>: View {
     self._replyText = State(initialValue: text ?? "")
   }
 
+  private func storedDraft(keys: [String]) -> ReplyDraft? {
+    let request = ReplyDraft.fetchRequest()
+    request.predicate = NSPredicate(format: "thingID IN %@", keys)
+    request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
+    request.fetchLimit = 1
+    return try? viewContext.fetch(request).first
+  }
+
+  private func loadDraft() {
+    guard currentDraft == nil, let account, account.currentCredential != nil else { return }
+    let keys = account.draftKeys(for: draftKey)
+    let draft = storedDraft(keys: keys) ?? ReplyDraft(context: viewContext)
+    draft.thingID = keys.first
+    draft.timestamp = Date()
+    currentDraft = draft
+    if let saved = draft.replyText {
+      replyText = saved
+    } else {
+      offerRecovery = storedDraft(keys: [draftKey]) != nil
+    }
+  }
+
+  private func recoverDraft() {
+    guard account?.currentCredential != nil, let currentDraft, replyText == initialText,
+          let old = storedDraft(keys: [draftKey]), let text = old.replyText else { return }
+    currentDraft.replyText = text
+    replyText = text
+    viewContext.delete(old)
+    try? viewContext.save()
+  }
+
   private func submit() {
-    guard !loading else { return }
+    guard !loading, let credential = account?.currentCredential else { return }
     let trimmed = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     submitError = nil
     loading = true
     let textToSend = replyText
     Task {
-      let result = await action(textToSend)
+      let result = await action(textToSend, credential)
       await MainActor.run {
         loading = false
         switch result {
@@ -112,7 +144,7 @@ struct ReplyModal<Content: View>: View {
         case let .rejected(message):
           submitError = message
         case .failed:
-          submitError = "Could not confirm with Reddit. Your draft is preserved—check before retrying."
+          submitError = String(localized: "Could not confirm with Reddit. Your draft is preserved—check before retrying.")
         }
       }
     }
@@ -139,9 +171,7 @@ struct ReplyModal<Content: View>: View {
               .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
           }
           VStack(alignment: .leading) {
-            if let me = RedditCredentialsManager.profile.user?.data, let avatarLink = me.icon_img ?? me.snoovatar_img, let rootURL = rootURLString(avatarLink), let avatarURL = URL(string: rootURL) {
-              BadgeView(avatarRequest: ImageRequest(url: avatarURL), saved: false, author: me.name, userFlair: "", created: Date().timeIntervalSince1970, avatarURL: me.icon_img ?? me.snoovatar_img, theme: selectedTheme.comments.theme.badge, commentsCount: "0", votesCount: "0")
-            }
+            account?.label
             MDEditor(text: $replyText)
           }
           .padding(.horizontal, 12)
@@ -174,7 +204,7 @@ struct ReplyModal<Content: View>: View {
         MasterButton(icon: "paperplane.fill", label: submitBtnLabel, height: 48, fullWidth: true, cornerRadius: 16) {
           submit()
         }
-        .disabled(loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .disabled(account?.currentCredential == nil || loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .shrinkOnTap()
         .offset(y: loading || selection == collapsedPresentation ? 90 : 0)
         .animation(spring, value: selection)
@@ -205,24 +235,8 @@ struct ReplyModal<Content: View>: View {
           }
         }
       }
-      .onAppear {
-        Task(priority: .utility) {
-          if RedditCredentialsManager.profile.user == nil {
-            await RedditCredentialsManager.profile.refresh()
-          }
-        }
-        if let draftEntity = drafts.first(where: { draft in draft.thingID == draftKey }) {
-          if let draftText = draftEntity.replyText {
-            replyText = draftText
-          }
-          currentDraft = draftEntity
-        } else {
-          let newDraft = ReplyDraft(context: viewContext)
-          newDraft.timestamp = Date()
-          newDraft.thingID = draftKey
-          currentDraft = newDraft
-        }
-      }
+      .onAppear { loadDraft() }
+      .recoverLegacyDraft(isPresented: $offerRecovery) { recoverDraft() }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(role: .close) {

@@ -101,6 +101,7 @@ struct Tabber: View {
       Tab("Search", systemImage: "magnifyingglass", value: Nav.TabIdentifier.search, role: .search) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
           Search(router: nav[.search])
+            .id(redditCredentialsManager.selectedCredential?.authorizationID)
         }
         .columnContentWidth()
         .hidesTabBarOnMac()

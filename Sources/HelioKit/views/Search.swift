@@ -1,26 +1,12 @@
 import Defaults
-import NukeUI
 import SwiftUI
-
-enum SearchType: String, Codable, CaseIterable {
-  case subreddit = "Subreddit"
-  case user = "User"
-  case post = "Post"
-}
 
 struct Search: View {
   @Environment(\.nav) private var nav
   @Environment(\.commandTargets) private var commandTargets
   @State var router: Router
-  @State private var searchType: SearchType = .subreddit
-  @State private var resultsSubs: [Subreddit] = []
-  @State private var resultsUsers: [User] = []
-  @State private var resultPosts: [Post] = []
-  @State private var loading = false
-  @State private var hideSpinner = false
-  @State var searchQuery = Debouncer("", delay: 0.25)
-
-  @State private var dummyAllSub: Subreddit? = nil
+  @State private var query = GlobalSearch.Query()
+  @State private var search = GlobalSearch()
   @State private var searchViewLoaded: Bool = false
   @State private var searchPresented = false
   @FocusState private var searchFocused: Bool
@@ -32,84 +18,18 @@ struct Search: View {
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
 
-  private static func postLinkSettings(_ base: PostLinkDefSettings, blurNSFW: Bool) -> PostLinkDefSettings {
-    var copy = base
-    copy.blurNSFW = blurNSFW
-    return copy
-  }
-
   init(router: Router) {
     self._router = .init(initialValue: router)
   }
 
-  func fetch() {
-    if searchQuery.value == "" {
-      return
-    }
-    withAnimation {
-      loading = true
-    }
-    switch searchType {
-    case .subreddit:
-      resultsSubs.removeAll()
-      Task(priority: .userInitiated) {
-        let subs = await RedditAPI.shared.searchSubreddits(searchQuery.value)?.map { Subreddit(data: $0) }
-        await MainActor.run {
-          withAnimation {
-            resultsSubs = subs ?? []
-            loading = false
-
-            hideSpinner = resultsSubs.isEmpty
-          }
-        }
-      }
-    case .user:
-      resultsUsers.removeAll()
-      Task(priority: .userInitiated) {
-        let users = await RedditAPI.shared.searchUsers(searchQuery.value)?.map { User(data: $0) }
-        await MainActor.run {
-          withAnimation {
-            resultsUsers = users ?? []
-            loading = false
-
-            hideSpinner = resultsUsers.isEmpty
-          }
-        }
-      }
-    case .post:
-      resultPosts.removeAll()
-      Task(priority: .userInitiated) {
-        let newPosts = await dummyAllSub?.fetchPosts(searchText: searchQuery.value, contentWidth: contentWidth)?.0 ?? []
-        let actualNewPosts = newPosts.compactMap {
-          if case let .post(post) = $0 {
-            return post
-          }
-          return nil
-        }
-        await MainActor.run {
-          withAnimation {
-            resultPosts = actualNewPosts
-            loading = false
-
-            hideSpinner = resultPosts.isEmpty
-          }
-        }
-      }
-    }
+  private func rememberSearch() {
+    searchHistory = SearchHistory.record(query.text, type: query.type, in: searchHistory)
   }
 
-  func rememberSearch() {
-    searchHistory = SearchHistory.record(searchQuery.value, type: searchType, in: searchHistory)
-  }
-
-  func search(_ item: SearchHistoryItem) {
-    let unchanged = searchType == item.type && searchQuery.debounced == item.query
-    searchType = item.type
-    searchQuery.setNow(item.query)
+  private func repeatSearch(_ item: SearchHistoryItem) {
+    query = .init(text: item.query, type: item.type)
     rememberSearch()
-    if unchanged {
-      fetch()
-    }
+    search.run(query, trigger: .submit)
     UIApplication.shared.dismissKeyboard()
   }
 
@@ -132,7 +52,7 @@ struct Search: View {
       .buttonStyle(.plain)
     }
     .contentShape(Rectangle())
-    .onTapGesture { search(item) }
+    .onTapGesture { repeatSearch(item) }
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       Button(role: .destructive) {
         withAnimation { searchHistory.removeAll { $0.id == item.id } }
@@ -147,14 +67,77 @@ struct Search: View {
     searchFocused = true
   }
 
+  @ViewBuilder
+  private var results: some View {
+    let manager = search.manager
+    ForEach(manager.entities) { entity in
+      resultRow(entity)
+        .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
+        .listRowInsets(EdgeInsets())
+        .onAppear { manager.elementAppeared(entity: entity, prefetchMedia: false) }
+    }
+    switch manager.displayMode {
+    case .loading:
+      ProgressView().frame(maxWidth: .infinity)
+    case .empty:
+      Text("No results found").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+    case .error:
+      VStack(spacing: 10) {
+        Text("Couldn't load search results")
+        Button("Retry", systemImage: "arrow.clockwise") {
+          Task { await manager.retry() }
+        }
+        .buttonStyle(.actionSecondary)
+      }
+      .frame(maxWidth: .infinity)
+    case .items, .onlyHiddenPosts:
+      if manager.isLoadingMore {
+        ProgressView().frame(maxWidth: .infinity)
+      } else if manager.canLoadMore {
+        VStack(spacing: 10) {
+          if manager.displayMode == .onlyHiddenPosts {
+            Text("Only filtered results so far").foregroundStyle(.secondary)
+          }
+          Button("Load more", systemImage: "arrow.down") {
+            Task { await manager.loadMore() }
+          }
+          .buttonStyle(.actionSecondary)
+        }
+        .frame(maxWidth: .infinity)
+      }
+    case .endOfFeed:
+      EmptyView()
+    }
+  }
+
+  @ViewBuilder
+  private func resultRow(_ entity: RedditEntityType) -> some View {
+    switch entity {
+    case let .subreddit(sub):
+      SubredditLink(sub: sub)
+    case let .user(user):
+      UserLink(user: user)
+    case let .post(post):
+      if let helioData = post.helioData {
+        let blur = feedDefSettings.effectiveBlurNSFW(for: post.data, globalDefault: postLinkDefSettings.blurNSFW)
+        PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings.withBlurNSFW(blur))
+          .environment(\.contextPost, post)
+          .environment(\.contextSubreddit, search.subreddit)
+          .environment(\.contextPostHelioData, helioData)
+      }
+    case .multi, .message, .comment:
+      EmptyView()
+    }
+  }
+
   var body: some View {
     NavigationStack(path: $router.fullPath) {
       List {
         Group {
           Section {
-            Picker("Search for", selection: $searchType.animation(.interactiveSpring())) {
+            Picker("Search for", selection: $query.type.animation(.interactiveSpring())) {
               ForEach(SearchType.allCases, id: \.self) { type in
-                Text(type.rawValue).tag(type)
+                Text(type.title).tag(type)
               }
             }
             .pickerStyle(.segmented)
@@ -162,7 +145,7 @@ struct Search: View {
             .id("options")
           }
 
-          if searchQuery.value.isEmpty {
+          if query.trimmed.isEmpty {
             let favorites = searchHistory.filter(\.isFavorite)
             let recents = searchHistory.filter { !$0.isFavorite }
             if !favorites.isEmpty {
@@ -185,7 +168,7 @@ struct Search: View {
               }
             }
           } else {
-            let suggestions = SearchHistory.suggestions(for: searchQuery.value, in: searchHistory)
+            let suggestions = SearchHistory.suggestions(for: query.text, in: searchHistory)
             if !suggestions.isEmpty {
               Section {
                 ForEach(suggestions) { historyRow($0) }
@@ -193,42 +176,8 @@ struct Search: View {
             }
           }
 
-          Section {
-            switch searchType {
-            case .subreddit:
-              ForEach(resultsSubs) { sub in
-                SubredditLink(sub: sub)
-                  .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
-                  .listRowInsets(EdgeInsets())
-              }
-            case .user:
-              ForEach(resultsUsers) { user in
-                UserLink(user: user)
-                  .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
-                  .listRowInsets(EdgeInsets())
-              }
-            case .post:
-              if let dummyAllSub {
-                let feedSnapshot = feedDefSettings
-                let postLinkSnapshot = postLinkDefSettings
-                ForEach(resultPosts.filter { !HiddenContent.shared.isBlocked($0.data?.author) }) { post in
-                  if let helioData = post.helioData {
-                    let effectiveBlur = feedSnapshot.effectiveBlurNSFW(
-                      for: post.data,
-                      globalDefault: postLinkSnapshot.blurNSFW,
-                    )
-                    let rowSettings = Self.postLinkSettings(postLinkSnapshot, blurNSFW: effectiveBlur)
-                    PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: rowSettings)
-                      .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                      .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
-                      .animation(.default, value: resultPosts)
-                      .environment(\.contextPost, post)
-                      .environment(\.contextSubreddit, dummyAllSub)
-                      .environment(\.contextPostHelioData, helioData)
-                  }
-                }
-              }
-            }
+          if !query.trimmed.isEmpty {
+            Section { results }
           }
         }
         .listRowSeparator(.hidden)
@@ -237,36 +186,28 @@ struct Search: View {
       }
       .themedListBG(theme.lists.bg)
       .listStyle(.plain)
-      .loader(loading, hideSpinner && !searchQuery.value.isEmpty)
+      .modifier(DropsFilteredPosts(manager: search.manager))
       .attachViewControllerToRouter(tabID: .search)
       .injectInTabDestinations()
       .scrollDismissesKeyboard(.automatic)
-      .searchable(text: $searchQuery.value, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
+      .searchable(text: $query.text, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
       .searchFocused($searchFocused)
       .autocorrectionDisabled(true)
       .textInputAutocapitalization(.none)
-      .refreshable { fetch() }
+      .refreshable { await search.run(query, trigger: .refresh)?.value }
       .onSubmit(of: .search) {
         rememberSearch()
-        fetch()
+        search.run(query, trigger: .submit)
       }
       .navigationTitle("Search")
       .readableWidth()
-      .relayoutPosts({ resultPosts }, contentWidth: contentWidth, theme: theme)
-      .onChange(of: resultPosts) { _, posts in
-        posts.forEach { $0.relayout(contentWidth: contentWidth, theme: theme, windowHeight: windowMetrics.size.height) }
-      }
-      .onChange(of: [searchType.rawValue, searchQuery.debounced]) {
-        if searchQuery.debounced == "" {
-          resultsSubs = []
-          resultsUsers = []
-          resultPosts = []
-        }
-        fetch()
-      }
+      .relayoutPosts({ search.posts }, contentWidth: contentWidth, theme: theme)
+      .onChange(of: contentWidth, initial: true) { search.manager.contentWidth = contentWidth }
+      .onChange(of: windowMetrics.size.height, initial: true) { search.manager.windowHeight = windowMetrics.size.height }
+      .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
+      .onChange(of: query) { search.run(query) }
       .onAppear {
         if !searchViewLoaded {
-          dummyAllSub = Subreddit(id: "all")
           searchViewLoaded = true
           presentSearchField()
         }
@@ -274,12 +215,12 @@ struct Search: View {
           presentSearchField()
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .search, refresh: searchQuery.value.isEmpty ? nil : { fetch() }, focusSearch: { presentSearchField() }), updatingWith: searchQuery.value.isEmpty)
+      .commandTarget(CommandTargets.Target(kind: .search, refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
       .onChange(of: nav.searchFocusRequest) {
         presentSearchField()
       }
       .onChange(of: nav.activeTab) { _, tab in
-        if tab == .search, searchQuery.value.isEmpty, router.fullPath.isEmpty {
+        if tab == .search, query.trimmed.isEmpty, router.fullPath.isEmpty {
           presentSearchField()
         }
       }

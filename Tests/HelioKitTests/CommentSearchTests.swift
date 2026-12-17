@@ -41,7 +41,10 @@ struct CommentSearchTests {
     reply.childrenHelio = [comment("c3", body: "loaded later")]
     let afterLoad = CommentSearch.contentVersion(roots: [root])
     #expect(afterLoad != before)
-    reply.data?.body = "edited"
-    #expect(CommentSearch.contentVersion(roots: [root]) != afterLoad)
+    reply.data?.body = "other"
+    let afterEdit = CommentSearch.contentVersion(roots: [root])
+    #expect(afterEdit != afterLoad)
+    reply.data?.author = "another"
+    #expect(CommentSearch.contentVersion(roots: [root]) != afterEdit)
   }
 }

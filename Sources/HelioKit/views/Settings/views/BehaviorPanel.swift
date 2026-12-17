@@ -117,10 +117,11 @@ struct BehaviorPanel: View {
             HStack {
               Text("Max Posts Image Height")
               Spacer()
-              Text(postLinkDefSettings.maxMediaHeightScreenPercentage == 110 ? "Original" : "\(Int(postLinkDefSettings.maxMediaHeightScreenPercentage))%")
+              let height = postLinkDefSettings.mediaHeightForSlider
+              Text(height == PostLinkDefSettings.mediaHeightRange.upperBound ? "Original" : "\(Int(height))%")
                 .opacity(0.6)
             }
-            Slider(value: $postLinkDefSettings.maxMediaHeightScreenPercentage, in: 10 ... 110, step: 10)
+            Slider(value: $postLinkDefSettings.mediaHeightForSlider, in: PostLinkDefSettings.mediaHeightRange, step: 10)
           }
         }
         .themedListSection()

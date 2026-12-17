@@ -98,7 +98,7 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
 
 - **Search placement, coalescing, focus, and history**:
   - `Search` uses `.searchable(..., placement: .navigationBarDrawer(displayMode: .always))` because toolbar placement hid the field on iPhone inside the tab view. `RedditListingFeed` also specifies `.navigationBarDrawer` to work around an iOS 26+ split-view toolbar bug where dismissing search immediately re-focuses it.
-  - `searchType` and `searchQuery.debounced` share one `.onChange` handler so updating both together (e.g. from recent searches) triggers a single fetch.
+  - Global search treats the text and category as one query. Typing debounces for 250 ms. Selecting history or submitting starts immediately and coalesces the corresponding edit. Each authorization gets its own search instance. Changing queries discards outstanding work and uses the same filtering, retry and late-response checks as feeds.
   - Opening the Search tab focuses the field only when empty; the Search quick action always focuses it.
   - Favorite searches in `SearchHistory` are exempt from the `maxRecents` pruning cap.
 - **Three-mode Posts tab and layout state handoff**:
@@ -133,3 +133,9 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
 - Feed scrolling, paging, and layout switches avoid duplicate API calls, scroll jumps, quadratic row lookups, and lost scroll/comment state, at the cost of explicit coordination between `FeedItemsManager`, `ScreenStates`, and `LayoutSwitch`.
 - Account-list persistence guarantees multi-account isolation and rollback safety against concurrent syncs and CloudKit duplicates, requiring all bulk and local mutations to route through the shared private queue and `MutationKey` reservation.
 - Platform-specific layout and SwiftUI workarounds (iPhone Duo hinge panes, iOS 26+ search placement, Mac Catalyst toolbar chrome, `ShareLink` context-menu bypass) are centralized in their respective views and must be re-verified when minimum OS targets or SwiftUI behaviors change.
+
+### Draft ownership, cache cleanup and backups
+
+- Clear Cache deletes only the three replaceable Core Data caches (`CachedSub`, `CachedMulti`, `CachedFilter`). Read markers, collapsed threads and drafts have separate lifetimes. New entities are preserved by default.
+- A composer captures the account's authorization when opened and sends only with that authorization. Existing draft lookup fields include the credential ID and normalized account name, then the destination. Until a name is available, the draft is scoped to the authorization fingerprint and can be found again when the name arrives. Older drafts have no owner, so opening a composer never restores one automatically. An explicit recovery prompt lets the reader assign one to the current account without a schema migration.
+- Settings backups contain portable preferences, themes, local favorites and community filters. The versioned JSON envelope excludes sessions, account selection, drafts and histories. Flat legacy files use the same allowlist and validation. Restore preserves the destination's credential sync preference and validates the entire input before applying collections and preferences.

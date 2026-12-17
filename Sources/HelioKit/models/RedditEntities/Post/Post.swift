@@ -494,9 +494,9 @@ extension Post {
     return ids
   }
 
-  func reply(_ text: String, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
+  func reply(_ text: String, credential: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
     guard let fullname = data?.name else { return .failed }
-    let result = await RedditAPI.shared.newReply(text, fullname)
+    let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
     if case .submitted = result, let updateComments {
       await MainActor.run {
         withAnimation {

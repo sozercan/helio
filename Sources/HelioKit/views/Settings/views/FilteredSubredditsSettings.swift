@@ -47,7 +47,7 @@ struct FilteredSubredditsSettings: View {
 
     var footer: LocalizedStringKey {
       switch self {
-      case .subreddits: "Posts from these subreddits won't appear in Home, Popular, All or your multireddits."
+      case .subreddits: "Hide posts from these communities in combined feeds and search results."
       case .keywords: "Hides posts whose title contains one of these words or phrases, ignoring case."
       case .users: "Hides posts by these users."
       case .domains: "Hides links to these sites, including their subdomains."
@@ -103,7 +103,7 @@ struct FilteredSubredditsSettings: View {
         Toggle("Hide NSFW posts", isOn: $contentFilters.hideNSFW)
         Toggle("Hide spoilers", isOn: $contentFilters.hideSpoilers)
       } footer: {
-        Text("Filters apply to subreddits, Home, Popular, All and multireddits, not to Saved or profiles. Subreddit filters don't apply when you open that subreddit.")
+        Text("Filters apply to feeds and search results. Saved and profiles are excluded. You can still open a filtered subreddit directly.")
       }
       .themedListSection()
 

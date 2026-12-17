@@ -217,9 +217,9 @@ extension Comment {
     return newComment
   }
 
-  func reply(_ text: String) async -> RedditAPI.CommentWriteResult {
+  func reply(_ text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard let fullname = data?.name else { return .failed }
-    let result = await RedditAPI.shared.newReply(text, fullname)
+    let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
     if case let .submitted(serverComment) = result, let data {
       let author = await MainActor.run { RedditCredentialsManager.profile.user?.data }
       let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: author, text: text)
@@ -277,9 +277,9 @@ extension Comment {
     return result
   }
 
-  func edit(_ newBody: String) async -> RedditAPI.CommentWriteResult {
+  func edit(_ newBody: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard let name = data?.name else { return .failed }
-    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody)
+    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody, altCredential: credential)
     if case let .submitted(serverComment) = result {
       await MainActor.run {
         withAnimation {

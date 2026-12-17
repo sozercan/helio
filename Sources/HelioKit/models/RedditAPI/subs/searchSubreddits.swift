@@ -2,26 +2,14 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func searchSubreddits(_ query: String) async -> [SubredditData]? {
-    let params = SearchSubredditPayload(q: query)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/subreddits/search.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<SubredditData>.self, webSessionAuth: .cookie()) {
+  func searchSubreddits(_ query: String, after: String? = nil, limit: Int = 25, altCredential: RedditCredential? = nil) async -> (communities: [SubredditData], after: String?)? {
+    let params = SearchListingPayload(q: query, after: after, limit: limit)
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/subreddits/search.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<SubredditData>.self, altCredential: altCredential, webSessionAuth: .cookie()) {
     case let .success(data):
-      return data.data?.children?.compactMap(\.data)
-    case let .failure(error):
-      print(error)
+      guard let listing = data.data, let children = listing.children else { return nil }
+      return (children.compactMap(\.data), listing.after)
+    case .failure:
       return nil
     }
-  }
-
-  struct SearchSubredditPayload: Codable {
-    var count = 10
-    var limit = 25
-    var show = "all"
-    var q: String
-    var search_query_id = UUID().uuidString
-    var typeahead_active = true
-    var sr_detail = true
-    var sort = "relevance"
-    var raw_json = 1
   }
 }

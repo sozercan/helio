@@ -36,6 +36,9 @@ struct CompactPostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serial
 }
 
 struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
+  static let mediaHeightRange = 10.0 ... 110.0
+  private static let defaultMediaHeight = 100.0
+
   var compactMode: CompactPostLinkDefSettings = .init()
   var showAuthor: Bool = true
   var swipeActions = DEFAULT_POST_SWIPE_ACTIONS
@@ -45,12 +48,17 @@ struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var isMediaTappable: Bool = true
   var showSelfText: Bool = true
   var enableVotesPopover: Bool = false
-  var maxMediaHeightScreenPercentage: Double = 100
+  var maxMediaHeightScreenPercentage = Self.defaultMediaHeight
   var readOnScroll: Bool = false
   var lightboxReadsPost: Bool = false
   var dividerPosition: VSide = .bottom
   var titlePosition: VSide = .top
   var hideOnRead: Bool = false
+
+  var mediaHeightForSlider: Double {
+    get { Self.mediaHeightRange.contains(maxMediaHeightScreenPercentage) ? maxMediaHeightScreenPercentage : Self.defaultMediaHeight }
+    set { maxMediaHeightScreenPercentage = newValue }
+  }
 
   func withBlurNSFW(_ blur: Bool) -> PostLinkDefSettings {
     var copy = self
