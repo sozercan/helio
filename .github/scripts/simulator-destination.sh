@@ -20,7 +20,9 @@ iphone_on() {
   local runtime=$1 runtime_id udid device_type
   runtime_id=$(jq -r .identifier <<<"$runtime")
   udid=$(xcrun simctl list devices available --json | jq -r --arg rt "$runtime_id" '
-    [.devices[$rt][]? | select(.name | startswith("iPhone")) | select(.name | test("Duo") | not)] | first | .udid // empty')
+    [.devices[$rt][]? | select(.name == "CI iPhone" or (.name | startswith("iPhone")))
+      | select(.name | contains("Duo") | not)]
+    | sort_by(.name == "CI iPhone") | first | .udid // empty')
   if [ -z "$udid" ]; then
     device_type=$(jq -r '[.supportedDeviceTypes[] | select(.productFamily == "iPhone") | select(.name | test("Duo") | not)] | last | .identifier // empty' <<<"$runtime")
     [ -z "$device_type" ] && return 0
