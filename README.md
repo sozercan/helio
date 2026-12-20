@@ -25,16 +25,33 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
   </tr>
   <tr>
     <td align="center" width="41%">
-      <img src="docs/screenshots/ipad.png" alt="Helio on iPad in dark mode: subreddits sidebar, Home feed and an open post with comments" width="100%">
+      <img src="docs/screenshots/ipad.png" alt="Helio on iPad in dark mode: subreddits sidebar, Home feed and an open post with comments, tab bar along the top" width="100%">
       <br><b>iPad</b>
     </td>
     <td align="center" width="44%">
-      <img src="docs/screenshots/iphone-duo.png" alt="Helio on an unfolded iPhone Duo in landscape and dark mode: subreddits sidebar and Home feed on the left, tab bar along the right edge" width="100%">
+      <img src="docs/screenshots/iphone-duo.png" alt="Helio on an unfolded iPhone Duo in landscape and dark mode: Home feed on the left of the hinge, the open post with comments on the right, tab bar along the right edge" width="100%">
       <br><b>iPhone Duo</b>, unfolded
     </td>
     <td align="center" width="15%">
       <img src="docs/screenshots/iphone.png" alt="Helio on iPhone: Home feed" width="100%">
       <br><b>iPhone</b>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/iphone-post.png" alt="A post with threaded comments on iPhone, in the Catppuccin theme and dark mode" width="100%">
+      <br><b>Comments</b>, in the Catppuccin theme
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/iphone-media.png" alt="A photo open full screen on iPhone, with the post's title above it and vote, comment, save and share buttons below" width="100%">
+      <br><b>Full-screen media</b>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/iphone-subreddits.png" alt="The subreddits list on iPhone: Home, Popular, All, Saved and Discover tiles above favorite and subscribed subreddits" width="100%">
+      <br><b>Subreddits</b>
     </td>
   </tr>
 </table>
