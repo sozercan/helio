@@ -51,7 +51,12 @@ function isExcludedPath(pathname) {
   )
 }
 
-function buildHelioRedirectURL(rawUrl) {
+const browserHandoffs = new Map()
+
+function buildHelioRedirectURL(rawUrl, tabId) {
+  const previousPage = browserHandoffs.get(tabId)
+  browserHandoffs.delete(tabId)
+
   let url
   try {
     url = new URL(rawUrl)
@@ -80,8 +85,13 @@ function buildHelioRedirectURL(rawUrl) {
     return null
   }
 
+  const path = url.pathname.replace(/^\/r\/[^/]+/i, prefix => prefix.toLowerCase())
+  const page = host.replace(/^www\./, '') + path.replace(/\/$/, '') + url.search
   const directives = url.hash.split(':~:')[1]
-  if (directives?.split('&').includes('open-in-browser')) {
+  if (directives?.split('&').includes('open-in-browser') || previousPage === page) {
+    if (tabId != null) {
+      browserHandoffs.set(tabId, page)
+    }
     return null
   }
 
@@ -93,12 +103,21 @@ function buildHelioRedirectURL(rawUrl) {
 }
 
 if (typeof browser !== 'undefined' && browser.webNavigation?.onBeforeNavigate) {
+  const finishHandoff = ({ frameId, tabId }) => {
+    if (frameId === 0) {
+      browserHandoffs.delete(tabId)
+    }
+  }
+  browser.webNavigation.onCompleted.addListener(finishHandoff)
+  browser.webNavigation.onErrorOccurred.addListener(finishHandoff)
+  browser.tabs.onRemoved.addListener(tabId => browserHandoffs.delete(tabId))
+
   browser.webNavigation.onBeforeNavigate.addListener((details) => {
     if (details.frameId !== 0 || details.tabId == null) {
       return
     }
 
-    const redirectUrl = buildHelioRedirectURL(details.url)
+    const redirectUrl = buildHelioRedirectURL(details.url, details.tabId)
     if (!redirectUrl) {
       return
     }

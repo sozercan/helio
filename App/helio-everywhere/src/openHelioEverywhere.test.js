@@ -40,6 +40,51 @@ test('keeps explicit browser handoffs in Safari without changing ordinary redire
   assert.equal(buildHelioRedirectURL(wiki), 'helioapp://reddit.com/r/swift/wiki/index?q=one#section')
 })
 
+test('keeps Reddit’s canonical redirects in the tab that received the browser handoff', () => {
+  const listeners = {}
+  const event = name => ({ addListener(fn) { listeners[name] = fn } })
+  const updates = []
+  const browser = {
+    webNavigation: {
+      onBeforeNavigate: event('navigate'),
+      onCommitted: event('commit'),
+      onCompleted: event('complete'),
+      onErrorOccurred: event('error'),
+    },
+    tabs: {
+      onRemoved: event('remove'),
+      update(tabId, { url }) { updates.push([tabId, url]) },
+    },
+  }
+  vm.runInNewContext(source, { browser, URL })
+  const wiki = 'https://www.reddit.com/r/iosprogramming/wiki/index'
+  const handoff = { tabId: 1, frameId: 0, url: wiki + '#section:~:open-in-browser' }
+  const redirect = { tabId: 1, frameId: 0, url: wiki + '/' }
+  const appLink = 'helioapp://reddit.com/r/iosprogramming/wiki/index/'
+
+  listeners.navigate(handoff)
+  listeners.navigate({ ...redirect, tabId: 2 })
+  listeners.commit?.({ ...redirect, url: wiki + '/#section' })
+  listeners.complete({ ...redirect, frameId: 1 })
+  listeners.navigate(redirect)
+  listeners.navigate({ ...redirect, url: 'https://www.reddit.com/r/iOSProgramming/wiki/index/' })
+  assert.deepEqual(updates, [[2, appLink]])
+
+  for (const finish of [listeners.complete, listeners.error, () => listeners.remove(1)]) {
+    updates.length = 0
+    listeners.navigate(handoff)
+    finish(redirect)
+    listeners.navigate(redirect)
+    assert.deepEqual(updates, [[1, appLink]])
+  }
+
+  updates.length = 0
+  listeners.navigate(handoff)
+  listeners.navigate({ ...redirect, url: 'https://www.reddit.com/r/iosprogramming/' })
+  listeners.navigate(redirect)
+  assert.deepEqual(updates, [[1, 'helioapp://reddit.com/r/iosprogramming/'], [1, appLink]])
+})
+
 test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
   const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')
   const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')
