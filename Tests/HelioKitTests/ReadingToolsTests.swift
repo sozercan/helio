@@ -20,6 +20,9 @@ struct ReadingToolsTests {
     #expect(SettingsSearchResult.matching("history clear").first?.panel == .general)
     #expect(SettingsSearchResult.matching("swipe").contains { $0.panel == .commentSwipe })
     #expect(SettingsSearchResult.matching("text size").first?.panel == .appearance)
+    #expect(SettingsSearchResult.matching("sync credentials", supportsCredentialSync: false).isEmpty)
+    #expect(SettingsSearchResult.matching("live text", supportsLiveText: false).isEmpty)
+    #expect(SettingsSearchResult.matching("live text", supportsCredentialSync: false).first?.panel == .behavior)
     #expect(SettingsSearchResult.matching("dummy missing key").isEmpty)
   }
 

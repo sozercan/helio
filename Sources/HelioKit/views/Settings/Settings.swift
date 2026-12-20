@@ -1,5 +1,6 @@
 import Defaults
 import SwiftUI
+import VisionKit
 import WhatsNewKit
 
 struct Settings: View {
@@ -39,7 +40,7 @@ struct Settings: View {
             }
           }
         } else {
-          let results = SettingsSearchResult.matching(query)
+          let results = SettingsSearchResult.matching(query, supportsCredentialSync: RedditCredentialsManager.shared.supportsCredentialSync, supportsLiveText: ImageAnalyzer.isSupported)
           if results.isEmpty {
             ContentUnavailableView.search(text: query)
           }

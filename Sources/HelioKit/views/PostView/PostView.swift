@@ -40,8 +40,11 @@ struct PostView: View, Equatable {
   }
 
   private var sort: CommentSortOption {
-    get { session.sort }
-    nonmutating set { session.sort = newValue }
+    session.sort
+  }
+
+  private func selectSort(_ sort: CommentSortOption) {
+    session.selectSort(sort, for: post.id)
   }
 
   private var commentsLoad: CommentsLoad {
@@ -218,7 +221,7 @@ struct PostView: View, Equatable {
       .navigationTitle(navTitle)
       .navigationSubtitle(navSubtitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, post: post, sort: Bindable(session).sort, column: navColumn, findInComments: startFinding, setCollapsed: setCollapsed) }
+      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), column: navColumn, findInComments: startFinding, setCollapsed: setCollapsed) }
       .onChange(of: sort) { _ in
         updatePost()
       }
@@ -307,12 +310,7 @@ struct PostView: View, Equatable {
   private var actions: [ScreenAction] {
     var actions: [ScreenAction] = []
     if !hideElements {
-      actions.append(.sortComments(sort, jumpMode: jumpMode, setCollapsed: setCollapsed) { opt in
-        sort = opt
-        Defaults[.PostPageDefSettings].postSorts[post.id] = opt
-      })
-    }
-    if !hideElements {
+      actions.append(.sortComments(sort, jumpMode: jumpMode, setCollapsed: setCollapsed, set: selectSort))
       actions.append(.findInComments(startFinding))
     }
     if subreddit.data != nil, !feedsAndSuch.contains(subreddit.id) {
@@ -465,6 +463,12 @@ final class PostSession {
     self.hideElements = hideElements
   }
 
+  func selectSort(_ option: CommentSortOption, for postID: String) {
+    sort = option
+    guard Defaults[.PostPageDefSettings].perPostSort else { return }
+    Defaults[.PostPageDefSettings].postSorts[postID] = option
+  }
+
   func rowShown(_ id: String) {
     shownRowIDs[id, default: 0] += 1
   }
@@ -529,7 +533,6 @@ private struct Toolbar: ToolbarContent {
   @Environment(\.nav) private var nav
   var hideElements: Bool
   var subreddit: Subreddit
-  var post: Post
   @Binding var sort: CommentSortOption
   var column: Router.Column?
   var findInComments: () -> Void
@@ -547,10 +550,7 @@ private struct Toolbar: ToolbarContent {
     ToolbarItem(id: "postview-sort", placement: .topBarTrailing) {
       Menu {
         if !hideElements {
-          Picker("Sort comments", selection: Binding(get: { sort }, set: { opt in
-            sort = opt
-            Defaults[.PostPageDefSettings].postSorts[post.id] = opt
-          })) {
+          Picker("Sort comments", selection: $sort) {
             ForEach(CommentSortOption.allCases) { opt in
               Label(opt.rawVal.value.capitalized, systemImage: opt.rawVal.icon)
                 .tag(opt)

@@ -3,6 +3,14 @@ import LocalAuthentication
 import SwiftUI
 
 class Biometrics {
+  static var supportsAppLock: Bool {
+    #if os(macOS) || targetEnvironment(macCatalyst)
+      false
+    #else
+      true
+    #endif
+  }
+
   let context = LAContext()
   var error: NSError?
 

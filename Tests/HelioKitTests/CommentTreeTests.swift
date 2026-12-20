@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Testing
 @testable import HelioKit
@@ -180,6 +181,26 @@ struct CommentDataTests {
     #expect(decoded.collapseAutoModerator)
     #expect(decoded.commentSkipper)
     #expect(decoded.commentSkipperMode == .threads)
+  }
+
+  @MainActor
+  @Test func disabledCommentSortChangesStayInTheOpenPost() {
+    let previous = Defaults[.PostPageDefSettings]
+    defer { Defaults[.PostPageDefSettings] = previous }
+    Defaults[.PostPageDefSettings] = PostPageDefSettings()
+    let post = Post(id: "example")
+    let session = PostSession(sort: .confidence)
+    session.selectSort(.top, for: post.id)
+    #expect(session.sort == .top)
+    #expect(Defaults[.PostPageDefSettings].postSorts.isEmpty)
+
+    Defaults[.PostPageDefSettings].perPostSort = true
+    session.selectSort(.new, for: post.id)
+    #expect(PostView.initialSort(for: post) == .new)
+    Defaults[.PostPageDefSettings].perPostSort = false
+    session.selectSort(.old, for: post.id)
+    #expect(PostView.initialSort(for: post) == Defaults[.CommentsSectionDefSettings].preferredSort)
+    #expect(Defaults[.PostPageDefSettings].postSorts[post.id] == .new)
   }
 
   @Test func postPageSettingsKeepSavedValuesAndDefaultToFloatingActions() throws {

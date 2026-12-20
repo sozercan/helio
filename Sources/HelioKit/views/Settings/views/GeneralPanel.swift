@@ -7,7 +7,6 @@ import WebKit
 struct GeneralPanel: View {
   private let userCollections = UserCollectionsStore.shared
   @Default(.BehaviorDefSettings) var behaviorDefSettings
-  @Default(.GeneralDefSettings) var generalDefSettings
   @State private var totalCacheSize: String = ""
   @Environment(\.useTheme) private var theme
   @Environment(\.nav) private var nav
@@ -38,11 +37,13 @@ struct GeneralPanel: View {
           }
         #endif
 
-        Section {
-          Toggle("Sync credentials", systemImage: "person.2.badge.key.fill", isOn: $behaviorDefSettings.iCloudSyncCredentials)
-            .id("Sync credentials")
-        } header: {
-          Text("iCloud")
+        if RedditCredentialsManager.shared.supportsCredentialSync {
+          Section {
+            Toggle("Sync credentials", systemImage: "person.2.badge.key.fill", isOn: $behaviorDefSettings.iCloudSyncCredentials)
+              .id("Sync credentials")
+          } header: {
+            Text("iCloud")
+          }
         }
 
         Section("Backup") {

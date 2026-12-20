@@ -7,14 +7,12 @@ struct BehaviorPanel: View {
   @Default(.BehaviorDefSettings) var behaviorDefSettings
   @Default(.PostLinkDefSettings) var postLinkDefSettings
   @Default(.PostPageDefSettings) var postPageDefSettings
-  @Default(.CommentLinkDefSettings) var commentLinkDefSettings
   @Default(.CommentsSectionDefSettings) var commentsSectionDefSettings
   @Default(.SubredditFeedDefSettings) var subredditFeedDefSettings
   @Default(.GeneralDefSettings) var generalDefSettings
   @Default(.VideoDefSettings) var videoDefSettings
 
   @Environment(\.useTheme) private var theme
-  @State private var imageAnalyzerSupport: Bool = true
   var body: some View {
     List {
       Group {
@@ -28,32 +26,15 @@ struct BehaviorPanel: View {
             .id("Open Youtube Videos Externally")
           Toggle("Haptic feedback", isOn: $behaviorDefSettings.haptics)
             .id("Haptic feedback")
-          #if !os(macOS)
-            let auth_type = Biometrics().biometricType()
-            Toggle("Lock Helio With \(auth_type)", isOn: $generalDefSettings.useAuth)
-          #endif
-
-          VStack {
-            Toggle("Live Text Analyzer", isOn: $behaviorDefSettings.doLiveText)
-              .disabled(!imageAnalyzerSupport)
-              .onAppear {
-                imageAnalyzerSupport = ImageAnalyzer.isSupported
-                if !ImageAnalyzer.isSupported {
-                  behaviorDefSettings.doLiveText = false
-                }
-              }
-
-            if !imageAnalyzerSupport {
-              HStack {
-                Text("Your iPhone does not support Live Text :(")
-                  .fontSize(12)
-                  .foregroundStyle(Color.secondaryText)
-                Spacer()
-              }
-            }
+          if Biometrics.supportsAppLock {
+            Toggle("Lock Helio With \(Biometrics().biometricType())", isOn: $generalDefSettings.useAuth)
           }
 
-          .id("Live Text Analyzer")
+          if ImageAnalyzer.isSupported {
+            Toggle("Live Text Analyzer", isOn: $behaviorDefSettings.doLiveText)
+              .id("Live Text Analyzer")
+          }
+
           Picker("Default Launch Feed", selection: $behaviorDefSettings.preferenceDefaultFeed) {
             Text("Home").tag("home")
             Text("For You").tag(forYouKeyword)

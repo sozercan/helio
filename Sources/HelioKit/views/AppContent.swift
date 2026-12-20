@@ -39,14 +39,7 @@ struct AppContent: View {
       Text("This theme changes a few settings (like the visuals of tab/nav bars) that requires an app restart to take effect.")
     }
     .onChange(of: scenePhase) { _, newPhase in
-      var runningOnMac = false
-      #if os(macOS) || targetEnvironment(macCatalyst)
-        runningOnMac = true
-      #endif
-
-      let useAuth = generalDefSettings.useAuth
-
-      if useAuth, !runningOnMac {
+      if Biometrics.supportsAppLock, generalDefSettings.useAuth {
         if !isAuthenticating, newPhase == .active, lockBlur != 0 {
           isAuthenticating = true
           biometrics.authenticateUser { success in

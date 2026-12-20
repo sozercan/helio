@@ -69,10 +69,12 @@ struct SettingsSearchResult: Identifiable {
     SettingsSearchResult(.appearance, "Text Size"),
   ]
 
-  static func matching(_ query: String) -> [Self] {
+  static func matching(_ query: String, supportsCredentialSync: Bool = true, supportsLiveText: Bool = true) -> [Self] {
     let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
     return all.filter { item in
-      terms.allSatisfy { item.title.localizedStandardContains($0) || item.id.localizedStandardContains($0) }
+      if item.id == "Sync credentials", !supportsCredentialSync { return false }
+      if item.id == "Live Text Analyzer", !supportsLiveText { return false }
+      return terms.allSatisfy { item.title.localizedStandardContains($0) || item.id.localizedStandardContains($0) }
     }
   }
 }

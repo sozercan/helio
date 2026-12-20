@@ -157,7 +157,7 @@ private struct LightBoxPresenting: ViewModifier {
     content
       .environment(\.lightBoxPresenter, presenter)
       .fullScreenCover(item: $presenter.timeline) { timeline in
-        LightBoxImage(pages: timeline.pages, i: timeline.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: timeline.reveal, column: timeline.column)
+        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, column: timeline.column)
       }
   }
 }
