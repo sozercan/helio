@@ -40,7 +40,7 @@ test('keeps explicit browser handoffs in Safari without changing ordinary redire
   assert.equal(buildHelioRedirectURL(wiki), 'helioapp://reddit.com/r/swift/wiki/index?q=one#section')
 })
 
-test('keeps Reddit’s canonical redirects in the tab that received the browser handoff', () => {
+function navigationHarness() {
   const listeners = {}
   const event = name => ({ addListener(fn) { listeners[name] = fn } })
   const updates = []
@@ -57,6 +57,11 @@ test('keeps Reddit’s canonical redirects in the tab that received the browser 
     },
   }
   vm.runInNewContext(source, { browser, URL })
+  return { listeners, updates }
+}
+
+test('keeps Reddit’s canonical redirects in the tab that received the browser handoff', () => {
+  const { listeners, updates } = navigationHarness()
   const wiki = 'https://www.reddit.com/r/iosprogramming/wiki/index'
   const handoff = { tabId: 1, frameId: 0, url: wiki + '#section:~:open-in-browser' }
   const redirect = { tabId: 1, frameId: 0, url: wiki + '/' }
@@ -84,6 +89,25 @@ test('keeps Reddit’s canonical redirects in the tab that received the browser 
   listeners.navigate(redirect)
   assert.deepEqual(updates, [[1, 'helioapp://reddit.com/r/iosprogramming/'], [1, appLink]])
 })
+
+for (const event of ['complete', 'error']) {
+  test(`ignores a late ${event} event from an older page in the same tab`, () => {
+    const { listeners, updates } = navigationHarness()
+    const frame = { tabId: 1, frameId: 0 }
+    const wiki = 'https://www.reddit.com/r/iosprogramming/wiki/index'
+    const canonical = { ...frame, url: 'https://reddit.com/r/iOSProgramming/wiki/index/?q=two' }
+
+    listeners.navigate({ ...frame, url: wiki + '?q=one#:~:open-in-browser' })
+    listeners.navigate({ ...frame, url: wiki + '?q=two#section:~:open-in-browser' })
+    listeners[event]({ ...frame, url: wiki + '?q=one' })
+    listeners.navigate(canonical)
+    assert.deepEqual(updates, [])
+
+    listeners[event](canonical)
+    listeners.navigate(canonical)
+    assert.deepEqual(updates, [[1, 'helioapp://reddit.com/r/iOSProgramming/wiki/index/?q=two']])
+  })
+}
 
 test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
   const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')

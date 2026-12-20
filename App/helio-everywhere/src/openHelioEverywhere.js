@@ -51,12 +51,7 @@ function isExcludedPath(pathname) {
   )
 }
 
-const browserHandoffs = new Map()
-
-function buildHelioRedirectURL(rawUrl, tabId) {
-  const previousPage = browserHandoffs.get(tabId)
-  browserHandoffs.delete(tabId)
-
+function parseWebURL(rawUrl) {
   let url
   try {
     url = new URL(rawUrl)
@@ -69,6 +64,26 @@ function buildHelioRedirectURL(rawUrl, tabId) {
   }
 
   if (url.username || url.password || url.port) {
+    return null
+  }
+
+  return url
+}
+
+const browserHandoffs = new Map()
+
+function handoffPage(url) {
+  const host = url.hostname === 'www.reddit.com' ? 'reddit.com' : url.hostname
+  const path = url.pathname.replace(/^\/r\/[^/]+/i, prefix => prefix.toLowerCase())
+  return host + path.replace(/\/$/, '') + url.search
+}
+
+function buildHelioRedirectURL(rawUrl, tabId) {
+  const previousPage = browserHandoffs.get(tabId)
+  browserHandoffs.delete(tabId)
+
+  const url = parseWebURL(rawUrl)
+  if (!url) {
     return null
   }
 
@@ -85,8 +100,7 @@ function buildHelioRedirectURL(rawUrl, tabId) {
     return null
   }
 
-  const path = url.pathname.replace(/^\/r\/[^/]+/i, prefix => prefix.toLowerCase())
-  const page = host.replace(/^www\./, '') + path.replace(/\/$/, '') + url.search
+  const page = handoffPage(url)
   const directives = url.hash.split(':~:')[1]
   if (directives?.split('&').includes('open-in-browser') || previousPage === page) {
     if (tabId != null) {
@@ -103,8 +117,12 @@ function buildHelioRedirectURL(rawUrl, tabId) {
 }
 
 if (typeof browser !== 'undefined' && browser.webNavigation?.onBeforeNavigate) {
-  const finishHandoff = ({ frameId, tabId }) => {
-    if (frameId === 0) {
+  const finishHandoff = ({ frameId, tabId, url: rawUrl }) => {
+    if (frameId !== 0 || !browserHandoffs.has(tabId)) {
+      return
+    }
+    const url = parseWebURL(rawUrl)
+    if (url && handoffPage(url) === browserHandoffs.get(tabId)) {
       browserHandoffs.delete(tabId)
     }
   }
