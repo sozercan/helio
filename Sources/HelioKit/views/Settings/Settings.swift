@@ -30,6 +30,7 @@ struct Settings: View {
           NavigationStack {
             directory
               .listStyle(.sidebar)
+              .paneSearchable(text: $query, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
               .ignoresPaneHingeInsets()
           }
           .environment(\.paneHingeEdges, hinge == nil ? [] : .trailing)
@@ -47,6 +48,7 @@ struct Settings: View {
         NavigationStack(path: $router.fullPath) {
           directory
             .listStyle(.insetGrouped)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
             .readableWidth()
             .navigationDestination(for: Router.NavDest.self, destination: destination)
         }
@@ -56,9 +58,9 @@ struct Settings: View {
     .onChange(of: wide, initial: true) { _, wide in
       router.firstIsSidebarSelection = wide
     }
-    .onChange(of: router.fullPath.isEmpty) { _, empty in
-      if empty {
-        selected = nil
+    .onChange(of: router.fullPath.last) { _, destination in
+      if let selected, destination != selected.path(swipeAnywhere: behavior.enableSwipeAnywhere).last {
+        self.selected = nil
       }
     }
     .onChange(of: wide && router.fullPath.isEmpty, initial: true) { _, needsSelection in
@@ -95,7 +97,6 @@ struct Settings: View {
     }
     .themedListBG(theme.lists.bg)
     .listSectionSpacing(14)
-    .paneSearchable(text: $query, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
     .navigationTitle("Settings")
     #if targetEnvironment(macCatalyst)
       .navigationBarTitleDisplayMode(.inline)
@@ -107,6 +108,7 @@ struct Settings: View {
       let active = wide && router.firstSelected == .setting(item.panel) && item.icon != nil
       Button {
         let path = item.path(swipeAnywhere: behavior.enableSwipeAnywhere)
+        searchFocused = false
         selected = item.icon == nil ? item : nil
         router.fullPath = path
       } label: {
@@ -153,12 +155,18 @@ struct Settings: View {
   private func destination(_ destination: Router.NavDest) -> some View {
     ScrollViewReader { proxy in
       RouterDestinationView(dest: destination, tabID: .settings)
+        .simultaneousGesture(
+          DragGesture().onChanged { drag in
+            if selected != nil, abs(drag.translation.height) > abs(drag.translation.width) {
+              selected = nil
+            }
+          },
+        )
         .task(id: selected?.id) {
           guard let selected, destination == router.fullPath.last else { return }
           await Task.yield()
           guard !Task.isCancelled else { return }
           proxy.scrollTo(selected.id, anchor: .center)
-          self.selected = nil
         }
     }
   }
