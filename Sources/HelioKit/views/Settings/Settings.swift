@@ -1,91 +1,158 @@
 import Defaults
 import SwiftUI
 import VisionKit
-import WhatsNewKit
 
 struct Settings: View {
   @State var router: Router
-  @Environment(\.openURL) private var openURL
-  @Environment(\.useTheme) private var selectedTheme
+  @Environment(\.useTheme) private var theme
+  @Environment(\.windowMetrics) private var metrics
+  @Default(.AppearanceDefSettings) private var appearance
+  @Default(.BehaviorDefSettings) private var behavior
   @State private var query = ""
   @State private var selected: SettingsSearchResult?
-  @State private var presentingWhatsNew: Bool = false
 
-  init(router: Router) {
-    self._router = .init(initialValue: router)
+  private var hinge: CGRect? {
+    guard let divider = metrics.divisionFrame, divider.height > divider.width,
+          divider.minX > metrics.contentFrame.minX, divider.maxX < metrics.contentFrame.maxX else { return nil }
+    return divider
+  }
+
+  private var wide: Bool {
+    hinge != nil || (metrics.isWide && metrics.contentFrame.width >= 700)
   }
 
   var body: some View {
-    NavigationStack(path: $router.fullPath) {
-      List {
-        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          Section {
-            WSNavigationLink(.setting(.general), String(localized: "General"), icon: "gear")
-            WSNavigationLink(.setting(.behavior), String(localized: "Behavior"), icon: "arrow.triangle.turn.up.right.diamond.fill")
-            WSNavigationLink(.setting(.appearance), String(localized: "Appearance"), icon: "theatermask.and.paintbrush.fill")
-            WSNavigationLink(.setting(.credentials), String(localized: "Credentials"), icon: "key.horizontal.fill")
-            WSNavigationLink(.setting(.webExtensions), String(localized: "Extensions"), icon: "puzzlepiece.extension.fill")
+    Group {
+      if wide {
+        HStack(spacing: 0) {
+          NavigationStack {
+            directory
+              .listStyle(.sidebar)
+              .ignoresPaneHingeInsets()
           }
+          .environment(\.paneHingeEdges, hinge == nil ? [] : .trailing)
+          .frame(width: hinge.map { $0.minX - metrics.contentFrame.minX } ?? min(320, max(250, metrics.contentFrame.width * 0.32)))
+          Divider().frame(width: hinge?.width ?? 1)
+          NavigationStack(path: $router.path) {
+            destination(router.firstSelected ?? .setting(.appearance))
+              .id(router.firstSelected)
+              .navigationDestination(for: Router.NavDest.self, destination: destination)
+          }
+          .environment(\.paneHingeEdges, hinge == nil ? [] : .leading)
+          .columnContentWidth()
+        }
+      } else {
+        NavigationStack(path: $router.fullPath) {
+          directory
+            .listStyle(.insetGrouped)
+            .readableWidth()
+            .navigationDestination(for: Router.NavDest.self, destination: destination)
+        }
+        .columnContentWidth()
+      }
+    }
+    .onChange(of: wide, initial: true) { _, wide in
+      router.firstIsSidebarSelection = wide
+    }
+    .onChange(of: router.fullPath.isEmpty) { _, empty in
+      if empty { selected = nil }
+    }
+    .onChange(of: wide && router.fullPath.isEmpty, initial: true) { _, needsSelection in
+      if needsSelection { router.firstSelected = .setting(.appearance) }
+    }
+  }
 
-          Section {
-            WSNavigationLink(.setting(.faq), String(localized: "FAQ"), icon: "exclamationmark.questionmark")
-            WSNavigationLink(.setting(.about), String(localized: "About"), icon: "cup.and.saucer.fill")
-            WSListButton(String(localized: "What’s New"), icon: "star") {
-              presentingWhatsNew.toggle()
-            }
-            .disabled(getCurrentChangelog().isEmpty)
-
-            WSListButton(String(localized: "Report a Bug"), icon: "ladybug.fill") {
-              openURL(URL(string: "https://github.com/sozercan/helio/issues")!)
-            }
-          }
-        } else {
-          let results = SettingsSearchResult.matching(query, supportsCredentialSync: RedditCredentialsManager.shared.supportsCredentialSync, supportsLiveText: ImageAnalyzer.isSupported)
-          if results.isEmpty {
-            ContentUnavailableView.search(text: query)
-          }
-          ForEach(results) { result in
-            WListButton(showArrow: true) {
-              selected = result
-              router.fullPath.append(.setting(result.panel))
-            } label: {
-              Text(result.title)
-            }
-          }
+  private var directory: some View {
+    List {
+      if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        Section {
+          rows(SettingsSearchResult.app)
         }
-      }
-      .themedListSection()
-      .searchable(text: $query, prompt: "Search settings")
-      .sheet(isPresented: $presentingWhatsNew) {
-        if let isNew = getCurrentChangelog().first {
-          WhatsNewView(whatsNew: isNew)
+        Section("Reading") {
+          rows(SettingsSearchResult.reading)
         }
-      }
-      .themedListBG(selectedTheme.lists.bg)
-      .scrollContentBackground(.hidden)
-      .navigationTitle("Settings")
-      .readableWidth()
-      .attachViewControllerToRouter(tabID: .settings)
-      .onChange(of: router.fullPath.isEmpty) { _, empty in
-        if empty {
-          selected = nil
+        Section("More") {
+          rows(SettingsSearchResult.more)
         }
-      }
-      .navigationDestination(for: Router.NavDest.self) { destination in
-        ScrollViewReader { proxy in
-          RouterDestinationView(dest: destination)
-            .task {
-              guard let selected, destination == .setting(selected.panel) else { return }
-              await Task.yield()
-              guard !Task.isCancelled else { return }
-              proxy.scrollTo(selected.id, anchor: .center)
-              self.selected = nil
-            }
+      } else {
+        let results = SettingsSearchResult.matching(
+          query, supportsCredentialSync: RedditCredentialsManager.shared.supportsCredentialSync,
+          supportsLiveText: ImageAnalyzer.isSupported, supportsAppLock: Biometrics.supportsAppLock,
+          showsDarkBackground: appearance.showsDarkBackground(themeID: theme.id),
+        )
+        if results.isEmpty {
+          ContentUnavailableView.search(text: query)
         }
+        rows(results)
       }
-      #if targetEnvironment(macCatalyst)
+    }
+    .themedListBG(theme.lists.bg)
+    .listSectionSpacing(14)
+    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
+    .navigationTitle("Settings")
+    #if targetEnvironment(macCatalyst)
       .navigationBarTitleDisplayMode(.inline)
-      #endif
+    #endif
+  }
+
+  private func rows(_ items: [SettingsSearchResult]) -> some View {
+    ForEach(items) { item in
+      let active = wide && router.firstSelected == .setting(item.panel) && item.icon != nil
+      Button {
+        let path = item.path(swipeAnywhere: behavior.enableSwipeAnywhere)
+        selected = item.icon == nil ? item : nil
+        router.fullPath = path
+      } label: {
+        HStack {
+          if let icon = item.icon {
+            Label(item.title, systemImage: icon)
+              .labelStyle(NormalLabelStyle())
+              .fontWeight(active ? .semibold : .regular)
+          } else {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(item.title)
+              if let category = item.category {
+                Text(category.title).font(.caption).foregroundStyle(Color.secondaryText)
+              }
+            }
+          }
+          Spacer()
+          if !wide {
+            Image(systemName: "chevron.right")
+              .font(.footnote.weight(.semibold))
+              .foregroundStyle(.tertiary)
+              .accessibilityHidden(true)
+          }
+        }
+        .frame(minHeight: 28)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(active ? .isSelected : [])
+      .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+      .listRowBackground(rowBackground(active: active))
+    }
+  }
+
+  @ViewBuilder
+  private func rowBackground(active: Bool) -> some View {
+    if wide {
+      RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(active ? 0.14 : 0))
+    } else {
+      ThemedForegroundBG(theme: theme.lists.foreground)
+    }
+  }
+
+  private func destination(_ destination: Router.NavDest) -> some View {
+    ScrollViewReader { proxy in
+      RouterDestinationView(dest: destination, tabID: .settings)
+        .task(id: selected?.id) {
+          guard let selected, destination == router.fullPath.last else { return }
+          await Task.yield()
+          guard !Task.isCancelled else { return }
+          proxy.scrollTo(selected.id, anchor: .center)
+          self.selected = nil
+        }
     }
   }
 }

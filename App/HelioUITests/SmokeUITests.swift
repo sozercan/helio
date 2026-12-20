@@ -54,16 +54,16 @@ final class SmokeUITests: XCTestCase {
     add(attachment)
   }
 
-  func testGeneralSettingsShowReadHistoryActions() {
+  func testStorageSettingsShowReadHistoryActions() {
     openTab("Settings")
-    let general = app.staticTexts["General"].firstMatch
-    XCTAssertTrue(general.waitForExistence(timeout: 5))
-    general.tap()
+    let storage = app.staticTexts["Data & Storage"].firstMatch
+    XCTAssertTrue(scrollTo(storage))
+    storage.tap()
 
     XCTAssertTrue(scrollTo(app.staticTexts["Import Settings"]))
     let clear = app.staticTexts["Clear read history"]
     XCTAssertTrue(scrollTo(clear))
-    screenshot("general-settings")
+    screenshot("storage-settings")
     clear.tap()
     XCTAssertTrue(app.alerts["Clear read history?"].waitForExistence(timeout: 5))
     app.alerts.buttons["Cancel"].tap()
@@ -80,9 +80,9 @@ final class SmokeUITests: XCTestCase {
     XCUIDevice.shared.orientation = .landscapeLeft
     XCTAssertTrue(app.staticTexts["General"].firstMatch.waitForExistence(timeout: 5))
     screenshot("wide-landscape")
-    app.staticTexts["General"].firstMatch.tap()
+    app.staticTexts["Data & Storage"].firstMatch.tap()
     XCTAssertTrue(scrollTo(app.staticTexts["Import Settings"]))
-    screenshot("wide-landscape-general")
+    screenshot("wide-landscape-storage")
     XCUIDevice.shared.orientation = .portrait
   }
 }

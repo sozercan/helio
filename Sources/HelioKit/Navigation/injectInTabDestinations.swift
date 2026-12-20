@@ -72,8 +72,18 @@ struct RouterDestinationView: View {
       switch settingsDest {
       case .general:
         GeneralPanel()
-      case .behavior:
-        BehaviorPanel()
+      case .feeds:
+        FeedsPanel()
+      case .comments:
+        CommentsPanel()
+      case .media:
+        MediaPanel()
+      case .gestures:
+        GesturesPanel()
+      case .storage:
+        StoragePanel()
+      case .help:
+        HelpPanel()
       case .appearance:
         AppearancePanel()
       case .themeGallery:

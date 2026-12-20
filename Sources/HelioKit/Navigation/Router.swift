@@ -93,8 +93,9 @@ class Router: Hashable, Equatable, Identifiable {
   var showsPostBesideFeed = false
 
   var canGoBack: Bool {
-    let protectsRoot = firstIsSidebarSelection && fullPath.first?.isFeed == true
-    return fullPath.count > (protectsRoot ? 1 : 0)
+    guard firstIsSidebarSelection, let first = fullPath.first else { return !fullPath.isEmpty }
+    if case .setting = first { return fullPath.count > 1 }
+    return fullPath.count > (first.isFeed ? 1 : 0)
   }
 
   @ObservationIgnored var onFeedVisit: ((String, Bool) -> Void)?
@@ -310,7 +311,18 @@ class Router: Hashable, Equatable, Identifiable {
         self.rawValue
       }
 
-      case behavior, appearance, credentials, about, commentSwipe, postSwipe, faq, general, filteredSubreddits, webExtensions, themeGallery
+      case general, appearance, credentials, feeds, comments, media, gestures, filteredSubreddits, storage, help
+      case themeGallery, webExtensions, about, faq, commentSwipe, postSwipe
+
+      var parent: Self? {
+        switch self {
+        case .themeGallery: .appearance
+        case .webExtensions: .general
+        case .commentSwipe, .postSwipe: .gestures
+        case .faq, .about: .help
+        default: nil
+        }
+      }
     }
   }
 

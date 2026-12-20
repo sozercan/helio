@@ -40,7 +40,7 @@ private struct LogOutConfirmationModifier: ViewModifier {
         }
         Button("Cancel", role: .cancel) {}
       } message: { _ in
-        Text("Helio forgets this account and its sign-in. You can sign in again in Settings > Credentials.")
+        Text("Helio forgets this account and its sign-in. You can sign in again in Settings > Accounts.")
       }
   }
 }

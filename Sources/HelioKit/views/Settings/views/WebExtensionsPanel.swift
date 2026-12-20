@@ -29,7 +29,7 @@ struct WebExtensionsPanel: View {
       }
     }
     .themedListBG(theme.lists.bg)
-    .navigationBarTitle("Extensions", displayMode: .inline)
+    .navigationBarTitle("Web extensions", displayMode: .inline)
     .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
       attempt("Couldn't Add the Extension") { try store.add(from: result.get()) }
     }

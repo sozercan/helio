@@ -212,7 +212,11 @@ class Nav: Identifiable, Equatable {
     if tab != activeTab {
       switchTab(to: tab)
     }
-    routers[tab]?.navigateTo(dest, reset)
+    if tab == .settings, case .setting = dest {
+      self[tab].firstSelected = dest
+    } else {
+      routers[tab]?.navigateTo(dest, reset)
+    }
   }
 
   func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {

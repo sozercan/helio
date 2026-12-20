@@ -28,6 +28,16 @@ struct CommentsSectionDefSettings: Equatable, Hashable, Codable, Defaults.Serial
   var commentSkipper: Bool = true
   var commentSkipperMode: CommentSkipperMode = .threads
 
+  var jumpButton: CommentSkipperMode? {
+    get { commentSkipper ? commentSkipperMode : nil }
+    set {
+      commentSkipper = newValue != nil
+      if let newValue {
+        commentSkipperMode = newValue
+      }
+    }
+  }
+
   enum CodingKeys: String, CodingKey {
     case collapseAutoModerator
     case preferredSort

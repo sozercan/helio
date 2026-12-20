@@ -94,7 +94,6 @@ struct Tabber: View {
 
       Tab("Settings", systemImage: "gearshape.fill", value: Nav.TabIdentifier.settings) {
         Settings(router: nav[.settings])
-          .columnContentWidth()
           .hidesTabBarOnMac()
       }
 

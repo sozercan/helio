@@ -16,6 +16,7 @@ struct InboxNotificationsSection: View {
           updating = false
         }
       }))
+      .id("Inbox notifications")
       .disabled(updating)
     } header: {
       Text("Notifications")
