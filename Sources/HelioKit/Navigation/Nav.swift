@@ -253,33 +253,70 @@ class Nav: Identifiable, Equatable {
     shareLinkGeneration &+= 1
   }
 
+  enum WebLinkSource {
+    case link, contentWarning, incoming
+  }
+
+  enum WebLinkTarget: Equatable {
+    case system(URL), webPage, safariView
+  }
+
   @MainActor
-  func openWebFallback(_ url: URL, from column: Router.Column?) {
-    if opensWebPageInApp(from: column), url.scheme?.lowercased().contains(/^https?$/) == true {
+  func webLinkTarget(for url: URL, from column: Router.Column?, source: WebLinkSource) -> WebLinkTarget {
+    if source != .incoming, Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser {
+      return .system(Self.defaultBrowserURL(for: url))
+    }
+    guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return .system(url) }
+    if source == .contentWarning || opensWebPageInApp(from: column) {
+      return .webPage
+    }
+    return .safariView
+  }
+
+  private static func defaultBrowserURL(for url: URL) -> URL {
+    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+    if parts.scheme == "helioapp", parts.host?.isEmpty == false {
+      parts.scheme = "https"
+      guard let restored = parts.url, !isImageUrl(restored.absoluteString) else { return url }
+    }
+    guard let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
+          let webURL = parts.url else { return url }
+    guard var target = URLComponents(string: unwrapRedirectWrapperURL(webURL.absoluteString)),
+          let host = target.host?.lowercased(),
+          host == "reddit.com" || host.hasSuffix(".reddit.com") else { return webURL }
+    let fragment = target.percentEncodedFragment ?? ""
+    let separator = fragment.contains(":~:") ? "&" : ":~:"
+    target.percentEncodedFragment = fragment + separator + "open-in-browser"
+    return target.url ?? webURL
+  }
+
+  @MainActor
+  func openWebFallback(_ url: URL, from column: Router.Column?, source: WebLinkSource = .link) {
+    switch webLinkTarget(for: url, from: column, source: source) {
+    case let .system(target):
+      UIApplication.shared.open(target)
+    case .webPage:
       withAnimation { to(.web(url), from: column) }
-    } else {
-      openURL(url)
+    case .safariView:
+      let vc = SFSafariViewController(url: url)
+      (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(vc, animated: true)
     }
   }
 
   @MainActor
-  func resolveShareLink(_ shareURL: URL, from column: Router.Column?, onResolved: (@MainActor (URL) -> Void)? = nil) {
+  func resolveShareLink(_ shareURL: URL, from column: Router.Column?, onResolution: (@MainActor (URL) -> Void)? = nil) {
     cancelPendingShareLinkResolution()
     let generation = shareLinkGeneration
     shareLinkTask = Task { @MainActor [weak self] in
       let resolved = await RedditShareLinkResolver.shared.resolve(shareURL)
       guard !Task.isCancelled, let self, self.shareLinkGeneration == generation else { return }
-      if let resolved {
-        if let onResolved {
-          onResolved(resolved)
-        } else if let dest = Self.linkDestination(for: resolved) {
-          if self.activeTab == .posts {
-            withAnimation { self.to(dest, from: column) }
-          } else {
-            withAnimation { self.navigateTo(.posts, dest, true) }
-          }
+      if let onResolution {
+        onResolution(resolved ?? shareURL)
+      } else if let resolved, let dest = Self.linkDestination(for: resolved) {
+        if self.activeTab == .posts {
+          withAnimation { self.to(dest, from: column) }
         } else {
-          self.openWebFallback(shareURL, from: column)
+          withAnimation { self.navigateTo(.posts, dest, true) }
         }
       } else {
         self.openWebFallback(shareURL, from: column)
@@ -314,7 +351,7 @@ class Nav: Identifiable, Equatable {
   }()
 
   @MainActor
-  func opensWebPageInApp(from column: Router.Column?) -> Bool {
+  private func opensWebPageInApp(from column: Router.Column?) -> Bool {
     if Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
       return true
     }
@@ -333,16 +370,6 @@ class Nav: Identifiable, Equatable {
 
   static func appLink(for url: URL) -> String {
     url.absoluteString.replacingOccurrences(of: #"^https?://(www\.|old\.)?reddit\.com/"#, with: "helioapp://", options: .regularExpression)
-  }
-
-  @MainActor
-  func openURL(_ url: URL) {
-    if url.scheme?.lowercased().contains(/http(s)?/) == true {
-      let vc = SFSafariViewController(url: url)
-      (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(vc, animated: true)
-    } else {
-      UIApplication.shared.open(url)
-    }
   }
 }
 

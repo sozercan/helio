@@ -32,6 +32,83 @@ test('routes redd.it short links and /s/ share links while keeping media hosts i
   }
 })
 
+test('keeps explicit browser handoffs in Safari without changing ordinary redirects', () => {
+  const wiki = 'https://www.reddit.com/r/swift/wiki/index?q=one#section'
+  assert.equal(buildHelioRedirectURL(wiki + ':~:open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL(wiki + ':~:text=Swift&open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL('https://www.reddit.com/r/swift/#:~:open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL(wiki), 'helioapp://reddit.com/r/swift/wiki/index?q=one#section')
+})
+
+function navigationHarness() {
+  const listeners = {}
+  const event = name => ({ addListener(fn) { listeners[name] = fn } })
+  const updates = []
+  const browser = {
+    webNavigation: {
+      onBeforeNavigate: event('navigate'),
+      onCommitted: event('commit'),
+      onCompleted: event('complete'),
+      onErrorOccurred: event('error'),
+    },
+    tabs: {
+      onRemoved: event('remove'),
+      update(tabId, { url }) { updates.push([tabId, url]) },
+    },
+  }
+  vm.runInNewContext(source, { browser, URL })
+  return { listeners, updates }
+}
+
+test('keeps Reddit’s canonical redirects in the tab that received the browser handoff', () => {
+  const { listeners, updates } = navigationHarness()
+  const wiki = 'https://www.reddit.com/r/iosprogramming/wiki/index'
+  const handoff = { tabId: 1, frameId: 0, url: wiki + '#section:~:open-in-browser' }
+  const redirect = { tabId: 1, frameId: 0, url: wiki + '/' }
+  const appLink = 'helioapp://reddit.com/r/iosprogramming/wiki/index/'
+
+  listeners.navigate(handoff)
+  listeners.navigate({ ...redirect, tabId: 2 })
+  listeners.commit?.({ ...redirect, url: wiki + '/#section' })
+  listeners.complete({ ...redirect, frameId: 1 })
+  listeners.navigate(redirect)
+  listeners.navigate({ ...redirect, url: 'https://www.reddit.com/r/iOSProgramming/wiki/index/' })
+  assert.deepEqual(updates, [[2, appLink]])
+
+  for (const finish of [listeners.complete, listeners.error, () => listeners.remove(1)]) {
+    updates.length = 0
+    listeners.navigate(handoff)
+    finish(redirect)
+    listeners.navigate(redirect)
+    assert.deepEqual(updates, [[1, appLink]])
+  }
+
+  updates.length = 0
+  listeners.navigate(handoff)
+  listeners.navigate({ ...redirect, url: 'https://www.reddit.com/r/iosprogramming/' })
+  listeners.navigate(redirect)
+  assert.deepEqual(updates, [[1, 'helioapp://reddit.com/r/iosprogramming/'], [1, appLink]])
+})
+
+for (const event of ['complete', 'error']) {
+  test(`ignores a late ${event} event from an older page in the same tab`, () => {
+    const { listeners, updates } = navigationHarness()
+    const frame = { tabId: 1, frameId: 0 }
+    const wiki = 'https://www.reddit.com/r/iosprogramming/wiki/index'
+    const canonical = { ...frame, url: 'https://reddit.com/r/iOSProgramming/wiki/index/?q=two' }
+
+    listeners.navigate({ ...frame, url: wiki + '?q=one#:~:open-in-browser' })
+    listeners.navigate({ ...frame, url: wiki + '?q=two#section:~:open-in-browser' })
+    listeners[event]({ ...frame, url: wiki + '?q=one' })
+    listeners.navigate(canonical)
+    assert.deepEqual(updates, [])
+
+    listeners[event](canonical)
+    listeners.navigate(canonical)
+    assert.deepEqual(updates, [[1, 'helioapp://reddit.com/r/iOSProgramming/wiki/index/?q=two']])
+  })
+}
+
 test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
   const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')
   const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')

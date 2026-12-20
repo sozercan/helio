@@ -51,7 +51,7 @@ function isExcludedPath(pathname) {
   )
 }
 
-function buildHelioRedirectURL(rawUrl) {
+function parseWebURL(rawUrl) {
   let url
   try {
     url = new URL(rawUrl)
@@ -64,6 +64,26 @@ function buildHelioRedirectURL(rawUrl) {
   }
 
   if (url.username || url.password || url.port) {
+    return null
+  }
+
+  return url
+}
+
+const browserHandoffs = new Map()
+
+function handoffPage(url) {
+  const host = url.hostname === 'www.reddit.com' ? 'reddit.com' : url.hostname
+  const path = url.pathname.replace(/^\/r\/[^/]+/i, prefix => prefix.toLowerCase())
+  return host + path.replace(/\/$/, '') + url.search
+}
+
+function buildHelioRedirectURL(rawUrl, tabId) {
+  const previousPage = browserHandoffs.get(tabId)
+  browserHandoffs.delete(tabId)
+
+  const url = parseWebURL(rawUrl)
+  if (!url) {
     return null
   }
 
@@ -80,6 +100,15 @@ function buildHelioRedirectURL(rawUrl) {
     return null
   }
 
+  const page = handoffPage(url)
+  const directives = url.hash.split(':~:')[1]
+  if (directives?.split('&').includes('open-in-browser') || previousPage === page) {
+    if (tabId != null) {
+      browserHandoffs.set(tabId, page)
+    }
+    return null
+  }
+
   if (isExcludedPath(url.pathname)) {
     return null
   }
@@ -88,12 +117,25 @@ function buildHelioRedirectURL(rawUrl) {
 }
 
 if (typeof browser !== 'undefined' && browser.webNavigation?.onBeforeNavigate) {
+  const finishHandoff = ({ frameId, tabId, url: rawUrl }) => {
+    if (frameId !== 0 || !browserHandoffs.has(tabId)) {
+      return
+    }
+    const url = parseWebURL(rawUrl)
+    if (url && handoffPage(url) === browserHandoffs.get(tabId)) {
+      browserHandoffs.delete(tabId)
+    }
+  }
+  browser.webNavigation.onCompleted.addListener(finishHandoff)
+  browser.webNavigation.onErrorOccurred.addListener(finishHandoff)
+  browser.tabs.onRemoved.addListener(tabId => browserHandoffs.delete(tabId))
+
   browser.webNavigation.onBeforeNavigate.addListener((details) => {
     if (details.frameId !== 0 || details.tabId == null) {
       return
     }
 
-    const redirectUrl = buildHelioRedirectURL(details.url)
+    const redirectUrl = buildHelioRedirectURL(details.url, details.tabId)
     if (!redirectUrl) {
       return
     }

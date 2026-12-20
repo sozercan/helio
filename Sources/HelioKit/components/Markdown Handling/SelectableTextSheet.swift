@@ -11,6 +11,7 @@ struct SelectableTextSheet: View {
       ScrollView {
         Markdown(MarkdownUtil.formatForMarkdown(markdown, showSpoiler: true))
           .markdownTheme(.helioMarkdown(fontSize: 17, lineSpacing: 3, textSelection: true))
+          .opensLinksInItsColumn()
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding()
       }

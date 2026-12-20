@@ -19,6 +19,11 @@ struct BehaviorPanel: View {
     List {
       Group {
         Section("General") {
+          Toggle(isOn: $behaviorDefSettings.openLinksInDefaultBrowser) {
+            Text("Open web links in the default browser")
+            Text("Some links may open in an installed app.")
+          }
+          .id("Open web links in the default browser")
           Toggle("Open Youtube Videos Externally", isOn: $behaviorDefSettings.openYoutubeApp)
             .id("Open Youtube Videos Externally")
           Toggle("Haptic feedback", isOn: $behaviorDefSettings.haptics)

@@ -13120,6 +13120,50 @@
         }
       }
     },
+    "Open web links in the default browser" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weblinks im Standardbrowser öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les liens web dans le navigateur par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri i link web nel browser predefinito"
+          }
+        }
+      }
+    },
+    "Some links may open in an installed app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche Links werden möglicherweise in einer installierten App geöffnet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains liens peuvent s’ouvrir dans une app installée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni link potrebbero aprirsi in un’app installata."
+          }
+        }
+      }
+    },
     "Open Youtube Videos Externally" : {
       "localizations" : {
         "de" : {

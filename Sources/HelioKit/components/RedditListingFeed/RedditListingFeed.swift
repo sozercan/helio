@@ -145,7 +145,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           HStack(spacing: 12) {
             if let webURL = warning.webURL {
               Button("Open on Reddit", systemImage: "safari") {
-                nav.to(.web(webURL), from: navColumn)
+                nav.openWebFallback(webURL, from: navColumn, source: .contentWarning)
               }
               .buttonStyle(.actionSecondary)
             }
