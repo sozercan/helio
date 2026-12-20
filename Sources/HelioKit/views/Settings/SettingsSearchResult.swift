@@ -101,17 +101,27 @@ struct SettingsSearchResult: Identifiable {
 
   func path(swipeAnywhere: Bool) -> [Router.NavDest] {
     guard let parent = panel.parent else { return [.setting(panel)] }
-    if parent == .gestures, swipeAnywhere { return [.setting(parent)] }
+    if parent == .gestures, swipeAnywhere {
+      return [.setting(parent)]
+    }
     return [.setting(parent), .setting(panel)]
   }
 
   static func matching(_ query: String, supportsCredentialSync: Bool = true, supportsLiveText: Bool = true, supportsAppLock: Bool = true, showsDarkBackground: Bool = true) -> [Self] {
     let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
     return all.filter { item in
-      if item.id == "Sync credentials", !supportsCredentialSync { return false }
-      if item.id == "Live Text", !supportsLiveText { return false }
-      if item.id == "Lock Helio", !supportsAppLock { return false }
-      if item.id == "Dark Background", !showsDarkBackground { return false }
+      if item.id == "Sync credentials", !supportsCredentialSync {
+        return false
+      }
+      if item.id == "Live Text", !supportsLiveText {
+        return false
+      }
+      if item.id == "Lock Helio", !supportsAppLock {
+        return false
+      }
+      if item.id == "Dark Background", !showsDarkBackground {
+        return false
+      }
       return words.allSatisfy { word in item.terms.contains { $0.localizedStandardContains(word) } }
     }
   }

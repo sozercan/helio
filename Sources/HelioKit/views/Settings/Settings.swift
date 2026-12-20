@@ -9,6 +9,8 @@ struct Settings: View {
   @Default(.AppearanceDefSettings) private var appearance
   @Default(.BehaviorDefSettings) private var behavior
   @State private var query = ""
+  @State private var searchPresented = false
+  @FocusState private var searchFocused: Bool
   @State private var selected: SettingsSearchResult?
 
   private var hinge: CGRect? {
@@ -55,15 +57,20 @@ struct Settings: View {
       router.firstIsSidebarSelection = wide
     }
     .onChange(of: router.fullPath.isEmpty) { _, empty in
-      if empty { selected = nil }
+      if empty {
+        selected = nil
+      }
     }
     .onChange(of: wide && router.fullPath.isEmpty, initial: true) { _, needsSelection in
-      if needsSelection { router.firstSelected = .setting(.appearance) }
+      if needsSelection {
+        router.firstSelected = .setting(.appearance)
+      }
     }
   }
 
   private var directory: some View {
     List {
+      PaneSearchRow(text: $query, isPresented: $searchPresented, focused: $searchFocused, prompt: "Search settings", horizontalPadding: 0)
       if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         Section {
           rows(SettingsSearchResult.app)
@@ -88,7 +95,7 @@ struct Settings: View {
     }
     .themedListBG(theme.lists.bg)
     .listSectionSpacing(14)
-    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
+    .paneSearchable(text: $query, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
     .navigationTitle("Settings")
     #if targetEnvironment(macCatalyst)
       .navigationBarTitleDisplayMode(.inline)

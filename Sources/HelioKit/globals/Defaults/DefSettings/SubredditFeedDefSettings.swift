@@ -34,9 +34,13 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
 
   func initialSort(for subreddit: Subreddit) -> SubListingSortOption {
     guard let key = sortKey(for: subreddit) else { return preferredSort }
-    if let saved = subredditSorts[key] { return saved }
+    if let saved = subredditSorts[key] {
+      return saved
+    }
     for alias in subreddit.settingsLookupKeys {
-      if let saved = subredditSorts[alias] ?? subredditSorts[alias.lowercased()] { return saved }
+      if let saved = subredditSorts[alias] ?? subredditSorts[alias.lowercased()] {
+        return saved
+      }
     }
     return preferredSort
   }

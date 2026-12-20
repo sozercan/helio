@@ -94,7 +94,9 @@ class Router: Hashable, Equatable, Identifiable {
 
   var canGoBack: Bool {
     guard firstIsSidebarSelection, let first = fullPath.first else { return !fullPath.isEmpty }
-    if case .setting = first { return fullPath.count > 1 }
+    if case .setting = first {
+      return fullPath.count > 1
+    }
     return fullPath.count > (first.isFeed ? 1 : 0)
   }
 
