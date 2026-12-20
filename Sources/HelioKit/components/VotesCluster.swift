@@ -69,8 +69,10 @@ struct VotesClusterHorizontal: View, Equatable {
   let downvote: () -> Void
   var showUpVoteRatio: Bool
   @Environment(\.useTheme) private var theme
+  @Environment(\.controlSize) private var controlSize
+
   var body: some View {
-    HStack(spacing: showUpVoteRatio ? 4 : 8) {
+    HStack(spacing: controlSize == .small ? 0 : showUpVoteRatio ? 4 : 8) {
       VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
 
       VotesClusterInfo(ups: ups, scoreHidden: scoreHidden, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)

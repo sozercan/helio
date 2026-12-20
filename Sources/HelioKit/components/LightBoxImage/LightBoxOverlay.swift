@@ -67,26 +67,21 @@ struct LightBoxOverlay: View {
 
         if let scrubber {
           MediaProgressBar(scrubber: scrubber)
-            .padding(.horizontal, 12 + controlInset)
+            .padding(.horizontal, 24 + controlInset)
         }
 
-        ViewThatFits(in: .horizontal) {
-          controlBar(stacked: false)
-            .padding(.horizontal, controlInset)
-          controlBar(stacked: false)
-            .padding(.leading, safeArea.leading)
-            .padding(.trailing, safeArea.trailing)
-          controlBar(stacked: true)
-            .padding(.horizontal, controlInset)
-          controlBar(stacked: true)
-            .padding(.leading, safeArea.leading)
-            .padding(.trailing, safeArea.trailing)
+        HStack(spacing: 0) {
+          Spacer(minLength: max(8, safeArea.leading))
+          ViewThatFits(in: .horizontal) {
+            controlBar(stacked: false)
+            controlBar(stacked: true)
+          }
+          .layoutPriority(1)
+          Spacer(minLength: max(8, safeArea.trailing))
         }
         .environment(\.useTheme, theme)
         .controlSize(.small)
-        .frame(maxWidth: .infinity)
       }
-      .padding(.horizontal, 12)
       .padding(.bottom, 32)
       .background { edgeShade(top: false) }
     }
@@ -135,6 +130,7 @@ struct LightBoxOverlay: View {
           Text(formatBigNumber(data.num_comments))
         }
         .fontSize(17)
+        .padding(.horizontal, 8)
         .frame(minWidth: 44, minHeight: 44)
         .contentShape(Rectangle())
       }
