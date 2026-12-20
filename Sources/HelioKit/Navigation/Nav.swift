@@ -274,19 +274,20 @@ class Nav: Identifiable, Equatable {
   }
 
   private static func defaultBrowserURL(for url: URL) -> URL {
-    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-          let host = parts.host?.lowercased() else { return url }
-    if parts.scheme == "helioapp", host.contains(".") {
+    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+    if parts.scheme == "helioapp", parts.host?.contains(".") == true {
       parts.scheme = "https"
-      guard let webURL = parts.url, !isImageUrl(webURL.absoluteString) else { return url }
+      guard let restored = parts.url, !isImageUrl(restored.absoluteString) else { return url }
     }
-    guard let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return url }
-    if host == "reddit.com" || host.hasSuffix(".reddit.com") {
-      let fragment = parts.percentEncodedFragment ?? ""
-      let separator = fragment.contains(":~:") ? "&" : ":~:"
-      parts.percentEncodedFragment = fragment + separator + "open-in-browser"
-    }
-    return parts.url ?? url
+    guard let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
+          let webURL = parts.url else { return url }
+    guard var target = URLComponents(string: unwrapRedirectWrapperURL(webURL.absoluteString)),
+          let host = target.host?.lowercased(),
+          host == "reddit.com" || host.hasSuffix(".reddit.com") else { return webURL }
+    let fragment = target.percentEncodedFragment ?? ""
+    let separator = fragment.contains(":~:") ? "&" : ":~:"
+    target.percentEncodedFragment = fragment + separator + "open-in-browser"
+    return target.url ?? webURL
   }
 
   @MainActor

@@ -41,6 +41,7 @@ struct SubredditRulesTab: View {
                 let text = MarkdownUtil.formatForMarkdown(rule.description ?? "")
                 Markdown(text.isEmpty ? "Rule without description." : text)
                   .markdownTheme(.helioMarkdown(fontSize: 16))
+                  .opensLinksInItsColumn()
               }
             }
             .multilineTextAlignment(.leading)

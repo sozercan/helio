@@ -660,10 +660,16 @@ struct RedditLinkTests {
     defer { Defaults[.BehaviorDefSettings] = previous }
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
     let nav = Nav()
+    let wiki = "https%3A%2F%2Fwww.reddit.com%2Fr%2Fswift%2Fwiki%2Findex%3Fq%3Done%23section"
+    let browserWiki = "https://www.reddit.com/r/swift/wiki/index?q=one#section:~:open-in-browser"
+    let otherRedirect = "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F"
     for (link, expected) in [
       ("helioapp://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
       ("helioapp://example.com/pic.jpg", "helioapp://example.com/pic.jpg"),
-      ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", "https://www.reddit.com/r/swift/wiki/index?q=one#section:~:open-in-browser"),
+      ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
+      ("https://www.google.com/url?q=\(wiki)&sa=U", browserWiki),
+      ("helioapp://duckduckgo.com/l/?uddg=\(wiki)", browserWiki),
+      (otherRedirect, otherRedirect),
       ("https://reddit.com/wiki/#:~:text=Swift", "https://reddit.com/wiki/#:~:text=Swift&open-in-browser"),
       ("https://notreddit.com/", "https://notreddit.com/"),
     ] {
