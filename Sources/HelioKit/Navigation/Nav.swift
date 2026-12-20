@@ -65,6 +65,7 @@ class Nav: Identifiable, Equatable {
 
   enum PresentingSheet: Codable, Hashable, Identifiable, Equatable {
     case onboarding
+    case whatsNew
     case redditSignIn(RedditCredential?)
     case editingCredential(RedditCredential)
     case selectText(String)
@@ -79,6 +80,7 @@ class Nav: Identifiable, Equatable {
       switch self {
       case let .editingCredential(cred): newID = cred.id.uuidString
       case .onboarding: newID = "onboarding"
+      case .whatsNew: newID = "whats-new"
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
@@ -212,7 +214,11 @@ class Nav: Identifiable, Equatable {
     if tab != activeTab {
       switchTab(to: tab)
     }
-    routers[tab]?.navigateTo(dest, reset)
+    if tab == .settings, case .setting = dest {
+      self[tab].firstSelected = dest
+    } else {
+      routers[tab]?.navigateTo(dest, reset)
+    }
   }
 
   func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {

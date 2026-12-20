@@ -216,6 +216,43 @@ struct RouterTests {
     #expect(!router.canGoBack)
   }
 
+  @Test func settingsPreviewDoesNotReplaceTheDirectoryWhenFolding() {
+    let router = Router(id: "test")
+    router.firstIsSidebarSelection = true
+    #expect(router.settingsCategory == .setting(.appearance))
+    router.settingsDetailPath = []
+    router.firstIsSidebarSelection = false
+    #expect(router.fullPath.isEmpty)
+  }
+
+  @Test func settingsDetailKeepsItsParentWhenFolding() {
+    let router = Router(id: "test")
+    router.firstIsSidebarSelection = true
+    router.settingsDetailPath = [.setting(.themeGallery)]
+    router.firstIsSidebarSelection = false
+    #expect(router.fullPath == [.setting(.appearance), .setting(.themeGallery)])
+    router.goBack()
+    #expect(router.fullPath == [.setting(.appearance)])
+    router.firstIsSidebarSelection = true
+    router.settingsDetailPath = []
+    #expect(router.fullPath == [.setting(.appearance)])
+  }
+
+  @Test func settingsSidebarKeepsTheCategoryAndReplacesItOnAccountNavigation() {
+    let nav = Nav()
+    let router = nav[.settings]
+    router.firstIsSidebarSelection = true
+    router.firstSelected = .setting(.appearance)
+    router.navigateTo(.setting(.themeGallery))
+    router.goBack()
+    #expect(!router.canGoBack)
+    #expect(router.fullPath == [.setting(.appearance)])
+    nav.navigateTo(.settings, .setting(.credentials), false)
+    #expect(router.fullPath == [.setting(.credentials)])
+    router.firstIsSidebarSelection = false
+    #expect(router.canGoBack)
+  }
+
   @Test func backPopsEveryScreenOfAPlainStack() {
     let router = Router(id: "test")
     router.navigateTo(.setting(.appearance))

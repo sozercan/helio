@@ -25,6 +25,26 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   var showPrefixOnFeedTitle: Bool = true
   var subredditSorts: [String: SubListingSortOption] = .init()
 
+  func sortKey(for subreddit: Subreddit) -> String? {
+    guard perSubredditSort, !subreddit.isFeed else { return nil }
+    let name = subreddit.rawSubredditName.lowercased()
+    guard !name.isEmpty, !name.contains("+"), !name.contains("/"), name != "mod", name != "friends" else { return nil }
+    return "r/\(name)"
+  }
+
+  func initialSort(for subreddit: Subreddit) -> SubListingSortOption {
+    guard let key = sortKey(for: subreddit) else { return preferredSort }
+    if let saved = subredditSorts[key] {
+      return saved
+    }
+    for alias in subreddit.settingsLookupKeys {
+      if let saved = subredditSorts[alias] ?? subredditSorts[alias.lowercased()] {
+        return saved
+      }
+    }
+    return preferredSort
+  }
+
   enum CodingKeys: String, CodingKey {
     case preferredSort
     case preferredSearchSort

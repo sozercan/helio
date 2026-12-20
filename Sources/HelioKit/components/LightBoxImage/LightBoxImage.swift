@@ -1,13 +1,14 @@
 import Defaults
 import NukeUI
 import SwiftUI
+import VisionKit
 
 private let SPACING = 24.0
 
 struct LightBoxImage: View {
   var pages: [LightBoxPage]
   var i: Int
-  var doLiveText: Bool
+  private let doLiveText = ImageAnalyzer.isSupported && Defaults[.BehaviorDefSettings].doLiveText
   var reveal: ((String) -> Void)?
   var column: Router.Column?
   @State private var revealedFeedID: String?
@@ -34,10 +35,9 @@ struct LightBoxImage: View {
   @State private var seenPosts: Set<String> = []
   @GestureState private var dragging = false
 
-  init(pages: [LightBoxPage], i: Int, doLiveText: Bool, reveal: ((String) -> Void)? = nil, column: Router.Column? = nil) {
+  init(pages: [LightBoxPage], i: Int, reveal: ((String) -> Void)? = nil, column: Router.Column? = nil) {
     self.pages = pages
     self.i = i
-    self.doLiveText = doLiveText
     self.reveal = reveal
     self.column = column
     _revealedFeedID = State(initialValue: pages.indices.contains(i) ? pages[i].post.feedID : nil)
@@ -45,9 +45,9 @@ struct LightBoxImage: View {
     _activeIndex = State(initialValue: i)
   }
 
-  init(postTitle: String? = nil, badgeKit: BadgeKit? = nil, avatarImageRequest: ImageRequest? = nil, markAsSeen: (() async -> Void)? = nil, i: Int, imagesArr: [ImgExtracted], doLiveText: Bool) {
+  init(postTitle: String? = nil, badgeKit: BadgeKit? = nil, avatarImageRequest: ImageRequest? = nil, markAsSeen: (() async -> Void)? = nil, i: Int, imagesArr: [ImgExtracted]) {
     let post = LightBoxPost(key: "", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen)
-    self.init(pages: post.pages(imagesArr), i: i, doLiveText: doLiveText)
+    self.init(pages: post.pages(imagesArr), i: i)
   }
 
   private enum Axis {

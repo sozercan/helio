@@ -27,7 +27,7 @@ struct WithCredentialOnly<Content: View>: View {
           .buttonStyle(.action)
         }
 
-        Button("Go to credentials settings", systemImage: "gear") {
+        Button("Go to Accounts", systemImage: "gear") {
           nav.navigateTo(.settings, .setting(.credentials), false)
         }
         .buttonStyle(.actionOutlined)

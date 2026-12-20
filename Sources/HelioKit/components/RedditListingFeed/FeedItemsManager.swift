@@ -146,6 +146,12 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
   }
 
+  func selectSort(_ sort: SubListingSortOption, for subreddit: Subreddit?) {
+    sorting = sort
+    guard let subreddit, let key = Defaults[.SubredditFeedDefSettings].sortKey(for: subreddit) else { return }
+    Defaults[.SubredditFeedDefSettings].subredditSorts[key] = sort
+  }
+
   func discardResults() {
     current?.task.cancel()
     current = nil

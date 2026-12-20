@@ -1,8 +1,48 @@
+import Defaults
 import Foundation
 import Testing
 @testable import HelioKit
 
 struct SubListingSortOptionTests {
+  @MainActor
+  @Test func remembersSortAcrossVisitsOnlyWhenEnabled() throws {
+    let previous = Defaults[.SubredditFeedDefSettings]
+    defer { Defaults[.SubredditFeedDefSettings] = previous }
+    var settings = SubredditFeedDefSettings()
+    settings.preferredSort = .hot
+    settings.perSubredditSort = true
+    settings.subredditSorts = ["t5_sample": .new]
+    Defaults[.SubredditFeedDefSettings] = settings
+
+    let json = #"{"name":"t5_sample","id":"sample","display_name":"Example","url":"/r/Example/","public_description":""}"#
+    let community = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
+    let byName = Subreddit(id: "EXAMPLE")
+    #expect(settings.initialSort(for: community) == .new)
+    let manager = FeedItemsManager(sorting: .hot) { _, _, _, _, _ in nil }
+    manager.selectSort(.top(.week), for: community)
+    #expect(manager.query.sorting == .top(.week))
+    #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: byName) == .top(.week))
+    #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: Subreddit(id: "other")) == .hot)
+
+    Defaults[.SubredditFeedDefSettings].perSubredditSort = false
+    manager.selectSort(.new, for: byName)
+    #expect(manager.query.sorting == .new)
+    #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: community) == .hot)
+    Defaults[.SubredditFeedDefSettings].perSubredditSort = true
+    #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: community) == .top(.week))
+    manager.selectSort(.controversial(.year), for: byName)
+    #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: community) == .controversial(.year))
+  }
+
+  @Test func combinedFeedsDoNotSaveSorts() {
+    var settings = SubredditFeedDefSettings()
+    settings.perSubredditSort = true
+    for id in feedsAndSuch + ["mod", "friends", "one+two"] {
+      #expect(settings.sortKey(for: Subreddit(id: id)) == nil)
+    }
+    #expect(settings.sortKey(for: Subreddit.named("home")) == "r/home")
+  }
+
   private func decode(_ json: String) throws -> SubListingSortOption {
     try JSONDecoder().decode(SubListingSortOption.self, from: Data(json.utf8))
   }

@@ -57,6 +57,10 @@ final class RedditCredentialsManager {
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"
   static let keychainServiceString = "com.sertacozercan.helio.reddit-multi-credentials"
   private let persistence: CredentialStore?
+  var supportsCredentialSync: Bool {
+    persistence is KeychainCredentialStore
+  }
+
   private let reloadSelectedProfile: @MainActor () -> Void
   private let installed: InstalledCredentials?
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])

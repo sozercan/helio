@@ -6,7 +6,7 @@ struct PostSwipePanel: View {
 
   var body: some View {
     SwipePanel(actions: $settings.swipeActions)
-      .navigationTitle("Posts Swipe Settings")
+      .navigationTitle("Post swipes")
   }
 }
 
@@ -15,7 +15,7 @@ struct CommentSwipePanel: View {
 
   var body: some View {
     SwipePanel(actions: $settings.swipeActions)
-      .navigationTitle("Comments Swipe Settings")
+      .navigationTitle("Comment swipes")
   }
 }
 

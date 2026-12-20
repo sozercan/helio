@@ -353,7 +353,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             }
           }
         }
-        if ScreenAction.showsInNavigationBar, let sorting = Binding(Bindable(itemsManager).sorting) {
+        if ScreenAction.showsInNavigationBar, let sorting = sortSelection {
           ToolbarItem(placement: .topBarTrailing) {
             FeedSortMenu(sorting: sorting)
           }
@@ -599,11 +599,17 @@ extension RedditListingFeed {
     }
   }
 
+  private var sortSelection: Binding<SubListingSortOption>? {
+    let manager = itemsManager
+    guard let current = manager.sorting else { return nil }
+    return Binding(get: { manager.sorting ?? current }, set: { [subreddit] in manager.selectSort($0, for: subreddit) })
+  }
+
   private func actions(filters: [ShallowCachedFilter], compactPerSubreddit: [String: Bool], compactByDefault: Bool, canvasSubreddits: Set<String>) -> [ScreenAction] {
     var actions: [ScreenAction] = extraActions
     let manager = itemsManager
-    if manager.sorting != nil {
-      actions.append(.sortPosts(manager.sorting) { manager.sorting = $0 })
+    if let sorting = sortSelection {
+      actions.append(.sortPosts(sorting.wrappedValue) { sorting.wrappedValue = $0 })
     }
     if let subreddit {
       let subKey = subreddit.settingsKey

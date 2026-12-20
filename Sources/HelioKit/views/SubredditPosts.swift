@@ -39,7 +39,8 @@ struct SubredditPosts: View, Equatable {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: Self.unsortedFeedIDs.contains(subreddit.id) ? nil : subFeedSettings.preferredSort, disableSearch: subreddit.id == savedKeyword || Self.unsortedFeedIDs.contains(subreddit.id), subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
+    let unsorted = Self.unsortedFeedIDs.contains(subreddit.id)
+    RedditListingFeed(feedId: subreddit.id, showSubInPosts: subreddit.isFeed, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: unsorted ? nil : subFeedSettings.initialSort(for: subreddit), disableSearch: subreddit.id == savedKeyword || unsorted, subreddit: subreddit, hideReadPosts: subreddit.id != savedKeyword, hideFilteredSubreddits: subreddit.isFeed && subreddit.id != savedKeyword, hideFilteredContent: subreddit.id != savedKeyword, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
       .sheet(isPresented: $submitting) {
         SubmitPostSheet(subreddit: subreddit.rawSubredditName)
       }

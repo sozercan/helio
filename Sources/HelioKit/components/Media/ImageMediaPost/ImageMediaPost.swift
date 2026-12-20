@@ -121,7 +121,7 @@ struct ImageMediaPost: View, Equatable {
     }
     .frame(maxWidth: compact ? nil : .infinity)
     .fullScreenCover(item: $lightbox) { lightbox in
-      LightBoxImage(pages: lightbox.pages, i: lightbox.start, doLiveText: Defaults[.BehaviorDefSettings].doLiveText, reveal: lightbox.reveal, column: lightbox.column)
+      LightBoxImage(pages: lightbox.pages, i: lightbox.start, reveal: lightbox.reveal, column: lightbox.column)
     }
   }
 }

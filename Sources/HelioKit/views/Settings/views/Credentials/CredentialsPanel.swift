@@ -1,57 +1,56 @@
 import Defaults
-import Nuke
 import SwiftUI
 
 struct CredentialsPanel: View {
   @Environment(\.nav) private var nav
-  private let credentialsManager = RedditCredentialsManager.shared
-
-  var body: some View {
-    Group {
-      if credentialsManager.credentials.isEmpty {
-        CredentialsPanelEmptyView()
-      } else {
-        CredentialsPanelList(credentials: credentialsManager.credentials, selectedCredentialID: credentialsManager.selectedCredential?.id)
-      }
-    }
-    .navigationTitle("Credentials")
-    .toolbar {
-      ToolbarItem {
-        Menu {
-          Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
-            nav.present(.redditSignIn(nil))
-          }
-          Button("Use an Existing API Key", systemImage: "key.fill") {
-            nav.present(.editingCredential(.init()))
-          }
-        } label: {
-          Label("Add Account", systemImage: "plus")
-        } primaryAction: {
-          nav.present(.redditSignIn(nil))
-        }
-      }
-    }
-    .navigationBarTitleDisplayMode(.large)
-  }
-}
-
-struct CredentialsPanelList: View {
-  var credentials: [RedditCredential]
-  var selectedCredentialID: UUID?
+  @Environment(\.useTheme) private var theme
+  @Default(.BehaviorDefSettings) private var behavior
+  private let manager = RedditCredentialsManager.shared
 
   var body: some View {
     List {
       Group {
-        Section {
-          ForEach(credentials) { cred in
-            CredentialPanelItem(cred: cred, inUse: cred.id == selectedCredentialID)
+        if !manager.credentials.isEmpty {
+          Section {
+            ForEach(manager.credentials) { credential in
+              CredentialPanelItem(cred: credential, inUse: credential.id == manager.selectedCredential?.id)
+            }
+          } footer: {
+            Text("To switch accounts, hold the \"me\" (or your username) tab pressed in the bottom bar.")
           }
-        } footer: {
-          Text("To switch accounts, hold the \"me\" (or your username) tab pressed in the bottom bar.")
+        }
+
+        Section("Reddit") {
+          Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
+            nav.present(.redditSignIn(nil))
+          }
+          .id("Sign in with Reddit")
+          Button("Use an Existing API Key", systemImage: "key") {
+            nav.present(.editingCredential(.init()))
+          }
+          .id("Use an Existing API Key")
+        }
+
+        if manager.supportsCredentialSync {
+          Section("iCloud") {
+            Toggle("Sync credentials", isOn: $behavior.iCloudSyncCredentials)
+              .id("Sync credentials")
+          }
+        }
+
+        if manager.credentials.isEmpty {
+          Section {
+            Button("Show welcome screen", systemImage: "sun.max") {
+              Defaults[.GeneralDefSettings].onboardingState = .active
+              nav.present(.onboarding)
+            }
+          }
         }
       }
       .themedListSection()
     }
-    .navigationBarTitleDisplayMode(.large)
+    .themedListBG(theme.lists.bg)
+    .navigationTitle("Accounts")
+    .navigationBarTitleDisplayMode(.inline)
   }
 }
