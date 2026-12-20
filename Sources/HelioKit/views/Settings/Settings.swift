@@ -36,9 +36,9 @@ struct Settings: View {
           .environment(\.paneHingeEdges, hinge == nil ? [] : .trailing)
           .frame(width: hinge.map { $0.minX - metrics.contentFrame.minX } ?? min(320, max(250, metrics.contentFrame.width * 0.32)))
           Divider().frame(width: hinge?.width ?? 1)
-          NavigationStack(path: $router.path) {
-            destination(router.firstSelected ?? .setting(.appearance))
-              .id(router.firstSelected)
+          NavigationStack(path: $router.settingsDetailPath) {
+            destination(router.settingsCategory)
+              .id(router.settingsCategory)
               .navigationDestination(for: Router.NavDest.self, destination: destination)
           }
           .environment(\.paneHingeEdges, hinge == nil ? [] : .leading)
@@ -61,11 +61,6 @@ struct Settings: View {
     .onChange(of: router.fullPath.last) { _, destination in
       if let selected, destination != selected.path(swipeAnywhere: behavior.enableSwipeAnywhere).last {
         self.selected = nil
-      }
-    }
-    .onChange(of: wide && router.fullPath.isEmpty, initial: true) { _, needsSelection in
-      if needsSelection {
-        router.firstSelected = .setting(.appearance)
       }
     }
   }
@@ -105,7 +100,7 @@ struct Settings: View {
 
   private func rows(_ items: [SettingsSearchResult]) -> some View {
     ForEach(items) { item in
-      let active = wide && router.firstSelected == .setting(item.panel) && item.icon != nil
+      let active = wide && router.settingsCategory == .setting(item.panel) && item.icon != nil
       Button {
         let path = item.path(swipeAnywhere: behavior.enableSwipeAnywhere)
         searchFocused = false
@@ -168,6 +163,20 @@ struct Settings: View {
           guard !Task.isCancelled else { return }
           proxy.scrollTo(selected.id, anchor: .center)
         }
+    }
+  }
+}
+
+extension Router {
+  var settingsCategory: NavDest {
+    firstSelected ?? .setting(.appearance)
+  }
+
+  var settingsDetailPath: [NavDest] {
+    get { path }
+    set {
+      guard firstSelected != nil || !newValue.isEmpty else { return }
+      fullPath = [settingsCategory] + newValue
     }
   }
 }

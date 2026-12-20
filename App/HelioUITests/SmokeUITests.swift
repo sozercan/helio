@@ -72,6 +72,27 @@ final class SmokeUITests: XCTestCase {
     XCTAssertTrue(tabButton("Posts").isSelected)
   }
 
+  func testBackSwipeReturnsFromNestedSettingsToSearch() throws {
+    openTab("Settings")
+    try XCTSkipIf(app.navigationBars["Appearance"].exists, "Needs a compact window")
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
+    search.tap()
+    search.typeText("Themes")
+    let result = app.buttons["Themes, Appearance"].firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+    result.tap()
+    XCTAssertTrue(app.navigationBars["Themes"].waitForExistence(timeout: 5))
+
+    let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+    edge.press(forDuration: 0.05, thenDragTo: end)
+    XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+    edge.press(forDuration: 0.05, thenDragTo: end)
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+    XCTAssertEqual(search.value as? String, "Themes")
+  }
+
   func testWideLayoutSurvivesRotation() throws {
     guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("Needs a wide window") }
     openTab("Settings")

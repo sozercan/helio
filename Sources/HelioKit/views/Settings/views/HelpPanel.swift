@@ -1,11 +1,9 @@
 import SwiftUI
-import WhatsNewKit
 
 struct HelpPanel: View {
   @Environment(\.nav) private var nav
   @Environment(\.openURL) private var openURL
   @Environment(\.useTheme) private var theme
-  @State private var presentingWhatsNew = false
   @State private var exportingDiagnostics = false
   @State private var diagnosticsError: String?
 
@@ -16,7 +14,7 @@ struct HelpPanel: View {
           WSNavigationLink(.setting(.about), String(localized: "About Helio"), icon: "info.circle")
           if !getCurrentChangelog().isEmpty {
             WSListButton(String(localized: "What’s New"), icon: "sparkles") {
-              presentingWhatsNew = true
+              nav.present(.whatsNew)
             }
           }
         }
@@ -44,11 +42,6 @@ struct HelpPanel: View {
       .themedListSection()
     }
     .themedListBG(theme.lists.bg)
-    .sheet(isPresented: $presentingWhatsNew) {
-      if let isNew = getCurrentChangelog().first {
-        WhatsNewView(whatsNew: isNew)
-      }
-    }
     .alert("Diagnostics", isPresented: Binding(get: { diagnosticsError != nil }, set: {
       if !$0 {
         diagnosticsError = nil
