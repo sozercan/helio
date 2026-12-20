@@ -275,7 +275,7 @@ class Nav: Identifiable, Equatable {
 
   private static func defaultBrowserURL(for url: URL) -> URL {
     guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-    if parts.scheme == "helioapp", parts.host?.contains(".") == true {
+    if parts.scheme == "helioapp", parts.host?.isEmpty == false {
       parts.scheme = "https"
       guard let restored = parts.url, !isImageUrl(restored.absoluteString) else { return url }
     }

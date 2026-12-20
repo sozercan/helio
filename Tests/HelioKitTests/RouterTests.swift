@@ -665,6 +665,9 @@ struct RedditLinkTests {
     let otherRedirect = "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F"
     for (link, expected) in [
       ("helioapp://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
+      ("helioapp://intranet/article", "https://intranet/article"),
+      ("helioapp://[2001:db8::1]:8443/article?q=one#section", "https://[2001:db8::1]:8443/article?q=one#section"),
+      ("helioapp:///article", "helioapp:///article"),
       ("helioapp://example.com/pic.jpg", "helioapp://example.com/pic.jpg"),
       ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
       ("https://www.google.com/url?q=\(wiki)&sa=U", browserWiki),
