@@ -1,9 +1,52 @@
+import SwiftUI
 import Testing
 import VisionKit
 @testable import HelioKit
 
 @MainActor
 struct LightBoxOverlayTests {
+  @Observable
+  final class Page {
+    var key = "first"
+    var author = "SampleOne"
+    var age: Double = 5400
+    let now = Date().timeIntervalSince1970
+  }
+
+  private struct Viewer: View {
+    let page: Page
+
+    var body: some View {
+      let badge = BadgeKit(numComments: 0, ups: 0, saved: false, author: page.author, authorFullname: "", userFlair: "", created: page.now - page.age)
+      LightBoxOverlay(postKey: page.key, postTitle: "Photo", badgeKit: badge, avatarImageRequest: nil, opacity: 1, index: 0, count: 1, loading: .constant(false), done: .constant(false), doneNote: .constant(nil))
+        .frame(width: 360, height: 480)
+    }
+  }
+
+  @Test func bylineUpdatesWhenPagingBetweenPostsWithoutAvatarsOrFlair() async throws {
+    let page = Page()
+    let renderer = ImageRenderer(content: Viewer(page: page))
+    func rendered(after previous: Data? = nil) async throws -> Data {
+      var image = try #require(renderer.uiImage?.pngData())
+      for _ in 0 ..< 100 {
+        if image != previous { break }
+        try await Task.sleep(for: .milliseconds(10))
+        image = try #require(renderer.uiImage?.pngData())
+      }
+      return image
+    }
+
+    let first = try await rendered()
+    page.key = "second"
+    page.author = "SampleTwo"
+    let second = try await rendered(after: first)
+    page.key = "third"
+    page.age = 90000
+    let third = try await rendered(after: second)
+    #expect(first != second)
+    #expect(second != third)
+  }
+
   @Test func liveTextFollowsTheImageEvenWhenPagesShareAURL() throws {
     let url = try #require(URL(string: "https://example.com/photo.jpg"))
     let image = ImgExtracted(url: url, size: CGSize(width: 400, height: 500), request: .init(url: url))

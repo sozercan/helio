@@ -3,6 +3,7 @@ import NukeUI
 import SwiftUI
 
 struct LightBoxOverlay: View {
+  let postKey: String
   let postTitle: String
   let badgeKit: BadgeKit
   let avatarImageRequest: ImageRequest?
@@ -47,6 +48,7 @@ struct LightBoxOverlay: View {
           .fontSize(20, .semibold)
           .allowsHitTesting(false)
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
+          .id(postKey)
       }
       .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
       .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
