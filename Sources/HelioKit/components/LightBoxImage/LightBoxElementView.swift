@@ -10,6 +10,7 @@ struct LightBoxElementView: View {
   var onHold: ((LightBoxScrub) -> Void)?
   var doLiveText: Bool
   var showOverlay: Bool
+  var liveText: LightBoxLiveText?
   var gifScrubber: GIFScrubber?
   @Binding var isPinching: Bool
   @State private var altSize: CGSize = .zero
@@ -17,6 +18,7 @@ struct LightBoxElementView: View {
   var body: some View {
     ZoomableScrollView(onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {
       URLImage(url: el.url, doLiveText: doLiveText, showOverlay: showOverlay, gifScrubber: gifScrubber)
+        .environment(\.lightBoxLiveText, liveText)
         .scaledToFit()
     }
     .modifier(LightBoxImageAccessibility(label: label ?? "Image", keepsLiveText: doLiveText))

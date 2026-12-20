@@ -125,7 +125,7 @@ struct LightBoxImage: View {
     let onSwipe: ((Int) -> Void)? = pages.count > 1 ? { self.page(to: index + $0) } : nil
     switch page.media {
     case let .image(img):
-      LightBoxElementView(el: img, width: pageWidth, label: page.post.title, onTap: toggleOverlay, onSwipe: onSwipe, onHold: img.url.isGIF ? hold : nil, doLiveText: doLiveText, showOverlay: showOverlay, gifScrubber: img.url.isGIF ? media.gif(index) : nil, isPinching: $isPinching, isZoomed: zoomBinding(for: index))
+      LightBoxElementView(el: img, width: pageWidth, label: page.post.title, onTap: toggleOverlay, onSwipe: onSwipe, onHold: img.url.isGIF ? hold : nil, doLiveText: doLiveText, showOverlay: showOverlay, liveText: doLiveText ? media.liveText(index) : nil, gifScrubber: img.url.isGIF ? media.gif(index) : nil, isPinching: $isPinching, isZoomed: zoomBinding(for: index))
     case let .video(video, _):
       if let player = media.video(index, onPictureInPictureStart: close) {
         LightBoxVideoPage(video: player, holder: player.holder, width: pageWidth, posterURL: video.posterURL, label: page.post.title, selected: index == activeIndex, onTap: toggleOverlay, onSwipe: onSwipe, onHold: hold)
@@ -167,7 +167,8 @@ struct LightBoxImage: View {
     if pages.indices.contains(activeIndex), let postTitle = pages[activeIndex].post.title, let badgeKit = pages[activeIndex].post.badgeKit {
       let page = pages[activeIndex]
       let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
-      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
+      let liveText = doLiveText ? media.liveText(activeIndex) : nil
+      LightBoxOverlay(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: liveText?.highlighted == true ? 0 : opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, liveText: liveText, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
     }
   }
 
@@ -393,12 +394,22 @@ struct LightBoxZoomState: Equatable {
 @MainActor
 final class LightBoxMediaStore {
   private let pages: [LightBoxPage]
+  private var liveTexts: [Int: LightBoxLiveText] = [:]
   private var gifs: [Int: GIFScrubber] = [:]
   private var videos: [Int: LightBoxVideo] = [:]
   private var shown: Int?
 
   init(pages: [LightBoxPage]) {
     self.pages = pages
+  }
+
+  func liveText(_ index: Int) -> LightBoxLiveText? {
+    let page = pages[index]
+    guard page.post.title != nil, page.post.badgeKit != nil, let image = page.media.image, !image.url.isGIF else { return nil }
+    if let existing = liveTexts[index] { return existing }
+    let liveText = LightBoxLiveText()
+    liveTexts[index] = liveText
+    return liveText
   }
 
   func gif(_ index: Int) -> GIFScrubber {
@@ -439,6 +450,9 @@ final class LightBoxMediaStore {
     for (other, player) in videos where abs(other - index) > 1 {
       player.release()
       videos[other] = nil
+    }
+    for other in liveTexts.keys where abs(other - index) > 1 {
+      liveTexts[other] = nil
     }
     for other in gifs.keys where abs(other - index) > 1 {
       gifs[other] = nil

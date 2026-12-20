@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct LightBoxButton: View {
+  @Environment(\.controlSize) private var controlSize
   @State private var pressed = false
   var icon: String
   var label: String
   var action: (() -> Void)?
   var disabled = false
   var body: some View {
+    let size: CGFloat = controlSize == .small ? 44 : 56
     Button {
       if !disabled {
         withAnimation(.interpolatingSpring(stiffness: 250, damping: 15)) { pressed = true }
@@ -16,7 +18,7 @@ struct LightBoxButton: View {
     } label: {
       Image(systemName: icon)
         .fontSize(20)
-        .frame(width: 56, height: 56)
+        .frame(width: size, height: size)
         .background(Circle().fill(.secondary.opacity(pressed ? 0.15 : 0)))
         .contentShape(Circle())
         .scaleEffect(pressed ? 0.95 : 1)

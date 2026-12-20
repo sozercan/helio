@@ -12,6 +12,7 @@ struct LightBoxOverlay: View {
   var closeEdge: HorizontalEdge = .trailing
   var navColumn: Router.Column?
   var img: ImgExtracted?
+  var liveText: LightBoxLiveText?
   var gallery: [ImgExtracted] = []
   var video: LightBoxVideo?
   var index: Int
@@ -29,108 +30,96 @@ struct LightBoxOverlay: View {
     max(safeArea.leading, safeArea.trailing)
   }
 
+  private var overlayTheme: HelioTheme {
+    var theme = selectedTheme
+    let white = ColorSchemes(light: ThemeColor(hex: "FFFFFF"), dark: ThemeColor(hex: "FFFFFF"))
+    theme.postLinks.theme.badge.authorText.color = white
+    theme.postLinks.theme.badge.statsText.color = white
+    theme.posts.badge.scoreText = white
+    return theme
+  }
+
   var body: some View {
-    VStack(alignment: .leading) {
+    let theme = overlayTheme
+    VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 8) {
         Text(postTitle)
           .fontSize(20, .semibold)
           .allowsHitTesting(false)
-        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: selectedTheme.postLinks.theme.badge)
+        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
       }
       .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
       .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
+      .padding(.horizontal, 12)
+      .padding(.top, 64)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background { edgeShade(top: true) }
 
-      Spacer()
+      Spacer(minLength: 0)
 
-      if count > 1 {
-        Text("\(index + 1)/\(count)")
-          .fontSize(16, .semibold)
-          .accessibilityLabel("Image \(index + 1) of \(count)")
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .background(Capsule(style: .continuous).fill(.regularMaterial))
-          .frame(maxWidth: .infinity)
-          .padding(.horizontal, controlInset)
-          .allowsHitTesting(false)
+      VStack(spacing: 8) {
+        if count > 1 {
+          Text("\(index + 1)/\(count)")
+            .fontSize(16, .semibold)
+            .accessibilityLabel("Image \(index + 1) of \(count)")
+            .allowsHitTesting(false)
+        }
+
+        if let scrubber {
+          MediaProgressBar(scrubber: scrubber)
+            .padding(.horizontal, 12 + controlInset)
+        }
+
+        ViewThatFits(in: .horizontal) {
+          controlBar(stacked: false)
+            .padding(.horizontal, controlInset)
+          controlBar(stacked: false)
+            .padding(.leading, safeArea.leading)
+            .padding(.trailing, safeArea.trailing)
+          controlBar(stacked: true)
+            .padding(.horizontal, controlInset)
+          controlBar(stacked: true)
+            .padding(.leading, safeArea.leading)
+            .padding(.trailing, safeArea.trailing)
+        }
+        .environment(\.useTheme, theme)
+        .controlSize(.small)
+        .frame(maxWidth: .infinity)
       }
-
-      if let scrubber {
-        MediaProgressBar(scrubber: scrubber)
-          .padding(.horizontal, 12 + controlInset)
-          .padding(.bottom, 8)
-      }
-
-      ViewThatFits(in: .horizontal) {
-        controlRow
-          .padding(.horizontal, controlInset)
-        controlStack
-          .padding(.horizontal, controlInset)
-        controlStack
-          .padding(.leading, safeArea.leading)
-          .padding(.trailing, safeArea.trailing)
-      }
-      .environment(\.colorScheme, .dark)
-      .compositingGroup()
-      .frame(maxWidth: .infinity)
+      .padding(.horizontal, 12)
+      .padding(.bottom, 32)
+      .background { edgeShade(top: false) }
     }
+    .environment(\.colorScheme, .dark)
     .multilineTextAlignment(.leading)
-    .foregroundColor(.white)
-    .padding(.horizontal, 12)
-    .padding(.bottom, 32)
-    .padding(.top, 64)
+    .foregroundStyle(.white)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      VStack(spacing: 0) {
-        Rectangle()
-          .fill(LinearGradient(
-            gradient: Gradient(stops: [
-              .init(color: Color.black.opacity(1), location: 0),
-              .init(color: Color.black.opacity(0), location: 1),
-            ]),
-            startPoint: .top,
-            endPoint: .bottom,
-          ))
-          .frame(height: 150)
-        Spacer()
-        Rectangle()
-          .fill(LinearGradient(
-            gradient: Gradient(stops: [
-              .init(color: Color.black.opacity(1), location: 0),
-              .init(color: Color.black.opacity(0), location: 1),
-            ]),
-            startPoint: .bottom,
-            endPoint: .top,
-          ))
-          .frame(height: 150)
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .allowsHitTesting(false),
-    )
     .compositingGroup()
     .opacity(opacity)
     .allowsHitTesting(opacity != 0)
   }
 
-  private var controlRow: some View {
-    HStack(spacing: 12) {
-      voteGroup
-      actionButtons
-    }
-    .padding(.leading, entity?.data == nil ? 0 : 8)
-    .glassEffect(.regular, in: Capsule(style: .continuous))
+  private func edgeShade(top: Bool) -> some View {
+    let start: UnitPoint = top ? .top : .bottom
+    let end: UnitPoint = top ? .bottom : .top
+    let shade = Color.black.opacity(0.68)
+    return LinearGradient(colors: [.black.opacity(0.8), shade], startPoint: start, endPoint: end)
+      .overlay(alignment: top ? .bottom : .top) {
+        LinearGradient(colors: [shade, .clear], startPoint: start, endPoint: end)
+          .frame(height: 72)
+          .offset(y: top ? 72 : -72)
+      }
+      .allowsHitTesting(false)
   }
 
-  private var controlStack: some View {
-    VStack(spacing: 8) {
-      if entity?.data != nil {
-        HStack(spacing: 12) { voteGroup }
-          .padding(.horizontal, 8)
-          .frame(minHeight: 56)
-          .glassEffect(.regular, in: Capsule(style: .continuous))
-      }
-      HStack(spacing: 12) { actionButtons }
-        .glassEffect(.regular, in: Capsule(style: .continuous))
+  private func controlBar(stacked: Bool) -> some View {
+    let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+    return layout {
+      HStack(spacing: 0) { voteGroup }
+      HStack(spacing: 0) { actionButtons }
     }
+    .padding(6)
+    .glassEffect(.regular.tint(.black.opacity(0.35)), in: RoundedRectangle(cornerRadius: 28))
   }
 
   @ViewBuilder
@@ -169,6 +158,11 @@ struct LightBoxOverlay: View {
         LightBoxVideoButtons(video: video, loading: $loading, done: $done)
       }
     } else if let img {
+      if let liveText, liveText.available {
+        LightBoxButton(icon: "text.viewfinder", label: String(localized: "Live Text")) {
+          liveText.highlight()
+        }
+      }
       LightBoxButton(icon: "square.and.arrow.down", label: "Save Image") {
         withAnimation(spring) {
           loading = true
@@ -327,8 +321,8 @@ private struct LightBoxVideoButtons: View {
     } label: {
       Image(systemName: "ellipsis.circle")
         .font(.system(size: 20, weight: .semibold))
-        .frame(width: 48, height: 48)
-        .background(Circle().fill(.ultraThinMaterial))
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
         .accessibilityLabel("Video Options")
     }
     .buttonStyle(.plain)

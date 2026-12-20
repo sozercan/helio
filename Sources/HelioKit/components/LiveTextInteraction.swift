@@ -2,37 +2,61 @@ import SwiftUI
 import UIKit
 import VisionKit
 
+@MainActor @Observable
+final class LightBoxLiveText: ImageAnalysisInteractionDelegate {
+  private weak var current: ImageAnalysisInteraction?
+  private(set) var highlighted = false
+  var available: Bool { current != nil }
+
+  func attach(_ interaction: ImageAnalysisInteraction) {
+    current = interaction
+    interaction.delegate = self
+    highlighted = interaction.selectableItemsHighlighted
+  }
+
+  func highlight() {
+    guard let current else { return }
+    current.isSupplementaryInterfaceHidden = false
+    current.selectableItemsHighlighted = true
+    highlighted = current.selectableItemsHighlighted
+  }
+
+  func interaction(_ interaction: ImageAnalysisInteraction, highlightSelectedItemsDidChange highlighted: Bool) {
+    guard interaction === current else { return }
+    self.highlighted = highlighted
+    interaction.isSupplementaryInterfaceHidden = !highlighted
+  }
+}
+
+extension EnvironmentValues {
+  @Entry var lightBoxLiveText: LightBoxLiveText?
+}
+
 @MainActor
 struct LiveTextInteraction: UIViewRepresentable {
   var image: Image
   var showOverlay: Bool
-  let analyzer = ImageAnalyzer()
-  let interaction = ImageAnalysisInteraction()
+  @Environment(\.lightBoxLiveText) private var liveText
 
-  func makeUIView(context: Context) -> some UIView {
+  func makeUIView(context: Context) -> LiveTextImageView {
     let imageView = LiveTextImageView()
     guard let image = ImageRenderer(content: image).uiImage else {
       imageView.image = UIImage(named: "emptyThumb")
       return imageView
     }
     imageView.image = image
-    if ImageAnalyzer.isSupported {
-      imageView.addInteraction(interaction)
-    }
+    let interaction = imageView.analysisInteraction
+    interaction.isSupplementaryInterfaceHidden = liveText != nil || !showOverlay
+    imageView.addInteraction(interaction)
     imageView.contentMode = .scaleAspectFit
 
     Task {
-      if ImageAnalyzer.isSupported {
-        let configsArray: ImageAnalyzer.AnalysisTypes = [.text, .machineReadableCode]
-        let configuration = ImageAnalyzer.Configuration(configsArray)
-        do {
-          let analysis = try await analyzer.analyze(image, configuration: configuration)
-          interaction.preferredInteractionTypes = .automatic
-          interaction.isSupplementaryInterfaceHidden = false
-          interaction.analysis = analysis
-        } catch {
-          print(error)
-        }
+      let configuration = ImageAnalyzer.Configuration([.text, .machineReadableCode])
+      guard let analysis = try? await ImageAnalyzer().analyze(image, configuration: configuration), interaction.view != nil else { return }
+      interaction.preferredInteractionTypes = .automatic
+      interaction.analysis = analysis
+      if analysis.hasResults(for: .text) || analysis.hasResults(for: .machineReadableCode) {
+        liveText?.attach(interaction)
       }
     }
 
@@ -40,16 +64,17 @@ struct LiveTextInteraction: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: UIViewType, context: Context) {
-    if let view = uiView as? LiveTextImageView,
-       let interaction = uiView.interactions.first as? ImageAnalysisInteraction,
-       showOverlay == interaction.isSupplementaryInterfaceHidden
-    {
-      interaction.setSupplementaryInterfaceHidden(!showOverlay, animated: true)
+    let interaction = uiView.analysisInteraction
+    let hidden = !showOverlay || (liveText != nil && !interaction.selectableItemsHighlighted)
+    if interaction.isSupplementaryInterfaceHidden != hidden {
+      interaction.setSupplementaryInterfaceHidden(hidden, animated: true)
     }
   }
 }
 
 class LiveTextImageView: UIImageView {
+  let analysisInteraction = ImageAnalysisInteraction()
+
   override var intrinsicContentSize: CGSize {
     window?.bounds.size ?? CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
   }
