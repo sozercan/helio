@@ -18,7 +18,7 @@ private struct OpenFromWebListener: ViewModifier {
       case let .comment(commentID, postID, subID):
         nav.navigateTo(.posts, .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID)), reset)
       case let .subreddit(name):
-        nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(id: name))), reset)
+        nav.openIncomingFeed(named: name)
       case let .user(username):
         nav.navigateTo(.posts, .reddit(.user(User(id: username))), reset)
       case let .shareLink(shareURL):
