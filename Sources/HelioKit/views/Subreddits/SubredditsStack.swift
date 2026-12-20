@@ -113,7 +113,7 @@ struct SubredditsStack: View {
       NavigationStack(path: $router.feedPath) {
         feedRoot
           .readableWidth()
-          .injectInTabDestinations()
+          .injectInTabDestinations(column: .feed)
           .hidesSidebarToggleOnMac()
       }
       .environment(\.navColumn, .feed)
@@ -199,7 +199,7 @@ struct SubredditsStack: View {
       }
       .ignoresPaneHingeInsets()
       .attachViewControllerToRouter(tabID: .posts)
-      .injectInTabDestinations()
+      .injectInTabDestinations(column: .post)
     }
     .environment(\.navColumn, .post)
     .columnContentWidth()

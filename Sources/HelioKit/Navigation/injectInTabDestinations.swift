@@ -16,8 +16,13 @@ extension View {
     self.modifier(AttachViewControllerToRouterModifier(tabID: tabID))
   }
 
-  func injectInTabDestinations() -> some View {
-    navigationDestination(for: Router.NavDest.self) { RouterDestinationView(dest: $0) }
+  func injectInTabDestinations(column: Router.Column? = nil) -> some View {
+    navigationDestination(for: Router.NavDest.self) { dest in
+      RouterDestinationView(dest: dest)
+        .if(column != nil && dest.isFeed) {
+          $0.environment(\.navColumn, column).columnContentWidth()
+        }
+    }
   }
 }
 

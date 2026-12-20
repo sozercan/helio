@@ -664,6 +664,46 @@ struct ReadableWidthTests {
 
 struct RedditLinkTests {
   @MainActor
+  @Test func repeatedFeedLinksKeepTheVisibleFeedAndItsOpenPost() {
+    let nav = Nav()
+    let router = nav[.posts]
+    let home = Subreddit(id: "home")
+    router.firstSelected = .reddit(.subFeed(home))
+    router.showsPostBesideFeed = true
+    guard case let .subreddit(name) = parseRedditURL("helioapp://r/home") else {
+      Issue.record("Expected a feed link")
+      return
+    }
+    nav.openIncomingFeed(named: name)
+    #expect(router.path.isEmpty)
+    guard case let .reddit(.subFeed(current)) = router.firstSelected else {
+      Issue.record("Expected Home")
+      return
+    }
+    #expect(current === home)
+
+    nav.openIncomingFeed(named: "pics")
+    nav.openIncomingFeed(named: "Pics")
+    let post = Router.NavDest.reddit(.post(Post(id: "abc", subID: "pics")))
+    router.navigateTo(post, from: .feed)
+    nav.openIncomingFeed(named: "pics")
+    #expect(router.feedPath == [.reddit(.subFeed(Subreddit(id: "pics")))])
+    #expect(router.postColumn == [post])
+  }
+
+  @MainActor
+  @Test func incomingHomeLinkFromAnotherTabReturnsToTheExistingRoot() {
+    let nav = Nav(activeTab: .search)
+    let router = nav[.posts]
+    let home = Router.NavDest.reddit(.subFeed(Subreddit(id: "home")))
+    router.firstSelected = home
+    router.navigateTo(.reddit(.user(User(id: "someone"))))
+    nav.openIncomingFeed(named: "home")
+    #expect(nav.activeTab == .posts)
+    #expect(router.fullPath == [home])
+  }
+
+  @MainActor
   @Test func browserPreferenceAppliesOnlyToOutgoingWebLinks() throws {
     let previous = Defaults[.BehaviorDefSettings]
     defer { Defaults[.BehaviorDefSettings] = previous }
