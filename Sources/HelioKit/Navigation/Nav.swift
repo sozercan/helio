@@ -225,8 +225,12 @@ class Nav: Identifiable, Equatable {
     let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: name)))
     let router = self[.posts]
     if activeTab == .posts {
-      if router.fullPath.last?.isSameFeed(as: dest) == true { return }
-      if router.showsPostBesideFeed, router.feedPanePath.last?.isSameFeed(as: dest) == true { return }
+      if router.fullPath.last?.isSameFeed(as: dest) == true {
+        return
+      }
+      if router.showsPostBesideFeed, router.feedPanePath.last?.isSameFeed(as: dest) == true {
+        return
+      }
     } else if router.firstSelected?.isSameFeed(as: dest) == true {
       selectFeed(dest, popToFeed: true)
       return
