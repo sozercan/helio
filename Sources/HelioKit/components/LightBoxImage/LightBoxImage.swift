@@ -406,7 +406,9 @@ final class LightBoxMediaStore {
   func liveText(_ index: Int) -> LightBoxLiveText? {
     let page = pages[index]
     guard page.post.title != nil, page.post.badgeKit != nil, let image = page.media.image, !image.url.isGIF else { return nil }
-    if let existing = liveTexts[index] { return existing }
+    if let existing = liveTexts[index] {
+      return existing
+    }
     let liveText = LightBoxLiveText()
     liveTexts[index] = liveText
     return liveText

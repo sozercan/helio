@@ -6,7 +6,9 @@ import VisionKit
 final class LightBoxLiveText: ImageAnalysisInteractionDelegate {
   private weak var current: ImageAnalysisInteraction?
   private(set) var highlighted = false
-  var available: Bool { current != nil }
+  var available: Bool {
+    current != nil
+  }
 
   func attach(_ interaction: ImageAnalysisInteraction) {
     current = interaction
@@ -46,7 +48,7 @@ struct LiveTextInteraction: UIViewRepresentable {
     }
     imageView.image = image
     let interaction = imageView.analysisInteraction
-    interaction.isSupplementaryInterfaceHidden = liveText != nil || !showOverlay
+    imageView.updateSupplementaryInterface(showOverlay: showOverlay, liveText: liveText, animated: false)
     imageView.addInteraction(interaction)
     imageView.contentMode = .scaleAspectFit
 
@@ -64,16 +66,19 @@ struct LiveTextInteraction: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: UIViewType, context: Context) {
-    let interaction = uiView.analysisInteraction
-    let hidden = !showOverlay || (liveText != nil && !interaction.selectableItemsHighlighted)
-    if interaction.isSupplementaryInterfaceHidden != hidden {
-      interaction.setSupplementaryInterfaceHidden(hidden, animated: true)
-    }
+    uiView.updateSupplementaryInterface(showOverlay: showOverlay, liveText: liveText, animated: true)
   }
 }
 
 class LiveTextImageView: UIImageView {
   let analysisInteraction = ImageAnalysisInteraction()
+
+  func updateSupplementaryInterface(showOverlay: Bool, liveText: LightBoxLiveText?, animated: Bool) {
+    let hidden = !(liveText?.highlighted ?? showOverlay)
+    if analysisInteraction.isSupplementaryInterfaceHidden != hidden {
+      analysisInteraction.setSupplementaryInterfaceHidden(hidden, animated: animated)
+    }
+  }
 
   override var intrinsicContentSize: CGSize {
     window?.bounds.size ?? CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)

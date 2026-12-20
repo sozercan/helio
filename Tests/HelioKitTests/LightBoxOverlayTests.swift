@@ -29,7 +29,9 @@ struct LightBoxOverlayTests {
     func rendered(after previous: Data? = nil) async throws -> Data {
       var image = try #require(renderer.uiImage?.pngData())
       for _ in 0 ..< 100 {
-        if image != previous { break }
+        if image != previous {
+          break
+        }
         try await Task.sleep(for: .milliseconds(10))
         image = try #require(renderer.uiImage?.pngData())
       }
@@ -67,15 +69,26 @@ struct LightBoxOverlayTests {
     #expect(media.liveText(0) !== first)
   }
 
-  @Test func leavingLiveTextReturnsToTheSharedBar() {
+  @Test func standaloneLiveTextControlsFollowTheOverlay() {
+    let view = LiveTextImageView()
+    view.updateSupplementaryInterface(showOverlay: false, liveText: nil, animated: false)
+    #expect(view.analysisInteraction.isSupplementaryInterfaceHidden)
+    view.updateSupplementaryInterface(showOverlay: true, liveText: nil, animated: false)
+    #expect(!view.analysisInteraction.isSupplementaryInterfaceHidden)
+  }
+
+  @Test func sharedLiveTextControlsFollowHighlightsEvenWhenTheOverlayIsHidden() {
     let liveText = LightBoxLiveText()
-    let interaction = ImageAnalysisInteraction()
+    let view = LiveTextImageView()
+    let interaction = view.analysisInteraction
     liveText.attach(interaction)
     interaction.delegate?.interaction(interaction, highlightSelectedItemsDidChange: true)
     #expect(liveText.highlighted)
+    view.updateSupplementaryInterface(showOverlay: false, liveText: liveText, animated: false)
     #expect(!interaction.isSupplementaryInterfaceHidden)
     interaction.delegate?.interaction(interaction, highlightSelectedItemsDidChange: false)
     #expect(!liveText.highlighted)
+    view.updateSupplementaryInterface(showOverlay: true, liveText: liveText, animated: false)
     #expect(interaction.isSupplementaryInterfaceHidden)
   }
 }
