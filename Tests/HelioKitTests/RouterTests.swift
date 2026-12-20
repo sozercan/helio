@@ -1,4 +1,5 @@
 import CoreData
+import Defaults
 import Foundation
 import SwiftUI
 import Testing
@@ -625,6 +626,53 @@ struct ReadableWidthTests {
 }
 
 struct RedditLinkTests {
+  @MainActor
+  @Test func browserPreferenceAppliesOnlyToOutgoingWebLinks() throws {
+    let previous = Defaults[.BehaviorDefSettings]
+    defer { Defaults[.BehaviorDefSettings] = previous }
+    let nav = Nav()
+    let article = try #require(URL(string: "https://example.com/article?q=one#section"))
+    let subreddit = try #require(URL(string: "https://www.reddit.com/r/example/"))
+    let mail = try #require(URL(string: "mailto:test@example.com"))
+
+    Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = false
+    let compact = nav.webLinkTarget(for: article, from: nil, source: .link)
+    #expect(compact == (Nav.opensWebPagesInApp ? .webPage : .safariView))
+    #expect(nav.webLinkTarget(for: subreddit, from: nil, source: .contentWarning) == .webPage)
+    #expect(nav.webLinkTarget(for: mail, from: nil, source: .link) == .system(mail))
+    nav[.posts].showsPostBesideFeed = true
+    #expect(nav.webLinkTarget(for: article, from: .feed, source: .link) == .webPage)
+
+    Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
+    #expect(nav.webLinkTarget(for: article, from: nil, source: .link) == .system(article))
+    #expect(nav.webLinkTarget(for: article, from: .feed, source: .link) == .system(article))
+    #expect(nav.webLinkTarget(for: mail, from: nil, source: .link) == .system(mail))
+    let browserSubreddit = try #require(URL(string: "https://www.reddit.com/r/example/#:~:open-in-browser"))
+    #expect(nav.webLinkTarget(for: subreddit, from: nil, source: .contentWarning) == .system(browserSubreddit))
+    #expect(nav.webLinkTarget(for: article, from: nil, source: .incoming) == compact)
+    nav.openLink(subreddit, from: .feed)
+    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "example")))])
+  }
+
+  @MainActor
+  @Test func browserHandoffRestoresMarkdownLinksAndKeepsImageHandling() throws {
+    let previous = Defaults[.BehaviorDefSettings]
+    defer { Defaults[.BehaviorDefSettings] = previous }
+    Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
+    let nav = Nav()
+    for (link, expected) in [
+      ("helioapp://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
+      ("helioapp://example.com/pic.jpg", "helioapp://example.com/pic.jpg"),
+      ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", "https://www.reddit.com/r/swift/wiki/index?q=one#section:~:open-in-browser"),
+      ("https://reddit.com/wiki/#:~:text=Swift", "https://reddit.com/wiki/#:~:text=Swift&open-in-browser"),
+      ("https://notreddit.com/", "https://notreddit.com/"),
+    ] {
+      let url = try #require(URL(string: link))
+      let target = try #require(URL(string: expected))
+      #expect(nav.webLinkTarget(for: url, from: .post, source: .link) == .system(target))
+    }
+  }
+
   @Test func webLinksBecomeAppLinks() throws {
     for host in ["reddit.com", "www.reddit.com", "old.reddit.com"] {
       let url = try #require(URL(string: "https://\(host)/r/apple/comments/abc123/a_title/"))

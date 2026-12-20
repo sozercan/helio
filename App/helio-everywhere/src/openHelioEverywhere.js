@@ -80,6 +80,11 @@ function buildHelioRedirectURL(rawUrl) {
     return null
   }
 
+  const directives = url.hash.split(':~:')[1]
+  if (directives?.split('&').includes('open-in-browser')) {
+    return null
+  }
+
   if (isExcludedPath(url.pathname)) {
     return null
   }

@@ -113,6 +113,7 @@ struct ReadingSessionAndDuoDividerTests {
     let legacy = Data(#"{"openYoutubeApp":true,"preferenceDefaultFeed":"home"}"#.utf8)
     let decoded = try JSONDecoder().decode(BehaviorDefSettings.self, from: legacy)
     #expect(decoded.openYoutubeApp)
+    #expect(!decoded.openLinksInDefaultBrowser)
     #expect(decoded.preferenceDefaultFeed == "home")
     #expect(!decoded.restoreReadingSession)
   }

@@ -27,6 +27,7 @@ struct SettingsSearchResult: Identifiable {
     SettingsSearchResult(.commentSwipe, "Comments Swipe Settings"),
     SettingsSearchResult(.postSwipe, "Posts swipe settings"),
     SettingsSearchResult(.themeGallery, "More Themes"),
+    SettingsSearchResult(.behavior, "Open web links in the default browser"),
     SettingsSearchResult(.behavior, "Open Youtube Videos Externally"),
     SettingsSearchResult(.behavior, "Haptic feedback"),
     SettingsSearchResult(.behavior, "Live Text Analyzer"),

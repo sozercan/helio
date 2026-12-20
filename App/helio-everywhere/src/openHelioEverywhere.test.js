@@ -32,6 +32,14 @@ test('routes redd.it short links and /s/ share links while keeping media hosts i
   }
 })
 
+test('keeps explicit browser handoffs in Safari without changing ordinary redirects', () => {
+  const wiki = 'https://www.reddit.com/r/swift/wiki/index?q=one#section'
+  assert.equal(buildHelioRedirectURL(wiki + ':~:open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL(wiki + ':~:text=Swift&open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL('https://www.reddit.com/r/swift/#:~:open-in-browser'), null)
+  assert.equal(buildHelioRedirectURL(wiki), 'helioapp://reddit.com/r/swift/wiki/index?q=one#section')
+})
+
 test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
   const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')
   const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')

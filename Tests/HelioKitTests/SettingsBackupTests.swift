@@ -26,6 +26,7 @@ struct SettingsBackupTests {
       Defaults[dark] = .pureBlack
       Defaults[canvas] = ["example", "other"]
       Defaults[behavior].haptics = false
+      Defaults[behavior].openLinksInDefaultBrowser = true
       defaults.set(Data("sample".utf8), forKey: "Helio.ReadingSessionSnapshots.v1")
       defaults.set(["private"], forKey: "searchHistory")
       defaults.set("private", forKey: Defaults.Keys.GeneralDefSettings.name)
@@ -44,6 +45,7 @@ struct SettingsBackupTests {
       #expect(Defaults[dark] == .pureBlack)
       #expect(Defaults[canvas] == ["example", "other"])
       #expect(!Defaults[behavior].haptics)
+      #expect(Defaults[behavior].openLinksInDefaultBrowser)
       #expect(!Defaults[behavior].iCloudSyncCredentials)
       #expect(collections.filteredSubreddits == ["example"])
     }

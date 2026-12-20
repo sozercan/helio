@@ -16,6 +16,7 @@ struct ReadingToolsTests {
     let results = SettingsSearchResult.all
     #expect(Set(results.map(\.id)).count == results.count)
     #expect(SettingsSearchResult.matching("autoplay").first?.panel == .behavior)
+    #expect(SettingsSearchResult.matching("default browser").first?.panel == .behavior)
     #expect(SettingsSearchResult.matching("history clear").first?.panel == .general)
     #expect(SettingsSearchResult.matching("swipe").contains { $0.panel == .commentSwipe })
     #expect(SettingsSearchResult.matching("text size").first?.panel == .appearance)

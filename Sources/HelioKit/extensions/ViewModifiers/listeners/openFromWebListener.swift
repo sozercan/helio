@@ -25,7 +25,7 @@ private struct OpenFromWebListener: ViewModifier {
         nav.resolveShareLink(shareURL, from: nil) { resolved in
           let resolvedParsed = parseRedditURL(resolved.absoluteString)
           if case .shareLink = resolvedParsed {
-            nav.openWebFallback(shareURL, from: nil)
+            nav.openWebFallback(shareURL, from: nil, source: .incoming)
           } else {
             routeParsed(resolvedParsed, originalURL: resolved)
           }
@@ -42,7 +42,7 @@ private struct OpenFromWebListener: ViewModifier {
             hostingController.overrideUserInterfaceStyle = .dark
             (nav.window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(hostingController, animated: true)
           } else {
-            nav.openWebFallback(safariURL, from: nil)
+            nav.openWebFallback(safariURL, from: nil, source: .incoming)
           }
         }
       }

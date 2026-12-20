@@ -1,6 +1,7 @@
 import Defaults
 
 struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
+  var openLinksInDefaultBrowser: Bool = false
   var openYoutubeApp: Bool = false
   var enableSwipeAnywhere: Bool = false
   var preferenceDefaultFeed: String = "subList"
@@ -10,6 +11,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var haptics: Bool = true
 
   enum CodingKeys: String, CodingKey {
+    case openLinksInDefaultBrowser
     case openYoutubeApp
     case enableSwipeAnywhere
     case preferenceDefaultFeed
@@ -20,6 +22,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   }
 
   init(
+    openLinksInDefaultBrowser: Bool = false,
     openYoutubeApp: Bool = false,
     enableSwipeAnywhere: Bool = false,
     preferenceDefaultFeed: String = "subList",
@@ -28,6 +31,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     restoreReadingSession: Bool = false,
     haptics: Bool = true,
   ) {
+    self.openLinksInDefaultBrowser = openLinksInDefaultBrowser
     self.openYoutubeApp = openYoutubeApp
     self.enableSwipeAnywhere = enableSwipeAnywhere
     self.preferenceDefaultFeed = preferenceDefaultFeed
@@ -39,6 +43,7 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    openLinksInDefaultBrowser = try container.decodeIfPresent(Bool.self, forKey: .openLinksInDefaultBrowser) ?? false
     openYoutubeApp = try container.decodeIfPresent(Bool.self, forKey: .openYoutubeApp) ?? false
     enableSwipeAnywhere = try container.decodeIfPresent(Bool.self, forKey: .enableSwipeAnywhere) ?? false
     preferenceDefaultFeed = try container.decodeIfPresent(String.self, forKey: .preferenceDefaultFeed) ?? "subList"
