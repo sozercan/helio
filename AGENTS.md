@@ -33,7 +33,7 @@ For non-trivial code changes, run the `autoreview` skill before you commit, push
 
 ```bash
 AUTOREVIEW="${AUTOREVIEW:-$HOME/.agents/skills/autoreview/scripts/autoreview}"
-python3 "$AUTOREVIEW" --mode branch --base <PR base> --max-priority P1
+python3 "$AUTOREVIEW" --mode branch --base <PR base> --max-priority P3
 ```
 
 Use `--mode local` without `--base` for uncommitted work. PRs here are often stacked, so pass the PR's real base, not `main`.
