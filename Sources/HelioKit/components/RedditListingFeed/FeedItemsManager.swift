@@ -416,7 +416,7 @@ final class FeedItemsManager {
       if let avatar = data.avatarImageRequest {
         requests.append(avatar)
       }
-      switch data.extractedMedia {
+      switch data.extractedMedia?.shown {
       case let .imgs(images): requests.append(contentsOf: images.map(\.request))
       case let .link(link):
         if let image = link.imageReq {

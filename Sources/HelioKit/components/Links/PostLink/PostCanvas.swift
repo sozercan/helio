@@ -85,18 +85,15 @@ enum CanvasThumbnail {
     return (usable.first { CGFloat($0.0) >= pixelWidth } ?? usable.last)?.1
   }
 
-  static func kind(of data: PostData) -> Kind {
-    let data = data.crosspostOriginal ?? data
-    if data.is_gallery == true {
-      return .gallery(data.gallery_data?.items?.count ?? 0)
+  @MainActor
+  static func kind(of post: Post) -> Kind {
+    let helioData = post.helioData?.crosspostOriginal?.helioData ?? post.helioData
+    return switch helioData?.extractedMedia?.shown {
+    case let .imgs(images): images.count > 1 ? .gallery(images.count) : .image
+    case .video, .yt, .hosted: .video
+    case .link, .linked: .link
+    case nil: .image
     }
-    if data.is_video == true || data.preview?.reddit_video_preview != nil || data.media?.oembed != nil {
-      return .video
-    }
-    if data.post_hint == "link" {
-      return .link
-    }
-    return .image
   }
 }
 
@@ -177,7 +174,7 @@ struct CanvasTile: View, Equatable {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if let glyph = glyph(CanvasThumbnail.kind(of: data)) {
+      if let glyph = glyph(CanvasThumbnail.kind(of: post)) {
         glyph
           .font(.caption.weight(.semibold))
           .foregroundStyle(.white)

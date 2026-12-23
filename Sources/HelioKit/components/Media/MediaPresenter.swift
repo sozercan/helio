@@ -33,6 +33,7 @@ struct MediaPresenter: View, Equatable {
     lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize && lhs.veil == rhs.veil
   }
 
+  var post: Post
   var helioData: PostHelioData
   var fullPage = false
   var pageMediaSize: CGSize?
@@ -52,11 +53,32 @@ struct MediaPresenter: View, Equatable {
   var body: some View {
     content
       .veiled(showURLInstead ? nil : veil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
+      .task(id: hostedState) {
+        if loadsWhenShown {
+          post.loadDeferredMedia()
+        }
+      }
+  }
+
+  private var hostedState: HostedVideo.State? {
+    if case let .hosted(video) = media {
+      video.state
+    } else {
+      nil
+    }
+  }
+
+  private var loadsWhenShown: Bool {
+    switch media {
+    case .hosted: !showURLInstead
+    case .linked: !showURLInstead && !compact
+    default: false
+    }
   }
 
   @ViewBuilder
   private var content: some View {
-    switch media {
+    switch media.shown {
     case let .imgs(imgsExtracted):
       if !showURLInstead {
         ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
@@ -65,13 +87,12 @@ struct MediaPresenter: View, Equatable {
       if !showURLInstead {
         VideoPlayerPost(controller: controller, cachedVideo: sharedVideo, markAsSeen: markAsSeen, compact: compact, contentWidth: contentWidth, url: sharedVideo.url, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, cornerRadius: cornerRadius, lightboxPost: LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen), feedPost: fullPage ? nil : helioData)
       }
-    case .streamable:
+    case .hosted:
       if !showURLInstead {
         ProgressView()
           .progressViewStyle(.circular)
           .frame(maxWidth: .infinity, minHeight: 100)
           .id("streamable-loading")
-          .task { helioData.resolveDeferredMedia() }
           .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
           .listRowSeparator(.hidden)
           .listRowBackground(Color.clear)
@@ -95,7 +116,6 @@ struct MediaPresenter: View, Equatable {
         PreviewLink(url: link.url, compact: compact, previewModel: .shared(link.url, compact: compact))
       } else {
         RedditMediaPost(entity: link.entity)
-          .task { helioData.resolveDeferredMedia() }
       }
     }
   }

@@ -10,7 +10,7 @@ func getPostContentWidth(contentWidth: Double = .screenW, secondary: Bool = fals
 
 func isFullBleedMedia(_ media: MediaExtractedType?, theme: PostLinkTheme, secondary: Bool, compact: Bool) -> Bool {
   guard !compact, !secondary, theme.outerHPadding == 0 else { return false }
-  switch media {
+  switch media?.shown {
   case .imgs, .video: return true
   default: return false
   }
@@ -102,7 +102,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
       }
     }
 
-    switch extractedMedia {
+    switch extractedMedia?.shown {
     case .link, .linked:
       urlTagHeight = OnlyURL.height
     default:
@@ -182,7 +182,7 @@ private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, m
     return CGSize(width: mediaWidth, height: limit != 110 ? min(limit / 100 * windowHeight, height) : height)
   }
 
-  switch media {
+  switch media.shown {
   case let .imgs(images):
     let side = (mediaWidth - 8) / 2
     return switch images.count {
@@ -193,7 +193,7 @@ private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, m
     }
   case let .video(video):
     return fitted(video.size)
-  case .streamable:
+  case .hosted:
     return CGSize(width: contentWidth, height: 100)
   case let .yt(video):
     return CGSize(width: contentWidth, height: contentWidth * video.size.height / video.size.width)

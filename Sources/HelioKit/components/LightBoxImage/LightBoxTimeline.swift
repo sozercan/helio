@@ -22,7 +22,7 @@ enum LightBoxMedia {
   }
 
   static func of(_ media: MediaExtractedType?) -> [LightBoxMedia] {
-    switch media {
+    switch media?.shown {
     case let .imgs(images): images.map { .image($0) }
     case let .video(video): [.video(video)]
     default: []

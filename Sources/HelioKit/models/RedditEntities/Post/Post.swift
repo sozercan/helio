@@ -89,44 +89,18 @@ extension Post {
         self.helioData = .init()
       }
       self.helioData?.fetchesLinkMetadata = fetchLinkMetadata
-      self.helioData?.deferredMedia = nil
 
       self.helioData?.permaURL = URL(string: "https://reddit.com\(data.permalink.urlEncoded)")
 
-      var extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
-      var extractedMediaForcedNormal = compact ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata) : extractedMedia
+      let extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
+      let extractedMediaForcedNormal = compact ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata) : extractedMedia
 
-      switch extractedMedia {
-      case let .streamable(streamable):
-        if let streamableCached = Caches.streamable.get(key: streamable.cacheKey) {
-          let sharedVideo = SharedVideo.get(url: streamableCached.url, size: streamableCached.size)
-
-          extractedMedia = .video(sharedVideo)
-          extractedMediaForcedNormal = .video(sharedVideo)
-        } else {
-          let resolve: () -> Void = { [weak self] in
-            self?.resolveStreamable(streamable, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub)
-          }
-          if fetchLinkMetadata, streamable.provider == .streamable {
-            resolve()
-          } else {
-            self.helioData?.deferredMedia = resolve
-          }
-        }
-      case .linked:
-        if !fetchLinkMetadata {
-          self.helioData?.deferredMedia = { [weak self] in
-            if case let .linked(link) = self?.helioData?.extractedMediaForcedNormal {
-              link.load()
-            }
-          }
-        }
-      default:
-        break
-      }
-
+      let previousMedia = self.helioData?.extractedMediaForcedNormal
       self.helioData?.extractedMedia = extractedMedia
       self.helioData?.extractedMediaForcedNormal = extractedMediaForcedNormal
+      if case let .hosted(video) = previousMedia, video.state == .resolving {
+        self.helioData?.updateHostedVideo(video)
+      }
       self.helioData?.crosspostOriginal = Self.crosspostOriginal(of: data, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
 
       self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize)
@@ -144,6 +118,10 @@ extension Post {
         self.helioData?.subreddit = sub
       } else {
         self.helioData?._strongSubreddit = Subreddit(id: data.subreddit)
+      }
+
+      if fetchLinkMetadata, case let .hosted(video) = helioData?.extractedMedia, video.provider == .streamable, video.shouldResolve() {
+        resolveHostedVideo(video)
       }
 
       if updateAvatarFamily {
@@ -218,53 +196,45 @@ extension Post {
     return []
   }
 
-  private func resolveStreamable(_ streamable: StreamableExtracted, contentWidth: Double, secondary: Bool, theme: HelioTheme, sub: Subreddit?) {
-    Task(priority: .utility) {
-      let video = await self.loadStreamableMedia(streamable: streamable)
-      let media: MediaExtractedType
-      if let video {
-        Caches.streamable.set(key: streamable.cacheKey, value: StreamableCached(url: video.url, size: video.size), expiresAt: Date().dateByAdding(1, .day).date)
-        media = .video(video)
-      } else if let fallbackURL = self.data.flatMap({ URL(string: $0.url) }) {
-        media = .link(PreviewModel.shared(fallbackURL, compact: false, fetch: false))
-      } else {
-        return
+  func loadDeferredMedia(now: Date = .now) {
+    guard let helioData else { return }
+    let alreadyShown = helioData.deferredMediaShown
+    helioData.deferredMediaShown = true
+    switch helioData.extractedMediaForcedNormal {
+    case let .linked(link):
+      if !alreadyShown, !helioData.fetchesLinkMetadata {
+        link.load()
       }
-
-      await MainActor.run {
-        withAnimation {
-          self.helioData?.extractedMedia = media
-          self.helioData?.extractedMediaForcedNormal = media
-
-          let width = self.helioData?.layoutWidth ?? contentWidth
-          let textSize = self.helioData?.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
-          let windowHeight = self.helioData.map { $0.layoutWindowHeight > 0 ? $0.layoutWindowHeight : .screenH } ?? .screenH
-          self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: width, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize, windowHeight: windowHeight)
-          self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, columnWidth: width, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
-        }
+    case let .hosted(video):
+      if video.shouldResolve(at: now) {
+        resolveHostedVideo(video)
       }
+    default:
+      break
     }
   }
 
-  func loadStreamableMedia(streamable: StreamableExtracted) async -> SharedVideo? {
-    if streamable.provider == .redgifs {
-      return await RedgifsResolver.shared.video(id: streamable.shortCode)
-    }
-    guard !streamable.shortCode.isEmpty else { return nil }
-    let response = await AF.request(
-      "https://api.streamable.com/videos/\(streamable.shortCode)",
-    ).validate().serializingDecodable(StreamableAPIResponse.self).response
-
-    switch response.result {
-    case let .success(data):
-      if let playable = data.playableVideo {
-        return SharedVideo.get(url: playable.url, size: playable.size)
+  @discardableResult
+  func resolveHostedVideo(_ video: HostedVideo, using resolve: @escaping (HostedVideo) async -> HostedVideo.Resolution = { await $0.resolve() }) -> Task<Void, Never> {
+    var video = video
+    video.state = .resolving
+    helioData?.updateHostedVideo(video)
+    return Task(priority: .utility) {
+      switch await resolve(video) {
+      case let .video(sharedVideo):
+        Caches.streamable.set(key: video.cacheKey, value: StreamableCached(url: sharedVideo.url, size: sharedVideo.size), expiresAt: Date().dateByAdding(1, .day).date)
+        video.state = .ready(sharedVideo)
+      case let .failed(reason):
+        video.state = .failed(reason, at: .now)
       }
-    case .failure:
-      return nil
+      let resolved = video
+      await MainActor.run {
+        withAnimation {
+          self.helioData?.updateHostedVideo(resolved)
+          self.remeasure(theme: InMemoryTheme.shared.currentTheme)
+        }
+      }
     }
-
-    return nil
   }
 
   struct SeenVisitContext: Sendable {

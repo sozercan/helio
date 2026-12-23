@@ -374,21 +374,56 @@ struct DeferredLinkPreviewTests {
     #expect(!model.hasStartedLoading)
   }
 
-  @Test func aDeferredStreamableResolvesOnlyWhenItShows() throws {
+  private func hostedVideo(_ post: Post) -> HostedVideo? {
+    guard case let .hosted(video) = post.helioData?.extractedMedia else { return nil }
+    return video
+  }
+
+  private func streamablePost() throws -> Post {
     let data = try postData(["url": "https://streamable.com/deferred\(UUID().uuidString.prefix(8))", "domain": "streamable.com"])
-    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
-    let helioData = try #require(post.helioData)
-    guard case .streamable = helioData.extractedMedia else {
-      Issue.record("expected a Streamable link")
+    return Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+  }
+
+  @MainActor
+  @Test func aDeferredHostedVideoResolvesOnce() async throws {
+    let post = try streamablePost()
+    let video = try #require(hostedVideo(post))
+    #expect(video.state == .unresolved)
+    let shared = try SharedVideo(url: #require(URL(string: "https://example.com/placeholder.mp4")), size: CGSize(width: 160, height: 90))
+    let task = post.resolveHostedVideo(video) { _ in .video(shared) }
+    #expect(hostedVideo(post)?.state == .resolving)
+    #expect(hostedVideo(post)?.shouldResolve() == false)
+    post.setupHelioData(theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    #expect(hostedVideo(post)?.state == .resolving)
+    await task.value
+    #expect(hostedVideo(post)?.state == .ready(shared))
+    #expect(hostedVideo(post)?.shouldResolve() == false)
+    #expect(post.helioData?.extractedMedia?.shown == .video(shared))
+    let sameVideo = HostedVideo(.streamable, shortCode: video.shortCode, pageURL: video.pageURL)
+    #expect(sameVideo.state == .ready(shared))
+
+    post.relayout(contentWidth: 900, theme: defaultTheme)
+    #expect(hostedVideo(post)?.state == .ready(shared))
+  }
+
+  @MainActor
+  @Test func aNetworkFailureIsRetriedLaterButAMissingVideoIsNot() async throws {
+    let post = try streamablePost()
+    let video = try #require(hostedVideo(post))
+    await post.resolveHostedVideo(video) { _ in .failed(.transport) }.value
+    let failed = try #require(hostedVideo(post))
+    guard case .failed(.transport, _) = failed.state, case .link = post.helioData?.extractedMedia?.shown else {
+      Issue.record("expected the page's link while the video can't load")
       return
     }
-    #expect(helioData.deferredMedia != nil)
+    #expect(!failed.shouldResolve())
+    #expect(failed.shouldResolve(at: .now.addingTimeInterval(HostedVideo.retryInterval + 1)))
 
-    var resolved = 0
-    helioData.deferredMedia = { resolved += 1 }
-    helioData.resolveDeferredMedia()
-    helioData.resolveDeferredMedia()
-    #expect(resolved == 1)
+    post.relayout(contentWidth: 900, theme: defaultTheme)
+    #expect(hostedVideo(post) == failed)
+
+    await post.resolveHostedVideo(video) { _ in .failed(.notFound) }.value
+    #expect(hostedVideo(post)?.shouldResolve(at: .distantFuture) == false)
   }
 
   @Test(arguments: [
@@ -400,7 +435,7 @@ struct DeferredLinkPreviewTests {
   func aLinkedRedditEntityLoadsOnlyWhenItShows(url: String) throws {
     let data = try postData(["url": url, "domain": "reddit.com"])
     let eager = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
-    #expect(eager.helioData?.deferredMedia == nil)
+    #expect(eager.helioData?.fetchesLinkMetadata == true)
 
     let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
     let helioData = try #require(post.helioData)
@@ -409,17 +444,12 @@ struct DeferredLinkPreviewTests {
       return
     }
     #expect(parseRedditURL(link.url.absoluteString) == parseRedditURL(url))
-    #expect(helioData.deferredMedia != nil)
-
-    var resolved = 0
-    helioData.deferredMedia = { resolved += 1 }
-    helioData.resolveDeferredMedia()
-    helioData.resolveDeferredMedia()
-    #expect(resolved == 1)
+    #expect(!helioData.fetchesLinkMetadata)
+    post.loadDeferredMedia()
+    #expect(helioData.deferredMediaShown)
 
     post.setupHelioData(theme: defaultTheme, fetchAvatar: false)
     #expect(helioData.fetchesLinkMetadata)
-    #expect(helioData.deferredMedia == nil)
   }
 
   @Test(arguments: [

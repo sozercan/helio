@@ -80,7 +80,12 @@ struct CanvasGridTests {
   }
 }
 
+@MainActor
 struct CanvasThumbnailTests {
+  private func kind(_ data: PostData) -> CanvasThumbnail.Kind {
+    CanvasThumbnail.kind(of: Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false))
+  }
+
   private func data(_ edit: (inout [String: Any]) -> Void) throws -> PostData {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["is_self"] = false
@@ -104,7 +109,7 @@ struct CanvasThumbnailTests {
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 300)?.absoluteString == "https://preview.redd.it/a.jpg?width=640&s=y")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 240)?.absoluteString == "https://preview.redd.it/a.jpg?width=320&s=x")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 3000)?.absoluteString == "https://preview.redd.it/a.jpg?width=2000&s=src")
-    #expect(CanvasThumbnail.kind(of: data) == .image)
+    #expect(kind(data) == .image)
   }
 
   @Test func galleriesShowTheirFirstImage() throws {
@@ -112,13 +117,29 @@ struct CanvasThumbnailTests {
       json["is_gallery"] = true
       json["gallery_data"] = ["items": [["media_id": "second", "id": 2], ["media_id": "first", "id": 1]]]
       json["media_metadata"] = [
-        "first": ["status": "valid", "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/first.jpg"]],
-        "second": ["status": "valid", "p": [["x": 640, "y": 480, "u": "https://preview.redd.it/second-640.jpg"]], "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/second.jpg"]],
+        "first": ["status": "valid", "m": "image/jpg", "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/first.jpg"]],
+        "second": ["status": "valid", "m": "image/jpg", "p": [["x": 640, "y": 480, "u": "https://preview.redd.it/second-640.jpg"]], "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/second.jpg"]],
       ]
     }
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 400)?.absoluteString == "https://preview.redd.it/second-640.jpg")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 600)?.absoluteString == "https://i.redd.it/second.jpg")
-    #expect(CanvasThumbnail.kind(of: data) == .gallery(2))
+    #expect(kind(data) == .gallery(2))
+  }
+
+  @Test func onlyVideosGetAPlayGlyph() throws {
+    let tweet = try data { json in
+      json["url"] = "https://x.com/placeholder/status/1"
+      json["domain"] = "x.com"
+      json["preview"] = nil
+      json["post_hint"] = "link"
+      json["media"] = ["type": "x.com", "oembed": ["html": "<blockquote>placeholder</blockquote>"]]
+    }
+    #expect(kind(tweet) == .link)
+    let hosted = try data { json in
+      json["url"] = "https://www.redgifs.com/watch/placeholderclip"
+      json["preview"] = nil
+    }
+    #expect(kind(hosted) == .video)
   }
 
   @Test func tilesReadTheWarningsTheirPictureShows() throws {
@@ -163,7 +184,7 @@ struct CanvasThumbnailTests {
       json["url"] = "https://i.redd.it/abc.jpg"
     }
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 300)?.absoluteString == "https://i.redd.it/abc.jpg")
-    #expect(CanvasThumbnail.kind(of: data) == .image)
+    #expect(kind(data) == .image)
   }
 
   @Test func textPostsAndBareLinksHaveNoPicture() throws {

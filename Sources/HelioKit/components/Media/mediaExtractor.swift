@@ -60,72 +60,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
   }
 }
 
-struct StreamableExtracted: Equatable {
-  enum Provider: Equatable {
-    case streamable, redgifs
-  }
-
-  let shortCode: String
-  var provider = Provider.streamable
-
-  init(url: String) {
-    self.shortCode = Self.streamableShortCode(from: url)
-  }
-
-  static func streamableShortCode(from urlString: String) -> String {
-    guard let components = URLComponents(string: urlString) else {
-      return String(urlString[urlString.index(urlString.lastIndex(of: "/") ?? urlString.startIndex, offsetBy: 1)...])
-    }
-    var parts = components.path.split(separator: "/").map(String.init)
-    let ignoredPrefixes: Set = ["e", "o", "s", "edit", "m"]
-    while let first = parts.first, ignoredPrefixes.contains(first.lowercased()), parts.count > 1 {
-      parts.removeFirst()
-    }
-    if let candidate = parts.first {
-      let withoutExt = (candidate as NSString).deletingPathExtension
-      if !withoutExt.isEmpty {
-        return withoutExt
-      }
-    }
-    return ""
-  }
-
-  init(redgifsID: String) {
-    shortCode = redgifsID
-    provider = .redgifs
-  }
-
-  var cacheKey: String {
-    provider == .redgifs ? "redgifs:\(shortCode)" : shortCode
-  }
-
-  static func redgifsID(from urlString: String) -> String? {
-    guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "redgifs.com" || host.hasSuffix(".redgifs.com") else { return nil }
-    var parts = url.pathComponents.filter { $0 != "/" }
-    if parts.count > 1, parts[0].count == 2, parts[0].allSatisfy(\.isLetter) {
-      parts.removeFirst()
-    }
-    let raw: String? = switch parts.first?.lowercased() {
-    case "watch", "ifr":
-      parts.count > 1 ? parts[1] : nil
-    case "i":
-      parts.count > 1 ? (parts[1] as NSString).deletingPathExtension : nil
-    case "gifs":
-      if parts.count > 2, parts[1].lowercased() == "detail" {
-        parts[2]
-      } else {
-        nil
-      }
-    default:
-      parts.count == 1 && !parts[0].contains(".") ? parts[0] : nil
-    }
-    guard let raw, !raw.isEmpty else { return nil }
-    let leadingID = raw.split(separator: "-", maxSplits: 1).first.map(String.init) ?? raw
-    guard !leadingID.isEmpty, leadingID.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
-    return leadingID.lowercased()
-  }
-}
-
 func imgurGifvVideoURL(_ urlString: String) -> URL? {
   guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "imgur.com" || host.hasSuffix(".imgur.com"), url.pathExtension.lowercased() == "gifv" else { return nil }
   var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -145,13 +79,22 @@ enum MediaExtractedType: Equatable {
   case video(SharedVideo)
   case imgs([ImgExtracted])
   case yt(YTMediaExtracted)
-  case streamable(StreamableExtracted)
+  case hosted(HostedVideo)
   case linked(RedditLink)
 }
 
 extension MediaExtractedType {
+  var shown: MediaExtractedType {
+    guard case let .hosted(video) = self else { return self }
+    return switch video.state {
+    case .unresolved, .resolving: self
+    case let .ready(sharedVideo): .video(sharedVideo)
+    case .failed: .link(PreviewModel.shared(video.pageURL, compact: false, fetch: false))
+    }
+  }
+
   func isTappableInFeed(mediaTappable: Bool, compact: Bool) -> Bool {
-    switch self {
+    switch shown {
     case .link: true
     case let .linked(link):
       if case .comment = link.entity {
@@ -295,8 +238,8 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .video(SharedVideo.get(url: mp4, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
   }
 
-  if let redgifsID = StreamableExtracted.redgifsID(from: data.url) {
-    return .streamable(StreamableExtracted(redgifsID: redgifsID))
+  if let redgifsID = HostedVideo.redgifsID(from: data.url), let pageURL = URL(string: data.url) {
+    return .hosted(HostedVideo(.redgifs, shortCode: redgifsID, pageURL: pageURL))
   }
 
   if let url = directImageURL(data) {
@@ -323,8 +266,8 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .video(SharedVideo.get(url: url, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
   }
 
-  if data.url.contains("streamable.com") {
-    return .streamable(StreamableExtracted(url: data.url))
+  if data.url.contains("streamable.com"), let pageURL = URL(string: data.url) {
+    return .hosted(HostedVideo(.streamable, shortCode: HostedVideo.streamableShortCode(from: data.url), pageURL: pageURL))
   }
 
   return extractLink(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata)

@@ -34,12 +34,12 @@ extension Post {
     helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, subId: helioData.subreddit?.settingsKey, dynamicTypeSize: textSize, windowHeight: helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH)
   }
 
-  static func keepingResolvedStream(_ fresh: MediaExtractedType?, previous: MediaExtractedType?, contentWidth: Double, theme: HelioTheme) -> MediaExtractedType? {
-    guard case .streamable = fresh, let previous else { return fresh }
-    if case .streamable = previous {
-      return fresh
-    }
-    return previous.relayoutingParts(contentWidth: contentWidth, theme: theme)
+  func remeasure(theme: HelioTheme) {
+    guard let helioData, helioData.layoutWidth > 0 else { return }
+    let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
+    let windowHeight = helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, compact: helioData.layoutCompact, dynamicTypeSize: textSize, windowHeight: windowHeight)
+    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
   }
 
   func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false, windowHeight: Double = .screenH) {
@@ -55,12 +55,12 @@ extension Post {
     guard mediaChanged || titleChanged else { return }
     if mediaChanged {
       if (compactChanged && helioData.extractedMedia?.dependsOnCompact == true) || helioData.extractedMedia?.dependsOnWidth == true {
-        helioData.extractedMedia = Self.keepingResolvedStream(mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata), previous: helioData.extractedMedia, contentWidth: contentWidth, theme: theme)
+        helioData.extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
       } else {
         helioData.extractedMedia = helioData.extractedMedia?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
       if helioData.extractedMediaForcedNormal?.dependsOnWidth == true {
-        helioData.extractedMediaForcedNormal = Self.keepingResolvedStream(mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata), previous: helioData.extractedMediaForcedNormal, contentWidth: contentWidth, theme: theme)
+        helioData.extractedMediaForcedNormal = mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
       } else {
         helioData.extractedMediaForcedNormal = helioData.extractedMediaForcedNormal?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }

@@ -31,7 +31,6 @@ class PostHelioData: Hashable {
   var titleAttr: NSAttributedString?
   @ObservationIgnored var pageLayout: PostPageLayout?
   @ObservationIgnored var fetchesLinkMetadata = true
-  @ObservationIgnored var deferredMedia: (() -> Void)?
   @ObservationIgnored var deferredMediaShown = false
   struct PendingRecentlyReadVisit: Sendable {
     let accountID: UUID
@@ -46,11 +45,12 @@ class PostHelioData: Hashable {
   var seenCommentsCount: Int?
   var seenComments: String?
 
-  func resolveDeferredMedia() {
-    deferredMediaShown = true
-    let resolve = deferredMedia
-    deferredMedia = nil
-    resolve?()
+  func updateHostedVideo(_ video: HostedVideo) {
+    for media in [\PostHelioData.extractedMedia, \.extractedMediaForcedNormal] {
+      if case let .hosted(current) = self[keyPath: media], current.cacheKey == video.cacheKey {
+        self[keyPath: media] = .hosted(video)
+      }
+    }
   }
 
   func hash(into hasher: inout Hasher) {

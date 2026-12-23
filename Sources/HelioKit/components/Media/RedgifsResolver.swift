@@ -11,13 +11,6 @@ actor RedgifsResolver {
     "Referer": "https://www.redgifs.com/",
   ]
 
-  enum FailureReason: Equatable, Sendable {
-    case notFound
-    case unavailableInRegion
-    case imageOnly
-    case transport
-  }
-
   private struct TokenResponse: Decodable {
     let token: String
   }
@@ -67,7 +60,7 @@ actor RedgifsResolver {
     return value
   }
 
-  static func classifyFailure(statusCode: Int?, response: GifResponse?) -> FailureReason {
+  static func classifyFailure(statusCode: Int?, response: GifResponse?) -> HostedVideo.FailureReason {
     if let statusCode {
       switch statusCode {
       case 404, 410:
@@ -93,12 +86,7 @@ actor RedgifsResolver {
     return (url, CGSize(width: response.gif.width ?? 0, height: response.gif.height ?? 0))
   }
 
-  enum ResolutionResult {
-    case video(SharedVideo)
-    case failed(FailureReason)
-  }
-
-  func resolve(id: String) async -> ResolutionResult {
+  func resolve(id: String) async -> HostedVideo.Resolution {
     for attempt in 0 ..< 2 {
       guard let token = await validToken() else { return .failed(.transport) }
       var headers = Self.requestHeaders
@@ -120,12 +108,5 @@ actor RedgifsResolver {
       return .failed(reason)
     }
     return .failed(.transport)
-  }
-
-  func video(id: String) async -> SharedVideo? {
-    if case let .video(sharedVideo) = await resolve(id: id) {
-      return sharedVideo
-    }
-    return nil
   }
 }
