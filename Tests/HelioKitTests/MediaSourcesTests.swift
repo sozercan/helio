@@ -6,17 +6,16 @@ struct MediaSourcesTests {
   @Test func rendersGiphyCommentsAsImages() {
     let formatted = MarkdownUtil.formatForMarkdown("lol ![gif](giphy|26BRv0ThflsHCqDrG|downsized)")
     #expect(formatted.contains("![gif](https://i.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif)"))
-    #expect(!formatted.contains("helioapp://i.giphy.com"))
   }
 
   @Test func inlinesBareGifLinks() {
     let formatted = MarkdownUtil.formatForMarkdown("look https://i.imgur.com/abc.gif")
-    #expect(formatted.contains("[![https://i.imgur.com/abc.gif](https://i.imgur.com/abc.gif)](helioapp://i.imgur.com/abc.gif)"))
+    #expect(formatted.contains("[![https://i.imgur.com/abc.gif](https://i.imgur.com/abc.gif)](https://i.imgur.com/abc.gif)"))
   }
 
-  @Test func stillRoutesOrdinaryLinksThroughHelio() {
+  @Test func leavesOrdinaryLinksAsTheyAre() {
     let formatted = MarkdownUtil.formatForMarkdown("[docs](https://example.com/page)")
-    #expect(formatted.contains("[docs](helioapp://example.com/page)"))
+    #expect(formatted.contains("[docs](https://example.com/page)"))
   }
 
   @Test func playsImgurGifvAsMP4() {

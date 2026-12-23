@@ -97,25 +97,19 @@ class MarkdownUtil {
     let masked = MarkdownCodeMask.mask(text)
     var processedText = masked.text
 
-    processedText = processedText.replacingOccurrences(
-      of: #"([[(\w\])\/.:*]+])\((https?:\/\/)([^\s\x{F0000}-\x{FFFFD}]+?|)(?:)\)"#,
-      with: "$1(helioapp://$3)",
-      options: .regularExpression,
-    )
-
     var links = MarkdownCodeMask()
     processedText = links.maskLinks(in: processedText)
 
     processedText = processedText.replacingOccurrences(
       of: #"\b(?<![\[(])(https?:\/\/)([^\s()\[\]<>?#\x{F0000}-\x{FFFFD}]*\.(?:png|jpe?g|gif|bmp|tiff|webp|svgz?|ico)(?:[?#][^\s()\[\]<>\x{F0000}-\x{FFFFD}]*)?)(?!\])\b"#,
-      with: "[![$0]($0)](helioapp://$2)",
+      with: "[![$0]($0)]($0)",
       options: .regularExpression,
     )
     processedText = links.maskLinks(in: processedText)
 
     processedText = processedText.replacingOccurrences(
       of: "\\b(?<!\\[|\\()(https?://)([^\\s|<>\\x{F0000}-\\x{FFFFD}]+)(?!\\]|\\))\\b",
-      with: "[$0](helioapp://$2)",
+      with: "[$0]($0)",
       options: .regularExpression,
     )
 

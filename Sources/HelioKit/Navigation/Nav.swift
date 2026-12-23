@@ -298,12 +298,8 @@ class Nav: Identifiable, Equatable {
   }
 
   private static func defaultBrowserURL(for url: URL) -> URL {
-    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-    if parts.scheme == "helioapp", parts.host?.isEmpty == false {
-      parts.scheme = "https"
-      guard let restored = parts.url, !isImageUrl(restored.absoluteString) else { return url }
-    }
-    guard let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
+    guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+          let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
           let webURL = parts.url else { return url }
     guard var target = URLComponents(string: unwrapRedirectWrapperURL(webURL.absoluteString)),
           let host = target.host?.lowercased(),
@@ -312,6 +308,49 @@ class Nav: Identifiable, Equatable {
     let separator = fragment.contains(":~:") ? "&" : ":~:"
     target.percentEncodedFragment = fragment + separator + "open-in-browser"
     return target.url ?? webURL
+  }
+
+  @MainActor
+  private func openWeb(_ url: URL, from column: Router.Column?, source: WebLinkSource = .link) {
+    if isImageUrl(url.absoluteString) {
+      let viewer = UIHostingController(rootView: ImageView(url: url))
+      viewer.overrideUserInterfaceStyle = .dark
+      (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(viewer, animated: true)
+    } else {
+      openWebFallback(url, from: column, source: source)
+    }
+  }
+
+  @MainActor
+  func openIncoming(_ link: AppURL) {
+    switch link {
+    case let .reddit(.subreddit(name)):
+      openIncomingFeed(named: name)
+    case let .reddit(.shareLink(shareURL)):
+      resolveShareLink(shareURL, from: nil) { [weak self] resolved in
+        guard let self, let link = AppURL(resolved) else { return }
+        if case .reddit(.shareLink) = link {
+          self.openWebFallback(shareURL, from: nil, source: .incoming)
+        } else {
+          withAnimation { self.openIncoming(link) }
+        }
+      }
+    case let .reddit(target):
+      if let dest = Self.destination(for: target) {
+        navigateTo(.posts, dest, activeTab != .posts)
+      }
+    case let .web(url):
+      openWeb(url, from: nil, source: .incoming)
+    case let .credential(appID, appSecret):
+      if case .editingCredential = presentingSheet {
+        return
+      }
+      var credential = RedditCredentialsManager.shared.credentials.first { $0.apiAppID == appID } ?? .init(apiAppID: appID)
+      credential.apiAppSecret = appSecret
+      present(.editingCredential(credential))
+    case .themeFile:
+      break
+    }
   }
 
   @MainActor
@@ -351,18 +390,22 @@ class Nav: Identifiable, Equatable {
   @MainActor
   func openLink(_ url: URL, from column: Router.Column?) {
     cancelPendingShareLinkResolution()
-    let parsed = parseRedditURL(Self.appLink(for: url))
-    if case let .shareLink(shareURL) = parsed {
+    switch AppURL(url) {
+    case let .reddit(.shareLink(shareURL)):
       resolveShareLink(shareURL, from: column)
-      return
-    }
-    let dest = Self.linkDestination(for: url)
-    if let dest, activeTab == .posts {
-      withAnimation { to(dest, from: column) }
-    } else if let dest {
-      withAnimation { navigateTo(.posts, dest, true) }
-    } else {
-      openWebFallback(url, from: column)
+    case let .reddit(target):
+      guard let dest = Self.destination(for: target) else { return }
+      withAnimation {
+        if activeTab == .posts {
+          to(dest, from: column)
+        } else {
+          navigateTo(.posts, dest, true)
+        }
+      }
+    case let .web(webURL):
+      openWeb(webURL, from: column)
+    case .credential, .themeFile, nil:
+      break
     }
   }
 
@@ -383,17 +426,18 @@ class Nav: Identifiable, Equatable {
   }
 
   static func linkDestination(for url: URL) -> Router.NavDest? {
-    switch parseRedditURL(appLink(for: url)) {
+    guard case let .reddit(target) = AppURL(url) else { return nil }
+    return destination(for: target)
+  }
+
+  private static func destination(for target: RedditURLType) -> Router.NavDest? {
+    switch target {
     case let .post(postID, subID): .reddit(.post(Post(id: postID, subID: subID)))
     case let .comment(commentID, postID, subID): .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID))
     case let .subreddit(name): .reddit(.subFeed(Subreddit(id: name)))
     case let .user(username): .reddit(.user(User(id: username)))
-    default: nil
+    case .shareLink, .youtube, .other: nil
     }
-  }
-
-  static func appLink(for url: URL) -> String {
-    url.absoluteString.replacingOccurrences(of: #"^https?://(www\.|old\.)?reddit\.com/"#, with: "helioapp://", options: .regularExpression)
   }
 }
 

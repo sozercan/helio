@@ -104,9 +104,7 @@ struct Tabber: View {
     }
     .tabBarMinimizeBehavior(window.metrics.isWide ? .automatic : .onScrollDown)
     .task(id: AccountTabAvatar.currentURL) { await accountAvatar.load(AccountTabAvatar.currentURL) }
-    .openFromWebListener()
-    .newCredentialListener()
-    .themeImportingListener()
+    .appURLListener()
     .globalLoaderProvider()
     .accentColor(currentTheme.general.accentColor())
     .tint(currentTheme.general.accentColor())

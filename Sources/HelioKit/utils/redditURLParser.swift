@@ -11,8 +11,6 @@ enum RedditURLType: Equatable, Hashable {
   case other(link: String)
 }
 
-private let appLinkHost = "app.helio.local"
-
 func unwrapRedirectWrapperURL(_ rawUrlString: String) -> String {
   guard let components = URLComponents(string: rawUrlString),
         let host = components.host?.lowercased()
@@ -88,7 +86,7 @@ private func canonicalRedditShareURL(pathComponents: [String], query: String?) -
 
 private func isRedditHost(_ host: String) -> Bool {
   let lower = host.lowercased()
-  return lower == "reddit.com" || lower.hasSuffix(".reddit.com") || lower == appLinkHost
+  return lower == "reddit.com" || lower.hasSuffix(".reddit.com")
 }
 
 private func parseRedditHostURL(pathComponents: [String], query: String?, fallback: String) -> RedditURLType {
@@ -150,16 +148,7 @@ private func parseSubredditPath(pathComponents: [String], query: String?, fallba
 }
 
 func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
-  let unwrapped = unwrapRedirectWrapperURL(rawUrlString)
-  let normalized = unwrapped
-    .replacingOccurrences(of: "helioapp://www.reddit.com/", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: "helioapp://old.reddit.com/", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: "helioapp://new.reddit.com/", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: "helioapp://m.reddit.com/", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: "helioapp://reddit.com/", with: "https://\(appLinkHost)/")
-    .replacingOccurrences(of: "helioapp://www.redd.it/", with: "https://redd.it/")
-    .replacingOccurrences(of: "helioapp://redd.it/", with: "https://redd.it/")
-    .replacingOccurrences(of: "helioapp://", with: "https://\(appLinkHost)/")
+  let normalized = unwrapRedirectWrapperURL(rawUrlString)
 
   guard let urlComponents = URLComponents(string: normalized),
         let rawHost = urlComponents.host?.lowercased()

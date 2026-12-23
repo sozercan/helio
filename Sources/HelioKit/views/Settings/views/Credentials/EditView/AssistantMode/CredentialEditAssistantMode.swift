@@ -88,7 +88,7 @@ struct CredentialEditAssistantMode: View {
     .onOpenURLWhenUnlocked { url in
       timer.invalidate()
 
-      if let queryParams = url.queryParameters, let appID = queryParams["appID"], let appSecret = queryParams["appSecret"] {
+      if case let .credential(appID, appSecret) = AppURL(url) {
         var newDraft = draftCredential
         newDraft.apiAppID = appID
         newDraft.apiAppSecret = appSecret

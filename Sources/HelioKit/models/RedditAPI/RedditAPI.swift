@@ -13,6 +13,7 @@ class RedditAPI {
   static let redditApiURLBase = "https://oauth.reddit.com"
   static let redditWWWApiURLBase = "https://www.reddit.com"
   static let appURLScheme = "helioapp"
+  static let authRedirectHost = "auth-success"
   static let routeLogger = Logger(subsystem: "com.sertacozercan.helio", category: "WebSessionRoute")
   static let appRedirectURI: String = "https://sozercan.github.io/helio/auth-success"
 
@@ -463,7 +464,7 @@ class RedditAPI {
   static func authCode(from url: URL, state: String) -> String? {
     guard
       url.scheme == appURLScheme,
-      url.host == "auth-success",
+      url.host == authRedirectHost,
       let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
       query.first(where: { $0.name == "state" })?.value == state,
       let code = query.first(where: { $0.name == "code" })?.value

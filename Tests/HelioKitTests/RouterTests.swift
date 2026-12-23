@@ -670,11 +670,7 @@ struct RedditLinkTests {
     let home = Subreddit(id: "home")
     router.firstSelected = .reddit(.subFeed(home))
     router.showsPostBesideFeed = true
-    guard case let .subreddit(name) = parseRedditURL("helioapp://r/home") else {
-      Issue.record("Expected a feed link")
-      return
-    }
-    nav.openIncomingFeed(named: name)
+    nav.openIncoming(.reddit(.subreddit(name: "home")))
     #expect(router.path.isEmpty)
     guard case let .reddit(.subFeed(current)) = router.firstSelected else {
       Issue.record("Expected Home")
@@ -732,7 +728,7 @@ struct RedditLinkTests {
   }
 
   @MainActor
-  @Test func browserHandoffRestoresMarkdownLinksAndKeepsImageHandling() throws {
+  @Test func browserHandoffUnwrapsRedditRedirectsAndMarksThem() throws {
     let previous = Defaults[.BehaviorDefSettings]
     defer { Defaults[.BehaviorDefSettings] = previous }
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
@@ -741,14 +737,11 @@ struct RedditLinkTests {
     let browserWiki = "https://www.reddit.com/r/swift/wiki/index?q=one#section:~:open-in-browser"
     let otherRedirect = "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F"
     for (link, expected) in [
-      ("helioapp://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
-      ("helioapp://intranet/article", "https://intranet/article"),
-      ("helioapp://[2001:db8::1]:8443/article?q=one#section", "https://[2001:db8::1]:8443/article?q=one#section"),
-      ("helioapp:///article", "helioapp:///article"),
-      ("helioapp://example.com/pic.jpg", "helioapp://example.com/pic.jpg"),
-      ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
+      ("https://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
+      ("http://example.com/article", "http://example.com/article"),
+      ("https://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
       ("https://www.google.com/url?q=\(wiki)&sa=U", browserWiki),
-      ("helioapp://duckduckgo.com/l/?uddg=\(wiki)", browserWiki),
+      ("https://duckduckgo.com/l/?uddg=\(wiki)", browserWiki),
       (otherRedirect, otherRedirect),
       ("https://reddit.com/wiki/#:~:text=Swift", "https://reddit.com/wiki/#:~:text=Swift&open-in-browser"),
       ("https://notreddit.com/", "https://notreddit.com/"),
@@ -757,15 +750,6 @@ struct RedditLinkTests {
       let target = try #require(URL(string: expected))
       #expect(nav.webLinkTarget(for: url, from: .post, source: .link) == .system(target))
     }
-  }
-
-  @Test func webLinksBecomeAppLinks() throws {
-    for host in ["reddit.com", "www.reddit.com", "old.reddit.com"] {
-      let url = try #require(URL(string: "https://\(host)/r/apple/comments/abc123/a_title/"))
-      #expect(parseRedditURL(Nav.appLink(for: url)) == .post(id: "abc123", subreddit: "apple"))
-    }
-    let other = try #require(URL(string: "https://example.com/r/apple"))
-    #expect(Nav.appLink(for: other) == other.absoluteString)
   }
 
   @Test func commentLinksOpenTheirPostAndWikiLinksDont() throws {
