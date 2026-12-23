@@ -4,7 +4,6 @@ import SwiftUI
 struct AppContent: View {
   let window: WindowState
   @Environment(\.scenePhase) var scenePhase
-  @Environment(\.managedObjectContext) private var managedObjectContext
 
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
@@ -25,7 +24,7 @@ struct AppContent: View {
       Defaults[.ThemesDefSettings].themesPresets = Defaults[.ThemesDefSettings].themesPresets.filter { $0.id != "default" }
     }
     .onChange(of: InMemoryTheme.shared.currentTheme, initial: false) { old, new in
-      restartAlert = new.general.needsRestart(from: old.general)
+      restartAlert = new.general.needsRestart(from: old.general) && WindowState.current === window
     }
     .alert("Restart required", isPresented: $restartAlert) {
       Button("Gotcha!", role: .cancel) {
@@ -35,13 +34,8 @@ struct AppContent: View {
       Text("This theme changes a few settings (like the visuals of tab/nav bars) that requires an app restart to take effect.")
     }
     .onChange(of: scenePhase) { _, newPhase in
-      switch newPhase {
-      case .active:
+      if newPhase == .active {
         window.performPendingQuickAction()
-      case .background:
-        QuickAction.updateShortcutItems(context: managedObjectContext)
-      default:
-        break
       }
     }
     .preferredColorScheme(appearanceDefSettings.colorScheme.colorScheme)

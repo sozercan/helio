@@ -19,6 +19,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
     supportsHaptics = hapticCapability.supportsHaptics
     InboxNotifier.shared.start()
     AppLockCover.shared.start()
+    AppCoordinator.shared.observeLifecycle()
 
     return true
   }

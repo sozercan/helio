@@ -41,8 +41,7 @@ struct CredentialsPanel: View {
         if manager.credentials.isEmpty {
           Section {
             Button("Show welcome screen", systemImage: "sun.max") {
-              Defaults[.GeneralDefSettings].onboardingState = .active
-              nav.present(.onboarding)
+              AppCoordinator.shared.showOnboarding(from: nav)
             }
           }
         }

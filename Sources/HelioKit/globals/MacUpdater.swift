@@ -11,7 +11,6 @@
     private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "Updater")
     private static let automaticallyChecksKey = "automaticallyChecksForUpdates"
     @ObservationIgnored private let updater: NSObject?
-    @ObservationIgnored private var started = false
     private var checksAutomatically = false
     private(set) var canCheckForUpdates = false
 
@@ -55,8 +54,7 @@
     }
 
     func start() {
-      guard !started, let updater else { return }
-      started = true
+      guard let updater else { return }
       let start = NSSelectorFromString("start")
       typealias Start = @convention(c) (AnyObject, Selector) -> Bool
       if !unsafeBitCast(updater.method(for: start), to: Start.self)(updater, start) {
@@ -65,7 +63,6 @@
     }
 
     func checkForUpdates() {
-      start()
       _ = updater?.perform(NSSelectorFromString("checkForUpdates"))
     }
 

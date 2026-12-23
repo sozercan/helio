@@ -21,9 +21,22 @@ final class WindowState {
     weak var state: WindowState?
   }
 
-  init(preparedBeforeWindow: Bool = false) {
+  init(preparedBeforeWindow: Bool = false, app: AppCoordinator = .shared) {
     self.preparedBeforeWindow = preparedBeforeWindow
     Self.all.append(Weak(state: self))
+    nav.appSheet = { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, app.showsOnboarding, app.isHost(self) else { return nil }
+        return .onboarding
+      }
+    }
+  }
+
+  var isOnScreen: Bool {
+    switch window?.windowScene?.activationState {
+    case .foregroundActive, .foregroundInactive: true
+    default: false
+    }
   }
 
   static var windows: [WindowState] {
