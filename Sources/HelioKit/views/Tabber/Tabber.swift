@@ -12,8 +12,6 @@ struct Tabber: View {
 
   @Environment(\.useTheme) private var currentTheme
   @State private var accountAvatar = AccountTabAvatar()
-  @Default(.GeneralDefSettings) private var generalDefSettings
-  @Default(.indexSubredditsInSpotlight) private var indexInSpotlight
   #if targetEnvironment(macCatalyst)
     @State private var macTabToolbar: MacTabToolbar
   #endif
@@ -40,8 +38,6 @@ struct Tabber: View {
       UITabBar.appearance().standardAppearance = tabAppearance
     }
   }
-
-  @Environment(\.scenePhase) private var scenePhase
 
   private var unreadCount: Int {
     RedditCredentialsManager.profile.unreadCount
@@ -112,23 +108,6 @@ struct Tabber: View {
     .newCredentialListener()
     .themeImportingListener()
     .globalLoaderProvider()
-    .refetchMeListener()
-    .task(priority: .userInitiated) {
-      autoSelectCredentialIfNil()
-      checkForOnboardingStatus(nav: nav)
-      if RedditCredentialsManager.shared.selectedCredential != nil {
-        RedditCredentialsManager.shared.updateMe()
-      }
-    }
-    .task(priority: .utility) {
-      if Nav.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
-        await WebExtensionRuntime.shared.start()
-      }
-    }
-    .task(priority: .background) {
-      cleanCredentialOrphanEntities()
-      removeDefaultThemeFromThemes()
-    }
     .accentColor(currentTheme.general.accentColor())
     .tint(currentTheme.general.accentColor())
     .alert("Moderation", isPresented: Binding(get: { window.moderation.message != nil }, set: {
@@ -140,26 +119,9 @@ struct Tabber: View {
     } message: {
       Text(window.moderation.message ?? "")
     }
-    .onChange(of: SpotlightOwnerKey(account: generalDefSettings.redditCredentialSelectedID, accounts: redditCredentialsManager.validCredentials.map(\.id), enabled: indexInSpotlight), initial: true) {
-      SpotlightSync.shared.observeSubscriptionChanges()
-      SpotlightSync.shared.refreshFromStore()
-    }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
-      nav.navigateTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true)
-    }
-    .onChange(of: scenePhase) { _, phase in
-      switch phase {
-      case .active:
-        RedditCredentialsManager.profile.reloadIfStale()
-        if InboxNotifier.shared.isEnabled {
-          Task { await InboxNotifier.shared.checkIfStale() }
-        }
-      case .background:
-        InboxNotifier.shared.scheduleRefresh()
-      default:
-        break
-      }
+      AppLock.shared.whenUnlocked { nav.navigateTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true) }
     }
     #if targetEnvironment(macCatalyst)
     .background(MacTabToolbarInstaller(toolbar: macTabToolbar))
@@ -179,10 +141,4 @@ private extension View {
       self
     #endif
   }
-}
-
-private struct SpotlightOwnerKey: Equatable {
-  let account: UUID?
-  let accounts: [UUID]
-  let enabled: Bool
 }

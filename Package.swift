@@ -43,6 +43,7 @@ let package = Package(
         .product(name: "Defaults", package: "Defaults"),
         .product(name: "Gifu", package: "Gifu"),
         .target(name: "HelioKeychainService", condition: .when(platforms: [.macCatalyst])),
+        .target(name: "HelioMacUpdaterInterface", condition: .when(platforms: [.macCatalyst])),
         .product(name: "KeychainAccess", package: "KeychainAccess"),
         .product(name: "Lottie", package: "lottie-spm"),
         .product(name: "Nuke", package: "Nuke"),
@@ -66,9 +67,11 @@ let package = Package(
     .target(
       name: "HelioMacUpdater",
       dependencies: [
+        "HelioMacUpdaterInterface",
         .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
       ],
     ),
+    .target(name: "HelioMacUpdaterInterface"),
     .target(name: "HelioKeychainService"),
     .testTarget(
       name: "HelioKitTests",

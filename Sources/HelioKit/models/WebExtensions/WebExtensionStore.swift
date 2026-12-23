@@ -26,7 +26,6 @@ final class WebExtensionStore {
   static let shared = WebExtensionStore()
 
   private(set) var extensions: [ManagedWebExtension]
-  private(set) var changedSinceLaunch = false
   let directory: URL
 
   @ObservationIgnored private let logger = Logger(subsystem: "com.sertacozercan.helio", category: "WebExtensions")
@@ -61,8 +60,12 @@ final class WebExtensionStore {
     directory.appending(path: ext.id, directoryHint: .isDirectory)
   }
 
+  var enabledIDs: Set<String> {
+    Set(extensions.filter(\.isEnabled).map(\.id))
+  }
+
   var hasEnabledExtensions: Bool {
-    extensions.contains(where: \.isEnabled)
+    !enabledIDs.isEmpty
   }
 
   var enabledFolders: [(id: String, url: URL)] {
@@ -124,7 +127,6 @@ final class WebExtensionStore {
       throw error
     }
     extensions = list
-    changedSinceLaunch = true
   }
 
   static func displayName(manifest: [String: Any], folder: URL) -> String {

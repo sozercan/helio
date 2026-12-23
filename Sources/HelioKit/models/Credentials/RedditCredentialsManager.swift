@@ -238,10 +238,7 @@ final class RedditCredentialsManager {
     guard index != nil || forceCreate else { return }
     let previousAuthorization = selectedCredential?.authorizationID
     if persistence != nil, Defaults[.GeneralDefSettings].onboardingState != .dismissed {
-      Defaults[.GeneralDefSettings].onboardingState = .dismissed
-      for window in WindowState.windows {
-        window.nav.presentingSheetsQueue.removeAll { $0 == .onboarding }
-      }
+      AppCoordinator.shared.finishOnboarding()
     }
     var updated = credentials
     if let index {

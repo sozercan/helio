@@ -133,9 +133,10 @@ class Nav: Identifiable, Equatable {
     }
   }
 
+  @ObservationIgnored var appSheet: () -> PresentingSheet? = { nil }
   var presentingSheetsQueue: [PresentingSheet] = []
   var presentingSheet: PresentingSheet? {
-    get { presentingSheetsQueue.isEmpty ? nil : presentingSheetsQueue[0] }
+    get { presentingSheetsQueue.first ?? appSheet() }
     set {
       if let newValue {
         if !presentingSheetsQueue.isEmpty, presentingSheetsQueue.first == newValue {

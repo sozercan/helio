@@ -25,6 +25,7 @@ final class WebExtensionRuntime: NSObject {
 
   private(set) var contexts: [String: WKWebExtensionContext] = [:]
   private(set) var loadErrors: [String: String] = [:]
+  private var enabledAtStart: Set<String>?
 
   override private init() {
     super.init()
@@ -37,6 +38,7 @@ final class WebExtensionRuntime: NSObject {
 
   func start(store: WebExtensionStore = .shared) async {
     if startTask == nil {
+      enabledAtStart = store.enabledIDs
       startTask = Task {
         await WebPageStorage.clear()
         for (id, url) in store.enabledFolders {
@@ -45,6 +47,15 @@ final class WebExtensionRuntime: NSObject {
       }
     }
     await startTask?.value
+  }
+
+  func needsRelaunch(for enabled: Set<String>) -> Bool {
+    Self.needsRelaunch(enabled: enabled, enabledAtStart: enabledAtStart, loaded: Set(contexts.keys))
+  }
+
+  static func needsRelaunch(enabled: Set<String>, enabledAtStart: Set<String>?, loaded: Set<String>) -> Bool {
+    guard let enabledAtStart else { return false }
+    return !enabled.isSubset(of: enabledAtStart) || !loaded.isSubset(of: enabled)
   }
 
   private func load(id: String, from url: URL) async {

@@ -19,14 +19,35 @@ struct ThemePresetTests {
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
   }
 
+  private func strong(_ colors: ColorSchemes<ThemeColor>) -> ColorSchemes<ThemeColor> {
+    func strong(_ color: ThemeColor) -> ThemeColor {
+      .init(hex: color.highContrastHex ?? color.hex)
+    }
+    return .init(light: strong(colors.light), dark: strong(colors.dark))
+  }
+
   private func everyBuiltInTheme() -> [(ThemePreset, HelioTheme)] {
     ThemePreset.all.flatMap { preset in DarkBackground.allCases.map { (preset, preset.theme($0)) } }
+  }
+
+  @Test func sheetsLiftOnlyDarkColors() {
+    let grey = ColorSchemes<ThemeColor>(light: .init(hex: "20252F"), dark: .init(hex: "20252F"))
+    func resolved(_ tone: ThemeTone, _ style: UIUserInterfaceStyle) -> UIColor {
+      grey.uiColor(tone).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+    }
+    #expect(resolved(ThemeSurface.sheet.page, .light) == resolved(.base, .light))
+    #expect(resolved(ThemeSurface.window.page, .dark) == resolved(.base, .dark))
+    #expect(HexColor.elevated("20252F", ThemeSurface.sheet.page) == "3C414B")
+    #expect(HexColor.elevated("20252F", ThemeSurface.sheet.row) == "333842")
+    #expect(HexColor.elevated("#20252F80", ThemeSurface.sheet.row) == "33384280")
+    #expect(HexColor.elevated("1C1C1E", .elevatedPage) == "2C2C2E")
+    #expect(HexColor.elevated("000000", .elevatedRow) == "1C1C1E")
   }
 
   @Test func presetsHaveDistinctIDsAndDefaultComesFirst() {
     let ids = ThemePreset.all.map(\.id)
     #expect(Set(ids).count == ids.count)
-    #expect(ids.first == defaultTheme.id)
+    #expect(ids.first == defaultTheme.fileID)
     #expect(ThemePreset.classic.last?.id == ThemePreset.highContrastID)
     #expect(ThemePreset.all.count == ThemePreset.classic.count + ThemePreset.gallery.count)
     #expect(!ids.contains(ThemePreset.removedTrueBlackID))
@@ -116,7 +137,7 @@ struct ThemePresetTests {
         #expect(contrast(newComments.light, cell.light) >= 4.5, "\(preset.id) new comments light")
         #expect(contrast(newComments.dark, cell.dark) >= 4.5, "\(preset.id) \(dark) new comments")
       }
-      let elevatedRow = ThemeColor(hex: HexColor.elevated(theme.lists.foreground.color.dark.hex))
+      let elevatedRow = ThemeColor(hex: HexColor.elevated(theme.lists.foreground.color.dark.hex, .elevatedRow))
       #expect(contrast(feed.statsText.color.dark, elevatedRow) >= 4.5, "\(preset.id) \(dark) secondary text on a sheet row")
       let onAccent = theme.general.onAccentColor
       #expect(contrast(onAccent.light, theme.general.accentColor.light) >= 3, "\(preset.id) label on light accent")
@@ -146,10 +167,10 @@ struct ThemePresetTests {
   }
 
   @Test func increaseContrastReachesAAAOnEveryBuiltInTheme() {
-    for (_, theme) in everyBuiltInTheme() where theme.id != ThemePreset.highContrastID {
+    for (_, theme) in everyBuiltInTheme() where theme.fileID != ThemePreset.highContrastID {
       let cell = theme.postLinks.theme.bg.color
-      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color] {
-        let strong = highContrastPalette[grey] ?? grey
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.posts.quoteText, theme.comments.theme.quoteText] {
+        let strong = strong(grey)
         #expect(contrast(strong.light, cell.light) >= 7, "\(theme.id) \(strong.light.hex) on \(cell.light.hex)")
         #expect(contrast(strong.dark, cell.dark) >= 7, "\(theme.id) \(strong.dark.hex) on \(cell.dark.hex)")
       }
@@ -157,8 +178,8 @@ struct ThemePresetTests {
   }
 
   @Test func increaseContrastSeparatorsReach3To1OnEveryBuiltInRow() {
-    for (_, theme) in everyBuiltInTheme() where theme.id != ThemePreset.highContrastID {
-      let divider = highContrastPalette[theme.lists.dividersColors] ?? theme.lists.dividersColors
+    for (_, theme) in everyBuiltInTheme() where theme.fileID != ThemePreset.highContrastID {
+      let divider = strong(theme.lists.dividersColors)
       let row = theme.lists.foreground.color
       #expect(contrast(divider.light, row.light) >= 3, "\(theme.id) \(divider.light.hex) on \(row.light.hex)")
       #expect(contrast(divider.dark, row.dark) >= 3, "\(theme.id) \(divider.dark.hex) on \(row.dark.hex)")
@@ -167,8 +188,8 @@ struct ThemePresetTests {
 
   @Test func increaseContrastStrengthensEveryBuiltInGrey() {
     for (_, theme) in everyBuiltInTheme() {
-      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.lists.dividersColors] {
-        #expect(highContrastPalette[grey] != nil || theme.id == ThemePreset.highContrastID)
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.posts.quoteText, theme.lists.dividersColors] {
+        #expect((grey.light.highContrastHex != nil && grey.dark.highContrastHex != nil) == (theme.fileID != ThemePreset.highContrastID))
       }
     }
   }
@@ -242,7 +263,7 @@ struct ThemePresetTests {
   @Test func standardThemesKeepTheClassicQuotesAndScores() {
     for dark in DarkBackground.allCases {
       let theme = ThemePreset.standard.theme(dark)
-      #expect(theme.posts.quoteText.light == .init(hex: "6B6E78"))
+      #expect(theme.posts.quoteText.light.hex == "6B6E78")
       #expect(theme.comments.theme.quoteText == theme.posts.quoteText)
       #expect(theme.posts.linkText == nil)
       #expect(theme.comments.theme.linkText == nil)
@@ -253,20 +274,20 @@ struct ThemePresetTests {
       #expect(theme.posts.badge.scoreText == nil)
       #expect(theme.postLinks.theme.titleFlair == nil)
     }
-    #expect(ThemePreset.standard.theme(.black).postLinks.theme.badge.statsText.color == themeFontSecondary)
+    #expect(ThemePreset.standard.theme(.black).postLinks.theme.badge.statsText.color.dark.hex == "94969D")
     #expect(themeAccentColor == .init(light: .init(hex: "007AFF"), dark: .init(hex: "2399FF")))
   }
 
   @Test func theSelectedThemeIsABuiltInOneAnImportedOneOrTheDefault() throws {
     var imported = defaultTheme
-    imported.id = "imported-theme"
+    imported.id = .imported(UUID())
     imported.metadata.name = "Imported"
-    var settings = ThemesDefSettings(themesPresets: [imported], selectedThemeID: "imported-theme")
+    var settings = ThemesDefSettings(themesPresets: [imported], selection: imported.id)
     #expect(HelioTheme.selected(in: settings, dark: .pureBlack) == imported)
     let sepia = try #require(ThemePreset.all.first { $0.id == "sepia" })
-    settings.selectedThemeID = sepia.id
+    settings.selection = .preset(sepia.id)
     #expect(HelioTheme.selected(in: settings, dark: .black) == sepia.theme(.black))
-    settings.selectedThemeID = "deleted-theme"
+    settings.selection = .imported(UUID())
     #expect(HelioTheme.selected(in: settings, dark: .dim) == defaultTheme)
     #expect(HelioTheme.selected(in: settings, dark: .pureBlack) == ThemePreset.standard.theme(.pureBlack))
     #expect(HelioTheme.selected(in: ThemesDefSettings(), dark: .dim) == defaultTheme)
@@ -279,9 +300,9 @@ struct ThemePresetTests {
       Defaults[.darkBackground] = savedDark
     }
     Defaults[.darkBackground] = .dim
-    Defaults[.ThemesDefSettings].selectedThemeID = ThemePreset.removedTrueBlackID
+    Defaults[.ThemesDefSettings].selection = .preset(ThemePreset.removedTrueBlackID)
     ThemePreset.migrateRemovedPresets()
-    #expect(Defaults[.ThemesDefSettings].selectedThemeID == defaultTheme.id)
+    #expect(Defaults[.ThemesDefSettings].selection == defaultTheme.id)
     #expect(Defaults[.darkBackground] == .pureBlack)
     Defaults[.darkBackground] = .black
     ThemePreset.migrateRemovedPresets()

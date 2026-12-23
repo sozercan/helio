@@ -30,8 +30,8 @@ struct ReadingToolsTests {
     let categories = SettingsSearchResult.categories
     #expect(Set(categories.map(\.panel)).count == categories.count)
     #expect(SettingsSearchResult.all.allSatisfy { $0.category != nil })
-    #expect(SettingsSearchResult.matching("comment skipper").first?.id == "Jump button")
-    #expect(SettingsSearchResult.matching("jump button mode").first?.id == "Jump button")
+    #expect(SettingsSearchResult.matching("comment skipper").first?.id == .jumpButton)
+    #expect(SettingsSearchResult.matching("jump button mode").first?.id == .jumpButton)
     #expect(SettingsSearchResult.matching("Loading limit").first?.panel == .feeds)
     #expect(SettingsSearchResult.matching("Save sort per subreddit").first?.panel == .feeds)
     #expect(SettingsSearchResult.matching("Navigation everywhere").first?.panel == .gestures)
@@ -47,13 +47,13 @@ struct ReadingToolsTests {
 
   @Test func onlyApplicableThemesShowDarkBackground() {
     var settings = AppearanceDefSettings()
-    #expect(settings.showsDarkBackground(themeID: "default"))
-    #expect(!settings.showsDarkBackground(themeID: "sepia"))
-    #expect(!settings.showsDarkBackground(themeID: "custom"))
+    #expect(settings.showsDarkBackground(themeID: .preset("default")))
+    #expect(!settings.showsDarkBackground(themeID: .preset("sepia")))
+    #expect(!settings.showsDarkBackground(themeID: .imported(UUID())))
     settings.colorScheme = .dark
-    #expect(settings.showsDarkBackground(themeID: "mint"))
+    #expect(settings.showsDarkBackground(themeID: .preset("mint")))
     settings.colorScheme = .light
-    #expect(!settings.showsDarkBackground(themeID: "default"))
+    #expect(!settings.showsDarkBackground(themeID: .preset("default")))
   }
 
   @Test func jumpButtonUsesExistingModeAndRetainsItWhenTurnedOff() throws {

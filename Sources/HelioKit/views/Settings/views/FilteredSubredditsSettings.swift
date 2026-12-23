@@ -125,7 +125,7 @@ struct FilteredSubredditsSettings: View {
         }
       }
       TextField("Enter a word or phrase", text: $temporaryKeyword)
-        .id("Temporary keywords")
+        .settingID(.temporaryKeywords)
       Menu("Mute for…") {
         Button("24 hours") { mute(forDays: 1) }
         Button("7 days") { mute(forDays: 7) }
@@ -143,9 +143,9 @@ struct FilteredSubredditsSettings: View {
     List {
       Section {
         Toggle("Hide NSFW posts", isOn: $contentFilters.hideNSFW)
-          .id("Hide NSFW posts")
+          .settingID(.hideNSFW)
         Toggle("Hide spoilers", isOn: $contentFilters.hideSpoilers)
-          .id("Hide spoilers")
+          .settingID(.hideSpoilers)
       } footer: {
         Text("Filters apply to feeds and search results. Saved and profiles are excluded. You can still open a filtered subreddit directly.")
       }

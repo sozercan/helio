@@ -59,16 +59,20 @@ struct SwipeStyle: Encodable {
     }
   }
 
+  private enum CodingKeys: String, CodingKey { case label, icon, color, bgColor }
+
   let label: String
   let icon: Pair
   let color: Pair
   let bgColor: Pair
+  let menuColor: String
 
-  init(_ label: String, _ icon: String, _ activeIcon: String? = nil, color: String = "0B84FE", background: String = "353439", activeBackground: String? = nil) {
+  init(_ label: String, _ icon: String, _ activeIcon: String? = nil, color: String = "0B84FE", background: String? = nil, activeBackground: String? = nil) {
     self.label = label
     self.icon = Pair(icon, activeIcon)
     self.color = Pair(color)
-    self.bgColor = Pair(background, activeBackground)
+    self.bgColor = Pair(background ?? "353439", activeBackground)
+    self.menuColor = background ?? color
   }
 
   static let upvote = Self("Upvote", "arrow.up", "arrow.uturn.backward", color: "FFFFFF", background: "FEA00A", activeBackground: "FF463B")

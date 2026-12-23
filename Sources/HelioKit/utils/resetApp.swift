@@ -14,7 +14,7 @@ extension Defaults.Keys {
 
 func resetPreferences() {
   Defaults.reset(Defaults.Keys.resettablePreferences)
-  Defaults[.ThemesDefSettings].selectedThemeID = ThemesDefSettings().selectedThemeID
+  Defaults[.ThemesDefSettings].selection = ThemesDefSettings().selection
 }
 
 func resetCaches() {

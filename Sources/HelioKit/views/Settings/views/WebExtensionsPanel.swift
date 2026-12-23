@@ -21,7 +21,7 @@ struct WebExtensionsPanel: View {
       }
       .themedListSection()
 
-      if store.changedSinceLaunch {
+      if WebExtensionRuntime.shared.needsRelaunch(for: store.enabledIDs) {
         Section {
           Label("Quit and reopen Helio to apply your changes.", systemImage: "arrow.clockwise")
         }

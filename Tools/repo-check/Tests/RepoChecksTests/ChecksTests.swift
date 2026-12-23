@@ -162,53 +162,15 @@ struct ChecksTests {
     #expect(checkExtensionDist(distEntries: all, pbxproj: source).contains { $0.contains("App/helio-everywhere/src/manifest.json") })
   }
 
-  @Test func keepsMacUpdaterSelectorsInSync() {
-    let plugin = """
-    @objc(HelioMacUpdater)
-    @objc public func start() -> Bool
-    @objc public func observeCanCheckForUpdates(_ handler: @escaping (Bool) -> Void)
-    @objc public var automaticallyChecksForUpdates: Bool
-    """
-    let caller = """
-    NSSelectorFromString("start")
-    NSSelectorFromString("observeCanCheckForUpdates:")
-    private static let automaticallyChecksKey = "automaticallyCheckForUpdates"
-    for name in ["start", "checkForUpdates", "automaticallyChecksForUpdates"] where true {}
-    """
+  @Test func keepsTheUpdaterPluginsPrincipalClass() {
+    let plugin = "@objc(HelioMacUpdater)"
     let principal = "INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;"
     let project = target("HelioMacUpdater", phase: "Sources", files: [], directory: "HelioMacUpdater", settings: [principal, principal])
-    let errors = checkMacUpdater(plugin: plugin, caller: caller, pbxproj: project)
-    #expect(errors.count == 2)
-    #expect(errors.contains { $0.contains("'checkForUpdates'") })
-    #expect(errors.contains { $0.contains("'automaticallyCheckForUpdates'") })
-    #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: "").count == 1)
-    let readOnly = """
-    @objc(HelioMacUpdater)
-    @objc public var automaticallyChecksForUpdates: Bool {
-      get { true }
-    }
-    """
-    let writer = """
-    private static let automaticallyChecksKey = "automaticallyChecksForUpdates"
-    updater?.setValue(newValue, forKey: Self.automaticallyChecksKey)
-    """
-    #expect(checkMacUpdater(plugin: readOnly, caller: writer, pbxproj: project).contains { $0.contains("no setter") })
-    let changed = """
-    @objc(HelioMacUpdater)
-    @objc public func start(after delay: Int) -> Bool
-    @objc public func observeCanCheckForUpdates(_ handler: @escaping (Bool) -> Void, on queue: DispatchQueue)
-    @objc public func checkForUpdates(_ sender: Any?, _ other: [String: Int])
-    """
-    let selectors = objcSelectors(changed)
-    #expect(selectors == ["startWithAfter:", "observeCanCheckForUpdates:on:", "checkForUpdates::"])
-    let mismatched = checkMacUpdater(plugin: changed, caller: caller, pbxproj: project)
-    #expect(mismatched.contains { $0.contains("'start'") } && mismatched.contains { $0.contains("'observeCanCheckForUpdates:'") })
-    let readWrite = readOnly.replacingOccurrences(of: "get { true }", with: "get { true }\n  set { _ = newValue }")
-    #expect(checkMacUpdater(plugin: readWrite, caller: writer, pbxproj: project).isEmpty)
-    let labeled = "@objc(HelioMacUpdater)\n@objc public func observeCanCheckForUpdates(handler: @escaping (Bool) -> Void)"
-    #expect(checkMacUpdater(plugin: labeled, caller: #"NSSelectorFromString("observeCanCheckForUpdates:")"#, pbxproj: project).count == 1)
+    #expect(checkMacUpdater(plugin: plugin, pbxproj: project).isEmpty)
+    #expect(checkMacUpdater(plugin: "@objc(Updater)", pbxproj: project).count == 1)
+    #expect(checkMacUpdater(plugin: plugin, pbxproj: "").count == 1)
     let releaseLost = target("HelioMacUpdater", phase: "Sources", files: [], directory: "HelioMacUpdater", settings: [principal, "SDKROOT = macosx;"])
-    #expect(checkMacUpdater(plugin: plugin, caller: "", pbxproj: releaseLost).count == 1)
+    #expect(checkMacUpdater(plugin: plugin, pbxproj: releaseLost).count == 1)
   }
 
   @Test func pinsTheSparklePublicKey() throws {

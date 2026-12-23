@@ -85,7 +85,7 @@ struct CredentialEditAdvancedMode: View {
         .disabled(!anyChanges)
       }
     }
-    .onOpenURL { url in
+    .onOpenURLWhenUnlocked { url in
       if let queryParams = url.queryParameters, let appID = queryParams["appID"], let appSecret = queryParams["appSecret"] {
         draftCredential.apiAppID = appID
         draftCredential.apiAppSecret = appSecret

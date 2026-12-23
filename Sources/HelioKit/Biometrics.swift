@@ -14,17 +14,6 @@ class Biometrics {
   let context = LAContext()
   var error: NSError?
 
-  func checkIfEnrolled() -> Bool {
-    var isEnrolled = false
-    if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
-      print("Biometrics are available on this device")
-      isEnrolled = true
-    } else {
-      print("Biometrics are not available on this device")
-    }
-    return isEnrolled
-  }
-
   func biometricType() -> String {
     if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
       switch context.biometryType {
@@ -44,19 +33,13 @@ class Biometrics {
     }
   }
 
-  func authenticateUser(completion: @escaping (Bool) -> Void) {
-    if !checkIfEnrolled() {
-      completion(false)
-      return
+  static func authenticate() async -> AppLock.Outcome {
+    let context = LAContext()
+    var error: NSError?
+    guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+      return (error as? LAError)?.code == .passcodeNotSet ? .unavailable : .failure
     }
-    context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Identify Yourself!") { success, error in
-      if success {
-        print("Auth Success")
-        completion(true)
-      } else {
-        print("Auth Failure: \(error?.localizedDescription ?? "Failed to authenticate")")
-        completion(false)
-      }
-    }
+    let authenticated = try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Identify Yourself!")
+    return authenticated == true ? .success : .failure
   }
 }

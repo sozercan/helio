@@ -1,6 +1,6 @@
 import Foundation
 
-struct PostLinkTheme: Codable, Hashable {
+struct PostLinkTheme: ThemePart {
   var cornerRadius: CGFloat
   var mediaCornerRadius: CGFloat
   var innerPadding: ThemePadding
@@ -43,24 +43,23 @@ struct PostLinkTheme: Codable, Hashable {
 }
 
 extension PostLinkTheme {
-  init(from decoder: Decoder) throws {
-    let t = defaultTheme.postLinks.theme
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.cornerRadius = try container.decodeIfPresent(CGFloat.self, forKey: .cornerRadius) ?? t.cornerRadius
-    self.mediaCornerRadius = try container.decodeIfPresent(CGFloat.self, forKey: .mediaCornerRadius) ?? t.mediaCornerRadius
-    self.innerPadding = try container.decodeIfPresent(ThemePadding.self, forKey: .innerPadding) ?? t.innerPadding
-    self.outerHPadding = try container.decodeIfPresent(CGFloat.self, forKey: .outerHPadding) ?? t.outerHPadding
-    self.stickyPostBorderColor = try container.decodeIfPresent(LineTheme.self, forKey: .stickyPostBorderColor) ?? t.stickyPostBorderColor
-    self.titleText = try container.decodeIfPresent(ThemeText.self, forKey: .titleText) ?? t.titleText
-    self.bodyText = try container.decodeIfPresent(ThemeText.self, forKey: .bodyText) ?? t.bodyText
-    self.linespacing = try container.decodeIfPresent(CGFloat.self, forKey: .linespacing) ?? t.linespacing
-    self.badge = try container.decodeIfPresent(BadgeTheme.self, forKey: .badge) ?? t.badge
-    self.verticalElementsSpacing = try container.decodeIfPresent(CGFloat.self, forKey: .verticalElementsSpacing) ?? t.verticalElementsSpacing
-    self.bg = try container.decodeIfPresent(ThemeForegroundBG.self, forKey: .bg) ?? t.bg
-    self.unseenType = try container.decodeIfPresent(UnseenType.self, forKey: .unseenType) ?? t.unseenType
-    self.unseenFadeOpacity = try container.decodeIfPresent(CGFloat.self, forKey: .unseenFadeOpacity) ?? t.unseenFadeOpacity
-    self.compactSelftextPostLinkPlaceholderImg = try container.decodeIfPresent(CompactSelftextPostLinkPlaceholderImg.self, forKey: .compactSelftextPostLinkPlaceholderImg) ?? t.compactSelftextPostLinkPlaceholderImg
-    self.showDivider = try container.decodeIfPresent(Bool.self, forKey: .showDivider) ?? t.showDivider
+    self.cornerRadius = try container.decode(.cornerRadius, over: base.cornerRadius)
+    self.mediaCornerRadius = try container.decode(.mediaCornerRadius, over: base.mediaCornerRadius)
+    self.innerPadding = try container.decode(.innerPadding, over: base.innerPadding)
+    self.outerHPadding = try container.decode(.outerHPadding, over: base.outerHPadding)
+    self.stickyPostBorderColor = try container.decode(.stickyPostBorderColor, over: base.stickyPostBorderColor)
+    self.titleText = try container.decode(.titleText, over: base.titleText)
+    self.bodyText = try container.decode(.bodyText, over: base.bodyText)
+    self.linespacing = try container.decode(.linespacing, over: base.linespacing)
+    self.badge = try container.decode(.badge, over: base.badge)
+    self.verticalElementsSpacing = try container.decode(.verticalElementsSpacing, over: base.verticalElementsSpacing)
+    self.bg = try container.decode(.bg, over: base.bg)
+    self.unseenType = try container.decode(.unseenType, over: base.unseenType)
+    self.unseenFadeOpacity = try container.decode(.unseenFadeOpacity, over: base.unseenFadeOpacity)
+    self.compactSelftextPostLinkPlaceholderImg = try container.decode(.compactSelftextPostLinkPlaceholderImg, over: base.compactSelftextPostLinkPlaceholderImg)
+    self.showDivider = try container.decode(.showDivider, over: base.showDivider)
     self.titleFlair = try container.decodeIfPresent(TitleFlair.self, forKey: .titleFlair)
   }
 }

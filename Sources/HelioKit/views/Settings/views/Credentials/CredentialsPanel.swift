@@ -25,11 +25,11 @@ struct CredentialsPanel: View {
           Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
             nav.present(.redditSignIn(nil))
           }
-          .id("Sign in with Reddit")
+          .settingID(.signIn)
           Button("Use an Existing API Key", systemImage: "key") {
             nav.present(.editingCredential(.init()))
           }
-          .id("Use an Existing API Key")
+          .settingID(.existingAPIKey)
         }
 
         if manager.supportsCredentialSync {
@@ -41,7 +41,7 @@ struct CredentialsPanel: View {
                 confirmsSyncOff = true
               }
             })
-            .id("Sync credentials")
+            .settingID(.syncCredentials)
             .confirmationDialog("Stop syncing credentials?", isPresented: $confirmsSyncOff, titleVisibility: .visible) {
               Button("Stop Syncing", role: .destructive) { manager.setCredentialSync(false) }
             } message: {
@@ -53,8 +53,7 @@ struct CredentialsPanel: View {
         if manager.credentials.isEmpty {
           Section {
             Button("Show welcome screen", systemImage: "sun.max") {
-              Defaults[.GeneralDefSettings].onboardingState = .active
-              nav.present(.onboarding)
+              AppCoordinator.shared.showOnboarding(from: nav)
             }
           }
         }

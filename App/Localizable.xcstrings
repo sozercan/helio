@@ -2399,6 +2399,28 @@
         }
       }
     },
+    "Helio is locked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio ist gesperrt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio est verrouillé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio è bloccato"
+          }
+        }
+      }
+    },
     "Helio is maintained by [sozercan](https://github.com/sozercan). It builds on the open-source Winston app and its community." : {
       "localizations" : {
         "de" : {

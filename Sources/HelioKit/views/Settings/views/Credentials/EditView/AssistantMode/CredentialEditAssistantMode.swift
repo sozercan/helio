@@ -85,7 +85,7 @@ struct CredentialEditAssistantMode: View {
         timer.fireIn(0.125) { withAnimation(.spring) { commonScene = .waiting } }
       }
     }
-    .onOpenURL { url in
+    .onOpenURLWhenUnlocked { url in
       timer.invalidate()
 
       if let queryParams = url.queryParameters, let appID = queryParams["appID"], let appSecret = queryParams["appSecret"] {

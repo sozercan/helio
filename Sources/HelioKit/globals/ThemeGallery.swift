@@ -1,9 +1,20 @@
 import Foundation
 
 enum HexColor {
-  private static func channels(_ hex: String) -> [Double] {
-    let value = Int(hex, radix: 16) ?? 0
-    return [(value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF].map { Double($0) / 255 }
+  private static func digits(_ hex: String) -> String {
+    let trimmed = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.hasPrefix("#") ? trimmed.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
+  }
+
+  static func channels(_ hex: String) -> [Double] {
+    let digits = digits(hex)
+    let value = UInt64(digits, radix: 16) ?? 0
+    let shifts: [UInt64] = digits.count == 8 ? [24, 16, 8, 0] : [16, 8, 0]
+    return shifts.map { Double((value >> $0) & 0xFF) / 255 }
+  }
+
+  private static func string(_ channels: some Sequence<Double>) -> String {
+    channels.map { String(format: "%02X", Int((min(1, $0) * 255).rounded())) }.joined()
   }
 
   static func luminance(_ hex: String) -> Double {
@@ -17,15 +28,20 @@ enum HexColor {
   }
 
   static func mix(_ a: String, _ b: String, _ amount: Double) -> String {
-    let mixed = zip(channels(a), channels(b)).map { $0 + ($1 - $0) * amount }
-    return mixed.map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
+    string(zip(channels(a), channels(b)).map { $0 + ($1 - $0) * amount })
   }
 
-  static func elevated(_ hex: String) -> String {
-    switch hex.uppercased() {
+  static func elevated(_ hex: String, _ tone: ThemeTone) -> String {
+    let lift = switch tone {
+    case .base: 0.0
+    case .elevatedPage: 0.11
+    case .elevatedRow: 0.075
+    }
+    return switch digits(hex).uppercased() {
+    case _ where tone == .base: hex
     case "1C1C1E": "2C2C2E"
     case "000000": "1C1C1E"
-    default: channels(hex).map { String(format: "%02X", Int((min(1, $0 + 0.075) * 255).rounded())) }.joined()
+    default: string(channels(hex).enumerated().map { $0 < 3 ? $1 + lift : $1 })
     }
   }
 
@@ -62,7 +78,7 @@ struct GalleryTones {
     let listRow = dark ? surface : background
     let page = dark ? background : surface
     let surfaces = [background, surface]
-    let rows = dark ? surfaces + [HexColor.elevated(listRow)] : surfaces
+    let rows = dark ? surfaces + [HexColor.elevated(listRow, .elevatedRow)] : surfaces
     let secondary = HexColor.readable(HexColor.mix(muted, text, 0.25), on: rows, minimum: 4.7)
     return ThemeTones(
       cell: background,
