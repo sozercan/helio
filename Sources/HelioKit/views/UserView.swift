@@ -18,7 +18,6 @@ struct UserView: View {
     nonmutating set { kept.model.selectedSection = newValue }
   }
 
-  @State private var forceRefresh = false
   @State private var updatingFriend = false
   @State private var refreshingUser = false
   @State private var profileRefreshFailed = false
@@ -42,12 +41,14 @@ struct UserView: View {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
-    let result = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
-    if case let .success(page) = result {
-      Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
+  private func fetcher(for section: UserListingSection) -> FeedItemsManager.ItemsFetchFn {
+    { after, _, _, _, context in
+      let result = await user.refetchOverview(section: section, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
+      if case let .success(page) = result {
+        Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
+      }
+      return result
     }
-    return result
   }
 
   private func toggleSection(_ section: UserListingSection) {
@@ -97,7 +98,8 @@ struct UserView: View {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: fetcher, header: {
+    let section = selectedSection
+    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: fetcher(for: section), header: {
       VStack(spacing: 16) {
         if let data = user.data {
           Group {
@@ -373,15 +375,12 @@ struct UserView: View {
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
       .transition(.opacity)
-    }, disableSearch: true, forceRefresh: $forceRefresh, moderationApplies: { [kept] in kept.model.selectedSection != .hidden }, hidesUnhidden: { [kept] in kept.model.selectedSection == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
+    }, disableSearch: true, source: section, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
       .navigationBarTitleDisplayMode(.inline)
       .task {
         if user.data == nil || !isCurrentUser {
           await reloadUserForCurrentAccount()
         }
-      }
-      .onChange(of: selectedSection) { _, _ in
-        forceRefresh = true
       }
       .onChange(of: account) { _, _ in
         updatingFriend = false

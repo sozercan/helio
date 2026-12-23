@@ -17,10 +17,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let moderationApplies: @MainActor () -> Bool
   private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager.ItemsFetchFn
-  var forceRefresh: Binding<Bool>?
+  private let source: AnyHashable?
+  private let refresher: FeedRefresher?
   @Environment(\.screenAccount) private var account
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
@@ -33,7 +34,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     self.subreddit = subreddit
     self.sessionFeedName = sessionFeedName ?? subreddit.flatMap { ReadingSessionStore.feedIdentifier(for: .feed($0)) }
     self.disableSearch = disableSearch
-    self.forceRefresh = forceRefresh
+    self.source = source
+    self.refresher = refresher
     self.fetch = fetch
     let includesHiddenPosts: @MainActor () -> Bool = { [subreddit] in
       guard let subreddit,
@@ -104,10 +106,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private struct ReloadKey: Equatable {
     let authorization: RedditCredential.AuthorizationID?
     let showHidden: Bool
+    let source: AnyHashable?
   }
 
   private var reloadKey: ReloadKey {
-    ReloadKey(authorization: account?.authorization, showHidden: effectiveShowHidden)
+    ReloadKey(authorization: account?.authorization, showHidden: effectiveShowHidden, source: source)
   }
 
   private var effectiveShowHidden: Bool {
@@ -370,18 +373,13 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           restoreAnchorGeneration &+= 1
           restoredPersistedAnchor = false
         }
+        if oldValue.source != newValue.source {
+          itemsManager.changeSource(to: fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
+        }
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
       .modifier(DropsFilteredPosts(manager: itemsManager))
-      .onChange(of: forceRefresh?.wrappedValue) { newValue in
-        if newValue == true {
-          Task {
-            await refetch()
-            forceRefresh?.wrappedValue = false
-          }
-        }
-      }
       .onScrollPhaseChange { oldPhase, phase in
         if phase == .interacting || phase == .decelerating {
           restoreAnchorGeneration &+= 1
@@ -396,6 +394,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         }
       }
       .onAppear {
+        refresher?.manager = itemsManager
         if kept.takesOverOnAppear() {
           itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
           if let anchor = itemsManager.scrollAnchorID {
@@ -449,6 +448,15 @@ private struct FeedWindowHeightSync: View {
     Color.clear
       .allowsHitTesting(false)
       .accessibilityHidden(true)
+  }
+}
+
+@MainActor
+final class FeedRefresher {
+  weak var manager: FeedItemsManager?
+
+  func refresh() {
+    Task { await manager?.reload() }
   }
 }
 
