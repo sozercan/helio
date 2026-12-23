@@ -20,9 +20,6 @@ struct AppContent: View {
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()
-    .onAppear {
-      Defaults[.ThemesDefSettings].themesPresets = Defaults[.ThemesDefSettings].themesPresets.filter { $0.id != "default" }
-    }
     .onChange(of: InMemoryTheme.shared.currentTheme, initial: false) { old, new in
       restartAlert = new.general.needsRestart(from: old.general) && WindowState.current === window
     }

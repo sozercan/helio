@@ -116,7 +116,6 @@ final class AppCoordinator {
     }
     Task(priority: .background) {
       cleanCredentialOrphanEntities()
-      removeDefaultThemeFromThemes()
     }
     #if targetEnvironment(macCatalyst)
       MacUpdater.shared.start()

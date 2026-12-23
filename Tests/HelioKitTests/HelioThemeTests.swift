@@ -17,7 +17,7 @@ struct HelioThemeTests {
   }
 
   @Test func themesWithTheSamePartsAreEqual() {
-    let rebuilt = HelioTheme(metadata: defaultTheme.metadata, id: defaultTheme.id, postLinks: defaultTheme.postLinks, posts: defaultTheme.posts, comments: defaultTheme.comments, lists: defaultTheme.lists, general: defaultTheme.general)
+    let rebuilt = HelioTheme(metadata: defaultTheme.metadata, id: defaultTheme.id, fileID: defaultTheme.fileID, postLinks: defaultTheme.postLinks, posts: defaultTheme.posts, comments: defaultTheme.comments, lists: defaultTheme.lists, general: defaultTheme.general)
     #expect(rebuilt == defaultTheme)
     #expect(rebuilt.hashValue == defaultTheme.hashValue)
     var changedBack = defaultTheme

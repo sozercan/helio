@@ -247,7 +247,8 @@ extension HelioTheme {
   init(palette: ThemePalette, id: String, metadata: HelioThemeMeta) {
     self.init(
       metadata: metadata,
-      id: id,
+      id: .preset(id),
+      fileID: id,
       postLinks: .init(
         theme: .init(
           cornerRadius: 0,
@@ -364,7 +365,9 @@ struct ThemePreset: Identifiable {
 
   static let highContrastID = "highContrast"
 
-  static let standard = ThemePreset(id: "default", name: "Default", followsDarkBackground: true) { .standard(dark: $0) }
+  static let standardID = "default"
+
+  static let standard = ThemePreset(id: standardID, name: "Default", followsDarkBackground: true) { .standard(dark: $0) }
 
   static let highContrast = ThemePreset(id: highContrastID, name: "High Contrast", description: "Stronger text and separators, always on.", followsDarkBackground: false) { _ in .highContrast }
 
@@ -410,20 +413,24 @@ struct ThemePreset: Identifiable {
     .highContrast,
   ]
 
+  static func with(_ id: ThemeID) -> ThemePreset? {
+    all.first { .preset($0.id) == id }
+  }
+
   static let removedTrueBlackID = "trueBlack"
 
   static func migrateRemovedPresets() {
-    guard Defaults[.ThemesDefSettings].selectedThemeID == removedTrueBlackID else { return }
+    guard Defaults[.ThemesDefSettings].selection == .preset(removedTrueBlackID) else { return }
     Defaults[.darkBackground] = .pureBlack
-    Defaults[.ThemesDefSettings].selectedThemeID = standard.id
+    Defaults[.ThemesDefSettings].selection = .preset(standardID)
   }
 }
 
 extension HelioTheme {
   static func selected(in settings: ThemesDefSettings, dark: DarkBackground) -> HelioTheme {
-    if let preset = ThemePreset.all.first(where: { $0.id == settings.selectedThemeID }) {
+    if let preset = ThemePreset.with(settings.selection) {
       return preset.theme(dark)
     }
-    return settings.themesPresets.first { $0.id == settings.selectedThemeID } ?? ThemePreset.standard.theme(dark)
+    return settings.themesPresets.first { $0.id == settings.selection } ?? ThemePreset.standard.theme(dark)
   }
 }

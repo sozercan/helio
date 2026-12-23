@@ -47,13 +47,13 @@ struct ReadingToolsTests {
 
   @Test func onlyApplicableThemesShowDarkBackground() {
     var settings = AppearanceDefSettings()
-    #expect(settings.showsDarkBackground(themeID: "default"))
-    #expect(!settings.showsDarkBackground(themeID: "sepia"))
-    #expect(!settings.showsDarkBackground(themeID: "custom"))
+    #expect(settings.showsDarkBackground(themeID: .preset("default")))
+    #expect(!settings.showsDarkBackground(themeID: .preset("sepia")))
+    #expect(!settings.showsDarkBackground(themeID: .imported(UUID())))
     settings.colorScheme = .dark
-    #expect(settings.showsDarkBackground(themeID: "mint"))
+    #expect(settings.showsDarkBackground(themeID: .preset("mint")))
     settings.colorScheme = .light
-    #expect(!settings.showsDarkBackground(themeID: "default"))
+    #expect(!settings.showsDarkBackground(themeID: .preset("default")))
   }
 
   @Test func jumpButtonUsesExistingModeAndRetainsItWhenTurnedOff() throws {

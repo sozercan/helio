@@ -68,7 +68,7 @@ private func returnColor(bg: ThemeBG, brighter: Bool) -> Color {
 private func returnImg(bg: ThemeBG, cs: ColorScheme) -> UIImage? {
   switch bg {
   case let .img(img):
-    UIImage(contentsOfFile: URL.documentsDirectory.appendingPathComponent(img.cs(cs)).path)
+    UIImage(contentsOfFile: img.cs(cs).url.path)
   default:
     nil
   }
