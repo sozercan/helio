@@ -10,7 +10,7 @@ struct VeilTests {
     let activate: () -> Bool
   }
 
-  private func elements(under root: NSObject) -> [Element] {
+  private static func elements(under root: NSObject) -> [Element] {
     if root.isAccessibilityElement {
       return [Element(label: root.accessibilityLabel ?? "", isButton: root.accessibilityTraits.contains(.button), activate: root.accessibilityActivate)]
     }
@@ -18,21 +18,33 @@ struct VeilTests {
     return children.flatMap(elements)
   }
 
-  @Test func voiceOverReachesTheMediaOnlyAfterUncoveringIt() async throws {
-    let host = UIHostingController(rootView: Text("Placeholder photo").accessibilityElement(children: .ignore).accessibilityLabel("Placeholder photo").veiled(.spoiler))
+  private static func show(_ view: some View) -> (window: UIWindow, root: UIView) {
+    let host = UIHostingController(rootView: view)
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
     window.rootViewController = host
     window.isHidden = false
     host.view.layoutIfNeeded()
-    let covered = elements(under: host.view)
+    return (window, host.view)
+  }
+
+  private static func simulatorHasAccessibilityOn() -> Bool {
+    let shown = show(Text("Placeholder"))
+    return withExtendedLifetime(shown.window) { !elements(under: shown.root).isEmpty }
+  }
+
+  @Test(.enabled("SwiftUI builds the accessibility tree only while the simulator has accessibility on") { await simulatorHasAccessibilityOn() })
+  func voiceOverReachesTheMediaOnlyAfterUncoveringIt() async throws {
+    let shown = Self.show(Text("Placeholder photo").accessibilityElement(children: .ignore).accessibilityLabel("Placeholder photo").veiled(.spoiler))
+    defer { shown.window.isHidden = true }
+    let covered = Self.elements(under: shown.root)
     #expect(covered.map(\.label) == ["Spoiler"])
     let cover = try #require(covered.first)
     #expect(cover.isButton)
     #expect(cover.activate())
     let deadline = ContinuousClock.now + .seconds(5)
-    while elements(under: host.view).map(\.label) != ["Placeholder photo"], ContinuousClock.now < deadline {
+    while Self.elements(under: shown.root).map(\.label) != ["Placeholder photo"], ContinuousClock.now < deadline {
       try await Task.sleep(for: .milliseconds(20))
     }
-    #expect(elements(under: host.view).map(\.label) == ["Placeholder photo"])
+    #expect(Self.elements(under: shown.root).map(\.label) == ["Placeholder photo"])
   }
 }
