@@ -2,7 +2,7 @@ import Foundation
 
 struct PostData: GenericRedditEntityDataType {
   let subreddit: String
-  var selftext: String?
+  var selftext: RedditMarkdown?
   var author_fullname: String?
   var saved: Bool
   let gilded: Int
@@ -100,14 +100,21 @@ struct PostData: GenericRedditEntityDataType {
   var helioSeen: Bool?
   var helioHidden: Bool?
 
+  var authorFlair: FlairLabel? {
+    FlairLabel(author_flair_text, richtext: author_flair_richtext)
+  }
+
+  var linkFlair: FlairLabel? {
+    FlairLabel(link_flair_text)
+  }
+
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: num_comments,
       saved: saved,
       author: Author(author),
       authorFullname: author_fullname ?? "",
-      userFlair: author_flair_text ?? "",
-      userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
+      userFlair: authorFlair,
       created: created,
     )
   }

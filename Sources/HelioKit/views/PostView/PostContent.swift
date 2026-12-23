@@ -39,7 +39,7 @@ struct PostContent: View, Equatable {
     let data = post.data ?? emptyPostData
     let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: CachedDefaults[.PostLinkDefSettings].blurNSFW)
     let mediaVeil = veil == .nsfw ? nil : veil
-    let hasHiddenSpoiler = !showSpoiler && MarkdownUtil.containsSpoiler(data.selftext ?? "")
+    let hasHiddenSpoiler = !showSpoiler && data.selftext?.hasSpoiler == true
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
       if post.data == nil {
@@ -68,7 +68,7 @@ struct PostContent: View, Equatable {
             }
             .listRowInsets(EdgeInsets(top: postsTheme.padding.vertical, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: selectedTheme.posts.padding.horizontal))
 
-          if MarkdownUtil.containsSpoiler(data.selftext ?? "") {
+          if data.selftext?.hasSpoiler == true {
             Spacer()
             SpoilerToggle(showSpoiler: $showSpoiler)
           }
@@ -80,7 +80,7 @@ struct PostContent: View, Equatable {
             .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
         }
 
-        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: postsTheme.badge, score: data.displayedScore, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
+        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: postsTheme.badge, score: data.displayedScore, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
           .id("post-badge")
           .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
 
@@ -111,9 +111,9 @@ struct PostContent: View, Equatable {
                   PostPollCard(poll: poll, permalink: data.permalink)
                 }
 
-                if !(data.selftext?.isEmpty ?? true) {
+                if let selftext = data.selftext, !selftext.isEmpty {
                   HStack {
-                    Markdown(MarkdownUtil.markdownContent(data.selftext ?? "", showSpoiler: showSpoiler, mediaMetadata: data.media_metadata))
+                    Markdown(selftext.content(showSpoiler: showSpoiler, mediaMetadata: data.media_metadata))
                       .markdownImageProvider(.helio)
                       .opensLinksInItsColumn()
                       .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(selectedTheme.posts.bodyText.size, dynamicTypeSize: contentTypeSize), lineSpacing: selectedTheme.posts.linespacing, textSelection: true, quoteText: selectedTheme.posts.quoteText, linkText: selectedTheme.posts.linkText))

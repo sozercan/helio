@@ -6,7 +6,7 @@ import Testing
 struct CommentSearchTests {
   private func comment(_ id: String, body: String, author: String = "someone", collapsed: Bool = false, children: [HelioKit.Comment] = []) -> HelioKit.Comment {
     var data = CommentData(id: id)
-    data.body = body
+    data.body = RedditMarkdown(body)
     data.author = author
     data.collapsed = collapsed
     let comment = HelioKit.Comment(data: data)

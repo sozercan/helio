@@ -11,7 +11,7 @@ struct EditReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body) {
+    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body?.source) {
       EmptyView()
     }
   }

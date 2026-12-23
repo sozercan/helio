@@ -216,7 +216,7 @@ struct UserDataSubreddit: Codable, Hashable {
   let banner_size: [Int]?
   let user_is_moderator: Bool?
   let accept_followers: Bool?
-  let public_description: String?
+  let public_description: RedditMarkdown?
   let link_flair_enabled: Bool?
   let disable_contributor_requests: Bool?
   let subreddit_type: String?

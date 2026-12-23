@@ -17,7 +17,7 @@ enum CommentSearch {
 
   private static func appendEntries(_ comment: Comment, into out: inout [Entry]) {
     guard let data = comment.data, comment.kind != "more" else { return }
-    out.append(Entry(id: comment.id, body: data.body ?? "", author: data.author ?? ""))
+    out.append(Entry(id: comment.id, body: data.body?.source ?? "", author: data.author ?? ""))
     for child in comment.childrenHelio {
       appendEntries(child, into: &out)
     }

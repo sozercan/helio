@@ -74,7 +74,7 @@ struct ComposeMessageSheet: View {
               if let author = message.data?.author {
                 Text("u/\(author)").font(.caption)
               }
-              Text((message.data?.body ?? "").md())
+              Text((message.data?.body ?? "").inline)
                 .foregroundStyle(.secondary)
             }
           }

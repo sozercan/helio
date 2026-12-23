@@ -33,7 +33,7 @@ struct SubredditLink: View {
           }
           Text("\(formatBigNumber(data.subscribers ?? 0)) subscribers")
             .fontSize(14).foregroundStyle(Color.secondaryText)
-          Text((data.public_description).md()).lineLimit(2)
+          Text(data.public_description.inlineExcerpt).lineLimit(2)
             .fontSize(15).opacity(0.75)
         }
       }

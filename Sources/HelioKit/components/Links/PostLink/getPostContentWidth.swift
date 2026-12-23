@@ -79,7 +79,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     let theme = selectedTheme.postLinks.theme
     let postGeneralSpacing = theme.verticalElementsSpacing + theme.linespacing
     let title = data.title
-    let body = data.selftext ?? ""
+    let body = compact ? "" : data.selftext?.excerpt ?? ""
 
     var ACC_titleHeight: Double = 0
     var ACC_bodyHeight: Double = 0
@@ -127,7 +127,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
       titleAttr.append(titleAttrBlankSpace)
       appendStr += kind.label
     }
-    if let flair = flairWithoutEmojis(str: data.link_flair_text)?.first, !flair.isEmpty {
+    if let flair = data.linkFlair?.text {
       titleAttr.append(titleAttrBlankSpace)
       appendStr += flair
     }
@@ -138,7 +138,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     }
     ACC_titleHeight = round(titleAttr.boundingRect(with: CGSize(width: titleContentWidth, height: .infinity), options: [.usesLineFragmentOrigin], context: nil).height)
 
-    if !body.isEmpty, !compact {
+    if !body.isEmpty {
       let bodyFont = scaledFont(theme.bodyText.size, theme.bodyText.weight.ut, .body)
       ACC_bodyHeight = round(NSString(string: body).boundingRect(with: CGSize(width: contentWidth, height: (bodyFont.pointSize * 1.2) * 3), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: bodyFont], context: nil).height)
     }

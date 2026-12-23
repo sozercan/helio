@@ -90,7 +90,7 @@ struct CommentLinkContent: View {
             if bars {
               CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: isOP, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
             } else if data.author != nil {
-              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
+              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
             }
 
             Spacer()
@@ -270,17 +270,17 @@ struct CommentLinkContent: View {
               VStack {
                 Group {
                   if lineLimit != nil {
-                    Text(body)
+                    Text(body.excerpt)
                       .lineLimit(lineLimit)
                   } else {
                     HStack {
-                      Markdown(MarkdownUtil.markdownContent(body, showSpoiler: showSpoiler))
+                      Markdown(body.content(showSpoiler: showSpoiler))
                         .markdownImageProvider(.helio)
                         .opensLinksInItsColumn()
                         .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(theme.theme.bodyText.size, dynamicTypeSize: dynamicTypeSize), lineSpacing: theme.theme.linespacing, textSelection: selectable, quoteText: theme.theme.quoteText, linkText: theme.theme.linkText))
                         .fixedSize(horizontal: false, vertical: true)
 
-                      if MarkdownUtil.containsSpoiler(body) {
+                      if body.hasSpoiler {
                         Spacer()
                         SpoilerToggle(showSpoiler: $showSpoiler)
                       }
@@ -379,7 +379,7 @@ struct CommentLinkActions: View {
       } label: { Label("Select Text", systemImage: "selection.pin.in.out") }
 
       Button {
-        nav.present(.translateText(body))
+        nav.present(.translateText(body.source))
       } label: { Label("Translate", systemImage: "translate") }
     }
 
@@ -450,8 +450,8 @@ struct CommentHeaderLine: View {
         PostLinkGlowDot(unseenType: .dot(theme.unseenDot), seen: false, badge: true).equatable()
       }
 
-      if let flair = data.author_flair_text, !FlairParser.parse(flair).isEmpty {
-        UserFlair(flair: flair, emojiURLs: FlairParser.emojiURLs(in: data.author_flair_richtext), flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
+      if let flair = data.authorFlair {
+        UserFlair(flair: flair, flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
       }
 
       if let score = data.displayedScore {

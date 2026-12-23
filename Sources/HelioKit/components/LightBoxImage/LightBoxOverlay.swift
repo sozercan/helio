@@ -50,7 +50,7 @@ struct LightBoxOverlay: View {
         if entity?.data?.sensitivity.contains(.spoiler) == true {
           SpoilerTag()
         }
-        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
+        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
           .id(postKey)
       }
       .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))

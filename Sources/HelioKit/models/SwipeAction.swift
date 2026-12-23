@@ -161,7 +161,7 @@ enum CommentSwipe: String, SwipeAction {
         comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
     case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
-        UIPasteboard.general.string = MarkdownUtil.plainText(comment.data?.body ?? "")
+        UIPasteboard.general.string = comment.data?.body?.plainText ?? ""
       }
     case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, _ in
         _ = await comment.del()

@@ -149,6 +149,6 @@ struct MarkdownLinkTextTests {
 struct MarkdownPlainTextTests {
   @Test func copiesTheWordsTheReaderSees() {
     let text = "**Bold** and *italic* with [a link](https://example.com) and >!a secret!<\n\n> quoted"
-    #expect(MarkdownUtil.plainText(text) == "Bold and italic with a link and a secret\n\nquoted")
+    #expect(RedditMarkdown(text).plainText == "Bold and italic with a link and a secret\n\nquoted")
   }
 }

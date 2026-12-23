@@ -40,7 +40,7 @@ Implemented in `Sources/HelioKit/globals/ContentTextScale.swift` and `Sources/He
 
 ### Markdown Caching, Text Selection, and View Sizing
 
-- **Cache formatted and parsed `MarkdownContent`**: In `Sources/HelioKit/components/Markdown Handling/External to Internal Links.swift`, text rewritten by `formatForMarkdown` and parsed into `MarkdownContent` is cached by text and spoiler state. Feed and comment rows re-evaluate on every state update and every scroll back into view, so caching ensures each body is formatted and parsed once.
+- **Cache formatted and parsed `MarkdownContent`**: In `Sources/HelioKit/components/Markdown Handling/RedditMarkdown.swift`, text rewritten by `formatForMarkdown` and parsed into `MarkdownContent` is cached by text and spoiler state. Feed and comment rows re-evaluate on every state update and every scroll back into view, so caching ensures each body is formatted and parsed once.
 - **Branch on concrete `TextSelectability` types**: In `Sources/HelioKit/components/Markdown Handling/Helio MD.swift`, selectable vs. non-selectable Markdown bodies branch on SwiftUI's concrete `.enabled` and `.disabled` types instead of a dynamic conformance. SwiftUI reads `TextSelectability.allowsSelection` at the type level (`static var allowsSelection`), so a single custom conformance cannot toggle selection on and off.
 - **Size `LiveTextInteraction` to the window, not the image or screen**: In `Sources/HelioKit/components/LiveTextInteraction.swift`, `intrinsicContentSize` returns the window's bounds rather than the image's size or `UIScreen.main.bounds`. This lets SwiftUI size the view by its frame while remaining accurate when the window is smaller than the screen (iPad multitasking, Mac windows, and folded iPhone Duo).
 

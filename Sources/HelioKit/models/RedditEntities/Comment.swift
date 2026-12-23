@@ -202,7 +202,7 @@ extension Comment {
     }
     newComment.parent_id = newComment.parent_id ?? parentData.name ?? parentID
     newComment.author_fullname = newComment.author_fullname ?? author.map { "t2_\($0.id)" }
-    newComment.body = newComment.body ?? text
+    newComment.body = newComment.body ?? RedditMarkdown(text)
     newComment.downs = newComment.downs ?? 0
     newComment.created = newComment.created ?? now
     newComment.created_utc = newComment.created_utc ?? now
@@ -283,7 +283,7 @@ extension Comment {
     if case let .submitted(serverComment) = result {
       await MainActor.run {
         withAnimation {
-          self.data?.body = serverComment?.body ?? newBody
+          self.data?.body = serverComment?.body ?? RedditMarkdown(newBody)
         }
       }
     }
@@ -345,7 +345,7 @@ struct CommentData: GenericRedditEntityDataType {
   var stickied: Bool?
   var mod_note: String?
   var collapsed: Bool?
-  var body: String?
+  var body: RedditMarkdown?
   var top_awarded_type: String?
   var name: String?
   var is_submitter: Bool?
@@ -369,14 +369,17 @@ struct CommentData: GenericRedditEntityDataType {
   var helioSelecting: Bool? = false
   var helioAutoCollapsed: Bool? = false
 
+  var authorFlair: FlairLabel? {
+    FlairLabel(author_flair_text, richtext: author_flair_richtext)
+  }
+
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: 0,
       saved: saved ?? false,
       author: Author(author ?? ""),
       authorFullname: author_fullname ?? "",
-      userFlair: author_flair_text ?? "",
-      userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
+      userFlair: authorFlair,
       created: created ?? 0,
     )
   }

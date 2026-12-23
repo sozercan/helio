@@ -3,11 +3,11 @@ import NukeUI
 import SwiftUI
 
 struct PostLinkNormalSelftext: View, Equatable {
-  var selftext: String?
+  var selftext: RedditMarkdown?
   var theme: ThemeText
   var body: some View {
     if let selftext {
-      Text(selftext).lineLimit(3)
+      Text(selftext.excerpt).lineLimit(3)
         .contentFont(theme.size, theme.weight.t)
         .foregroundColor(theme.color())
         .fixedSize(horizontal: false, vertical: true)
@@ -112,7 +112,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
 
         HStack(alignment: .center) {
           let newCommentsCount = helioData.seenCommentsCount == nil ? nil : data.num_comments - helioData.seenCommentsCount!
-          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
+          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
 
           Spacer(minLength: 8)
 

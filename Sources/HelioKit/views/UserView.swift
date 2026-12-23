@@ -138,7 +138,7 @@ struct UserView: View {
             .padding(.bottom, data.subreddit?.banner_img == "" || data.subreddit?.banner_img == nil ? 0 : 78)
 
             if let description = data.subreddit?.public_description, !description.isEmpty {
-              Text(description.md())
+              Text(description.inline)
                 .fontSize(15)
                 .multilineTextAlignment(.center)
             }

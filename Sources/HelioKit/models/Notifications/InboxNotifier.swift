@@ -113,7 +113,7 @@ struct InboxNotificationPlan: Equatable {
   }
 
   static func body(for message: MessageData) -> String {
-    let text = (message.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = (message.body ?? "").excerpt.trimmingCharacters(in: .whitespacesAndNewlines)
     return text.count > 240 ? String(text.prefix(240)) + "…" : text
   }
 }

@@ -68,7 +68,7 @@ class Nav: Identifiable, Equatable {
     case whatsNew
     case redditSignIn(RedditCredential?)
     case editingCredential(RedditCredential)
-    case selectText(String)
+    case selectText(RedditMarkdown)
     case translateText(String)
     case report(Post)
     case crosspost(Post)

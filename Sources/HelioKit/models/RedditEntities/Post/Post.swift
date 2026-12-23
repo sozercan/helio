@@ -138,7 +138,7 @@ extension Post {
   }
 
   static func extractFlairData(data: PostData, uncolored: PostLinkTheme.TitleFlair? = nil) -> PrependTag? {
-    if let flair = data.link_flair_text, let cleansed = flairWithoutEmojis(str: flair), !cleansed.joined().isEmpty {
+    if let flair = data.linkFlair?.text {
       if let bgColor = data.link_flair_background_color, !bgColor.isEmpty {
         let textColor = data.link_flair_text_color == "light" ? "FFFFFF" : "000000"
         return PrependTag(label: flair, bgColor: UIColor(hex: bgColor), textColor: UIColor(hex: textColor))
@@ -534,7 +534,7 @@ extension Post {
       for comment in comments {
         guard count < limit else { return }
         if let body = comment.data?.body, !body.isEmpty {
-          _ = MarkdownUtil.markdownContent(body, showSpoiler: false)
+          body.content()
           count += 1
         }
         if !(comment.data?.collapsed ?? false) {

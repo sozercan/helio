@@ -52,7 +52,7 @@ struct PostMenuItems: View {
 
 func postTitleAccessibilityLabel(_ data: PostData) -> String {
   var parts = [data.title] + data.sensitivity.map(\.label)
-  if let flair = flairWithoutEmojis(str: data.link_flair_text)?.joined(separator: " "), !flair.isEmpty {
+  if let flair = data.linkFlair?.text {
     parts.append(flair)
   }
   return parts.joined(separator: ", ")

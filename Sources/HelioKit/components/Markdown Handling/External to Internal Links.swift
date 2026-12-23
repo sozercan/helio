@@ -1,45 +1,12 @@
 import Foundation
-import MarkdownUI
 
 class MarkdownUtil {
-  static func containsSpoiler(_ text: String) -> Bool {
-    text.contains("&gt;!") && text.contains("!&lt;") ||
-      text.contains(">!") && text.contains("!<")
-  }
-
-  private final class ParsedMarkdown {
-    let content: MarkdownContent
-    init(_ content: MarkdownContent) {
-      self.content = content
-    }
-  }
-
-  private static let parsed: NSCache<NSString, ParsedMarkdown> = {
-    let cache = NSCache<NSString, ParsedMarkdown>()
-    cache.countLimit = 2000
-    return cache
-  }()
-
-  static func markdownContent(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> MarkdownContent {
-    let mediaFingerprint = mediaMetadata.map { Self.mediaMetadataFingerprint($0) } ?? ""
-    let key = "\(showSpoiler ? "s" : "h")|\(mediaFingerprint)|\(text)" as NSString
-    if let cached = parsed.object(forKey: key) {
-      return cached.content
-    }
-    let content = MarkdownContent(formatForMarkdown(text, showSpoiler: showSpoiler, mediaMetadata: mediaMetadata))
-    parsed.setObject(ParsedMarkdown(content), forKey: key)
-    return content
-  }
-
-  static func plainText(_ markdown: String) -> String {
-    MarkdownContent(formatForMarkdown(markdown, showSpoiler: true)).renderPlainText().trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-
-  private static func mediaMetadataFingerprint(_ metadata: [String: MediaMetadataItem?]) -> String {
-    metadata.keys.sorted().compactMap { key in
-      guard case let .some(item?) = metadata[key] else { return nil }
-      return "\(key)=\(item.e ?? "")|\(item.m ?? "")|\(item.s?.gif ?? "")|\(item.s?.u ?? "")|\(item.s?.mp4 ?? "")"
-    }.joined(separator: ";")
+  static func replaceSpoilers(in text: String, showSpoiler: Bool) -> String {
+    text.replacingOccurrences(
+      of: #"(?s)(?:>|&gt;)!((?:(?!\n[ \t]*\n).)*?)!(?:<|&lt;)"#,
+      with: showSpoiler ? "$1" : "■",
+      options: .regularExpression,
+    )
   }
 
   private static func resolvedProcessingImageURL(id: String, mediaMetadata: [String: MediaMetadataItem?]?) -> String {
@@ -153,12 +120,8 @@ class MarkdownUtil {
       options: .regularExpression,
     )
 
-    if containsSpoiler(processedText) {
-      processedText = processedText.replacingOccurrences(
-        of: #"(?s)>!((?:(?!\n[ \t]*\n).)*?)!<"#,
-        with: showSpoiler ? "$1" : "■",
-        options: .regularExpression,
-      )
+    if processedText.contains(">!"), processedText.contains("!<") {
+      processedText = replaceSpoilers(in: processedText, showSpoiler: showSpoiler)
     }
 
     var restored = masked.mask.restore(processedText)

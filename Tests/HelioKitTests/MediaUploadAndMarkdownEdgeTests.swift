@@ -53,8 +53,8 @@ struct MediaUploadAndMarkdownEdgeTests {
     let gifFormatted = MarkdownUtil.formatForMarkdown(text, mediaMetadata: gifMeta)
     #expect(gifFormatted.contains("![image](https://i.redd.it/abc123xyz.gif?a=1&b=2)"))
 
-    let contentPNG = MarkdownUtil.markdownContent(text, mediaMetadata: pngMeta)
-    let contentGIF = MarkdownUtil.markdownContent(text, mediaMetadata: gifMeta)
+    let contentPNG = RedditMarkdown(text).content(mediaMetadata: pngMeta)
+    let contentGIF = RedditMarkdown(text).content(mediaMetadata: gifMeta)
     #expect(contentPNG != contentGIF)
 
     let indentedCode = "    *Processing img abc123xyz...*"

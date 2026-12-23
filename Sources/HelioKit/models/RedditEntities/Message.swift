@@ -49,7 +49,7 @@ struct MessageData: GenericRedditEntityDataType {
   let subreddit_name_prefixed: String?
   var new: Bool?
   let type: String?
-  let body: String?
+  let body: RedditMarkdown?
   let link_title: String?
   let dest: String?
   let was_comment: Bool?

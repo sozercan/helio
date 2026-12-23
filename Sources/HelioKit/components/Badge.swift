@@ -4,51 +4,35 @@ import NukeUI
 import SwiftUI
 
 struct UserFlair: View, Equatable {
-  let flair: String
-  let emojiURLs: [String: URL]
+  let flair: FlairLabel
   let flairText: ThemeText
   let flairBackground: ColorSchemes<ThemeColor>
 
   var body: some View {
-    let segments = FlairParser.parse(flair)
-    let visible = segments.filter { segment in
-      switch segment {
-      case .text:
-        true
-      case let .emoji(name):
-        emojiURLs[name] != nil || emojiURLs[name.lowercased()] != nil
-      }
-    }
-    ZStack {
-      if !visible.isEmpty {
-        HStack(alignment: .center, spacing: 3) {
-          ForEach(Array(visible.enumerated()), id: \.offset) { _, segment in
-            switch segment {
-            case let .text(text):
-              Text(text).contentFont(flairText.size, flairText.weight.t, relativeTo: .meta)
-                .lineLimit(1)
-                .foregroundStyle(flairText.color())
-            case let .emoji(name):
-              if let url = emojiURLs[name] ?? emojiURLs[name.lowercased()] {
-                LazyImage(url: url) { state in
-                  if let image = state.image {
-                    image.resizable().scaledToFit()
-                      .accessibilityLabel(name.replacingOccurrences(of: "_", with: " "))
-                  }
-                }
-                .frame(width: max(12, flairText.size + 2), height: max(12, flairText.size + 2))
-                .accessibilityElement(children: .ignore)
+    HStack(alignment: .center, spacing: 3) {
+      ForEach(Array(flair.segments.enumerated()), id: \.offset) { _, segment in
+        switch segment {
+        case let .text(text):
+          Text(text).contentFont(flairText.size, flairText.weight.t, relativeTo: .meta)
+            .lineLimit(1)
+            .foregroundStyle(flairText.color())
+        case let .emoji(name, url):
+          LazyImage(url: url) { state in
+            if let image = state.image {
+              image.resizable().scaledToFit()
                 .accessibilityLabel(name.replacingOccurrences(of: "_", with: " "))
-              }
             }
           }
+          .frame(width: max(12, flairText.size + 2), height: max(12, flairText.size + 2))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(name.replacingOccurrences(of: "_", with: " "))
         }
-        .padding(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-        .background(flairBackground())
-        .cornerRadius(4.0)
-        .allowsHitTesting(false)
       }
     }
+    .padding(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+    .background(flairBackground())
+    .cornerRadius(4.0)
+    .allowsHitTesting(false)
   }
 }
 
@@ -57,22 +41,8 @@ struct BadgeKit: Equatable {
   let saved: Bool
   let author: Author
   let authorFullname: String
-  let userFlair: String
-  var userFlairEmojis: [String: URL] = [:]
+  let userFlair: FlairLabel?
   let created: Double
-}
-
-private let flairEmojiRegex = try? NSRegularExpression(pattern: ":(.*?):")
-
-func flairWithoutEmojis(str: String?) -> [String]? {
-  guard let flairEmojiRegex, let s = str else { return nil }
-  let sep = "<separator>"
-  return flairEmojiRegex.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: s.count), withTemplate: sep)
-    .components(separatedBy: sep).map { str in
-      str.replacingOccurrences(of: sep, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-    }.filter { str in
-      !str.isEmpty
-    }
 }
 
 struct BadgeView: View, Equatable {
@@ -80,7 +50,7 @@ struct BadgeView: View, Equatable {
   @Environment(\.navColumn) private var navColumn
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
-    lhs.avatarURL == rhs.avatarURL && lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.userFlairEmojis == rhs.userFlairEmojis && lhs.subName == rhs.subName
+    lhs.avatarURL == rhs.avatarURL && lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
   }
 
   var avatarRequest: ImageRequest?
@@ -89,8 +59,7 @@ struct BadgeView: View, Equatable {
   var unseen = false
   var usernameColor: Color?
   var author: Author
-  var userFlair: String?
-  var userFlairEmojis: [String: URL] = [:]
+  var userFlair: FlairLabel?
   var created: Double
   var avatarURL: String?
   var theme: BadgeTheme
@@ -157,8 +126,8 @@ struct BadgeView: View, Equatable {
                 PostLinkGlowDot(unseenType: .dot(commentTheme?.unseenDot ?? ColorSchemes<ThemeColor>(light: .init(hex: "FF0000"), dark: .init(hex: "FF0000"))), seen: false, badge: true).equatable()
               }
 
-              if let userFlair, !FlairParser.parse(userFlair).isEmpty {
-                UserFlair(flair: userFlair, emojiURLs: userFlairEmojis, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+              if let userFlair {
+                UserFlair(flair: userFlair, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
               }
             }
 
@@ -251,8 +220,8 @@ private extension BadgeView {
       if let tag = UserTags.shared.tag(for: author.label) {
         UserTagChip(tag: tag, fontSize: theme.authorText.size)
       }
-      if let userFlair, !FlairParser.parse(userFlair).isEmpty {
-        UserFlair(flair: userFlair, emojiURLs: userFlairEmojis, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+      if let userFlair {
+        UserFlair(flair: userFlair, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
       }
       if saved {
         Image(systemName: "bookmark.fill")
@@ -313,7 +282,7 @@ struct Badge: View {
 
   var body: some View {
     if let data = post.data {
-      BadgeView(saved: data.saved, usernameColor: usernameColor, author: Author(data.author), userFlair: data.author_flair_text, userFlairEmojis: FlairParser.emojiURLs(in: data.author_flair_richtext), created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), score: data.displayedScore, subName: data.subreddit)
+      BadgeView(saved: data.saved, usernameColor: usernameColor, author: Author(data.author), userFlair: data.authorFlair, created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), score: data.displayedScore, subName: data.subreddit)
     }
   }
 }
