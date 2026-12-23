@@ -97,8 +97,6 @@ struct PostData: GenericRedditEntityDataType {
   var secure_media_embed: SecureMediaEmbed?
   var preview: Preview?
   var poll_data: PollData?
-  var helioSeen: Bool?
-  var helioHidden: Bool?
 
   var identity: ThingID {
     ThingID(.post, id)
@@ -142,7 +140,6 @@ struct PostData: GenericRedditEntityDataType {
     author: String = "Helio",
     domain: String = "",
     url: String = "https://raw.githubusercontent.com/sozercan/helio/main/App/Helio/Assets.xcassets/appIcons/iconStandard.appiconset/iconStandard.png",
-    helioSeen: Bool? = false,
   ) -> PostData {
     PostData(
       subreddit: subreddit,
@@ -177,8 +174,19 @@ struct PostData: GenericRedditEntityDataType {
       subreddit_subscribers: 1263,
       num_crossposts: 0,
       link_flair_text: "⭐ Amazing News",
-      helioSeen: helioSeen,
     )
+  }
+}
+
+extension PostData: MarkableData {
+  var voteTotal: Int {
+    get { ups }
+    set { ups = newValue }
+  }
+
+  var isSaved: Bool {
+    get { saved }
+    set { saved = newValue }
   }
 }
 

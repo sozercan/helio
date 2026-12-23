@@ -28,18 +28,18 @@ class PostHelioData: Hashable {
   @ObservationIgnored var pageLayout: PostPageLayout?
   @ObservationIgnored var fetchesLinkMetadata = true
   @ObservationIgnored var deferredMediaShown = false
-  struct PendingRecentlyReadVisit: Sendable {
-    let accountID: UUID
+  struct PendingVisit {
+    let accountID: UUID?
     let visitedAt: Date
     let clearGeneration: UInt64
   }
 
-  @ObservationIgnored var pendingRecentlyReadVisit: PendingRecentlyReadVisit?
+  @ObservationIgnored var pendingVisit: PendingVisit?
+  @ObservationIgnored var account: RedditCredential.AuthorizationID?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
   var postBodyAttr: NSAttributedString?
-  var seenCommentsCount: Int?
-  var seenComments: String?
+  var read: ReadMark?
 
   init(subreddit: Subreddit, listing: PostLayoutScope? = nil) {
     self.subreddit = subreddit

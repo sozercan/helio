@@ -177,23 +177,7 @@ extension Subreddit {
         }
         return item
       }
-      return visible.mapItems { items -> [RedditEntityType] in
-        let posts = items.compactMap { item -> PostData? in
-          if case let .first(post) = item {
-            return post
-          }
-          return nil
-        }
-        guard posts.count < items.count else {
-          return Post.initMultiple(datas: posts, sub: self, layoutScope: layoutScope, contentWidth: contentWidth).map { .post($0) }
-        }
-        return items.map { item -> RedditEntityType in
-          switch item {
-          case let .first(post): .post(Post(data: post, sub: self, layoutScope: layoutScope, contentWidth: contentWidth))
-          case let .second(comment): .comment(Comment(data: comment))
-          }
-        }
-      }
+      return visible.mapItems { RedditEntityType.rows($0, account: account.authorizationID, sub: self, layoutScope: layoutScope, contentWidth: contentWidth) }
     }
     if case let .success(page) = entities {
       Task(priority: .utility) { await cacheFlairsFromPosts(page.items) }

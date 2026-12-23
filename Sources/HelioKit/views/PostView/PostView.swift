@@ -125,11 +125,7 @@ struct PostView: View, Equatable {
       await RedditAPI.shared.updateCommentsWithAvatar(comments: newComments, avatarSize: selectedTheme.comments.theme.badge.avatar.size)
     }
     if savesCount {
-      Task(priority: .background) {
-        if let numComments = post.data?.num_comments {
-          await post.saveCommentsCount(numComments: numComments)
-        }
-      }
+      post.saveCommentsCount()
     }
     if let proxy, !hideElements {
       doThisAfter(0.1) { scrollToHighlight(proxy) }
@@ -287,15 +283,11 @@ struct PostView: View, Equatable {
         }
         post.layoutIfNeeded(contentWidth: min(windowMetrics.contentWidth, ReadableWidth.max))
         if !commentsLoad.started {
-          seenComments = post.helioData?.seenComments
+          seenComments = post.helioData?.read?.commentIDs
           Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy, takesPrefetch: true) }
         }
 
-        Task(priority: .background) {
-          if let numComments = post.data?.num_comments {
-            await post.saveCommentsCount(numComments: numComments)
-          }
-        }
+        post.saveCommentsCount()
 
         Task(priority: .utility) {
           if post.helioData?.layoutScope == .feed(subreddit.feed) {

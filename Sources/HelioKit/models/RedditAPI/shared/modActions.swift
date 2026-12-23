@@ -48,10 +48,7 @@ extension RedditAPI {
   }
 
   struct ModQueueListing: Decodable {
-    enum Item {
-      case post(PostData)
-      case comment(CommentData)
-    }
+    typealias Item = Either<PostData, CommentData>
 
     struct Child: Decodable {
       let item: Item?
@@ -63,8 +60,8 @@ extension RedditAPI {
       init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try? container.decode(String.self, forKey: .kind) {
-        case "t3": item = (try? container.decode(PostData.self, forKey: .data)).map(Item.post)
-        case "t1": item = (try? container.decode(CommentData.self, forKey: .data)).map(Item.comment)
+        case "t3": item = (try? container.decode(PostData.self, forKey: .data)).map(Item.first)
+        case "t1": item = (try? container.decode(CommentData.self, forKey: .data)).map(Item.second)
         default: item = nil
         }
       }

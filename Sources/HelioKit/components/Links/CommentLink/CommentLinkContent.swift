@@ -156,7 +156,7 @@ struct CommentLinkContent: View {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .up, account: account?.credential)
+                    _ = await comment.vote(.up, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.up")
@@ -175,7 +175,7 @@ struct CommentLinkContent: View {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .down, account: account?.credential)
+                    _ = await comment.vote(.down, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.down")

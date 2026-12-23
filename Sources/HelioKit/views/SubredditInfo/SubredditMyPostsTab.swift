@@ -70,10 +70,14 @@ struct SubredditMyPostsTab: View {
       withAnimation { state = .failed }
       return
     }
-    let posts = page.items.compactMap { item -> Post? in
-      guard case let .first(data) = item else { return nil }
-      return Post(data: data, sub: subreddit, fetchLinkMetadata: false)
+    let datas = page.items.compactMap { item in
+      if case let .first(data) = item { data } else { nil }
     }
+    let subreddit = subreddit
+    let posts = await Task.detached(priority: .userInitiated) {
+      Post.initMultiple(datas: datas, account: credential.authorizationID, sub: subreddit, fetchLinkMetadata: false)
+    }.value
+    guard !Task.isCancelled else { return }
     withAnimation { state = .loaded(posts) }
   }
 }

@@ -13,7 +13,7 @@ extension Multi {
     guard let data else { return .failure(.unreadable) }
     return await RedditAPI.shared.fetchMultiPosts(path: data.path, sort: sort, after: after, limit: limit, account: account).map { page in
       page.compactMap { visibility.hides($0) ? nil : $0 }
-        .mapItems { Post.initMultiple(datas: $0, contentWidth: contentWidth).map { .post($0) } }
+        .mapItems { Post.initMultiple(datas: $0, account: account.authorizationID, contentWidth: contentWidth).map { .post($0) } }
     }
   }
 }

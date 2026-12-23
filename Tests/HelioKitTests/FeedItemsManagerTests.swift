@@ -8,8 +8,8 @@ import Testing
 struct FeedItemsManagerTests {
   static let testCredential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
   func post(_ id: String, read: Bool) -> RedditEntityType {
-    let post = Post(id: id)
-    post.data = PostData.fixture(id: id, helioSeen: read)
+    let post = Post(data: PostData.fixture(id: id), fetchAvatar: false)
+    post.helioData?.read = read ? ReadMark(commentCount: 0) : nil
     return .post(post)
   }
 
@@ -79,13 +79,13 @@ struct FeedItemsManagerTests {
     var showHidden = true
     var seenVisibilities: [PostVisibility] = []
     let hiddenPost = Post(id: "hidden1")
-    hiddenPost.data = PostData.fixture(id: "hidden1", title: "Hidden", author: "alice", helioSeen: false)
+    hiddenPost.data = PostData.fixture(id: "hidden1", title: "Hidden", author: "alice")
     let blockedPost = Post(id: "blocked1")
-    blockedPost.data = PostData.fixture(id: "blocked1", title: "Blocked", author: "blocked_author", helioSeen: false)
+    blockedPost.data = PostData.fixture(id: "blocked1", title: "Blocked", author: "blocked_author")
     let filteredPost = Post(id: "filtered1")
-    filteredPost.data = PostData.fixture(id: "filtered1", title: "Filtered", author: "filtered_user", helioSeen: false)
+    filteredPost.data = PostData.fixture(id: "filtered1", title: "Filtered", author: "filtered_user")
     let visiblePost = Post(id: "visible1")
-    visiblePost.data = PostData.fixture(id: "visible1", title: "Visible", author: "bob", helioSeen: false)
+    visiblePost.data = PostData.fixture(id: "visible1", title: "Visible", author: "bob")
 
     let hiddenSnapshot = HiddenContent.Snapshot(
       postIDs: ["t3_hidden1"],

@@ -362,7 +362,7 @@ final class FeedItemsManager {
         return !visibility.hides(data)
       }
       guard case let .post(post) = entity, let data = post.data else { return true }
-      if hidesRead, data.helioSeen ?? false {
+      if hidesRead, post.isRead {
         return false
       }
       return !visibility.hides(data)

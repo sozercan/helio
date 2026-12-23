@@ -55,19 +55,20 @@ struct PostLink: View, Equatable, Identifiable {
 }
 
 extension View {
+  func readStyle(isRead: Bool, theme: PostLinkTheme) -> some View {
+    overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: isRead, badge: false), alignment: .topTrailing)
+      .opacity(theme.unseenType == .fade && isRead ? theme.unseenFadeOpacity : 1)
+  }
+
   func postLinkStyle(post: Post, sub: Subreddit, theme: PostLinkTheme, secondary: Bool, readPostOnScroll: Bool) -> some View {
-    let seen = (post.data?.helioSeen ?? false)
-    let fadeReadPosts = theme.unseenType == .fade
-    return self
+    self
       .padding(EdgeInsets(top: theme.innerPadding.vertical, leading: theme.innerPadding.horizontal, bottom: theme.innerPadding.vertical, trailing: theme.innerPadding.horizontal))
       .background {
         PostLinkBG(theme: theme, stickied: post.data?.stickied, secondary: secondary)
       }
-      .overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: seen, badge: false), alignment: .topTrailing)
       .geometryGroup()
-      .modifier(JoinsVoteSync(post: post))
       .contentShape(Rectangle())
-      .opacity(fadeReadPosts && seen ? theme.unseenFadeOpacity : 1)
+      .readStyle(isRead: post.isRead, theme: theme)
       .overlay {
         if !secondary {
           OpenPostHighlight(postID: post.id, cornerRadius: theme.cornerRadius)
@@ -96,9 +97,8 @@ struct ReadOnScrollModifier: ViewModifier {
   func body(content: Content) -> some View {
     if enabled {
       content.onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY <= 0 } action: { scrolledPast in
-        guard scrolledPast, !(post.data?.helioSeen ?? false) else { return }
-        let visitContext = Post.SeenVisitContext.current()
-        Task(priority: .background) { await post.toggleSeen(true, optimistic: true, visitContext: visitContext) }
+        guard scrolledPast, !post.isRead else { return }
+        withAnimation { post.markRead() }
       }
     } else {
       content

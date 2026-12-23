@@ -35,8 +35,7 @@ struct PostContent: View, Equatable {
 
   private func markSeen() {
     guard recordReadHistory else { return }
-    let visitContext = Post.SeenVisitContext.current()
-    Task { await post.toggleSeen(true, visitContext: visitContext) }
+    post.markRead()
   }
 
   var body: some View {
@@ -72,7 +71,6 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
-    .modifier(JoinsVoteSync(post: post))
   }
 
   @ViewBuilder

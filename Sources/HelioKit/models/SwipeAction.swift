@@ -1,5 +1,5 @@
 import Foundation
-import UIKit
+import SwiftUI
 
 struct SwipeActionsSet<Action: SwipeAction>: Codable, Hashable {
   let id: String
@@ -124,8 +124,8 @@ enum PostSwipe: String, SwipeAction {
     case .upvote: .init(.upvote, active: { item, _ in item.data?.likes == true }, run: { post, context in _ = await post.vote(.up, account: context.account?.credential) })
     case .downvote: .init(.downvote, active: { item, _ in item.data?.likes == false }, run: { post, context in _ = await post.vote(.down, account: context.account?.credential) })
     case .save: .init(.save, active: { item, _ in item.data?.saved == true }, run: { post, context in _ = await post.saveToggle(account: context.account?.credential) })
-    case .seen: .init(.init("See/Unsee", "eye.fill", "eye.slash.fill"), active: { item, _ in item.data?.helioSeen == true }, run: { post, _ in
-        await post.toggleSeen(optimistic: true)
+    case .seen: .init(.init("See/Unsee", "eye.fill", "eye.slash.fill"), active: { item, _ in item.isRead }, run: { post, _ in
+        withAnimation { post.markRead(!post.isRead) }
       })
     case .filter: .init(.init("Filter Subreddit", "hand.raised.fill", "hand.raised.slash.fill"), active: { post, _ in
         post.data.map { UserCollectionsStore.shared.isSubredditFiltered($0.subreddit) } ?? false
@@ -161,8 +161,8 @@ enum CommentSwipe: String, SwipeAction {
 
   var command: SwipeCommand<Comment> {
     switch self {
-    case .upvote: .init(.upvote, active: { item, _ in item.data?.likes == true }, run: { comment, context in _ = await comment.vote(action: .up, account: context.account?.credential) })
-    case .downvote: .init(.downvote, active: { item, _ in item.data?.likes == false }, run: { comment, context in _ = await comment.vote(action: .down, account: context.account?.credential) })
+    case .upvote: .init(.upvote, active: { item, _ in item.data?.likes == true }, run: { comment, context in _ = await comment.vote(.up, account: context.account?.credential) })
+    case .downvote: .init(.downvote, active: { item, _ in item.data?.likes == false }, run: { comment, context in _ = await comment.vote(.down, account: context.account?.credential) })
     case .save: .init(.save, active: { item, _ in item.data?.saved == true }, run: { comment, context in _ = await comment.saveToggle(account: context.account?.credential) })
     case .edit: .init(.init("Edit comment", "pencil"), enabled: Self.isAuthor) { $1.reply(.commentEdit($0)) }
     case .reply: .init(.reply) { $1.reply(.comment($0)) }

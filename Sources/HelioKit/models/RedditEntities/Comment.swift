@@ -12,8 +12,8 @@ enum CommentParentElement {
 }
 
 extension Comment {
-  convenience init(data: T, kind: ThingID.Kind = .comment, parent: [GenericRedditEntity<T, B>]? = nil) {
-    self.init(identity: ThingID(kind, data.id), data: data)
+  convenience init(data: T, account: RedditCredential.AuthorizationID?, kind: ThingID.Kind = .comment, parent: [GenericRedditEntity<T, B>]? = nil) {
+    self.init(identity: ThingID(kind, data.id), data: ThingMarks.shared.reconciled(data, for: account))
     if let parent {
       self.parentHelio = parent
     }
@@ -26,12 +26,13 @@ extension Comment {
       case let .second(listing):
         self.childrenHelio = listing.data?.children?.compactMap { x in
           if let innerData = x.data {
-            return Comment(data: innerData, kind: Self.kind(x.kind), parent: self.childrenHelio)
+            return Comment(data: innerData, account: account, kind: Self.kind(x.kind), parent: self.childrenHelio)
           }
           return nil
         } ?? []
       }
     }
+    ThingMarks.shared.join(self, for: account)
   }
 
   static func kind(_ listingKind: String?) -> ThingID.Kind {
@@ -48,7 +49,8 @@ extension Comment {
       if let account = await ScreenAccount.selected?.credential, let data = await RedditInfoLoader.shared.comment(identity, account: account) {
         await MainActor.run {
           withAnimation {
-            self.data = data
+            self.data = ThingMarks.shared.reconciled(data, for: account.authorizationID)
+            ThingMarks.shared.join(self, for: account.authorizationID)
             if self.helioData == nil {
               self.setupHelioData()
             }
@@ -62,9 +64,9 @@ extension Comment {
     self.helioData = .init()
   }
 
-  static func initMultiple(datas: [ListingChild<T>], parent: [GenericRedditEntity<T, B>]? = nil) -> [Comment] {
+  static func initMultiple(datas: [ListingChild<T>], account: RedditCredential.AuthorizationID?, parent: [GenericRedditEntity<T, B>]? = nil) -> [Comment] {
     let comments = datas.compactMap { x in
-      x.data.map { Comment(data: $0, kind: kind(x.kind), parent: parent) }
+      x.data.map { Comment(data: $0, account: account, kind: kind(x.kind), parent: parent) }
     }
     func walk(_ comments: [Comment], _ body: (Comment) -> Void) {
       for comment in comments {
@@ -141,11 +143,11 @@ extension Comment {
       if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [parentThing.bareID], moreID: actualID, postFullname: postFullname, sort: sort, account: account) {
         let parentID = data.parent_id ?? ""
 
-        let loadedComments: [Comment] = nestComments(children, parentID: parentID)
+        let loadedComments: [Comment] = nestComments(children, parentID: parentID, account: account.authorizationID)
 
         Task(priority: .utility) { [loadedComments] in
           await RedditAPI.shared.updateCommentsWithAvatar(comments: loadedComments, avatarSize: avatarSize)
-          await post?.saveMoreComments(comments: loadedComments)
+          await post?.saveSeenComments(loadedComments.compactMap { $0.isMore ? nil : $0.data?.id })
         }
 
         await MainActor.run { [loadedComments] in
@@ -224,53 +226,7 @@ extension Comment {
       let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: fullname, author: account.user, text: text)
       await MainActor.run {
         withAnimation {
-          childrenHelio.append(Comment(data: newComment))
-        }
-      }
-    }
-    return result
-  }
-
-  func saveToggle(account: RedditCredential?) async -> Bool {
-    if let account, let data, let fullname = data.name {
-      let prev = data.saved ?? false
-      await MainActor.run {
-        withAnimation {
-          self.data?.saved = !prev
-        }
-      }
-      let success = await RedditAPI.shared.save(!prev, id: fullname, account: account)
-      if !success {
-        await MainActor.run {
-          withAnimation {
-            self.data?.saved = prev
-          }
-        }
-        return false
-      }
-      return true
-    }
-    return false
-  }
-
-  func vote(action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
-    guard let account else { return false }
-    let oldLikes = data?.likes
-    let oldUps = data?.ups ?? 0
-    var newAction = action
-    newAction = action.boolVersion() == oldLikes ? .none : action
-    await MainActor.run { [newAction] in
-      withAnimation {
-        data?.likes = newAction.boolVersion()
-        data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
-      }
-    }
-    let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
-    if !result {
-      await MainActor.run { [oldLikes] in
-        withAnimation {
-          data?.likes = oldLikes
-          data?.ups = oldUps
+          childrenHelio.append(Comment(data: newComment, account: account.authorizationID))
         }
       }
     }
@@ -390,6 +346,18 @@ struct CommentData: GenericRedditEntityDataType {
 
   var displayedScore: Score? {
     ups.map { Score($0, isHidden: score_hidden == true) }
+  }
+}
+
+extension CommentData: MarkableData {
+  var voteTotal: Int {
+    get { ups ?? 0 }
+    set { ups = newValue }
+  }
+
+  var isSaved: Bool {
+    get { saved ?? false }
+    set { saved = newValue }
   }
 }
 

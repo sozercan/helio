@@ -103,7 +103,7 @@ extension Post {
       return layout
     }
     let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
-    let original = Self.crosspostOriginal(of: data, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+    let original = Self.crosspostOriginal(of: data, account: helioData.account, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
     if let original, let previous = helioData.pageLayout, previous.key.original == key.original, let pageOwned = previous.crosspostOriginal, pageOwned.id == original.id {
       original.data = pageOwned.data
     }

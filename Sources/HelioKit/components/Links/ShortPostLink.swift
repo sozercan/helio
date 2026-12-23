@@ -29,6 +29,7 @@ struct ShortPostLink: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .themedListRowLikeBG()
       .mask(RR(20, Color.black))
+      .readStyle(isRead: post.isRead, theme: selectedTheme.postLinks.theme)
       .onTapGesture {
         post.layoutIfNeeded()
         nav.to(.reddit(.post(post)), from: navColumn)

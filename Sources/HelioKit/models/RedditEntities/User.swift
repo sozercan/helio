@@ -31,14 +31,7 @@ extension User {
       }
     }
     return result.map { page in
-      page.compactMap {
-        switch $0 {
-        case let .first(postData):
-          .post(Post(data: postData, contentWidth: contentWidth))
-        case let .second(commentData):
-          .comment(Comment(data: commentData))
-        }
-      }
+      page.mapItems { RedditEntityType.rows($0, account: account.authorizationID, contentWidth: contentWidth) }
     }
   }
 

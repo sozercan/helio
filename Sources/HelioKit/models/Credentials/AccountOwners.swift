@@ -25,6 +25,7 @@ struct AccountOwners {
       window.nav.forgetVisitedFeeds(for: account.id)
     }
     HiddenContent.shared.forget(account.id)
+    ThingMarks.shared.forget(account.id)
     Defaults[.subsSyncedAt] = Defaults[.subsSyncedAt].filter { !$0.key.hasPrefix(account.id.uuidString) }
     InboxNotifier.shared.forget(account)
   }

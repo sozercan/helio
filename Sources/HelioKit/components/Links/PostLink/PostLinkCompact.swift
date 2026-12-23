@@ -46,8 +46,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   }
 
   func markAsRead() async {
-    let visitContext = Post.SeenVisitContext.current()
-    Task(priority: .background) { await post.toggleSeen(true, visitContext: visitContext) }
+    post.markRead()
   }
 
   func openPost() {
@@ -110,7 +109,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
 
           VStack(alignment: .leading, spacing: theme.theme.verticalElementsSpacing) {
             VStack(alignment: .leading, spacing: theme.theme.verticalElementsSpacing / 2) {
-              PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && (data.helioSeen ?? false), dimmedColor: theme.theme.badge.statsText.color)
+              PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && post.isRead, dimmedColor: theme.theme.badge.statsText.color)
                 .postTitleAccessibility(post: post, data: data, secondary: secondary, open: openPost)
 
               if let originalURL {
@@ -123,7 +122,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
               mediaPiece()
             }
 
-            let newCommentsCount = helioData.seenCommentsCount == nil ? nil : data.num_comments - helioData.seenCommentsCount!
+            let newCommentsCount = post.newCommentsCount
             BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.badgeKit.numComments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: !theme.theme.badge.avatar.visible && showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost)
 
             if showSub, theme.theme.badge.avatar.visible {

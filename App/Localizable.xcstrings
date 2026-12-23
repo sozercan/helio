@@ -1959,24 +1959,24 @@
         }
       }
     },
-    "Every post will show as unread again. Reload feeds to update posts already on screen." : {
+    "Every post will show as unread again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Beiträge werden wieder als ungelesen angezeigt. Laden Sie die Feeds neu, um bereits angezeigte Beiträge zu aktualisieren."
+            "value" : "Alle Beiträge werden wieder als ungelesen angezeigt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toutes les publications seront de nouveau marquées comme non lues. Rechargez les flux pour actualiser les publications déjà affichées."
+            "value" : "Toutes les publications seront de nouveau marquées comme non lues."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tutti i post torneranno a essere contrassegnati come non letti. Ricarica i feed per aggiornare i post già visibili."
+            "value" : "Tutti i post torneranno a essere contrassegnati come non letti."
           }
         }
       }

@@ -68,12 +68,12 @@ struct ModToolsTests {
     #expect(page.after == "t3_next")
     #expect(page.items.count == 2)
     #expect(page.skipped == 1)
-    if case let .comment(data) = page.items.first {
+    if case let .second(data) = page.items.first {
       #expect(data.mod_reports == [["spam", "somemod"]])
     } else {
       Issue.record("Expected the comment first")
     }
-    if case let .post(data) = page.items.last {
+    if case let .first(data) = page.items.last {
       #expect(data.banned_at_utc == 1_700_000_000)
     } else {
       Issue.record("Expected the post second")
