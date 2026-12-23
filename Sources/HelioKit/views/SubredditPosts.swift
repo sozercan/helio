@@ -14,8 +14,10 @@ struct SubredditPosts: View, Equatable {
   @Environment(\.screenAccount) private var account
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
-    await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+  private static func fetcher(for subreddit: Subreddit) -> FeedItemsManager.ItemsFetchFn {
+    { after, sorting, search, searchSort, context in
+      await subreddit.fetchPosts(sort: sorting ?? .best, after: after, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+    }
   }
 
   static func acceptsPosts(_ subreddit: Subreddit) -> Bool {
@@ -36,7 +38,7 @@ struct SubredditPosts: View, Equatable {
 
   var body: some View {
     let feed = subreddit.feed
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
+    RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: subreddit), initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
       .sheet(isPresented: $submitting) {
         SubmitPostSheet(subreddit: subreddit.name?.name ?? "", account: account)
       }

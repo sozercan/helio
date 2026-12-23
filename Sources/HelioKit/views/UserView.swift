@@ -41,11 +41,11 @@ struct UserView: View {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  private func fetcher(for section: UserListingSection) -> FeedItemsManager.ItemsFetchFn {
+  private static func fetcher(for user: User, section: UserListingSection, avatarSize: Double) -> FeedItemsManager.ItemsFetchFn {
     { after, _, _, _, context in
       let result = await user.refetchOverview(section: section, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
       if case let .success(page) = result {
-        Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
+        Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: avatarSize) }
       }
       return result
     }
@@ -99,7 +99,7 @@ struct UserView: View {
 
   var body: some View {
     let section = selectedSection
-    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: fetcher(for: section), header: {
+    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size), header: {
       VStack(spacing: 16) {
         if let data = user.data {
           Group {
