@@ -5,7 +5,10 @@ enum InboxNotificationTarget: Equatable, Sendable {
   case message(String)
 
   init?(message: MessageData) {
-    self.init(fullname: message.name, subreddit: message.subreddit, postID: message.context.flatMap(getPostId))
+    switch InboxItem(message) {
+    case let .privateMessage(id): self.init(fullname: id.fullname, subreddit: nil, postID: nil)
+    case let .comment(id, _, place): self.init(fullname: id.fullname, subreddit: place?.subreddit, postID: place?.postID)
+    }
   }
 
   init?(fullname: String?, subreddit: String?, postID: String?) {

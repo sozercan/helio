@@ -173,11 +173,11 @@ struct InboxNotificationPlan: Equatable {
 
   static func title(for message: MessageData) -> String {
     let author = message.author.map { "u/\($0)" } ?? message.subreddit_name_prefixed ?? String(localized: "Reddit")
-    switch message.type {
-    case "post_reply": return String(localized: "\(author) commented on your post")
-    case "comment_reply": return String(localized: "\(author) replied to your comment")
-    case "username_mention": return String(localized: "\(author) mentioned you")
-    default:
+    switch InboxItem(message) {
+    case .comment(_, .postReply, _): return String(localized: "\(author) commented on your post")
+    case .comment(_, .commentReply, _): return String(localized: "\(author) replied to your comment")
+    case .comment(_, .mention, _): return String(localized: "\(author) mentioned you")
+    case .comment, .privateMessage:
       if let subject = message.subject, !subject.isEmpty {
         return String(localized: "\(author): \(subject)")
       }
