@@ -43,8 +43,7 @@ extension ColorSchemes<ThemeColor> {
   }
 
   func uiColor(_ tone: ThemeTone = .base) -> UIColor {
-    let highContrast = highContrastPalette[self]
     let elevated = tone == .base ? dark : ThemeColor(hex: HexColor.elevated(dark.hex, tone), alpha: dark.alpha)
-    return UIColor(light: light.uiColor(), dark: elevated.uiColor(), highContrastLight: highContrast?.light.uiColor(), highContrastDark: highContrast?.dark.uiColor())
+    return UIColor(light: light.uiColor(), dark: elevated.uiColor(), highContrastLight: light.highContrastColor(), highContrastDark: dark.highContrastColor())
   }
 }

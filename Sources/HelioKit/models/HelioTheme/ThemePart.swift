@@ -10,6 +10,11 @@ extension KeyedDecodingContainer {
     return try Part(from: superDecoder(forKey: key), over: base)
   }
 
+  func decode(_ key: Key, over base: ColorSchemes<ThemeColor>) throws -> ColorSchemes<ThemeColor> {
+    guard let colors = try decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: key) else { return base }
+    return .init(light: colors.light.keepingHighContrast(of: base.light), dark: colors.dark.keepingHighContrast(of: base.dark))
+  }
+
   func decode<Value: Decodable>(_ key: Key, over base: Value) throws -> Value {
     try decodeIfPresent(Value.self, forKey: key) ?? base
   }

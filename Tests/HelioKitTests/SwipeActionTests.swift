@@ -37,6 +37,12 @@ struct SwipeActionTests {
     #expect(try JSONDecoder().decode(CommentSwipe.self, from: encoded) == .save)
   }
 
+  @Test func menusUseTheFillOnlyWhenTheActionHasItsOwn() {
+    #expect(SwipeStyle.save.menuColor == "2FD058")
+    #expect(SwipeStyle.reply.menuColor == "0B84FE")
+    #expect(SwipeStyle.reply.bgColor.normal == "353439")
+  }
+
   @Test @MainActor func longSwipesRespectThresholdsAndPermissions() {
     let comment = Comment(data: CommentData(id: "test"))
     let actions = SwipeActionsSet<CommentSwipe>(id: "test", leftFirst: .save, leftSecond: .delete, rightSecond: .reply)

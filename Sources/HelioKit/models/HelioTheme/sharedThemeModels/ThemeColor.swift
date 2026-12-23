@@ -38,6 +38,20 @@ struct ThemeColor: Codable, Hashable, Equatable, Identifiable {
 
   var hex: String
   var alpha: CGFloat = 1.0
+  var highContrastHex: String?
+
+  func strengthened(on surfaces: [String], minimum: Double) -> ThemeColor {
+    ThemeColor(hex: hex, alpha: alpha, highContrastHex: HexColor.readable(hex, on: surfaces, minimum: minimum))
+  }
+
+  func keepingHighContrast(of base: ThemeColor) -> ThemeColor {
+    let isBase = ThemeColor(hex: hex, alpha: alpha, highContrastHex: base.highContrastHex) == base
+    return isBase && highContrastHex == nil ? base : self
+  }
+
+  func highContrastColor() -> UIColor? {
+    highContrastHex.map { ThemeColor(hex: $0, alpha: alpha).uiColor() }
+  }
 
   func color() -> Color {
     ThemeColorsCache.shared.color(self) { Color(uiColor: UIColor(hex: hex, alpha: alpha)) }

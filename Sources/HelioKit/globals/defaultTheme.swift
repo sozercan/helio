@@ -7,10 +7,8 @@ private func scheme(_ light: String, _ dark: String) -> ColorSchemes<ThemeColor>
 }
 
 let themeFontPrimary = scheme("000000", "D0D1D6")
-let themeFontSecondary = scheme("666666", "94969D")
-let themeFontTertiary = scheme("6E6F75", "8A8C93")
 let themeAccentColor = scheme("007AFF", "2399FF")
-let themeQuoteText = scheme("6B6E78", "9294A0")
+let themeQuoteText = ThemePalette.standard(dark: .black).quoteText
 let rainbowIndentColors: [ColorSchemes<ThemeColor>] = [
   scheme("F24336", "AF2E27"), scheme("FF922E", "B15610"), scheme("F9D141", "967727"), scheme("2D704C", "2D704C"),
   scheme("0D74DC", "1F68B1"), scheme("224688", "224688"), scheme("643B95", "643B95"),
@@ -24,40 +22,6 @@ private let highContrastSecondary = scheme("4D4D4D", "B4B6BC")
 private let highContrastTertiary = scheme("505156", "ADAFB5")
 private let highContrastDivider = scheme("8E8E93", "6A6F7A")
 
-let highContrastPalette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = {
-  var palette: [ColorSchemes<ThemeColor>: ColorSchemes<ThemeColor>] = [
-    themeFontSecondary: highContrastSecondary,
-    themeFontTertiary: highContrastTertiary,
-    defaultThemeDividerColor: highContrastDivider,
-  ]
-  struct Surfaces {
-    var light: Set<String> = []
-    var dark: Set<String> = []
-    var minimum: Double
-  }
-  var backgrounds: [ColorSchemes<ThemeColor>: Surfaces] = [:]
-  for preset in ThemePreset.all where preset.id != ThemePreset.highContrastID {
-    for dark in preset.followsDarkBackground ? DarkBackground.allCases : [.dim] {
-      let colors = preset.palette(dark)
-      let surfaces = [colors.cellBG, colors.band, colors.listRow]
-      for (grey, minimum) in [(colors.fontSecondary, 7.0), (colors.fontTertiary, 7.0), (colors.divider, 3.0)] {
-        var entry = backgrounds[grey] ?? Surfaces(minimum: minimum)
-        entry.light.formUnion(surfaces.map(\.light.hex))
-        entry.dark.formUnion(surfaces.map(\.dark.hex))
-        backgrounds[grey] = entry
-      }
-    }
-  }
-  for (grey, entry) in backgrounds {
-    let start = palette[grey] ?? grey
-    palette[grey] = .init(
-      light: .init(hex: HexColor.readable(start.light.hex, on: Array(entry.light), minimum: entry.minimum)),
-      dark: .init(hex: HexColor.readable(start.dark.hex, on: Array(entry.dark), minimum: entry.minimum)),
-    )
-  }
-  return palette
-}()
-
 extension Color {
   static var secondaryText: Color {
     InMemoryTheme.shared.currentTheme.postLinks.theme.badge.statsText.color()
@@ -69,7 +33,6 @@ extension Color {
 }
 
 private let clearColor: ColorSchemes<ThemeColor> = .init(light: .init(hex: "ffffff", alpha: 0), dark: .init(hex: "ffffff", alpha: 0))
-let defaultThemeDividerColor = scheme("CCCCCC", "323740")
 
 enum DarkBackground: String, Codable, CaseIterable, Identifiable, Defaults.Serializable {
   case dim, black, pureBlack
@@ -156,15 +119,21 @@ struct ThemePalette {
     func pair(_ tone: KeyPath<ThemeTones, String>) -> ColorSchemes<ThemeColor> {
       scheme(light[keyPath: tone], dark[keyPath: tone])
     }
+    func strengthened(_ tone: KeyPath<ThemeTones, String>, minimum: Double) -> ColorSchemes<ThemeColor> {
+      func color(_ tones: ThemeTones) -> ThemeColor {
+        ThemeColor(hex: tones[keyPath: tone]).strengthened(on: [tones.cell, tones.band, tones.listRow], minimum: minimum)
+      }
+      return .init(light: color(light), dark: color(dark))
+    }
     fontPrimary = pair(\.primaryText)
-    fontSecondary = pair(\.secondaryText)
-    fontTertiary = pair(\.tertiaryText)
+    fontSecondary = strengthened(\.secondaryText, minimum: 7)
+    fontTertiary = strengthened(\.tertiaryText, minimum: 7)
     cellBG = pair(\.cell)
     band = pair(\.band)
     flairBackground = band
     self.accent = accent
-    quoteText = pair(\.quoteText)
-    divider = pair(\.divider)
+    quoteText = strengthened(\.quoteText, minimum: 7)
+    divider = strengthened(\.divider, minimum: 3)
     background = pair(\.background)
     listRow = pair(\.listRow)
     feedDivider = .init(style: .fancy, thickness: 8, color: band)
@@ -172,8 +141,14 @@ struct ThemePalette {
   }
 
   static func standard(accent: ColorSchemes<ThemeColor> = themeAccentColor, dark: DarkBackground) -> ThemePalette {
-    ThemePalette(accent: accent, light: .light, dark: dark.tones)
+    var palette = neutral[dark]!
+    palette.accent = accent
+    return palette
   }
+
+  private static let neutral = Dictionary(uniqueKeysWithValues: DarkBackground.allCases.map {
+    ($0, ThemePalette(accent: themeAccentColor, light: .light, dark: $0.tones))
+  })
 
   static let highContrast: ThemePalette = {
     var palette = ThemePalette.standard(dark: .black)

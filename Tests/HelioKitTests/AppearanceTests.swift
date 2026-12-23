@@ -19,6 +19,13 @@ struct ThemePresetTests {
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
   }
 
+  private func strong(_ colors: ColorSchemes<ThemeColor>) -> ColorSchemes<ThemeColor> {
+    func strong(_ color: ThemeColor) -> ThemeColor {
+      .init(hex: color.highContrastHex ?? color.hex)
+    }
+    return .init(light: strong(colors.light), dark: strong(colors.dark))
+  }
+
   private func everyBuiltInTheme() -> [(ThemePreset, HelioTheme)] {
     ThemePreset.all.flatMap { preset in DarkBackground.allCases.map { (preset, preset.theme($0)) } }
   }
@@ -162,8 +169,8 @@ struct ThemePresetTests {
   @Test func increaseContrastReachesAAAOnEveryBuiltInTheme() {
     for (_, theme) in everyBuiltInTheme() where theme.fileID != ThemePreset.highContrastID {
       let cell = theme.postLinks.theme.bg.color
-      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color] {
-        let strong = highContrastPalette[grey] ?? grey
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.posts.quoteText, theme.comments.theme.quoteText] {
+        let strong = strong(grey)
         #expect(contrast(strong.light, cell.light) >= 7, "\(theme.id) \(strong.light.hex) on \(cell.light.hex)")
         #expect(contrast(strong.dark, cell.dark) >= 7, "\(theme.id) \(strong.dark.hex) on \(cell.dark.hex)")
       }
@@ -172,7 +179,7 @@ struct ThemePresetTests {
 
   @Test func increaseContrastSeparatorsReach3To1OnEveryBuiltInRow() {
     for (_, theme) in everyBuiltInTheme() where theme.fileID != ThemePreset.highContrastID {
-      let divider = highContrastPalette[theme.lists.dividersColors] ?? theme.lists.dividersColors
+      let divider = strong(theme.lists.dividersColors)
       let row = theme.lists.foreground.color
       #expect(contrast(divider.light, row.light) >= 3, "\(theme.id) \(divider.light.hex) on \(row.light.hex)")
       #expect(contrast(divider.dark, row.dark) >= 3, "\(theme.id) \(divider.dark.hex) on \(row.dark.hex)")
@@ -181,8 +188,8 @@ struct ThemePresetTests {
 
   @Test func increaseContrastStrengthensEveryBuiltInGrey() {
     for (_, theme) in everyBuiltInTheme() {
-      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.lists.dividersColors] {
-        #expect(highContrastPalette[grey] != nil || theme.fileID == ThemePreset.highContrastID)
+      for grey in [theme.postLinks.theme.badge.statsText.color, theme.comments.theme.badge.statsText.color, theme.posts.quoteText, theme.lists.dividersColors] {
+        #expect((grey.light.highContrastHex != nil && grey.dark.highContrastHex != nil) == (theme.fileID != ThemePreset.highContrastID))
       }
     }
   }
@@ -256,7 +263,7 @@ struct ThemePresetTests {
   @Test func standardThemesKeepTheClassicQuotesAndScores() {
     for dark in DarkBackground.allCases {
       let theme = ThemePreset.standard.theme(dark)
-      #expect(theme.posts.quoteText.light == .init(hex: "6B6E78"))
+      #expect(theme.posts.quoteText.light.hex == "6B6E78")
       #expect(theme.comments.theme.quoteText == theme.posts.quoteText)
       #expect(theme.posts.linkText == nil)
       #expect(theme.comments.theme.linkText == nil)
@@ -267,7 +274,7 @@ struct ThemePresetTests {
       #expect(theme.posts.badge.scoreText == nil)
       #expect(theme.postLinks.theme.titleFlair == nil)
     }
-    #expect(ThemePreset.standard.theme(.black).postLinks.theme.badge.statsText.color == themeFontSecondary)
+    #expect(ThemePreset.standard.theme(.black).postLinks.theme.badge.statsText.color.dark.hex == "94969D")
     #expect(themeAccentColor == .init(light: .init(hex: "007AFF"), dark: .init(hex: "2399FF")))
   }
 

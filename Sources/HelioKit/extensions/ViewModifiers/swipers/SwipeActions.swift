@@ -184,7 +184,7 @@ struct SwipeMenu<Action: SwipeAction>: View {
           Task { await command.run(entity, replies) }
         } label: {
           Label(active ? "Undo \(style.label.lowercased())" : style.label, systemImage: active ? style.icon.active : style.icon.normal)
-            .foregroundStyle(Color.hex(style.bgColor.normal == "353439" ? style.color.normal : style.bgColor.normal))
+            .foregroundStyle(Color.hex(style.menuColor))
         }
       }
     }
