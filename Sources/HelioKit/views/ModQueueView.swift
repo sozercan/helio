@@ -37,7 +37,7 @@ struct ModerationMenuItems: View {
   private func run(_ action: RedditAPI.ModAction) {
     guard let fullname, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return }
     let target = target
-    let moderator = RedditCredentialsManager.profile.user?.data?.name ?? credential.userName
+    let moderator = credential.userName
     let feedback = feedback
     Task { @MainActor in
       let result = await RedditAPI.shared.moderate(action, fullname: fullname, altCredential: credential)

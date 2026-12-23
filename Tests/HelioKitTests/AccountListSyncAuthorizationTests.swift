@@ -178,7 +178,7 @@ struct AccountListSyncAuthorizationTests {
 
   @Test func syncCompletionRechecksGrantMembershipBeforeAdvancingTimestamp() {
     let captured = credential("placeholder-old-grant")
-    let key = "\(captured.id.uuidString)|\(captured.userName ?? "")"
+    let key = captured.id.uuidString
     defer { Defaults[.subsSyncedAt].removeValue(forKey: key) }
     let original = RedditCredentialsManager(credentials: [captured])
     let previous = Date(timeIntervalSince1970: 1)
@@ -483,7 +483,7 @@ extension AccountListSyncAuthorizationTests {
     if replaceGrant {
       updated.replaceGrant("placeholder-replacement-grant")
     } else {
-      updated.userName = "placeholder-edited-name"
+      updated.user = .init(name: "placeholder-edited-name")
     }
     manager.saveCred(updated)
     gate.release()

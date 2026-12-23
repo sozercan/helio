@@ -62,6 +62,7 @@ final class RedditCredentialsManager {
   }
 
   private let reloadSelectedProfile: @MainActor () -> Void
+  private let owners: AccountOwners
   private let installed: InstalledCredentials?
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
@@ -120,13 +121,15 @@ final class RedditCredentialsManager {
     store("sync change") { try ($0 as? KeychainCredentialStore)?.setSynced(isOn) }
   }
 
-  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
+  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, owners: AccountOwners? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
     persistence = nil
     self.installed = installed
     self.reloadSelectedProfile = reloadSelectedProfile
+    self.owners = owners ?? AccountOwners(load: { [:] }, save: { _ in }, forget: { _ in })
     self.credentials = credentials
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
     installed?.publish(credentials)
+    credentials.forEach(self.owners.settle)
   }
 
   nonisolated func containsAuthorization(_ authorization: RedditCredential.AuthorizationID) -> Bool {
@@ -149,21 +152,29 @@ final class RedditCredentialsManager {
     installed?.publish(updated)
   }
 
-  func backfillUserName(_ name: String, for authorization: RedditCredential.AuthorizationID) {
-    guard let index = credentials.firstIndex(where: { $0.id == authorization.credentialID }) else { return }
-    var current = credentials[index]
-    guard current.backfillUserName(name, for: authorization) else { return }
+  func confirmUser(_ user: RedditUser, for authorization: RedditCredential.AuthorizationID) {
+    guard let index = credentials.firstIndex(where: { $0.authorizationID == authorization }), credentials[index].user != user else { return }
+    let wasKnown = credentials[index].user != nil
     var updated = credentials
-    updated[index] = current
+    updated[index].user = user
     publishCredentials(updated)
-    persist(current) { try $0.refresh($1) }
+    if wasKnown {
+      owners.record(updated[index])
+    } else {
+      owners.settle(updated[index])
+    }
+    persist(updated[index]) { try $0.refresh($1) }
+  }
+
+  func account(forAPIApp appID: String) -> RedditCredential? {
+    let matches = credentials.filter { $0.apiApp?.id == appID }
+    return matches.first { $0.id == selectedCredential?.id } ?? matches.first { !$0.isSignedIn } ?? matches.first
   }
 
   @discardableResult
   func markSubscriptionsSynced(for credential: RedditCredential, at date: Date = Date()) -> Bool {
     guard let authorization = credential.authorizationID, containsAuthorization(authorization) else { return false }
-    let syncKey = "\(credential.id.uuidString)|\(credential.userName ?? "")"
-    Defaults[.subsSyncedAt][syncKey] = date
+    Defaults[.subsSyncedAt][credential.id.uuidString] = date
     return true
   }
 
@@ -172,6 +183,7 @@ final class RedditCredentialsManager {
     persistence = store
     installed = liveInstalled
     reloadSelectedProfile = { Self.profile.reload() }
+    owners = .live
     let okc = Keychain(service: Self.oldKeychainServiceString)
 
     let oldApiAppID = okc["apiAppID"]
@@ -215,6 +227,7 @@ final class RedditCredentialsManager {
     if !savedAccountsAreUnreadable {
       repairSelection()
     }
+    credentials.forEach(owners.settle)
   }
 
   static let subsSyncInterval: TimeInterval = 60 * 60
@@ -222,8 +235,7 @@ final class RedditCredentialsManager {
   func updateMe() {
     reloadSelectedProfile()
     guard persistence != nil, let credential = selectedCredential, let authorization = credential.authorizationID else { return }
-    let syncKey = "\(credential.id.uuidString)|\(credential.userName ?? "")"
-    if let syncedAt = Defaults[.subsSyncedAt][syncKey], Date().timeIntervalSince(syncedAt) < Self.subsSyncInterval {
+    if let syncedAt = Defaults[.subsSyncedAt][credential.id.uuidString], Date().timeIntervalSince(syncedAt) < Self.subsSyncInterval {
       return
     }
     guard syncingAccounts.insert(authorization).inserted else { return }
@@ -255,6 +267,7 @@ final class RedditCredentialsManager {
       updated.append(cred)
     }
     publishCredentials(updated)
+    owners.settle(cred)
     if !hadSelection {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
     }
@@ -300,8 +313,8 @@ final class RedditCredentialsManager {
     withAnimation {
       publishCredentials(credentials.filter { $0.id != cred.id })
     }
-    HiddenContent.shared.forgetBlocks(for: cred.id)
-    repairSelection()
+    owners.forget(cred)
+    Defaults[.GeneralDefSettings].redditCredentialSelectedID = selectedCredential?.id
     store("delete") { try $0.delete(cred.id.uuidString) }
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()
@@ -309,7 +322,9 @@ final class RedditCredentialsManager {
   }
 
   func wipeAllCredentials() {
+    let removed = credentials
     withAnimation { publishCredentials([]) }
+    removed.forEach(owners.forget)
     reloadSelectedProfile()
     guard let persistence else { return }
     do {

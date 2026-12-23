@@ -99,7 +99,7 @@ struct CredentialStoreMutationTests {
     let authorization = try #require(account.authorizationID)
     let manager = RedditCredentialsManager(credentials: [account])
     var edited = account
-    edited.userName = "placeholder-edited-user"
+    edited.user = .init(name: "placeholder-edited-user")
     edited.userAgent = "placeholder-edited-agent"
     edited.profilePicture = "https://example.com/edited-avatar.png"
 
@@ -118,7 +118,7 @@ struct CredentialStoreMutationTests {
     var replacement = account
     replacement.replaceGrant("placeholder-replacement-grant")
     replacement.replaceToken(token("placeholder-replacement-token"))
-    replacement.userName = "placeholder-replacement-user"
+    replacement.user = .init(name: "placeholder-replacement-user")
 
     withSelection(account.id) {
       manager.saveCred(replacement)
@@ -154,20 +154,20 @@ struct CredentialStoreMutationTests {
     #expect(manager.credentials[0].accessToken == new)
   }
 
-  @Test func migratedUserNamesAreBackfilledOnlyForTheCapturedGrant() async throws {
+  @Test func redditConfirmsTheUserOnlyForTheCapturedGrant() async throws {
     let account = credential()
     let manager = RedditCredentialsManager(credentials: [account])
-    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in try? user("placeholder-migrated-user") }, persistUserName: { manager.backfillUserName($0, for: $1) })
+    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in try? user("placeholder-migrated-user") }, confirmUser: { manager.confirmUser($0, for: $1) })
     await profile.refresh()
     #expect(manager.credentials[0].userName == "placeholder-migrated-user")
     #expect(profile.state == .ready)
     let authorization = try #require(account.authorizationID)
-    manager.backfillUserName("placeholder-later-name", for: authorization)
-    #expect(manager.credentials[0].userName == "placeholder-migrated-user")
+    try manager.confirmUser(#require(RedditUser(name: "placeholder-later-name")), for: authorization)
+    #expect(manager.credentials[0].userName == "placeholder-later-name")
     var replacement = account
     replacement.replaceGrant("placeholder-replacement-grant")
     manager.saveCred(replacement)
-    manager.backfillUserName("placeholder-stale-name", for: authorization)
+    try manager.confirmUser(#require(RedditUser(name: "placeholder-stale-name")), for: authorization)
     #expect(manager.credentials[0].userName == nil)
   }
 
@@ -195,7 +195,7 @@ struct CredentialStoreMutationTests {
   @Test func currentNonselectedGrantsStillAcceptRefreshAndRejection() throws {
     let selected = credential("placeholder-selected-grant")
     var other = credential("placeholder-other-grant")
-    other.userName = "placeholder-other-user"
+    other.user = .init(name: "placeholder-other-user")
     let authorization = try #require(other.authorizationID)
     var reloads = 0
     let manager = RedditCredentialsManager(credentials: [selected, other], reloadSelectedProfile: { reloads += 1 })
@@ -209,7 +209,7 @@ struct CredentialStoreMutationTests {
 
       manager.updateAccessToken(nil, for: authorization)
       #expect(manager.credentials[1].authorizationID == nil)
-      #expect(manager.credentials[1].userName == nil)
+      #expect(manager.credentials[1].userName == other.userName)
       #expect(manager.selectedCredential == selected)
       #expect(reloads == 0)
     }
@@ -259,7 +259,7 @@ struct CredentialStoreMutationTests {
       let manager = RedditCredentialsManager(credentials: [account], reloadSelectedProfile: { reload?() })
       self.fetch = fetch
       self.manager = manager
-      profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: fetch.call, persistUserName: { manager.backfillUserName($0, for: $1) })
+      profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: fetch.call, confirmUser: { manager.confirmUser($0, for: $1) })
       reload = { [weak self] in
         guard let self else { return }
         if let task = self.profile.reload() {
@@ -363,7 +363,7 @@ extension CredentialStoreMutationTests {
   @Test func installedSelectionDoesNotChangeWhenTheProfileInitializes() async throws {
     let account = credential()
     let manager = RedditCredentialsManager(credentials: [account])
-    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential(id: account.id) }, fetch: { _ in nil }, persistUserName: { _, _ in })
+    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential(id: account.id) }, fetch: { _ in nil }, confirmUser: { _, _ in })
     let installed = try #require(manager.selectedCredential(id: account.id)?.authorizationID)
     #expect(profile.authorizationID == nil)
     let invalidated = Mutex(false)

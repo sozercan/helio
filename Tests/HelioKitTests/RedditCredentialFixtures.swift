@@ -4,16 +4,16 @@ import Foundation
 extension RedditCredential {
   init(apiAppID: String = "", apiAppSecret: String = "", accessToken: String? = nil, refreshToken: String?, expiration: Int = 3600, lastRefresh: Date = Date(), userName: String? = nil) {
     let token = accessToken.map { AccessToken(token: $0, expiration: expiration, lastRefresh: lastRefresh) }
-    self.init(signIn: .init(app: .init(id: apiAppID, secret: apiAppSecret), refreshToken: refreshToken, accessToken: token), userName: userName)
+    self.init(signIn: .init(app: .init(id: apiAppID, secret: apiAppSecret), refreshToken: refreshToken, accessToken: token), user: RedditUser(name: userName))
   }
 
   static func web(_ cookies: String, accessToken: AccessToken? = nil, userName: String? = nil) -> RedditCredential {
-    RedditCredential(signIn: .webSession(.init(cookies: cookies, accessToken: accessToken)), userName: userName)
+    RedditCredential(signIn: .webSession(.init(cookies: cookies, accessToken: accessToken)), user: RedditUser(name: userName))
   }
 
   private mutating func replaceSignIn(_ signIn: SignIn) {
     let userAgent = _userAgent
-    self = RedditCredential(id: id, signIn: signIn, userName: userName, profilePicture: profilePicture)
+    self = RedditCredential(id: id, signIn: signIn, user: user, profilePicture: profilePicture)
     _userAgent = userAgent
   }
 

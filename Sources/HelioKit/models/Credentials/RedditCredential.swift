@@ -129,16 +129,7 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
       signIn = .apiKey(key)
     } else {
       signIn = .signedOut(.apiKey(key.app))
-      userName = nil
-      profilePicture = nil
     }
-    return true
-  }
-
-  @discardableResult
-  mutating func backfillUserName(_ name: String, for authorization: AuthorizationID) -> Bool {
-    guard authorizationID == authorization, userName?.isEmpty ?? true, !name.isEmpty else { return false }
-    userName = name
     return true
   }
 
@@ -158,7 +149,11 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
     return true
   }
 
-  var userName: String?
+  var user: RedditUser?
+  var userName: String? {
+    user?.name
+  }
+
   var _userAgent: String?
   var userAgent: String {
     get {
@@ -185,21 +180,30 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
     }
   }
 
-  init(id: UUID = UUID(), signIn: SignIn = .signedOut(.apiKey(APIApp())), userName: String? = nil, profilePicture: String? = nil) {
+  init(id: UUID = UUID(), signIn: SignIn = .signedOut(.apiKey(APIApp())), user: RedditUser? = nil, profilePicture: String? = nil) {
     self.id = id
     self.signIn = signIn
-    self.userName = userName
+    self.user = user
     self.profilePicture = profilePicture
   }
 
+  func isSameUser(as other: RedditCredential) -> Bool {
+    guard let user, let otherUser = other.user else { return false }
+    return user.isSame(as: otherUser)
+  }
+
+  func isUser(named name: String?) -> Bool {
+    user?.isNamed(name) == true
+  }
+
   func withID(_ id: UUID) -> RedditCredential {
-    var copy = RedditCredential(id: id, signIn: signIn, userName: userName, profilePicture: profilePicture)
+    var copy = RedditCredential(id: id, signIn: signIn, user: user, profilePicture: profilePicture)
     copy._userAgent = _userAgent
     return copy
   }
 
   mutating func setProfile(from me: UserData) {
-    userName = me.name
+    user = RedditUser(id: me.id, name: me.name)
     if let avatar = me.subreddit?.icon_img ?? me.icon_img ?? me.snoovatar_img, let rootAvatar = rootURL(avatar)?.absoluteString {
       profilePicture = rootAvatar
     }
@@ -329,7 +333,7 @@ private extension RedditCredential.APIKey {
 extension RedditCredential: Codable {
   private enum StoredSignIn: String, Codable { case apiKey, webSession }
 
-  private enum CodingKeys: String, CodingKey { case id, apiAppID, apiAppSecret, accessToken, refreshToken, userName, profilePicture, _userAgent, signInMethod, webSessionCookies, webSessionID }
+  private enum CodingKeys: String, CodingKey { case id, apiAppID, apiAppSecret, accessToken, refreshToken, userName, profilePicture, _userAgent, signInMethod, webSessionCookies, webSessionID, userID }
 
   init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -346,7 +350,7 @@ extension RedditCredential: Codable {
         signIn = .signedOut(.webSession)
       }
     }
-    userName = try values.decodeIfPresent(String.self, forKey: .userName)
+    user = try RedditUser(id: values.decodeIfPresent(String.self, forKey: .userID), name: values.decodeIfPresent(String.self, forKey: .userName))
     profilePicture = try values.decodeIfPresent(String.self, forKey: .profilePicture)
     _userAgent = try values.decodeIfPresent(String.self, forKey: ._userAgent)
   }
@@ -358,7 +362,8 @@ extension RedditCredential: Codable {
     try container.encode(apiApp?.secret ?? "", forKey: .apiAppSecret)
     try container.encodeIfPresent(accessToken, forKey: .accessToken)
     try container.encodeIfPresent(refreshToken, forKey: .refreshToken)
-    try container.encodeIfPresent(userName, forKey: .userName)
+    try container.encodeIfPresent(user?.name, forKey: .userName)
+    try container.encodeIfPresent(user?.id, forKey: .userID)
     try container.encodeIfPresent(profilePicture, forKey: .profilePicture)
     try container.encodeIfPresent(_userAgent, forKey: ._userAgent)
     try container.encode(isWebSession ? StoredSignIn.webSession : .apiKey, forKey: .signInMethod)

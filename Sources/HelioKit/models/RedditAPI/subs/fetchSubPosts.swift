@@ -69,7 +69,7 @@ extension RedditAPI {
 
     if id != savedKeyword {
       subID = id == "" ? "/" : id.hasPrefix("/r/") ? id : "/r/\(id)"
-    } else if let username = account.userName, !username.isEmpty {
+    } else if let username = account.userName {
       subID = "/user/\(username)/saved"
     } else {
       return nil

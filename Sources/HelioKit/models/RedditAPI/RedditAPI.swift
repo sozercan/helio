@@ -419,9 +419,8 @@ class RedditAPI {
     case let .success(data):
       let token = RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date())
       var account = RedditCredential(id: id, signIn: .init(app: app, refreshToken: data.refresh_token, accessToken: token))
-      if let me = await fetchMe(altCredential: account, saveToken: false) {
-        account.setProfile(from: me)
-      }
+      guard let me = await fetchMe(altCredential: account, saveToken: false) else { return nil }
+      account.setProfile(from: me)
       return account
     case .failure:
       return nil

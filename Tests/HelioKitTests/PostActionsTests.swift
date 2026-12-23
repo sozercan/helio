@@ -143,7 +143,7 @@ struct PostActionsTests {
     #expect(!relaunched.isBlocked("someone"))
     #expect(!relaunched.isBlocked(nil))
 
-    relaunched.forgetBlocks(for: account.id)
+    relaunched.forget(account.id)
     #expect(saved.isEmpty)
     #expect(!relaunched.isBlocked("spammer"))
   }

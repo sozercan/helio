@@ -56,7 +56,7 @@ struct ForYouFeedTests {
   private func webAccount() -> RedditCredential {
     var account = RedditCredential.web("reddit_session=placeholder-cookie")
     account.userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15"
-    account.userName = "placeholder_user"
+    account.user = .init(name: "placeholder_user")
     account.replaceToken(RedditCredential.AccessToken(token: "placeholder-bearer-token", expiration: 3600, lastRefresh: Date()))
     return account
   }

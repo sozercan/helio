@@ -82,7 +82,7 @@ struct InboxTests {
   @Test func clearsTheUnreadCountAfterReadingTheInbox() async throws {
     let credential = credential
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":4}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(profile.unreadCount == 4)
     profile.markInboxRead(for: nil)
@@ -98,7 +98,7 @@ struct InboxTests {
     var resume: CheckedContinuation<UserData?, Never>?
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       await withCheckedContinuation { resume = $0 }
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     let load = profile.reload()
     while resume == nil {
       await Task.yield()
@@ -116,7 +116,7 @@ struct InboxTests {
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       calls += 1
       return nil
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(calls == 1)
     profile.reloadIfStale()
@@ -132,7 +132,7 @@ struct InboxTests {
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       calls += 1
       return data
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(calls == 1)
     profile.reloadIfStale(now: Date().addingTimeInterval(4 * 60))
@@ -151,7 +151,7 @@ struct InboxTests {
   @Test func adjustsTheUnreadCountForTheLoadedAccountOnly() async throws {
     let credential = credential
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":1}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, confirmUser: { _, _ in })
     await profile.refresh()
     profile.adjustUnread(by: -1, for: credential.authorizationID)
     profile.adjustUnread(by: -1, for: credential.authorizationID)
@@ -174,7 +174,7 @@ struct InboxTests {
         return first
       }
       return await withCheckedContinuation { resume = $0 }
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     profile.markInboxRead(for: credential.authorizationID)
     let load = profile.reload()
@@ -213,7 +213,7 @@ struct InboxTests {
         return await withCheckedContinuation { resume = $0 }
       }
       return afterToggle
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     let load = profile.reload()
     while resume == nil {

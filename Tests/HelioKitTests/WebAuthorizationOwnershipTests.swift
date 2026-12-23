@@ -91,7 +91,7 @@ struct WebAuthorizationOwnershipTests {
   @Test func cookieRenewalPreservesGrantAndCurrentMetadata() throws {
     var account = webCredential()
     let authorization = try #require(account.authorizationID)
-    account.userName = "placeholder-updated-user"
+    account.user = .init(name: "placeholder-updated-user")
     account.userAgent = "placeholder-custom-agent"
     let firstToken = token("placeholder-first-access-token", timestamp: 100)
     let updated1 = account.updateWebAccessToken(
@@ -190,7 +190,7 @@ struct WebAuthorizationOwnershipTests {
     #expect(account.authorizationID == nil)
     #expect(account.refreshToken == nil)
     #expect(account.accessToken == nil)
-    #expect(account.userName == nil)
+    #expect(account.userName == "placeholder-user")
   }
 
   @Test func webSignOutRemovesAuthorizationButKeepsNameAndCannotBeUndoneByLateResult() throws {
@@ -219,23 +219,5 @@ struct WebAuthorizationOwnershipTests {
     #expect(decoded.userName == "placeholder-user")
     account.replaceCookies(originalCookies)
     #expect(try #require(account.authorizationID) != authorization)
-  }
-
-  @Test func explicitIdentityRemovalClearsWebNameAndRejectsLateResult() throws {
-    var account = webCredential()
-    let authorization = try #require(account.authorizationID)
-    account.replaceToken(token("placeholder-access-token", timestamp: 100))
-    account.signOut()
-    #expect(account.authorizationID == nil)
-    #expect(account.webSessionCookies == nil)
-    #expect(account.accessToken == nil)
-    #expect(account.userName == nil)
-    let before = account
-    let updated14 = account.updateWebAccessToken(
-      token("placeholder-delayed-access-token", timestamp: 200), cookies: renewedCookies,
-      renewedFrom: originalCookies, for: authorization,
-    )
-    #expect(!updated14)
-    #expect(account == before)
   }
 }

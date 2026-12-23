@@ -82,7 +82,7 @@ struct FeedRequestTests {
     let credential = account(nil)
     let manager = RedditCredentialsManager(credentials: [credential])
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder_migrated","name":"placeholder_migrated"}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in data }, persistUserName: { manager.backfillUserName($0, for: $1) })
+    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in data }, confirmUser: { manager.confirmUser($0, for: $1) })
     await profile.refresh()
     let api = RedditAPI(session: session(), currentAccount: { await manager.selectedCredential })
     let result = await api.fetchSubPosts(savedKeyword)

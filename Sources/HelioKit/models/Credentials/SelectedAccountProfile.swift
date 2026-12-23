@@ -12,16 +12,16 @@ final class SelectedAccountProfile {
   @ObservationIgnored private var task: Task<Void, Never>?
   private let currentAccount: @MainActor () -> RedditCredential?
   private let fetch: @MainActor (RedditCredential) async -> UserData?
-  private let persistUserName: @MainActor (String, RedditCredential.AuthorizationID) -> Void
+  private let confirmUser: @MainActor (RedditUser, RedditCredential.AuthorizationID) -> Void
 
   init(
     currentAccount: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     fetch: @escaping @MainActor (RedditCredential) async -> UserData? = { await RedditAPI.shared.fetchMe(altCredential: $0) },
-    persistUserName: @escaping @MainActor (String, RedditCredential.AuthorizationID) -> Void = { RedditCredentialsManager.shared.backfillUserName($0, for: $1) },
+    confirmUser: @escaping @MainActor (RedditUser, RedditCredential.AuthorizationID) -> Void = { RedditCredentialsManager.shared.confirmUser($0, for: $1) },
   ) {
     self.currentAccount = currentAccount
     self.fetch = fetch
-    self.persistUserName = persistUserName
+    self.confirmUser = confirmUser
   }
 
   @ObservationIgnored private var loadedAt: Date?
@@ -138,8 +138,8 @@ final class SelectedAccountProfile {
       var data = await self.fetch(account)
       guard self.requestID == id, !Task.isCancelled,
             self.currentAccount()?.authorizationID == authorization else { return }
-      if let name = data?.name {
-        self.persistUserName(name, authorization)
+      if let data, let user = RedditUser(id: data.id, name: data.name) {
+        self.confirmUser(user, authorization)
       }
       let pending = self.inboxChanges[authorization, default: []].filter { $0.at >= started }.map(\.change)
       let overlapped = data?.inbox_count != nil && !pending.isEmpty

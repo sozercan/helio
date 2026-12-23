@@ -58,7 +58,8 @@ final class HiddenContent {
     saveBlockedAuthors(blockedAuthors)
   }
 
-  func forgetBlocks(for credentialID: UUID) {
+  func forget(_ credentialID: UUID) {
+    states = states.filter { $0.key.credentialID != credentialID }
     guard blockedAuthors.removeValue(forKey: credentialID.uuidString) != nil else { return }
     saveBlockedAuthors(blockedAuthors)
   }

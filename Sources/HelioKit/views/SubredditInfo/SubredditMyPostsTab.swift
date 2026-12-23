@@ -65,7 +65,7 @@ struct SubredditMyPostsTab: View {
 
   private func load() async {
     let key = loadKey
-    guard let credential, let userName = key.userName, !userName.isEmpty else {
+    guard let credential, let userName = key.userName else {
       state = .signedOut
       return
     }

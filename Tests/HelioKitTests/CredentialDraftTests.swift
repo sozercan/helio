@@ -77,7 +77,7 @@ struct CredentialDraftTests {
 
   @Test func deletingTheSelectedAccountFallsBackToASignedInOne() {
     let selected = apiAccount()
-    let signedOut = RedditCredential(signIn: .signedOut(.webSession), userName: "placeholder-signed-out")
+    let signedOut = RedditCredential(signIn: .signedOut(.webSession), user: .init(name: "placeholder-signed-out"))
     let valid = apiAccount("placeholder-other-grant")
     let manager = RedditCredentialsManager(credentials: [selected, signedOut, valid])
     withSelection(selected.id) {
@@ -114,7 +114,7 @@ struct StoredCredentialFormatTests {
     let api = try decode(#""apiAppID":"placeholder-app-id","apiAppSecret":"placeholder-secret","accessToken":\#(Self.token),"refreshToken":"placeholder-refresh","userName":"placeholder","profilePicture":"https://example.com/a.png","signInMethod":"apiKey","webSessionID":"00000000-0000-0000-0000-000000000001""#)
     #expect(api.id == uuid)
     #expect(api.signIn == .apiKey(.init(app: app, refreshToken: "placeholder-refresh", accessToken: token)))
-    #expect(api.userName == "placeholder")
+    #expect(api.user == RedditUser(name: "placeholder"))
     #expect(api.profilePicture == "https://example.com/a.png")
 
     let sessionID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
@@ -153,6 +153,10 @@ struct StoredCredentialFormatTests {
     #expect(api["userName"] as? String == "placeholder")
     #expect((api["accessToken"] as? [String: Any])?["token"] as? String == "placeholder-token")
 
+    let known = RedditCredential(signIn: .signedOut(.webSession), user: .init(id: "placeholder-id", name: "placeholder"))
+    #expect(try stored(known)["userID"] as? String == "placeholder-id")
+    #expect(try JSONDecoder().decode(RedditCredential.self, from: JSONEncoder().encode(known)) == known)
+
     let account = RedditCredential.web("reddit_session=placeholder", accessToken: token)
     guard case let .webSession(session) = account.signIn else { throw CancellationError() }
     let web = try stored(account)
@@ -162,7 +166,7 @@ struct StoredCredentialFormatTests {
     #expect(web["webSessionCookies"] as? String == "reddit_session=placeholder")
     #expect(web["webSessionID"] as? String == session.id.uuidString)
 
-    let signedOut = try stored(RedditCredential(signIn: .signedOut(.webSession), userName: "placeholder"))
+    let signedOut = try stored(RedditCredential(signIn: .signedOut(.webSession), user: .init(name: "placeholder")))
     #expect(signedOut["signInMethod"] as? String == "webSession")
     #expect(signedOut["webSessionCookies"] == nil)
     #expect((signedOut["apiAppID"] as? String)?.isEmpty == true)

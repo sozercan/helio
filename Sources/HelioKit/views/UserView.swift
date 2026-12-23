@@ -38,15 +38,8 @@ struct UserView: View {
     if isOwnProfile {
       return true
     }
-    guard let selectedAuthorization,
-          let currentAccount = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID),
-          currentAccount.authorizationID == selectedAuthorization
-    else { return false }
-    let currentName = currentAccount.userName ?? RedditCredentialsManager.profile.user?.data?.name
-    guard let currentName,
-          let profileName = user.data?.name ?? (user.id.isEmpty ? nil : user.id)
-    else { return false }
-    return currentName.caseInsensitiveCompare(profileName) == .orderedSame
+    let account = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
+    return account?.isSignedIn == true && account?.isUser(named: user.data?.name ?? user.id) == true
   }
 
   private var availableSections: [UserListingSection] {

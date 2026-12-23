@@ -15,22 +15,12 @@ class Nav: Identifiable, Equatable {
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
     let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
       MainActor.assumeIsolated {
-        let account = RedditCredentialsManager.shared.selectedCredential
-        let profile = RedditCredentialsManager.profile
-        return Self.signedInUserName(account: account?.authorizationID, accountName: account?.userName, profile: profile.authorizationID, profileName: profile.user?.data?.name)
+        RedditCredentialsManager.shared.selectedCredential?.userName
       }
     } else {
       nil
     }
     to(dest, reset, from: column, signedInUserName: signedInUserName)
-  }
-
-  static func signedInUserName<Authorization: Equatable>(account: Authorization?, accountName: String?, profile: Authorization?, profileName: String?) -> String? {
-    if let accountName {
-      return accountName
-    }
-    guard let account, profile == account else { return nil }
-    return profileName
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
@@ -191,6 +181,11 @@ class Nav: Identifiable, Equatable {
     guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
     let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
     ReadingSessionStore.save(feedName: feedName, accountID: accountID, openPost: openPost)
+  }
+
+  func forgetVisitedFeeds(for accountID: UUID) {
+    lastVisitedFeedByAccount.removeValue(forKey: accountID)
+    lastVisitedFeedByTab = lastVisitedFeedByTab.filter { $0.value.accountID != accountID }
   }
 
   func currentFeedName(for accountID: UUID?) -> String? {

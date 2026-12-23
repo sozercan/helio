@@ -30,7 +30,7 @@ struct CredentialDraft: Hashable, Identifiable, Sendable {
     if app == original.apiApp ?? RedditCredential.APIApp() {
       return original
     }
-    return RedditCredential(id: id, signIn: .signedOut(.apiKey(app)))
+    return RedditCredential(id: id, signIn: .signedOut(.apiKey(app)), user: original.user, profilePicture: original.profilePicture)
   }
 
   var hasChanges: Bool {

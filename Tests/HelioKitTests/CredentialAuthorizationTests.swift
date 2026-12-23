@@ -22,7 +22,7 @@ struct CredentialAuthorizationTests {
     var account = credential()
     let authorization = try #require(account.authorizationID)
     account.userAgent = "placeholder-custom-agent"
-    account.userName = "placeholder-user"
+    account.user = .init(name: "placeholder-user")
     account.profilePicture = "https://example.com/avatar.png"
     let updated = account.updateAccessToken(token("placeholder-access-token"), for: authorization)
     #expect(updated)
@@ -52,15 +52,15 @@ struct CredentialAuthorizationTests {
     #expect(account.accessToken == nil)
   }
 
-  @Test func rejectingTheCurrentAuthorizationClearsItsIdentity() throws {
+  @Test func rejectingTheCurrentAuthorizationSignsOutButKeepsItsUser() throws {
     var account = credential()
     let authorization = try #require(account.authorizationID)
     account.replaceToken(token("placeholder-access-token"))
-    account.userName = "placeholder-user"
+    account.user = .init(name: "placeholder-user")
     let updated = account.updateAccessToken(nil, for: authorization)
     #expect(updated)
     #expect(account.authorizationID == nil)
-    #expect(account.userName == nil)
+    #expect(account.userName == "placeholder-user")
     #expect(account.accessToken == nil)
   }
 }

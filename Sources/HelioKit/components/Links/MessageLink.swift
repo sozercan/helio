@@ -8,8 +8,7 @@ struct MessageLink: View {
   @Environment(\.inboxReadAll) private var readAll
 
   private var isOwn: Bool {
-    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName, !me.isEmpty else { return false }
-    return author.caseInsensitiveCompare(me) == .orderedSame
+    RedditCredentialsManager.shared.selectedCredential?.isUser(named: message.data?.author) == true
   }
 
   private var reply: (() -> Void)? {

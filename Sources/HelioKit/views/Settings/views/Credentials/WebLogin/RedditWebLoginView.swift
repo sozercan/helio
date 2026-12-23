@@ -15,8 +15,8 @@ struct RedditWebLoginView: View {
     case wrongAccount(signedIn: RedditCredential)
   }
 
-  private var expectedUserName: String? {
-    credential.isInKeychain() ? credential.userName : nil
+  private var expectedUser: RedditUser? {
+    credential.isInKeychain() ? credential.user : nil
   }
 
   var body: some View {
@@ -42,8 +42,8 @@ struct RedditWebLoginView: View {
               .buttonStyle(.action)
           case let .wrongAccount(signedIn):
             Image(systemName: "person.crop.circle.badge.exclamationmark.fill").fontSize(40).foregroundStyle(.orange)
-            Text("You signed in as u/\(signedIn.userName ?? "?"), not u/\(expectedUserName ?? "?")").fontSize(17, .semibold)
-            Button("Sign in as u/\(expectedUserName ?? "?")", systemImage: "arrow.clockwise", action: startOver)
+            Text("You signed in as u/\(signedIn.userName ?? "?"), not u/\(expectedUser?.name ?? "?")").fontSize(17, .semibold)
+            Button("Sign in as u/\(expectedUser?.name ?? "?")", systemImage: "arrow.clockwise", action: startOver)
               .buttonStyle(.action)
             Button("Add u/\(signedIn.userName ?? "?") as another account") {
               save(signedIn.withID(UUID()))
@@ -57,7 +57,7 @@ struct RedditWebLoginView: View {
         .background(.background)
       }
     }
-    .navigationTitle(expectedUserName.map { "Sign in as u/\($0)" } ?? "Sign in to Reddit")
+    .navigationTitle(expectedUser.map { "Sign in as u/\($0.name)" } ?? "Sign in to Reddit")
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(phase == .finishing)
     .interactiveDismissDisabled(phase == .finishing)
@@ -83,7 +83,7 @@ struct RedditWebLoginView: View {
     case .failed:
       phase = .failed
     case let .signedIn(signedIn):
-      if let expectedUserName, signedIn.userName?.lowercased() != expectedUserName.lowercased() {
+      if let expectedUser, let user = signedIn.user, !user.isSame(as: expectedUser) {
         phase = .wrongAccount(signedIn: signedIn)
       } else {
         save(signedIn)
@@ -96,7 +96,7 @@ struct RedditWebLoginView: View {
     let manager = RedditCredentialsManager.shared
     var saved = signedIn
     if let existing = manager.credentials.first(where: {
-      $0.id != signedIn.id && $0.isWebSession && $0.userName?.lowercased() == signedIn.userName?.lowercased()
+      $0.id != signedIn.id && $0.isWebSession && $0.isSameUser(as: signedIn)
     }) {
       saved = signedIn.withID(existing.id)
     }

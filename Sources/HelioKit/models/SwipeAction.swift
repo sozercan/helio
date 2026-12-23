@@ -142,8 +142,7 @@ enum CommentSwipe: String, SwipeAction {
   case none
 
   @MainActor private static func isAuthor(_ comment: Comment) -> Bool {
-    guard let author = comment.data?.author else { return false }
-    return author == RedditCredentialsManager.profile.user?.data?.name
+    RedditCredentialsManager.shared.selectedCredential?.isUser(named: comment.data?.author) == true
   }
 
   var command: SwipeCommand<Comment> {

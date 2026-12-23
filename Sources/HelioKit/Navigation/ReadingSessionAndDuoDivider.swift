@@ -90,6 +90,12 @@ enum ReadingSessionStore {
     return loadAll(defaults: defaults)[accountID.uuidString]
   }
 
+  static func clear(accountID: UUID, defaults: UserDefaults = .standard) {
+    var snapshots = loadAll(defaults: defaults)
+    guard snapshots.removeValue(forKey: accountID.uuidString) != nil, let data = try? JSONEncoder().encode(snapshots) else { return }
+    defaults.set(data, forKey: storageKey)
+  }
+
   static func clearAll(defaults: UserDefaults = .standard) {
     defaults.removeObject(forKey: storageKey)
   }

@@ -171,13 +171,13 @@ struct DraftAndCacheTests {
   @Test func draftKeysSeparateAccountsAndSurviveProfileLoading() throws {
     var first = RedditCredential(apiAppID: "example", refreshToken: "placeholder")
     let anonymous = try #require(ComposerAccount(first))
-    first.userName = "example"
+    first.user = .init(name: "example")
     let author = try #require(ComposerAccount(first))
     var other = first
     other = other.withID(UUID())
     let otherAccount = try #require(ComposerAccount(other))
     var replaced = first
-    replaced.userName = "another"
+    replaced.user = .init(name: "another")
     replaced.replaceGrant("different-placeholder")
     let replacement = try #require(ComposerAccount(replaced))
     for destination in ["example", "t3_example", "t1_example", "edit:t1_example"] {

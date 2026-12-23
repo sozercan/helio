@@ -7,7 +7,7 @@ struct NewCredentialListenerModifier: ViewModifier {
     content
       .onOpenURL { url in
         if case .editingCredential = nav.presentingSheet {} else if let queryParams = url.queryParameters, let appID = queryParams["appID"], let appSecret = queryParams["appSecret"] {
-          let account = RedditCredentialsManager.shared.credentials.first { $0.apiApp?.id == appID }
+          let account = RedditCredentialsManager.shared.account(forAPIApp: appID)
           nav.present(.editingCredential(CredentialDraft(account ?? RedditCredential(), app: .init(id: appID, secret: appSecret))))
         }
       }

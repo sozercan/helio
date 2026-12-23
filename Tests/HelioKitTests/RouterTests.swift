@@ -842,13 +842,6 @@ struct OwnProfileNavigationTests {
     #expect(nav[.me].fullPath.isEmpty)
   }
 
-  @Test func yourNameComesFromTheSelectedAccount() {
-    #expect(Nav.signedInUserName(account: "new", accountName: "new_user", profile: "old", profileName: "old_user") == "new_user")
-    #expect(Nav.signedInUserName(account: "new", accountName: nil, profile: "new", profileName: "new_user") == "new_user")
-    #expect(Nav.signedInUserName(account: "new", accountName: nil, profile: "old", profileName: "old_user") == nil)
-    #expect(Nav.signedInUserName(account: String?.none, accountName: nil, profile: nil, profileName: "old_user") == nil)
-  }
-
   @Test func yourOwnProfileStillOpensOutsideMe() {
     let nav = Nav(activeTab: .posts)
     nav.to(me, signedInUserName: "placeholder_user")

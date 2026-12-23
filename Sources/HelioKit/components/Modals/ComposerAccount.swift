@@ -19,11 +19,15 @@ struct ComposerAccount {
     return selected?.authorizationID == authorization ? selected : nil
   }
 
+  static func draftKeyPrefix(for accountID: UUID) -> String {
+    "account:\(accountID.uuidString):"
+  }
+
   func draftKeys(for destination: String) -> [String] {
-    let prefix = "account:\(authorization.credentialID.uuidString)"
-    let pending = "\(prefix):grant:\(authorization.grantID.base64EncodedString()):\(destination)"
+    let prefix = Self.draftKeyPrefix(for: authorization.credentialID)
+    let pending = "\(prefix)grant:\(authorization.grantID.base64EncodedString()):\(destination)"
     guard let name, !name.isEmpty else { return [pending] }
-    return ["\(prefix):user:\(name.lowercased()):\(destination)", pending]
+    return ["\(prefix)user:\(name.lowercased()):\(destination)", pending]
   }
 
   @MainActor @ViewBuilder
