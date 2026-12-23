@@ -20,13 +20,12 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
-    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.helioData === rhs.helioData && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.veil == rhs.veil
   }
 
-  @Environment(\.contextPost) var post
-  @Environment(\.contextSubreddit) var sub
-  @Environment(\.contextPostHelioData) var helioData
-  var id: String
+  let post: Post
+  let sub: Subreddit
+  let helioData: PostHelioData
   weak var controller: UIViewController?
   var theme: SubPostsListTheme
   var showSub = false
@@ -34,6 +33,10 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
   var veil: Sensitivity?
+
+  var id: String {
+    post.id
+  }
 
   func markAsRead() async {
     let visitContext = Post.SeenVisitContext.current()
@@ -62,7 +65,9 @@ struct PostLinkNormal: View, Equatable, Identifiable {
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
       } else if let original = helioData.crosspostOriginal, let originalHelioData = original.helioData, let originalSub = originalHelioData.subreddit {
         PostLink(
-          id: original.id,
+          post: original,
+          sub: originalSub,
+          helioData: originalHelioData,
           controller: controller,
           theme: theme,
           showSub: true,
@@ -74,9 +79,6 @@ struct PostLinkNormal: View, Equatable, Identifiable {
         )
         .background(Color.primary.opacity(0.05))
         .cornerRadius(theme.theme.mediaCornerRadius)
-        .environment(\.contextPost, original)
-        .environment(\.contextSubreddit, originalSub)
-        .environment(\.contextPostHelioData, originalHelioData)
       }
     }
   }

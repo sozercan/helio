@@ -183,14 +183,14 @@ extension Comment {
   }
 
   private static func mergedReplyData(
-    serverComment: CommentData?,
+    serverComment: CommentData,
     parentData: CommentData,
     parentID: String,
     author: UserData?,
     text: String,
   ) -> CommentData {
     let now = Double(Int(Date().timeIntervalSince1970))
-    var newComment = serverComment ?? CommentData(id: UUID().uuidString)
+    var newComment = serverComment
     newComment.subreddit_id = newComment.subreddit_id ?? parentData.subreddit_id
     newComment.subreddit = newComment.subreddit ?? parentData.subreddit
     newComment.likes = newComment.likes ?? true
@@ -211,9 +211,7 @@ extension Comment {
     newComment.subreddit_name_prefixed = newComment.subreddit_name_prefixed ?? parentData.subreddit_name_prefixed
     newComment.depth = newComment.depth ?? (parentData.depth ?? 0) + 1
     newComment.ups = newComment.ups ?? 1
-    if newComment.name == nil, let serverID = serverComment?.id, !serverID.isEmpty {
-      newComment.name = "t1_\(serverID)"
-    }
+    newComment.name = newComment.name ?? "t1_\(serverComment.id)"
     return newComment
   }
 
@@ -283,7 +281,7 @@ extension Comment {
     if case let .submitted(serverComment) = result {
       await MainActor.run {
         withAnimation {
-          self.data?.body = serverComment?.body ?? RedditMarkdown(newBody)
+          self.data?.body = serverComment.body ?? RedditMarkdown(newBody)
         }
       }
     }

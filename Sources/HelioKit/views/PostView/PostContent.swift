@@ -33,47 +33,58 @@ struct PostContent: View, Equatable {
     }
   }
 
+  private func markSeen() {
+    guard recordReadHistory else { return }
+    let visitContext = Post.SeenVisitContext.current()
+    Task { await post.toggleSeen(true, visitContext: visitContext) }
+  }
+
   var body: some View {
     let postsTheme = selectedTheme.posts
-    let isCollapsed = forceCollapse || collapsed
-    let data = post.data ?? emptyPostData
-    let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: CachedDefaults[.PostLinkDefSettings].blurNSFW)
-    let mediaVeil = veil == .nsfw ? nil : veil
-    let hasHiddenSpoiler = !showSpoiler && data.selftext?.hasSpoiler == true
-    let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
-      if post.data == nil {
-        VStack {
-          ProgressView()
-            .progressViewStyle(.circular)
-            .containerRelativeFrame(.vertical) { height, _ in max(0, height - 200) }
-            .frame(maxWidth: .infinity)
-            .id("post-loading")
-        }
-      }
-
-      Group {
-        HStack {
+      HStack {
+        if let data = post.data {
           Text(data.title)
             .contentFont(postsTheme.titleText.size, .medium, relativeTo: .title)
             .accessibilityAddTraits(.isHeader)
             .foregroundColor(postsTheme.titleText.color())
             .fixedSize(horizontal: false, vertical: true)
             .collapsesOnTap($collapsed)
-            .id("post-title")
-            .onAppear {
-              guard recordReadHistory else { return }
-              let visitContext = Post.SeenVisitContext.current()
-              Task { await post.toggleSeen(true, visitContext: visitContext) }
-            }
-            .listRowInsets(EdgeInsets(top: postsTheme.padding.vertical, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: selectedTheme.posts.padding.horizontal))
 
           if data.selftext?.hasSpoiler == true {
             Spacer()
             SpoilerToggle(showSpoiler: $showSpoiler)
           }
+        } else {
+          ProgressView()
+            .progressViewStyle(.circular)
+            .containerRelativeFrame(.vertical) { height, _ in max(0, height - 200) }
+            .frame(maxWidth: .infinity)
         }
+      }
+      .id("post-title")
+      .onAppear(perform: markSeen)
+      .listRowInsets(EdgeInsets(top: postsTheme.padding.vertical, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
 
+      if let data = post.data {
+        details(data)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .multilineTextAlignment(.leading)
+    .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
+  }
+
+  @ViewBuilder
+  private func details(_ data: PostData) -> some View {
+    let postsTheme = selectedTheme.posts
+    let isCollapsed = forceCollapse || collapsed
+    let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: CachedDefaults[.PostLinkDefSettings].blurNSFW)
+    let mediaVeil = veil == .nsfw ? nil : veil
+    let hasHiddenSpoiler = !showSpoiler && data.selftext?.hasSpoiler == true
+    let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
+    Group {
+      Group {
         if data.sensitivity.contains(.spoiler) {
           SpoilerTag()
             .id("post-spoiler")
@@ -98,12 +109,9 @@ struct PostContent: View, Equatable {
                   }
 
                   if let original = layout.crosspostOriginal, let originalHelioData = original.helioData, let originalSub = originalHelioData.subreddit {
-                    PostLink(id: original.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: originalHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
+                    PostLink(post: original, sub: originalSub, helioData: originalHelioData, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: originalHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
-                      .environment(\.contextPost, original)
-                      .environment(\.contextSubreddit, originalSub)
-                      .environment(\.contextPostHelioData, originalHelioData)
                   }
                 }
 
@@ -146,10 +154,7 @@ struct PostContent: View, Equatable {
         .id("post-flair-divider")
         .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.commentsDistance / 2, trailing: postsTheme.padding.horizontal))
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .multilineTextAlignment(.leading)
     .relayoutPosts({ [post.helioData?.pageLayout?.crosspostOriginal].compactMap(\.self) }, contentWidth: contentWidth, theme: selectedTheme, secondary: true)
-    .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
     .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
       guard !hasHiddenSpoiler else {
         shouldOfferInlineTranslation = false

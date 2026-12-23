@@ -4,10 +4,12 @@ import SwiftUI
 
 struct PostLink: View, Equatable, Identifiable {
   static func == (lhs: PostLink, rhs: PostLink) -> Bool {
-    lhs.id == rhs.id && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.helioData === rhs.helioData && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
   }
 
-  var id: String
+  let post: Post
+  let sub: Subreddit
+  let helioData: PostHelioData
   weak var controller: UIViewController?
   var repostAvatarRequest: ImageRequest?
   var theme: SubPostsListTheme
@@ -18,10 +20,16 @@ struct PostLink: View, Equatable, Identifiable {
   var defSettings: PostLinkDefSettings = CachedDefaults[.PostLinkDefSettings]
   var veil: Sensitivity?
 
+  var id: String {
+    post.id
+  }
+
   var body: some View {
     if compactPerSubreddit ?? defSettings.compactMode.enabled {
       PostLinkCompact(
-        id: id,
+        post: post,
+        sub: sub,
+        helioData: helioData,
         controller: controller,
         theme: theme,
         showSub: showSub,
@@ -33,7 +41,9 @@ struct PostLink: View, Equatable, Identifiable {
       .equatable()
     } else {
       PostLinkNormal(
-        id: id,
+        post: post,
+        sub: sub,
+        helioData: helioData,
         controller: controller,
         theme: theme,
         showSub: showSub,

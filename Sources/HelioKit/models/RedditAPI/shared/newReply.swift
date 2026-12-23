@@ -3,7 +3,7 @@ import Foundation
 
 extension RedditAPI {
   enum CommentWriteResult: Equatable {
-    case submitted(CommentData?)
+    case submitted(CommentData)
     case rejected(String)
     case failed
   }

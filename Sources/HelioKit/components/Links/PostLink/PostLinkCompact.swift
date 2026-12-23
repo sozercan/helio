@@ -27,13 +27,12 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
-    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.helioData === rhs.helioData && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.veil == rhs.veil
   }
 
-  var id: String
-  @Environment(\.contextPost) var post
-  @Environment(\.contextSubreddit) var sub
-  @Environment(\.contextPostHelioData) var helioData
+  let post: Post
+  let sub: Subreddit
+  let helioData: PostHelioData
   weak var controller: UIViewController?
   var theme: SubPostsListTheme
   var showSub = false
@@ -41,6 +40,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
   var veil: Sensitivity?
+
+  var id: String {
+    post.id
+  }
 
   func markAsRead() async {
     let visitContext = Post.SeenVisitContext.current()

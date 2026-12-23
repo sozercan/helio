@@ -91,9 +91,9 @@ struct CommentWriteIntegrityTests {
       Issue.record("Expected .submitted, got \(result)")
       return
     }
-    #expect(comment?.id == "abc123")
-    #expect(comment?.name == "t1_abc123")
-    #expect(comment?.body == "Hello world")
+    #expect(comment.id == "abc123")
+    #expect(comment.name == "t1_abc123")
+    #expect(comment.body == "Hello world")
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
 

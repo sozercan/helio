@@ -2,22 +2,6 @@ import CoreData
 import Foundation
 import SwiftUI
 
-private let samplePost = Post(data: postSampleData)
-private let sampleSub = Subreddit(id: postSampleData.subreddit)
-private let samplePostHelioData = samplePost.helioData ?? PostHelioData()
-
-private struct ContextPostKey: EnvironmentKey {
-  static let defaultValue: Post = samplePost
-}
-
-private struct ContextSubredditKey: EnvironmentKey {
-  static let defaultValue: Subreddit = sampleSub
-}
-
-private struct ContextPostHelioDataKey: EnvironmentKey {
-  static let defaultValue: PostHelioData = samplePostHelioData
-}
-
 private struct SheetHeightKey: EnvironmentKey {
   static let defaultValue: Double = 0
 }
@@ -51,21 +35,6 @@ private struct ContentWidthKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var contextPost: Post {
-    get { self[ContextPostKey.self] }
-    set { self[ContextPostKey.self] = newValue }
-  }
-
-  var contextSubreddit: Subreddit {
-    get { self[ContextSubredditKey.self] }
-    set { self[ContextSubredditKey.self] = newValue }
-  }
-
-  var contextPostHelioData: PostHelioData {
-    get { self[ContextPostHelioDataKey.self] }
-    set { self[ContextPostHelioDataKey.self] = newValue }
-  }
-
   var sheetHeight: Double {
     get { self[SheetHeightKey.self] }
     set { self[SheetHeightKey.self] = newValue }
