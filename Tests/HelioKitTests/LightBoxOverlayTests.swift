@@ -27,15 +27,13 @@ struct LightBoxOverlayTests {
     let page = Page()
     let renderer = ImageRenderer(content: Viewer(page: page))
     func rendered(after previous: Data? = nil) async throws -> Data {
-      var image = try #require(renderer.uiImage?.pngData())
       for _ in 0 ..< 100 {
-        if image != previous {
-          break
+        if let image = renderer.uiImage?.pngData(), image != previous {
+          return image
         }
         try await Task.sleep(for: .milliseconds(10))
-        image = try #require(renderer.uiImage?.pngData())
       }
-      return image
+      return try #require(renderer.uiImage?.pngData())
     }
 
     let first = try await rendered()

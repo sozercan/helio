@@ -29,7 +29,16 @@ swiftformat . && swiftlint --strict && swift run -q --package-path Tools/repo-ch
 
 ## Review
 
-For non-trivial code changes, run the vendored autoreview skill before you commit, push or report the work done, and repeat until it has no accepted findings: `python3 .agents/skills/autoreview/scripts/autoreview --mode branch --base <PR base> --max-priority P1` (`--mode local` for uncommitted work). PRs here are often stacked, so pass the PR's real base, not `main`. The copy is vendored from `sozercan/skills`; change it there and re-copy.
+For non-trivial code changes, run the `autoreview` skill before you commit, push or report the work done, and repeat until it has no accepted findings:
+
+```bash
+AUTOREVIEW="${AUTOREVIEW:-$HOME/.agents/skills/autoreview/scripts/autoreview}"
+python3 "$AUTOREVIEW" --mode branch --base <PR base> --max-priority P3
+```
+
+Use `--mode local` without `--base` for uncommitted work. PRs here are often stacked, so pass the PR's real base, not `main`.
+
+The skill is installed per machine from [`sozercan/skills`](https://github.com/sozercan/skills/tree/main/skills/autoreview); `.agents/skills/autoreview/SKILL.md` is only an entrypoint that says how to install it. Fix the helper there, never in this repository.
 
 ## Git
 
