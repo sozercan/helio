@@ -5,7 +5,7 @@ struct CommentSkipper: View {
   @Binding var topVisibleCommentId: String?
   @Binding var previousScrollTarget: String?
 
-  var comments: [Comment]
+  var thread: CommentThread
   var seenComments: String?
   var activeUsername: String?
   var userScrollGeneration: Int = 0
@@ -19,7 +19,7 @@ struct CommentSkipper: View {
     let mode = commentsSectionDefSettings.commentSkipperMode
     let targets = mode != .threads
       ? CommentJumpNavigator.targetIDs(
-        roots: comments,
+        in: thread,
         mode: mode,
         seenComments: seenComments,
         activeUsername: activeUsername,
@@ -107,15 +107,15 @@ struct CommentSkipper: View {
     if !targets.isEmpty {
       let reusableCursor = lastTarget.flatMap { targets.contains($0) ? $0 : nil }
       let current = reusableCursor ?? currentVisibleCommentID() ?? topVisibleCommentId
-      let ordered = reusableCursor == nil ? CommentJumpNavigator.orderedCommentIDs(roots: comments) : []
+      let ordered = reusableCursor == nil ? CommentJumpNavigator.orderedCommentIDs(in: thread) : []
       guard let next = CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: current, direction: direction) else { return }
       reader.scrollTo(next, anchor: .top)
       lastTarget = next
       return
     }
 
-    guard !comments.isEmpty else { return }
-    let threadTargets = comments.map(\.id)
+    let threadTargets = thread.roots.map(\.id)
+    guard let first = threadTargets.first else { return }
     if direction < 0 {
       let current = topVisibleCommentId ?? previousScrollTarget
       guard let prev = CommentJumpNavigator.step(targets: threadTargets, currentID: current, direction: -1) else { return }
@@ -125,21 +125,21 @@ struct CommentSkipper: View {
       return
     }
 
-    if topVisibleCommentId == nil, let id = comments.first?.id {
-      reader.scrollTo(id, anchor: .top)
-      topVisibleCommentId = id
+    if topVisibleCommentId == nil {
+      reader.scrollTo(first, anchor: .top)
+      topVisibleCommentId = first
       return
     }
 
     if let topVisibleCommentId {
       let topVisibleCommentIndex = threadTargets.firstIndex(of: topVisibleCommentId) ?? 0
       if topVisibleCommentId == previousScrollTarget {
-        let nextIndex = min(topVisibleCommentIndex + 1, comments.count - 1)
-        reader.scrollTo(comments[nextIndex].id, anchor: .top)
-        previousScrollTarget = nextIndex < comments.count - 1 ? comments[nextIndex + 1].id : nil
+        let nextIndex = min(topVisibleCommentIndex + 1, threadTargets.count - 1)
+        reader.scrollTo(threadTargets[nextIndex], anchor: .top)
+        previousScrollTarget = nextIndex < threadTargets.count - 1 ? threadTargets[nextIndex + 1] : nil
       } else {
-        let nextIndex = min(topVisibleCommentIndex + 1, comments.count - 1)
-        reader.scrollTo(comments[nextIndex].id, anchor: .top)
+        let nextIndex = min(topVisibleCommentIndex + 1, threadTargets.count - 1)
+        reader.scrollTo(threadTargets[nextIndex], anchor: .top)
         previousScrollTarget = topVisibleCommentId
       }
     }

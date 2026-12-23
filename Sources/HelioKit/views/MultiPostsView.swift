@@ -10,7 +10,7 @@ struct MultiPostsView: View {
 
   private static func fetcher(for multi: Multi) -> FeedItemsManager.ItemsFetchFn {
     { after, sorting, _, _, context in
-      await multi.fetchPosts(sort: sorting ?? .best, after: after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+      await multi.fetchPosts(sort: sorting ?? .best, after: after, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility)
     }
   }
 

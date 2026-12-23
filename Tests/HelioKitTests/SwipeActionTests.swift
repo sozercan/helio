@@ -62,7 +62,7 @@ struct SwipeActionTests {
     let first = ReplyModalInstance()
     let second = ReplyModalInstance()
     let post = Post(id: "test")
-    let comment = Comment(data: getCommentSampleData(false))
+    let comment = Comment(data: getCommentSampleData())
     await PostSwipe.reply.command.run(post, SwipeContext(account: account, replies: first))
     await CommentSwipe.reply.command.run(comment, SwipeContext(account: account, replies: second))
     #expect(first.subject == .init(target: .post(post), account: account))

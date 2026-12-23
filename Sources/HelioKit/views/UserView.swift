@@ -43,7 +43,7 @@ struct UserView: View {
 
   private static func fetcher(for user: User, section: UserListingSection, avatarSize: Double) -> FeedItemsManager.ItemsFetchFn {
     { after, _, _, _, context in
-      let result = await user.refetchOverview(section: section, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
+      let result = await user.refetchOverview(section: section, after, surface: context.surface, limit: context.limit, account: context.credential)
       if case let .success(page) = result {
         Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: avatarSize) }
       }

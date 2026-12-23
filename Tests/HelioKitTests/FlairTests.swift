@@ -6,7 +6,7 @@ struct FlairTests {
   @Test func readsTextAndEmojiInOrder() throws {
     let json = """
     {
-      "id": "abc",
+      "id": "abc", "author": "someone", "body": "",
       "author_flair_text": ":apple: iPhone 16 Pro :bad: :unknown:",
       "author_flair_richtext": [
         { "a": ":apple:", "e": "emoji", "u": "https://emoji.redditmedia.com/apple.png" },

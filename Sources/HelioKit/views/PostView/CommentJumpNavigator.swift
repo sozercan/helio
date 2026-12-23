@@ -1,58 +1,52 @@
 import Foundation
 
+@MainActor
 enum CommentJumpNavigator {
   static func parseSeenCommentIDs(_ seenComments: String?) -> Set<String> {
     guard let seenComments, !seenComments.isEmpty else { return [] }
     return Set(seenComments.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
   }
 
-  static func orderedCommentIDs(roots: [Comment]) -> [String] {
-    visibleTargets(roots) { _ in true }
+  static func orderedCommentIDs(in thread: CommentThread) -> [String] {
+    visibleTargets(in: thread) { _ in true }
   }
 
   static func targetIDs(
-    roots: [Comment],
+    in thread: CommentThread,
     mode: CommentSkipperMode,
     seenComments: String?,
     activeUsername: String?,
   ) -> [String] {
     switch mode {
     case .threads:
-      return roots.map(\.id)
+      return thread.roots.map(\.id)
     case .originalPoster:
-      return visibleTargets(roots) { $0.is_submitter == true }
+      return visibleTargets(in: thread) { $0.is_submitter == true }
     case .newComments:
       guard let seenComments else { return [] }
       let seen = parseSeenCommentIDs(seenComments)
       let user = activeUsername?.lowercased()
-      return visibleTargets(roots) { data in
-        let own = user?.isEmpty == false && data.author?.lowercased() == user
+      return visibleTargets(in: thread) { data in
+        let own = user?.isEmpty == false && data.author.lowercased() == user
         return !seen.contains(data.id) && !own
       }
     }
   }
 
-  private static func visibleTargets(_ roots: [Comment], matching predicate: (CommentData) -> Bool) -> [String] {
+  private static func visibleTargets(in thread: CommentThread, matching predicate: (CommentData) -> Bool) -> [String] {
     var results: [String] = []
-    func visit(_ comment: Comment) {
-      guard let data = comment.data, !comment.isMore else { return }
-      if predicate(data) {
+    thread.visit { comment in
+      if let data = comment.data, predicate(data) {
         results.append(comment.id)
       }
-      guard data.collapsed != true else { return }
-      for child in comment.childrenHelio {
-        visit(child)
-      }
-    }
-    for root in roots {
-      visit(root)
+      return !comment.isCollapsed
     }
     return results
   }
 
-  static func setThreadsCollapsed(_ collapsed: Bool, roots: [Comment]) {
-    for root in roots where !root.isMore && !root.childrenHelio.isEmpty {
-      root.data?.collapsed = collapsed
+  static func setThreadsCollapsed(_ collapsed: Bool, in thread: CommentThread) {
+    for root in thread.roots.compactMap(\.comment) where !thread.replies(to: root).isEmpty {
+      root.helioData?.userCollapse = collapsed
     }
   }
 

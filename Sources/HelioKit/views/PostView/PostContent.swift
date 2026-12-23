@@ -35,8 +35,7 @@ struct PostContent: View, Equatable {
 
   private func markSeen() {
     guard recordReadHistory else { return }
-    let visitContext = Post.SeenVisitContext.current()
-    Task { await post.toggleSeen(true, visitContext: visitContext) }
+    post.markRead()
   }
 
   var body: some View {
@@ -72,7 +71,10 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
-    .modifier(JoinsVoteSync(post: post))
+  }
+
+  private var surface: PostSurface {
+    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height)
   }
 
   @ViewBuilder
@@ -99,7 +101,7 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height) {
+                if let layout = post.pageLayout(on: surface, theme: selectedTheme) {
                   if let pageMedia = layout.media {
                     let extractedMedia = youTubePlayer.owning(pageMedia)
                     let feedTheme = selectedTheme.postLinks.theme

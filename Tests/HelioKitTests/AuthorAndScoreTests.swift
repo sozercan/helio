@@ -39,11 +39,11 @@ struct AuthorAndScoreTests {
   }
 
   @Test func commentsKnowAHiddenScoreFromAMissingOne() throws {
-    let hidden = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","ups":1,"score_hidden":true}"#.utf8))
+    let hidden = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","author":"someone","body":"","ups":1,"score_hidden":true}"#.utf8))
     #expect(hidden.displayedScore == .hidden)
-    let shown = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","ups":1}"#.utf8))
+    let shown = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","author":"someone","body":"","ups":1}"#.utf8))
     #expect(shown.displayedScore == .shown(1))
-    let none = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc"}"#.utf8))
+    let none = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","author":"someone","body":""}"#.utf8))
     #expect(none.displayedScore == nil)
   }
 }

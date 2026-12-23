@@ -10,4 +10,5 @@ public extension CollapsedComment {
   }
 
   @NSManaged var commentID: String?
+  @NSManaged var expanded: Bool
 }

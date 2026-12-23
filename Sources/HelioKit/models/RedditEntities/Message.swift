@@ -65,15 +65,6 @@ struct MessageData: GenericRedditEntityDataType {
   }
 }
 
-extension MessageData {
-  var commentDestination: NavEntry? {
-    guard let subreddit, let context, let postID = getPostId(from: context) else { return nil }
-    let parent = parent_id.flatMap { ThingID(fullname: $0) }
-    let comment = [parent, identity].compactMap(\.self).first { $0.kind == .comment }
-    return NavEntry(.post(PostRef(postID: postID, subreddit: subreddit, comment: comment)))
-  }
-}
-
 func getPostId(from urlString: String) -> String? {
   let path = URLComponents(string: urlString)?.path ?? String(urlString.split(separator: "?").first ?? "")
   let parts = path.split(separator: "/").map(String.init)

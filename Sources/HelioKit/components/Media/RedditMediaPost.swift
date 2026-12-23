@@ -10,7 +10,7 @@ struct RedditMediaPost: View {
       switch entity {
       case let .comment(comment):
         if let commentHelioData = comment.helioData {
-          CommentLink(showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+          CommentLink(comment: comment, commentHelioData: commentHelioData)
             .padding(.vertical, 8)
         }
       case let .post(post):

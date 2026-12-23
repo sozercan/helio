@@ -7,13 +7,12 @@ struct FullnameTests {
     let data = CommentData(id: "abc1234")
     #expect(Comment(identity: ThingID(.comment, "abc1234")).fullname == "t1_abc1234")
     #expect(Comment(data: data).fullname == "t1_abc1234")
-    #expect(Comment(data: data, kind: .more).fullname == "t1_abc1234")
     #expect(ThingID(fullname: "t1_abc1234") == Comment(data: data).identity)
   }
 
   @Test func rowIDsKeepTheirSavedShape() {
     #expect(ThingID(.comment, "abc").rowID == "abct1")
-    #expect(ThingID(.more, "abc").rowID == "abcmore")
+    #expect(MoreComments(id: "abc", parent_id: "t1_a", depth: 1, count: 0, children: []).rowID == "abcmore")
     #expect(ThingID(.post, "abc").rowID == "abc")
     #expect(Username("Some_One").rowID == "some_one")
   }

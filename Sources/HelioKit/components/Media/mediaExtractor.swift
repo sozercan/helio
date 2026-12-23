@@ -213,7 +213,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
   return nil
 }
 
-func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
+func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
   guard !data.is_self, data.crosspostOriginal == nil else { return nil }
 
   let contentWidth = contentWidth - ((theme?.postLinks.theme.innerPadding.horizontal ?? 0) * 2) - ((theme?.postLinks.theme.outerHPadding ?? 0) * 2)

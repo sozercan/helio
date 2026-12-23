@@ -1,4 +1,3 @@
-import CoreData
 import Defaults
 import Foundation
 import NukeUI
@@ -6,40 +5,11 @@ import SwiftUI
 
 typealias Comment = GenericRedditEntity<CommentData, CommentHelioData>
 
-enum CommentParentElement {
-  case post(Binding<[Comment]>)
-  case comment(Comment)
-}
-
 extension Comment {
-  convenience init(data: T, kind: ThingID.Kind = .comment, parent: [GenericRedditEntity<T, B>]? = nil) {
-    self.init(identity: ThingID(kind, data.id), data: data)
-    if let parent {
-      self.parentHelio = parent
-    }
-    self.setupHelioData()
-
-    if let replies = self.data?.replies {
-      switch replies {
-      case .first:
-        break
-      case let .second(listing):
-        self.childrenHelio = listing.data?.children?.compactMap { x in
-          if let innerData = x.data {
-            return Comment(data: innerData, kind: Self.kind(x.kind), parent: self.childrenHelio)
-          }
-          return nil
-        } ?? []
-      }
-    }
-  }
-
-  static func kind(_ listingKind: String?) -> ThingID.Kind {
-    listingKind == ThingID.Kind.more.rawValue ? .more : .comment
-  }
-
-  var isMore: Bool {
-    identity.kind == .more
+  convenience init(data: CommentData, account: RedditCredential.AuthorizationID?) {
+    self.init(identity: data.identity, data: ThingMarks.shared.reconciled(data, for: account))
+    setupHelioData()
+    ThingMarks.shared.join(self, for: account)
   }
 
   func fetchItself() {
@@ -48,7 +18,8 @@ extension Comment {
       if let account = await ScreenAccount.selected?.credential, let data = await RedditInfoLoader.shared.comment(identity, account: account) {
         await MainActor.run {
           withAnimation {
-            self.data = data
+            self.data = ThingMarks.shared.reconciled(data, for: account.authorizationID)
+            ThingMarks.shared.join(self, for: account.authorizationID)
             if self.helioData == nil {
               self.setupHelioData()
             }
@@ -59,218 +30,34 @@ extension Comment {
   }
 
   func setupHelioData() {
-    self.helioData = .init()
+    let isAutoModeratorNotice = data?.depth == 0 && data?.author == "AutoModerator"
+    helioData = CommentHelioData(startsCollapsed: data?.collapsed == true || (isAutoModeratorNotice && CachedDefaults[.CommentsSectionDefSettings].collapseAutoModerator))
   }
 
-  static func initMultiple(datas: [ListingChild<T>], parent: [GenericRedditEntity<T, B>]? = nil) -> [Comment] {
-    let comments = datas.compactMap { x in
-      x.data.map { Comment(data: $0, kind: kind(x.kind), parent: parent) }
-    }
-    func walk(_ comments: [Comment], _ body: (Comment) -> Void) {
-      for comment in comments {
-        body(comment)
-        walk(comment.childrenHelio, body)
-      }
-    }
-    var ids: [String] = []
-    walk(comments) { ids.append($0.id) }
-    let context = PersistenceController.shared.primaryBGContext
-    let fetchRequest = NSFetchRequest<CollapsedComment>(entityName: "CollapsedComment")
-    fetchRequest.predicate = NSPredicate(format: "commentID IN %@", ids)
-    let collapsedIDs = context.performAndWait { Set(((try? context.fetch(fetchRequest)) ?? []).compactMap(\.commentID)) }
-    if !collapsedIDs.isEmpty {
-      walk(comments) {
-        if collapsedIDs.contains($0.id) {
-          $0.data?.collapsed = true
-        }
-      }
-    }
-    return comments
+  @MainActor
+  var isCollapsed: Bool {
+    helioData?.userCollapse ?? collapsesByDefault
   }
 
-  func toggleCollapsed(_ collapsed: Bool? = nil, optimistic: Bool = false) {
-    let newState = collapsed ?? !(data?.collapsed ?? false)
-    if optimistic, data?.collapsed != newState {
-      data?.collapsed = newState
-    }
-
-    let commentID = id
-    let context = PersistenceController.shared.primaryBGContext
-    let persist: () -> Bool = {
-      let fetchRequest = NSFetchRequest<CollapsedComment>(entityName: "CollapsedComment")
-      fetchRequest.predicate = NSPredicate(format: "commentID == %@", commentID as CVarArg)
-
-      do {
-        let results = try context.fetch(fetchRequest)
-
-        if newState, results.isEmpty {
-          let newCollapsedComment = CollapsedComment(context: context)
-          newCollapsedComment.commentID = commentID
-          try context.save()
-        } else if !newState, !results.isEmpty {
-          results.forEach(context.delete)
-          try context.save()
-        }
-        return true
-      } catch {
-        context.rollback()
-        print("Error fetching or updating data in Core Data: \(error)")
-        return false
-      }
-    }
-
-    if optimistic {
-      context.perform {
-        _ = persist()
-      }
-    } else {
-      context.performAndWait {
-        if persist() {
-          data?.collapsed = newState
-        }
-      }
-    }
+  @MainActor
+  private var collapsesByDefault: Bool {
+    helioData?.startsCollapsed == true || HiddenContent.shared.isBlocked(data?.author)
   }
 
-  func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?, sort: CommentSortOption = .confidence, account: RedditCredential?) async {
-    if let account, isMore, let data, let count = data.count, let parentThing = data.parent_id.flatMap({ ThingID(fullname: $0) }), let childrenIDS = data.children {
-      let actualID = id
-
-      let childrensLimit = RedditAPI.moreChildrenLimit
-
-      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [parentThing.bareID], moreID: actualID, postFullname: postFullname, sort: sort, account: account) {
-        let parentID = data.parent_id ?? ""
-
-        let loadedComments: [Comment] = nestComments(children, parentID: parentID)
-
-        Task(priority: .utility) { [loadedComments] in
-          await RedditAPI.shared.updateCommentsWithAvatar(comments: loadedComments, avatarSize: avatarSize)
-          await post?.saveMoreComments(comments: loadedComments)
-        }
-
-        await MainActor.run { [loadedComments] in
-          switch parent {
-          case let .comment(comment):
-            if let index = comment.childrenHelio.firstIndex(where: { $0.id == id }) {
-              withAnimation {
-                if (self.data?.children?.count ?? 0) <= childrensLimit {
-                  comment.childrenHelio.remove(at: index)
-                } else {
-                  self.data?.children?.removeFirst(childrensLimit)
-                  if let _ = self.data?.count {
-                    self.data?.count! -= children.count
-                  }
-                }
-                comment.childrenHelio.insert(contentsOf: loadedComments, at: index)
-              }
-            }
-          case let .post(postArr):
-            if let index = postArr.wrappedValue.firstIndex(where: { $0.id == id }) {
-              withAnimation {
-                if (self.data?.children?.count ?? 0) <= childrensLimit {
-                  postArr.wrappedValue.remove(at: index)
-                } else {
-                  self.data?.children?.removeFirst(childrensLimit)
-                  if let _ = self.data?.count {
-                    self.data?.count! -= children.count
-                  }
-                }
-                postArr.wrappedValue.insert(contentsOf: loadedComments, at: index)
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
-  private static func mergedReplyData(
-    serverComment: CommentData,
-    parentData: CommentData,
-    parentID: String,
-    author: RedditUser?,
-    text: String,
-  ) -> CommentData {
-    let now = Double(Int(Date().timeIntervalSince1970))
-    var newComment = serverComment
-    newComment.subreddit_id = newComment.subreddit_id ?? parentData.subreddit_id
-    newComment.subreddit = newComment.subreddit ?? parentData.subreddit
-    newComment.likes = newComment.likes ?? true
-    newComment.saved = newComment.saved ?? false
-    newComment.archived = newComment.archived ?? false
-    newComment.count = newComment.count ?? 0
-    if newComment.author?.isEmpty != false {
-      newComment.author = author?.name ?? ""
-    }
-    newComment.parent_id = newComment.parent_id ?? parentID
-    newComment.author_fullname = newComment.author_fullname ?? author?.id.map { ThingID(.user, $0).fullname }
-    newComment.body = newComment.body ?? RedditMarkdown(text)
-    newComment.downs = newComment.downs ?? 0
-    newComment.created = newComment.created ?? now
-    newComment.created_utc = newComment.created_utc ?? now
-    newComment.link_id = newComment.link_id ?? parentData.link_id
-    newComment.link_title = newComment.link_title ?? parentData.link_title
-    newComment.subreddit_name_prefixed = newComment.subreddit_name_prefixed ?? parentData.subreddit_name_prefixed
-    newComment.depth = newComment.depth ?? (parentData.depth ?? 0) + 1
-    newComment.ups = newComment.ups ?? 1
-    newComment.name = newComment.name ?? ThingID(.comment, serverComment.id).fullname
-    return newComment
+  @MainActor
+  func toggleCollapsed(store: CollapsedCommentStore = .init()) {
+    let collapsed = !isCollapsed
+    helioData?.userCollapse = collapsed
+    store.save(id, collapsed: collapsed == collapsesByDefault ? nil : collapsed)
   }
 
   func reply(_ text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard let fullname = data?.name else { return .failed }
     let result = await RedditAPI.shared.newReply(text, fullname, account: account)
-    if case let .submitted(serverComment) = result, let data {
-      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: fullname, author: account.user, text: text)
+    if case let .submitted(sent) = result {
+      let reply = sent.filled(author: account.user, depth: (data?.depth ?? 0) + 1, link: data?.link_id, subreddit: data?.subreddit)
       await MainActor.run {
         withAnimation {
-          childrenHelio.append(Comment(data: newComment))
-        }
-      }
-    }
-    return result
-  }
-
-  func saveToggle(account: RedditCredential?) async -> Bool {
-    if let account, let data, let fullname = data.name {
-      let prev = data.saved ?? false
-      await MainActor.run {
-        withAnimation {
-          self.data?.saved = !prev
-        }
-      }
-      let success = await RedditAPI.shared.save(!prev, id: fullname, account: account)
-      if !success {
-        await MainActor.run {
-          withAnimation {
-            self.data?.saved = prev
-          }
-        }
-        return false
-      }
-      return true
-    }
-    return false
-  }
-
-  func vote(action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
-    guard let account else { return false }
-    let oldLikes = data?.likes
-    let oldUps = data?.ups ?? 0
-    var newAction = action
-    newAction = action.boolVersion() == oldLikes ? .none : action
-    await MainActor.run { [newAction] in
-      withAnimation {
-        data?.likes = newAction.boolVersion()
-        data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
-      }
-    }
-    let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
-    if !result {
-      await MainActor.run { [oldLikes] in
-        withAnimation {
-          data?.likes = oldLikes
-          data?.ups = oldUps
+          helioData?.thread?.insert(Comment(data: reply, account: account.authorizationID), under: identity)
         }
       }
     }
@@ -278,12 +65,11 @@ extension Comment {
   }
 
   func edit(_ newBody: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard let name = data?.name else { return .failed }
-    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody, account: account)
+    let result = await RedditAPI.shared.edit(fullname: fullname, newText: newBody, account: account)
     if case let .submitted(serverComment) = result {
       await MainActor.run {
         withAnimation {
-          self.data?.body = serverComment.body ?? RedditMarkdown(newBody)
+          self.data?.body = serverComment.body
         }
       }
     }
@@ -291,19 +77,18 @@ extension Comment {
   }
 
   func del(account: RedditCredential?) async -> Bool {
-    if let account, let name = data?.name {
-      let result = await RedditAPI.shared.delete(fullname: name, account: account)
-      if result, let parentHelio = self.parentHelio {
-        let newParent = parentHelio.filter { $0.id != id }
-        await MainActor.run {
-          withAnimation {
-            self.parentHelio = newParent
-          }
-        }
-      }
-      return result
+    guard let account, await RedditAPI.shared.delete(fullname: fullname, account: account) else { return false }
+    await MainActor.run {
+      withAnimation { showDeleted() }
     }
-    return false
+    return true
+  }
+
+  @MainActor
+  func showDeleted() {
+    guard helioData?.thread?.removeLeaf(self) != true else { return }
+    data?.markDeleted()
+    helioData?.avatarImageRequest = nil
   }
 }
 
@@ -316,6 +101,13 @@ class CommentHelioData: Hashable {
   var avatarImageRequest: ImageRequest?
   var commentBodySize: CGSize = .zero
   var bodyAttr: NSAttributedString?
+  var userCollapse: Bool?
+  let startsCollapsed: Bool
+  @ObservationIgnored weak var thread: CommentThread?
+
+  init(startsCollapsed: Bool) {
+    self.startsCollapsed = startsCollapsed
+  }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine(avatarImageRequest?.description)
@@ -327,12 +119,11 @@ struct CommentData: GenericRedditEntityDataType {
   var subreddit_id: String?
   var subreddit: String?
   var likes: Bool?
-  var replies: Either<String, Listing<CommentData>>?
+  var replies: Either<String, Listing<CommentItem>>?
   var saved: Bool?
   var id: String
   var archived: Bool?
-  var count: Int?
-  var author: String?
+  var author = ""
   var created_utc: Double?
   var send_replies: Bool?
   var parent_id: String?
@@ -345,12 +136,11 @@ struct CommentData: GenericRedditEntityDataType {
   var stickied: Bool?
   var mod_note: String?
   var collapsed: Bool?
-  var body: RedditMarkdown?
+  var body: RedditMarkdown = ""
   var top_awarded_type: String?
   var name: String?
   var is_submitter: Bool?
   var downs: Int?
-  var children: [String]?
   var body_html: String?
   var score_hidden: Bool?
   var permalink: String?
@@ -367,7 +157,6 @@ struct CommentData: GenericRedditEntityDataType {
   var num_reports: Int?
   var ups: Int?
   var helioSelecting: Bool? = false
-  var helioAutoCollapsed: Bool? = false
 
   var identity: ThingID {
     ThingID(.comment, id)
@@ -381,15 +170,50 @@ struct CommentData: GenericRedditEntityDataType {
     BadgeKit(
       numComments: 0,
       saved: saved ?? false,
-      author: Author(author ?? ""),
+      author: Author(author),
       authorFullname: author_fullname ?? "",
       userFlair: authorFlair,
       created: created ?? 0,
     )
   }
 
+  func filled(author: RedditUser?, depth: Int, link: String?, subreddit: String?) -> CommentData {
+    var data = self
+    data.likes = likes ?? true
+    data.ups = ups ?? 1
+    data.author_fullname = author_fullname ?? author?.id.map { ThingID(.user, $0).fullname }
+    data.created = created ?? Date.now.timeIntervalSince1970
+    data.created_utc = created_utc ?? data.created
+    data.depth = self.depth ?? depth
+    data.link_id = link_id ?? link
+    data.subreddit = self.subreddit ?? subreddit
+    return data
+  }
+
+  mutating func markDeleted() {
+    author = Author.deleted.label
+    body = RedditMarkdown(author)
+    author_fullname = nil
+    author_flair_text = nil
+    author_flair_richtext = nil
+    distinguished = nil
+    is_submitter = false
+  }
+
   var displayedScore: Score? {
     ups.map { Score($0, isHidden: score_hidden == true) }
+  }
+}
+
+extension CommentData: MarkableData {
+  var voteTotal: Int {
+    get { ups ?? 0 }
+    set { ups = newValue }
+  }
+
+  var isSaved: Bool {
+    get { saved ?? false }
+    set { saved = newValue }
   }
 }
 

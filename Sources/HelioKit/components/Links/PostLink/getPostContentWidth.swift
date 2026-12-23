@@ -2,7 +2,7 @@ import Defaults
 import Foundation
 import SwiftUI
 
-func getPostContentWidth(contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil) -> CGFloat {
+func getPostContentWidth(contentWidth: Double, secondary: Bool = false, theme: HelioTheme? = nil) -> CGFloat {
   let selectedTheme = theme ?? InMemoryTheme.shared.currentTheme
   let theme = selectedTheme.postLinks.theme
   return contentWidth - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
@@ -66,11 +66,11 @@ struct PostDimensions: Hashable, Equatable {
   }
 }
 
-func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth: Double = .screenW, secondary: Bool = false, rawTheme: HelioTheme? = nil, compact: Bool? = nil, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize, windowHeight: Double = .screenH) -> PostDimensions {
+func getPostDimensions(post: Post, helioData: PostHelioData? = nil, surface: PostSurface, rawTheme: HelioTheme? = nil, compact: Bool, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize) -> PostDimensions {
   if let data = post.data {
     let selectedTheme = rawTheme ?? InMemoryTheme.shared.currentTheme
     let showSelfPostThumbnails = CachedDefaults[.PostLinkDefSettings].compactMode.showPlaceholderThumbnail
-    let compact = compact ?? (helioData?.layout == .compact)
+    let secondary = surface.secondary
     let showAuthorOnPostLinks = CachedDefaults[.PostLinkDefSettings].showAuthor
     let extractedMedia = compact ? helioData?.extractedMedia : helioData?.extractedMediaForcedNormal
     let crosspostOriginal = helioData?.crosspostOriginal
@@ -84,7 +84,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     var ACC_titleHeight: Double = 0
     var ACC_bodyHeight: Double = 0
 
-    let contentWidth: CGFloat = columnWidth - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
+    let contentWidth: CGFloat = surface.width - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
 
     let mediaWidth = contentWidth + (isFullBleedMedia(extractedMedia, theme: theme, secondary: secondary, compact: compact) ? theme.innerPadding.horizontal * 2 : 0)
 
@@ -96,7 +96,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
       ACC_mediaSize = theresMedia || showSelfPostThumbnails ? compactMediaSize : .zero
     } else {
       if let extractedMedia {
-        ACC_mediaSize = fullMediaSize(extractedMedia, contentWidth: contentWidth, mediaWidth: mediaWidth, windowHeight: windowHeight)
+        ACC_mediaSize = fullMediaSize(extractedMedia, contentWidth: contentWidth, mediaWidth: mediaWidth, windowHeight: surface.windowHeight)
       } else if let crosspostOriginal {
         ACC_mediaSize = crosspostOriginal.helioData?.postDimensions.size ?? .zero
       }

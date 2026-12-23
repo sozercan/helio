@@ -101,12 +101,7 @@ struct ModQueueView: View {
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
     await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, account: context.credential).map { page in
-      page.compactMap { item in
-        switch item {
-        case let .post(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))
-        case let .comment(comment): .comment(Comment(data: comment))
-        }
-      }
+      page.mapItems { RedditEntityType.rows($0, account: context.credential.authorizationID, surface: context.surface, fetchLinkMetadata: false) }
     }
   }
 

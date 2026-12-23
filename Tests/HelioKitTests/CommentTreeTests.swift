@@ -3,86 +3,45 @@ import Foundation
 import Testing
 @testable import HelioKit
 
-private typealias RedditComment = HelioKit.Comment
-
 @MainActor
 struct CommentTreeTests {
-  private func comment(_ id: String, kind: ThingID.Kind = .comment, count: Int? = nil, collapsed: Bool = false, children: [RedditComment] = []) -> RedditComment {
-    var data = CommentData(id: id)
-    data.count = count
-    data.collapsed = collapsed
-    let comment = RedditComment(data: data, kind: kind)
-    comment.childrenHelio = children
-    return comment
-  }
-
   @Test func bulkCollapseKeepsNestedPreferencesAndLeavesAloneLeafComments() {
-    let nested = comment("nested", collapsed: true)
-    let root = comment("root", children: [nested])
-    let leaf = comment("leaf")
-    let roots = [root, leaf]
-    CommentJumpNavigator.setThreadsCollapsed(true, roots: roots)
-    #expect(CommentJumpNavigator.orderedCommentIDs(roots: roots) == [root.id, leaf.id])
-    #expect(leaf.data?.collapsed == false)
-    CommentJumpNavigator.setThreadsCollapsed(false, roots: roots)
-    #expect(CommentJumpNavigator.orderedCommentIDs(roots: roots) == [root.id, nested.id, leaf.id])
-    #expect(nested.data?.collapsed == true)
+    let thread = CommentThread([.comment("root", replies: [.comment("nested", collapsed: true)]), .comment("leaf")])
+    CommentJumpNavigator.setThreadsCollapsed(true, in: thread)
+    #expect(CommentJumpNavigator.orderedCommentIDs(in: thread) == ["roott1", "leaft1"])
+    #expect(!thread.comment("leaf").isCollapsed)
+    CommentJumpNavigator.setThreadsCollapsed(false, in: thread)
+    #expect(CommentJumpNavigator.orderedCommentIDs(in: thread) == ["roott1", "nestedt1", "leaft1"])
+    #expect(thread.comment("nested").isCollapsed)
   }
 
   @Test func originalPosterNavigationUsesVisibleRepliesInOrder() {
-    let nested = comment("nested")
-    nested.data?.is_submitter = true
-    let root = comment("root", children: [nested])
-    let next = comment("next")
-    next.data?.is_submitter = true
+    let thread = CommentThread([.comment("root", replies: [.comment("nested")]), .comment("next")])
+    thread.comment("nested").data?.is_submitter = true
+    thread.comment("next").data?.is_submitter = true
     func targets() -> [String] {
-      CommentJumpNavigator.targetIDs(roots: [root, next], mode: .originalPoster, seenComments: nil, activeUsername: nil)
+      CommentJumpNavigator.targetIDs(in: thread, mode: .originalPoster, seenComments: nil, activeUsername: nil)
     }
-    #expect(targets() == [nested.id, next.id])
-    root.data?.collapsed = true
-    #expect(targets() == [next.id])
-  }
-
-  private func labels(_ rows: [CommentRow]) -> [String] {
-    rows.map { row in
-      let id = row.comment.data?.id ?? "?"
-      switch row.kind {
-      case .rootTop: return "\(id)-top"
-      case .comment: return id
-      case .more: return "more:\(id)"
-      case .continueThread: return "continue"
-      case .rootBottom: return "\(id)-bottom"
-      }
-    }
+    #expect(targets() == ["nestedt1", "nextt1"])
+    thread.comment("root").helioData?.userCollapse = true
+    #expect(targets() == ["nextt1"])
   }
 
   @Test func flattensDepthFirstBetweenRootDecorations() {
-    let roots = [
-      comment("a", children: [comment("a1", children: [comment("a1x")]), comment("a2")]),
-      comment("b"),
-    ]
-    let rows = CommentTree.rows(for: roots)
-    #expect(labels(rows) == ["a-top", "a", "a1", "a1x", "a2", "a-bottom", "b-top", "b", "b-bottom"])
-
-    guard case let .rootBottom(aIsLast) = rows[5].kind, case let .rootBottom(bIsLast) = rows[8].kind else {
-      Issue.record("expected root bottom rows")
-      return
-    }
-    #expect(!aIsLast)
-    #expect(bIsLast)
+    let rows = CommentTree.rows(for: CommentThread([
+      .comment("a", replies: [.comment("a1", replies: [.comment("a1x")]), .comment("a2")]),
+      .comment("b"),
+    ]))
+    #expect(rows.map(\.id) == ["at1-top", "at1", "a1t1", "a1xt1", "a2t1", "at1-bottom", "bt1-top", "bt1", "bt1-bottom"])
+    #expect(rows[5].kind == .rootBottom(isLastRoot: false))
+    #expect(rows[8].kind == .rootBottom(isLastRoot: true))
     #expect(rows[1].isRoot)
     #expect(!rows[2].isRoot)
   }
 
   @Test func buildsThreadArrowsPerLevel() {
-    let roots = [comment("a", children: [comment("a1", children: [comment("a1x")]), comment("a2", children: [comment("a2x")])])]
-    let arrows = Dictionary(uniqueKeysWithValues: CommentTree.rows(for: roots).filter {
-      if case .comment = $0.kind {
-        true
-      } else {
-        false
-      }
-    }.map { ($0.comment.data!.id, $0.arrowKinds) })
+    let thread = CommentThread([.comment("a", replies: [.comment("a1", replies: [.comment("a1x")]), .comment("a2", replies: [.comment("a2x")])])])
+    let arrows = Dictionary(uniqueKeysWithValues: CommentTree.rows(for: thread).compactMap { row in row.comment.map { ($0.identity.bareID, row.arrowKinds) } })
     #expect(arrows["a"] == [])
     #expect(arrows["a1"] == [.straightCurve])
     #expect(arrows["a1x"] == [.straight, .curve])
@@ -91,65 +50,48 @@ struct CommentTreeTests {
   }
 
   @Test func collapsedCommentHidesRepliesAndCountsThem() {
-    let roots = [comment("a", collapsed: true, children: [
-      comment("a1", children: [comment("a1x")]),
-      comment("more1", kind: .more, count: 5),
-    ])]
-    let rows = CommentTree.rows(for: roots)
-    #expect(labels(rows) == ["a-top", "a", "a-bottom"])
-    guard case let .comment(hidden) = rows[1].kind else { Issue.record("expected comment row")
-      return
-    }
-    #expect(hidden == 7)
+    let thread = CommentThread([.comment("a", collapsed: true, replies: [
+      .comment("a1", replies: [.comment("a1x")]),
+      .more("more1", under: ThingID(.comment, "a"), count: 5),
+    ])])
+    let rows = CommentTree.rows(for: thread)
+    #expect(rows.map(\.id) == ["at1-top", "at1", "at1-bottom"])
+    #expect(rows[1].kind == .comment(thread.comment("a"), hiddenReplyCount: 7, hasReplies: true))
   }
 
   @Test func routesMoreStubsAndKeysContinueThreadsByParent() {
-    let roots = [comment("a", children: [
-      comment("a1", children: [comment("_", kind: .more, count: 0)]),
-      comment("a2", children: [comment("_", kind: .more, count: 0)]),
-      comment("more1", kind: .more, count: 3),
-    ])]
-    let rows = CommentTree.rows(for: roots)
-    #expect(labels(rows) == ["a-top", "a", "a1", "continue", "a2", "continue", "more:more1", "a-bottom"])
-    #expect(Set(rows.map(\.id)).count == rows.count)
-
-    guard case let .more(parent) = rows[6].kind else { Issue.record("expected more row")
-      return
-    }
-    #expect(parent?.data?.id == "a")
-    guard case .continueThread = rows[3].kind else { Issue.record("expected continue row")
-      return
-    }
+    let a1 = ThingID(.comment, "a1"), a2 = ThingID(.comment, "a2")
+    let thread = CommentThread([.comment("a", replies: [
+      .comment("a1", replies: [.more("_", under: a1, depth: 2)]),
+      .comment("a2", replies: [.more("_", under: a2, depth: 2)]),
+      .more("more1", under: ThingID(.comment, "a"), count: 3, children: ["x", "y", "z"]),
+    ])])
+    let rows = CommentTree.rows(for: thread)
+    #expect(rows.map(\.id) == ["at1-top", "at1", "a1t1", "a1t1-continue", "a2t1", "a2t1-continue", "more1more", "at1-bottom"])
+    #expect(rows[3].kind == .continueThread(from: a1, depth: 2))
+    #expect(rows[6].kind == .more(MoreComments(id: "more1", parent_id: "t1_a", depth: 1, count: 3, children: ["x", "y", "z"])))
+    #expect(thread.comments.map(\.identity.bareID) == ["a", "a1", "a2"])
   }
 }
 
 struct CommentDataTests {
   @Test func decodesHiddenScores() throws {
-    let hidden = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","ups":1,"score_hidden":true}"#.utf8))
+    let hidden = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"abc","author":"someone","body":"","ups":1,"score_hidden":true}"#.utf8))
     #expect(hidden.score_hidden == true)
-    let shown = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"def","ups":12}"#.utf8))
+    let shown = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"def","author":"someone","body":"","ups":12}"#.utf8))
     #expect(shown.score_hidden == nil)
   }
 
   @MainActor
   @Test func commentJumpNavigatorFindsNewCommentsAndSkipsActiveUser() {
-    var d1 = CommentData(id: "c1")
-    d1.author = "alice"
-    var d2 = CommentData(id: "c2")
-    d2.author = "bob"
-    var d3 = CommentData(id: "c3")
-    d3.author = "CurrentUser"
-    var d4 = CommentData(id: "c4")
-    d4.author = "carol"
-
-    let c2 = RedditComment(data: d2, kind: .comment)
-    let c3 = RedditComment(data: d3, kind: .comment)
-    let c1 = RedditComment(data: d1, kind: .comment)
-    c1.childrenHelio = [c2, c3]
-    let c4 = RedditComment(data: d4, kind: .comment)
+    let thread = CommentThread([
+      .comment("c1", author: "alice", replies: [.comment("c2", author: "bob"), .comment("c3", author: "CurrentUser")]),
+      .comment("c4", author: "carol"),
+    ])
+    let c1 = thread.comment("c1"), c2 = thread.comment("c2"), c3 = thread.comment("c3"), c4 = thread.comment("c4")
 
     let targets = CommentJumpNavigator.targetIDs(
-      roots: [c1, c4],
+      in: thread,
       mode: .newComments,
       seenComments: "c1",
       activeUsername: "currentuser",
@@ -160,16 +102,16 @@ struct CommentDataTests {
     #expect(CommentJumpNavigator.step(targets: targets, currentID: c4.id, direction: 1) == c2.id)
     #expect(CommentJumpNavigator.step(targets: targets, currentID: c2.id, direction: -1) == c4.id)
 
-    let ordered = CommentJumpNavigator.orderedCommentIDs(roots: [c1, c4])
+    let ordered = CommentJumpNavigator.orderedCommentIDs(in: thread)
     #expect(ordered == [c1.id, c2.id, c3.id, c4.id])
     #expect(CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: c3.id, direction: 1) == c4.id)
     #expect(CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: c3.id, direction: -1) == c2.id)
 
-    #expect(CommentJumpNavigator.targetIDs(roots: [c1, c4], mode: .newComments, seenComments: nil, activeUsername: "currentuser").isEmpty)
-    #expect(CommentJumpNavigator.targetIDs(roots: [c1, c4], mode: .newComments, seenComments: "", activeUsername: "currentuser") == [c1.id, c2.id, c4.id])
+    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenComments: nil, activeUsername: "currentuser").isEmpty)
+    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenComments: "", activeUsername: "currentuser") == [c1.id, c2.id, c4.id])
 
     let session = PostSession(account: nil, sort: .confidence)
-    session.comments = [c1, c4]
+    session.thread = thread
     session.rowShown(c3.id)
     session.rowShown(c4.id)
     #expect(session.firstVisibleCommentID() == c3.id)

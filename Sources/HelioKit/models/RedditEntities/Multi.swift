@@ -9,11 +9,11 @@ extension Multi {
     self.init(identity: data.identity, data: data)
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, contentWidth: CGFloat = .screenW, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility()) async -> PageResult<RedditEntityType> {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, surface: PostSurface, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility()) async -> PageResult<RedditEntityType> {
     guard let data else { return .failure(.unreadable) }
     return await RedditAPI.shared.fetchMultiPosts(path: data.path, sort: sort, after: after, limit: limit, account: account).map { page in
       page.compactMap { visibility.hides($0) ? nil : $0 }
-        .mapItems { Post.initMultiple(datas: $0, contentWidth: contentWidth).map { .post($0) } }
+        .mapItems { Post.initMultiple(datas: $0, account: account.authorizationID, surface: surface).map { .post($0) } }
     }
   }
 }

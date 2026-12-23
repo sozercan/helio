@@ -4,6 +4,7 @@ import SwiftUI
 struct ShortPostLink: View {
   @Environment(\.nav) private var nav
   @Environment(\.navPlace) private var navPlace
+  @Environment(\.windowMetrics) private var windowMetrics
   var noHPad = false
   var post: Post
   @Environment(\.useTheme) private var selectedTheme
@@ -29,8 +30,9 @@ struct ShortPostLink: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .themedListRowLikeBG()
       .mask(RR(20, Color.black))
+      .readStyle(isRead: post.isRead, theme: selectedTheme.postLinks.theme)
       .onTapGesture {
-        post.layoutIfNeeded()
+        post.layoutIfNeeded(on: PostSurface(window: windowMetrics))
         nav.to(.post(post), from: navPlace)
       }
     }

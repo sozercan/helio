@@ -10,29 +10,27 @@ struct PostReplies: View {
   var highlightID: ThingID?
   var sort: CommentSortOption
   var proxy: ScrollViewProxy
-  var collapseAutoModerator: Bool
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
 
   @Binding var topVisibleCommentId: String?
   @Binding var previousScrollTarget: String?
-  @Binding var comments: [Comment]
+  var thread: CommentThread
   var session: PostSession
   var retry: () -> Void = {}
 
   var body: some View {
     let theme = selectedTheme.comments
     let horPad = theme.theme.outerHPadding
-    let rows = CommentTree.rows(for: comments)
+    let rows = CommentTree.rows(for: thread)
     Group {
-      if commentsLoad.loaded, let failure = commentsLoad.failure, !comments.isEmpty {
+      if commentsLoad.loaded, let failure = commentsLoad.failure, !rows.isEmpty {
         errorView(failure, minHeight: 80)
       }
 
-      let postFullname = post.data?.name ?? ""
       Group {
         ForEach(rows) { row in
-          CommentTreeRowView(row: row, post: post, postFullname: postFullname, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions, comments: $comments)
+          CommentTreeRowView(row: row, thread: thread, post: post, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, commentSwipeActions: commentSwipeActions)
             .equatable()
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: horPad, bottom: 0, trailing: horPad))
@@ -58,9 +56,9 @@ struct PostReplies: View {
           .frame(maxWidth: .infinity, minHeight: 100)
           .listRowBackground(Color.clear)
           .id("loading-comments")
-      } else if let failure = commentsLoad.failure, comments.isEmpty {
+      } else if let failure = commentsLoad.failure, rows.isEmpty {
         errorView(failure, minHeight: 200)
-      } else if comments.isEmpty {
+      } else if rows.isEmpty {
         Text(QuirkyMessageUtil.noCommentsFoundMessage())
           .frame(maxWidth: .infinity, minHeight: 300)
           .opacity(0.25)

@@ -14,20 +14,22 @@ struct MessageLink: View {
   }
 
   private var reply: (() -> Void)? {
-    guard let composeMessage, message.data?.commentDestination == nil, message.identity.kind == .message, !isOwn else { return nil }
+    guard let composeMessage, message.identity.kind == .message, !isOwn else { return nil }
     return { composeMessage(.reply(message)) }
   }
 
   var body: some View {
     if let data = message.data {
-      let destination = data.commentDestination
+      let item = InboxItem(data)
+      let destination = item.threadInContext
+      let symbol = Self.symbol(item)
       HStack(alignment: .top) {
-        Image(systemName: icon(data, isComment: destination != nil))
+        Image(systemName: symbol.name)
           .fontSize(24, .bold)
-          .foregroundStyle(iconColor(data, isComment: destination != nil))
+          .foregroundStyle(symbol.color)
         VStack(alignment: .leading, spacing: 2) {
           if destination != nil, let subreddit = data.subreddit {
-            Text("**u/\(data.author ?? Author.deleted.label)** \(action(data)) in **r/\(subreddit)**")
+            Text("**u/\(data.author ?? Author.deleted.label)** \(Self.action(item)) in **r/\(subreddit)**")
           } else {
             Text(data.subject ?? "Message").fontWeight(.semibold)
             if isOwn, let dest = data.dest {
@@ -85,11 +87,19 @@ struct MessageLink: View {
     (data.new ?? false) ? "Mark as Read" : "Mark as Unread"
   }
 
-  private func action(_ data: MessageData) -> String {
-    switch data.type {
-    case "post_reply": "commented on your post"
-    case "username_mention": "mentioned you"
-    default: "replied to your comment"
+  private static func symbol(_ item: InboxItem) -> (name: String, color: Color) {
+    switch item {
+    case .privateMessage, .comment(_, _, in: nil): ("envelope.circle.fill", .orange)
+    case .comment(_, .postReply, _): ("message.circle.fill", .accentColor)
+    case .comment: ("arrowshape.turn.up.left.circle.fill", .green)
+    }
+  }
+
+  private static func action(_ item: InboxItem) -> String {
+    switch item {
+    case .comment(_, .postReply, _): "commented on your post"
+    case .comment(_, .mention, _): "mentioned you"
+    case .comment, .privateMessage: "replied to your comment"
     }
   }
 
@@ -98,15 +108,5 @@ struct MessageLink: View {
       return "u/\(author)"
     }
     return data.subreddit_name_prefixed ?? data.subreddit.map { "r/\($0)" }
-  }
-
-  private func icon(_ data: MessageData, isComment: Bool) -> String {
-    guard isComment else { return "envelope.circle.fill" }
-    return data.type == "post_reply" ? "message.circle.fill" : "arrowshape.turn.up.left.circle.fill"
-  }
-
-  private func iconColor(_ data: MessageData, isComment: Bool) -> Color {
-    guard isComment else { return Color.orange }
-    return data.type == "post_reply" ? Color.accentColor : Color.green
   }
 }

@@ -46,18 +46,9 @@ extension RedditAPI {
 
   func updateCommentsWithAvatar(comments: [Comment], avatarSize: Double) async {
     guard InMemoryTheme.shared.currentTheme.comments.theme.badge.avatar.visible else { return }
-    var all: [Comment] = []
-    func walk(_ comments: [Comment]) {
-      for comment in comments {
-        all.append(comment)
-        walk(comment.childrenHelio)
-      }
-    }
-    walk(comments)
-    let tree = all
-    let avatarsDict = await updateAvatarURL(names: tree.compactMap { $0.data?.author_fullname }, avatarSize: avatarSize)
+    let avatarsDict = await updateAvatarURL(names: comments.compactMap { $0.data?.author_fullname }, avatarSize: avatarSize)
     await MainActor.run {
-      for comment in tree {
+      for comment in comments {
         if let author = comment.data?.author_fullname {
           comment.helioData?.avatarImageRequest = avatarsDict[author]
         }

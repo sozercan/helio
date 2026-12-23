@@ -118,6 +118,7 @@ struct AccountOwnersTests {
     let account = credential(first), other = credential(second)
     let authorization = try #require(account.authorizationID), otherAuthorization = try #require(other.authorizationID)
     let nav = WindowState.active.nav
+    let thing = ThingID(.post, "placeholder")
     try withSelection(account.id) {
       for account in [account, other] {
         Defaults[.GeneralDefSettings].redditCredentialSelectedID = account.id
@@ -125,7 +126,10 @@ struct AccountOwnersTests {
         ReadingSessionStore.save(ReadingSessionSnapshot(accountID: account.id, feedName: "example", savedAt: Date()), window: "closed window")
         nav[.posts].onFeedVisit?("example", true)
         try HiddenContent.shared.blocked("blocked", for: #require(account.authorizationID))
-        try HiddenContent.shared.setHidden(true, fullname: "t3_placeholder", for: #require(account.authorizationID))
+        let authorization = try #require(account.authorizationID)
+        ThingMarks.shared.setHidden(true, thing, for: authorization)
+        let vote = ThingMarks.shared.record(.likes, true, replacing: nil, for: thing, by: authorization)
+        ThingMarks.shared.confirm(.likes, vote, for: thing, by: authorization)
         Defaults[.subsSyncedAt][account.id.uuidString] = Date()
         try Defaults[.InboxNotificationDefSettings].baselinedAccounts.append(InboxNotificationPlan.baselineKey(for: #require(account.authorizationID)))
       }
@@ -136,7 +140,8 @@ struct AccountOwnersTests {
       #expect(RecentlyReadStore.shared.entries(for: account.id).isEmpty)
       #expect(ReadingSessionStore.load(accountID: account.id, window: "closed window") == nil)
       #expect(nav.readingSession(for: account.id) == nil)
-      #expect(!HiddenContent.shared.states.keys.contains(authorization))
+      #expect(ThingMarks.shared.hidden(for: authorization).isEmpty)
+      #expect(ThingMarks.shared.reconciled(PostData.fixture(id: thing.bareID), for: authorization).likes == nil)
       #expect(Defaults[.blockedAuthors][account.id.uuidString] == nil)
       #expect(Defaults[.subsSyncedAt][account.id.uuidString] == nil)
       #expect(!Defaults[.InboxNotificationDefSettings].baselinedAccounts.contains(InboxNotificationPlan.baselineKey(for: authorization)))
@@ -144,7 +149,8 @@ struct AccountOwnersTests {
       #expect(RecentlyReadStore.shared.entries(for: other.id).count == 1)
       #expect(ReadingSessionStore.windowSession(accountID: other.id, window: "closed window")?.feedName == "example")
       #expect(nav.readingSession(for: other.id)?.feedName == "example")
-      #expect(HiddenContent.shared.states.keys.contains(otherAuthorization))
+      #expect(ThingMarks.shared.hidden(for: otherAuthorization) == [thing: true])
+      #expect(ThingMarks.shared.reconciled(PostData.fixture(id: thing.bareID), for: otherAuthorization).likes == true)
       #expect(Defaults[.blockedAuthors][other.id.uuidString] == ["blocked"])
       #expect(Defaults[.subsSyncedAt][other.id.uuidString] != nil)
       #expect(Defaults[.InboxNotificationDefSettings].baselinedAccounts.contains(InboxNotificationPlan.baselineKey(for: otherAuthorization)))

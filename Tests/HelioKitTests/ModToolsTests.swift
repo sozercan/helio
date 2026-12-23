@@ -36,7 +36,7 @@ struct ModToolsTests {
   }
 
   @Test func decodesCommentModerationFields() throws {
-    let data = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"c","can_mod_post":true,"distinguished":"moderator","stickied":false}"#.utf8))
+    let data = try JSONDecoder().decode(CommentData.self, from: Data(#"{"id":"c","author":"someone","body":"","can_mod_post":true,"distinguished":"moderator","stickied":false}"#.utf8))
     #expect(data.can_mod_post == true)
     #expect(data.distinguished == "moderator")
   }
@@ -57,7 +57,7 @@ struct ModToolsTests {
     let post = PostData.fixture(id: "p1")
     var postJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(post)) as? [String: Any] ?? [:]
     postJSON["banned_at_utc"] = 1_700_000_000.0
-    let comment: [String: Any] = ["id": "c1", "name": "t1_c1", "body": "rude", "mod_reports": [["spam", "somemod"]], "can_mod_post": true]
+    let comment: [String: Any] = ["id": "c1", "name": "t1_c1", "author": "someone", "body": "rude", "mod_reports": [["spam", "somemod"]], "can_mod_post": true]
     let listing: [String: Any] = ["kind": "Listing", "data": ["after": "t3_next", "children": [
       ["kind": "t1", "data": comment],
       ["kind": "t3", "data": postJSON],
@@ -68,12 +68,12 @@ struct ModToolsTests {
     #expect(page.after == "t3_next")
     #expect(page.items.count == 2)
     #expect(page.skipped == 1)
-    if case let .comment(data) = page.items.first {
+    if case let .second(data) = page.items.first {
       #expect(data.mod_reports == [["spam", "somemod"]])
     } else {
       Issue.record("Expected the comment first")
     }
-    if case let .post(data) = page.items.last {
+    if case let .first(data) = page.items.last {
       #expect(data.banned_at_utc == 1_700_000_000)
     } else {
       Issue.record("Expected the post second")

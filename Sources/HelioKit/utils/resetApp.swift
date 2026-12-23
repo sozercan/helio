@@ -63,7 +63,9 @@ func resetCoreData(deleting names: Set<String>? = nil, container: NSPersistentCo
   }
 }
 
+@MainActor
 func clearReadHistory() {
+  ThingMarks.shared.forgetReads()
   resetCoreData(deleting: ["SeenPost"])
   RecentlyReadStore.shared.clearAll()
 }

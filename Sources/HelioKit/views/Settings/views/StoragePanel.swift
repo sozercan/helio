@@ -122,7 +122,7 @@ struct StoragePanel: View {
     .alert("Clear read history?", isPresented: $showClearReadHistoryAlert) {
       Button("Clear", role: .destructive) { clearReadHistory() }
     } message: {
-      Text("Every post will show as unread again. Reload feeds to update posts already on screen.")
+      Text("Every post will show as unread again.")
     }
     .alert("Clear local favorites?", isPresented: $showClearFavoritesAlert) {
       Button("Clear", role: .destructive) { userCollections.clearLikedButNotSubbed() }

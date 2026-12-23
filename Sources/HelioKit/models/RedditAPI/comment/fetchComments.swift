@@ -18,12 +18,12 @@ extension RedditAPI {
 
   struct FetchPostCommentsResponse: Decodable {
     let post: Listing<PostData>?
-    let comments: Listing<CommentData>?
+    let comments: Listing<CommentItem>?
 
     init(from decoder: Decoder) throws {
       var container = try decoder.unkeyedContainer()
       post = container.isAtEnd ? nil : try container.decode(Listing<PostData>?.self)
-      comments = container.isAtEnd ? nil : try container.decode(Listing<CommentData>?.self)
+      comments = container.isAtEnd ? nil : try container.decode(Listing<CommentItem>?.self)
     }
   }
 

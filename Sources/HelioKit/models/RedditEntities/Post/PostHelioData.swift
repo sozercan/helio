@@ -18,9 +18,7 @@ class PostHelioData: Hashable {
   var avatarImageRequest: ImageRequest?
   var postDimensions: PostDimensions = .zero
   var postDimensionsForcedNormal: PostDimensions = .zero
-  var layoutWidth: Double = 0
-  var layoutWindowHeight: Double = 0
-  var layoutSecondary = false
+  var surface: PostSurface?
   var layoutCompact: Bool?
   var layoutDynamicTypeSize: DynamicTypeSize?
   var layoutTitleStyle: PostLinkTheme.TitleStyle?
@@ -28,18 +26,19 @@ class PostHelioData: Hashable {
   @ObservationIgnored var pageLayout: PostPageLayout?
   @ObservationIgnored var fetchesLinkMetadata = true
   @ObservationIgnored var deferredMediaShown = false
-  struct PendingRecentlyReadVisit: Sendable {
-    let accountID: UUID
+  struct PendingVisit {
+    let accountID: UUID?
     let visitedAt: Date
     let clearGeneration: UInt64
   }
 
-  @ObservationIgnored var pendingRecentlyReadVisit: PendingRecentlyReadVisit?
+  @ObservationIgnored var pendingVisit: PendingVisit?
+  @ObservationIgnored let openThreads = NSHashTable<CommentThread>.weakObjects()
+  @ObservationIgnored var account: RedditCredential.AuthorizationID?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
   var postBodyAttr: NSAttributedString?
-  var seenCommentsCount: Int?
-  var seenComments: String?
+  var read: ReadMark?
 
   init(subreddit: Subreddit, listing: PostLayoutScope? = nil) {
     self.subreddit = subreddit
@@ -52,6 +51,10 @@ class PostHelioData: Hashable {
 
   var layout: PostLayout {
     CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled)
+  }
+
+  func isCompact(on surface: PostSurface) -> Bool {
+    !surface.alwaysLarge && layout == .compact
   }
 
   func updateHostedVideo(_ video: HostedVideo) {

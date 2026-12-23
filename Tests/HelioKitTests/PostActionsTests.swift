@@ -114,17 +114,18 @@ struct PostActionsTests {
     let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
     let second = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
     var selected = first
-    let hidden = HiddenContent(currentAuthorization: { selected.authorizationID }, blockedAuthors: [:], saveBlockedAuthors: { _ in })
+    let marks = ThingMarks(), post = ThingID(.post, "a")
+    let hidden = HiddenContent(marks: marks, currentAuthorization: { selected.authorizationID }, blockedAuthors: [:], saveBlockedAuthors: { _ in })
     let firstAuth = try #require(first.authorizationID)
-    hidden.setHidden(true, fullname: "t3_a", for: firstAuth)
+    marks.setHidden(true, post, for: firstAuth)
     hidden.blocked("Spammer", for: firstAuth)
     #expect(hidden.snapshot.postIDs == ["t3_a"])
     #expect(hidden.snapshot.authors == ["spammer"])
     selected = second
     #expect(hidden.snapshot == HiddenContent.Snapshot())
     selected = first
-    hidden.setHidden(false, fullname: "t3_a", for: firstAuth)
-    #expect(hidden.override(for: "t3_a", account: firstAuth) == false)
+    marks.setHidden(false, post, for: firstAuth)
+    #expect(marks.hidden(for: firstAuth) == [post: false])
     #expect(hidden.snapshot.postIDs.isEmpty)
   }
 
@@ -159,12 +160,12 @@ struct PostActionsTests {
 
   @MainActor
   @Test func ignoresAHideWhileOneIsPending() throws {
-    let hidden = HiddenContent(currentAuthorization: { nil })
+    let marks = ThingMarks(), post = ThingID(.post, "a")
     let auth = try #require(credential.authorizationID)
-    #expect(hidden.begin("t3_a", for: auth))
-    #expect(!hidden.begin("t3_a", for: auth))
-    hidden.end("t3_a", for: auth)
-    #expect(hidden.begin("t3_a", for: auth))
+    #expect(marks.beginHiding(post, for: auth))
+    #expect(!marks.beginHiding(post, for: auth))
+    marks.endHiding(post, for: auth)
+    #expect(marks.beginHiding(post, for: auth))
   }
 
   @Test func everyActionGoesOutAsTheGivenAccount() async {
@@ -234,8 +235,9 @@ struct PostActionsTests {
   @MainActor
   @Test func theHiddenTabDropsPostsUnhiddenThere() async throws {
     let auth = try #require(credential.authorizationID)
-    let hidden = HiddenContent(currentAuthorization: { auth })
-    hidden.setHidden(false, fullname: "t3_a", for: auth)
+    let marks = ThingMarks()
+    let hidden = HiddenContent(marks: marks, currentAuthorization: { auth })
+    marks.setHidden(false, ThingID(.post, "a"), for: auth)
     let credential = credential
     func entity(_ id: String) -> RedditEntityType {
       let post = Post(id: id)

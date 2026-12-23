@@ -8,7 +8,7 @@ final class FeedItemsManager {
   struct FetchContext {
     let limit: Int
     let credential: RedditCredential
-    let contentWidth: Double
+    let surface: PostSurface
     var visibility = PostVisibility()
   }
 
@@ -95,8 +95,7 @@ final class FeedItemsManager {
   var selectedFilter: ShallowCachedFilter?
 
   var chunkSize: Int
-  @ObservationIgnored var contentWidth: Double
-  @ObservationIgnored var windowHeight: Double = 0
+  @ObservationIgnored var surface: PostSurface
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
@@ -125,7 +124,7 @@ final class FeedItemsManager {
     moderationApplies: @escaping @MainActor () -> Bool = { true },
     hidesUnhidden: @escaping @MainActor () -> Bool = { false },
     includesHiddenPosts: @escaping @MainActor () -> Bool = { false },
-    contentWidth: Double = .screenW,
+    surface: PostSurface = PostSurface(window: .current),
     defaultSearchSort: @escaping @MainActor () -> SearchSort = { CachedDefaults[.SubredditFeedDefSettings].preferredSearchSort },
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String) -> Date? = { credential, host in
@@ -148,7 +147,7 @@ final class FeedItemsManager {
     self.moderationApplies = moderationApplies
     self.hidesUnhidden = hidesUnhidden
     self.includesHiddenPosts = includesHiddenPosts
-    self.contentWidth = contentWidth
+    self.surface = surface
     self.defaultSearchSort = defaultSearchSort
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
@@ -282,7 +281,7 @@ final class FeedItemsManager {
     guard isCurrent() else { return }
     let visibility = currentVisibility()
     let query = request.query
-    let context = FetchContext(limit: request.chunkSize, credential: request.credential, contentWidth: contentWidth, visibility: visibility)
+    let context = FetchContext(limit: request.chunkSize, credential: request.credential, surface: surface, visibility: visibility)
     let result = await fetchFn(cursor, query.sorting, query.search, query.searchSort, context)
     guard isCurrent() else { return }
     let page: Page<RedditEntityType>
@@ -299,13 +298,9 @@ final class FeedItemsManager {
     let leftOut = page.leftOut + page.skipped
     let reachedEnd = after == nil || (fetchedEntities.isEmpty && leftOut == 0)
     let shownEntities = withoutHiddenPosts(fetchedEntities)
-    let currentWidth = contentWidth
-    if currentWidth > 0 {
-      let currentTheme = InMemoryTheme.shared.currentTheme
-      let currentHeight = windowHeight > 0 ? windowHeight : .screenH
-      for case let .post(post) in shownEntities {
-        post.relayout(contentWidth: currentWidth, theme: currentTheme, windowHeight: currentHeight)
-      }
+    let currentTheme = InMemoryTheme.shared.currentTheme
+    for case let .post(post) in shownEntities {
+      post.relayout(on: surface, theme: currentTheme)
     }
     let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || leftOut > 0) && !reachedEnd
     let skipPage = onlyHiddenPosts && hiddenPagesInARow < maxHiddenPagesInARow
@@ -362,7 +357,7 @@ final class FeedItemsManager {
         return !visibility.hides(data)
       }
       guard case let .post(post) = entity, let data = post.data else { return true }
-      if hidesRead, data.helioSeen ?? false {
+      if hidesRead, post.isRead {
         return false
       }
       return !visibility.hides(data)

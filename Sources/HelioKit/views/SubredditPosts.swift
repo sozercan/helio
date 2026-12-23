@@ -16,7 +16,7 @@ struct SubredditPosts: View, Equatable {
 
   private static func fetcher(for subreddit: Subreddit) -> FeedItemsManager.ItemsFetchFn {
     { after, sorting, search, searchSort, context in
-      await subreddit.fetchPosts(sort: sorting ?? .best, after: after, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+      await subreddit.fetchPosts(sort: sorting ?? .best, after: after, search: search, searchSort: searchSort, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility)
     }
   }
 

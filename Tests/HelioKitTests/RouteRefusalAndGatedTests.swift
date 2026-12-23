@@ -313,7 +313,7 @@ struct RouteRefusalAndGatedTests {
   @Test func aPostPageKeepsTheReasonItsCommentsFailed() async throws {
     let warning = try #require(GatedSubredditWarning(answer: Data(#"{"reason":"gated"}"#.utf8), requestURL: "https://www.reddit.com/r/example/comments/abc.json"))
     let post = Post(id: "abc", subreddit: "example")
-    let result = await post.refreshPost(account: webAccount(), subreddit: "example", prefetched: Task { .failure(.gated(warning)) })
+    let result = await post.refreshPost(account: webAccount(), subreddit: "example", surface: .fixture(), prefetched: Task { .failure(.gated(warning)) })
     #expect(result.failure == .gated(warning))
   }
 

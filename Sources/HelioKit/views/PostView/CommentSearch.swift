@@ -7,20 +7,8 @@ enum CommentSearch {
     let author: String
   }
 
-  static func snapshot(roots: [Comment]) -> [Entry] {
-    var out: [Entry] = []
-    for root in roots {
-      appendEntries(root, into: &out)
-    }
-    return out
-  }
-
-  private static func appendEntries(_ comment: Comment, into out: inout [Entry]) {
-    guard let data = comment.data, !comment.isMore else { return }
-    out.append(Entry(id: comment.id, body: data.body?.source ?? "", author: data.author ?? ""))
-    for child in comment.childrenHelio {
-      appendEntries(child, into: &out)
-    }
+  static func snapshot(of thread: CommentThread) -> [Entry] {
+    thread.comments.map { Entry(id: $0.id, body: $0.data?.body.source ?? "", author: $0.data?.author ?? "") }
   }
 
   static func matches(in entries: [Entry], query: String) -> [String] {
@@ -32,45 +20,22 @@ enum CommentSearch {
     }.map(\.id)
   }
 
-  static func matches(roots: [Comment], query: String) -> [String] {
-    matches(in: snapshot(roots: roots), query: query)
+  static func matches(in thread: CommentThread, query: String) -> [String] {
+    matches(in: snapshot(of: thread), query: query)
   }
 
-  static func contentVersion(roots: [Comment]) -> Int {
+  static func contentVersion(of thread: CommentThread) -> Int {
     var hasher = Hasher()
-    for root in roots {
-      combineContent(root, into: &hasher)
+    for comment in thread.comments {
+      hasher.combine(comment.id)
+      hasher.combine(comment.data?.body)
+      hasher.combine(comment.data?.author)
     }
     return hasher.finalize()
   }
 
-  private static func combineContent(_ comment: Comment, into hasher: inout Hasher) {
-    hasher.combine(comment.id)
-    hasher.combine(comment.isMore)
-    hasher.combine(comment.data?.body)
-    hasher.combine(comment.data?.author)
-    for child in comment.childrenHelio {
-      combineContent(child, into: &hasher)
-    }
-  }
-
-  static func collapsedComments(revealing id: String, roots: [Comment]) -> [Comment] {
-    var path: [Comment] = []
-    for root in roots where findPath(to: id, from: root, path: &path) {
-      return path.filter { $0.data?.collapsed ?? false }
-    }
-    return []
-  }
-
-  private static func findPath(to id: String, from comment: Comment, path: inout [Comment]) -> Bool {
-    path.append(comment)
-    if comment.id == id {
-      return true
-    }
-    for child in comment.childrenHelio where findPath(to: id, from: child, path: &path) {
-      return true
-    }
-    path.removeLast()
-    return false
+  @MainActor
+  static func collapsedComments(revealing id: String, in thread: CommentThread) -> [Comment] {
+    thread.path(to: id).filter(\.isCollapsed)
   }
 }

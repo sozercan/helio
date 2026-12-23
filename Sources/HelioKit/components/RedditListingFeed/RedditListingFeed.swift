@@ -133,7 +133,6 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   }
 
   var body: some View {
-    let _ = itemsManager.contentWidth = contentWidth
     let shallowCachedFilters = filters.map { $0.getShallow() }
     let feedSnapshot = feedDefSettings
     let postLinkSettings = postLinkDefSettings
@@ -207,7 +206,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                       ShortCommentPostLink(comment: comment)
                         .padding(.horizontal, 12)
                       if let commentHelioData = comment.helioData {
-                        CommentLink(showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+                        CommentLink(comment: comment, commentHelioData: commentHelioData)
                       }
                     }
                     .padding(.vertical, 12)
@@ -431,17 +430,18 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           feedMinX = newMinX
         }
       }
-      .background(FeedWindowHeightSync(manager: itemsManager))
+      .background(FeedSurfaceSync(manager: itemsManager, contentWidth: contentWidth))
     }
   }
 }
 
-private struct FeedWindowHeightSync: View {
+private struct FeedSurfaceSync: View {
   let manager: FeedItemsManager
+  let contentWidth: Double
   @Environment(\.windowMetrics) private var windowMetrics
 
   var body: some View {
-    let _ = manager.windowHeight = windowMetrics.size.height
+    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height)
     Color.clear
       .allowsHitTesting(false)
       .accessibilityHidden(true)
