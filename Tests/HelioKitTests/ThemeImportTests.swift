@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Zip
 @testable import HelioKit
 
 struct ThemeImportTests {
@@ -15,7 +16,14 @@ struct ThemeImportTests {
       try Data(image.utf8).write(to: contents.appending(path: "bg.png"))
     }
     try JSONSerialization.data(withJSONObject: json).write(to: contents.appending(path: "theme.json"))
-    try installTheme(from: contents, into: &settings, folder: folder)
+    let zip = contents.appendingPathExtension("zip")
+    let file = contents.appendingPathExtension("helio")
+    let files = try FileManager.default.contentsOfDirectory(at: contents, includingPropertiesForKeys: nil)
+    try Zip.zipFiles(paths: files, zipFilePath: zip, password: nil, progress: nil)
+    try FileManager.default.moveItem(at: zip, to: file)
+    try installTheme(from: file, into: &settings, folder: folder)
+    try FileManager.default.removeItem(at: contents)
+    try FileManager.default.removeItem(at: file)
   }
 
   private func image(of theme: HelioTheme) throws -> String {

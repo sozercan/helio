@@ -7,22 +7,14 @@ private let logger = Logger(subsystem: "com.sertacozercan.helio", category: "The
 
 @MainActor
 func importTheme(at fileURL: URL) -> Bool {
-  let fileManager = FileManager.default
-  let workspace = fileManager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
   let gotAccess = fileURL.startAccessingSecurityScopedResource()
   defer {
     if gotAccess {
       fileURL.stopAccessingSecurityScopedResource()
     }
-    try? fileManager.removeItem(at: workspace)
   }
   do {
-    let contents = workspace.appending(path: "theme", directoryHint: .isDirectory)
-    try fileManager.createDirectory(at: contents, withIntermediateDirectories: true)
-    let archive = workspace.appending(path: "theme.zip")
-    try fileManager.copyItem(at: fileURL, to: archive)
-    try Zip.unzipFile(archive, destination: contents, overwrite: true, password: nil)
-    try installTheme(from: contents, into: &Defaults[.ThemesDefSettings])
+    try installTheme(from: fileURL, into: &Defaults[.ThemesDefSettings])
     return true
   } catch {
     logger.error("Couldn't import the theme: \(error.localizedDescription, privacy: .public)")
@@ -30,8 +22,16 @@ func importTheme(at fileURL: URL) -> Bool {
   }
 }
 
-func installTheme(from contents: URL, into settings: inout ThemesDefSettings, folder: URL = ThemeImage.folder) throws {
+func installTheme(from file: URL, into settings: inout ThemesDefSettings, folder: URL = ThemeImage.folder) throws {
   let fileManager = FileManager.default
+  let workspace = fileManager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+  defer { try? fileManager.removeItem(at: workspace) }
+  let contents = workspace.appending(path: "theme", directoryHint: .isDirectory)
+  try fileManager.createDirectory(at: contents, withIntermediateDirectories: true)
+  let archive = workspace.appending(path: "theme.zip")
+  try fileManager.copyItem(at: file, to: archive)
+  try Zip.unzipFile(archive, destination: contents, overwrite: true, password: nil)
+
   let json = contents.appending(path: "theme.json")
   var theme = try JSONDecoder().decode(HelioTheme.self, from: Data(contentsOf: json))
   let earlier = settings.themesPresets.filter { $0.fileID == theme.fileID }.map(\.id)
