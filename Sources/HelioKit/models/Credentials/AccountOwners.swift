@@ -11,11 +11,11 @@ extension Defaults.Keys {
 struct AccountOwners {
   let load: @MainActor () -> [String: RedditUser]
   let save: @MainActor ([String: RedditUser]) -> Void
-  let forgetData: @MainActor (RedditCredential) -> Void
+  let forgetData: @MainActor (RedditCredential, _ incoming: ScreenAccount?) -> Void
 
-  static let live = AccountOwners(load: { Defaults[.accountOwners] }, save: { Defaults[.accountOwners] = $0 }, forget: { account in
+  static let live = AccountOwners(load: { Defaults[.accountOwners] }, save: { Defaults[.accountOwners] = $0 }, forget: { account, incoming in
     forgetState(of: account)
-    deleteStoredRows(for: account.id, in: PersistenceController.shared.container.viewContext)
+    deleteStoredRows(for: account.id, keeping: incoming, in: PersistenceController.shared.container.viewContext)
   })
 
   static func forgetState(of account: RedditCredential) {
@@ -29,7 +29,7 @@ struct AccountOwners {
     InboxNotifier.shared.forget(account)
   }
 
-  init(load: @escaping @MainActor () -> [String: RedditUser], save: @escaping @MainActor ([String: RedditUser]) -> Void, forget: @escaping @MainActor (RedditCredential) -> Void) {
+  init(load: @escaping @MainActor () -> [String: RedditUser], save: @escaping @MainActor ([String: RedditUser]) -> Void, forget: @escaping @MainActor (RedditCredential, ScreenAccount?) -> Void) {
     self.load = load
     self.save = save
     forgetData = forget
@@ -38,7 +38,7 @@ struct AccountOwners {
   func settle(_ account: RedditCredential) {
     guard let user = account.user else { return }
     if let owner = load()[account.id.uuidString], !owner.isSame(as: user) {
-      forgetData(account)
+      forgetData(account, ScreenAccount(account))
     }
     record(account)
   }
@@ -51,21 +51,25 @@ struct AccountOwners {
   }
 
   func forget(_ account: RedditCredential) {
-    forgetData(account)
+    forgetData(account, nil)
     var owners = load()
     if owners.removeValue(forKey: account.id.uuidString) != nil {
       save(owners)
     }
   }
 
-  static func deleteStoredRows(for accountID: UUID, in context: NSManagedObjectContext) {
+  static func deleteStoredRows(for accountID: UUID, keeping incoming: ScreenAccount? = nil, in context: NSManagedObjectContext) {
     let cached = NSPredicate(format: "helioCredentialID == %@", accountID as CVarArg)
-    let draftPrefix = ScreenAccount.draftKeyPrefix(for: accountID)
+    func drafts(_ key: String) -> NSPredicate {
+      let all = NSPredicate(format: "%K BEGINSWITH %@", key, ScreenAccount.draftKeyPrefix(for: accountID))
+      let kept = (incoming?.draftKeys(for: "") ?? []).map { NSPredicate(format: "NOT (%K BEGINSWITH %@)", key, $0) }
+      return NSCompoundPredicate(andPredicateWithSubpredicates: [all] + kept)
+    }
     let rows = [
       ("CachedSub", cached),
       ("CachedMulti", cached),
-      ("PostDraft", NSPredicate(format: "subredditName BEGINSWITH %@", draftPrefix)),
-      ("ReplyDraft", NSPredicate(format: "thingID BEGINSWITH %@", draftPrefix)),
+      ("PostDraft", drafts("subredditName")),
+      ("ReplyDraft", drafts("thingID")),
     ]
     context.performAndWait {
       do {

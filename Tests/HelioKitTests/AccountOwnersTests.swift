@@ -17,7 +17,7 @@ struct AccountOwnersTests {
     }
 
     var accountOwners: AccountOwners {
-      AccountOwners(load: { self.owners }, save: { self.owners = $0 }, forget: { self.forgotten.append($0.id) })
+      AccountOwners(load: { self.owners }, save: { self.owners = $0 }, forget: { account, _ in self.forgotten.append(account.id) })
     }
   }
 
@@ -151,7 +151,22 @@ struct AccountOwnersTests {
     }
   }
 
-  @Test func storedListsAndDraftsGoWithTheirAccount() throws {
+  @Test func aNewOwnerKeepsTheirOwnDrafts() throws {
+    let context = try draftContext()
+    let old = credential(first), new = credential(second, id: old.id, grant: "placeholder-new-grant")
+    let keys = try [old, new].map { try #require(ScreenAccount($0)?.draftKeys(for: "example").first) }
+    for (name, key) in ["PostDraft": "subredditName", "ReplyDraft": "thingID"] {
+      for value in keys {
+        NSEntityDescription.insertNewObject(forEntityName: name, into: context).setValue(value, forKey: key)
+      }
+      AccountOwners.deleteStoredRows(for: old.id, keeping: ScreenAccount(new), in: context)
+      #expect(try context.fetch(NSFetchRequest<NSManagedObject>(entityName: name)).map { $0.value(forKey: key) as? String } == [keys[1]])
+    }
+  }
+
+  private let storedKeys = ["CachedSub": "helioCredentialID", "CachedMulti": "helioCredentialID", "PostDraft": "subredditName", "ReplyDraft": "thingID"]
+
+  private func draftContext() throws -> NSManagedObjectContext {
     func entity(_ name: String, _ key: String, _ type: NSAttributeType) -> NSEntityDescription {
       let entity = NSEntityDescription()
       entity.name = name
@@ -161,22 +176,25 @@ struct AccountOwnersTests {
       entity.properties = [attribute]
       return entity
     }
-    let keys = ["CachedSub": "helioCredentialID", "CachedMulti": "helioCredentialID", "PostDraft": "subredditName", "ReplyDraft": "thingID"]
     let model = NSManagedObjectModel()
-    model.entities = keys.map { entity($0.key, $0.value, $0.key.hasPrefix("Cached") ? .UUIDAttributeType : .stringAttributeType) }
+    model.entities = storedKeys.map { entity($0.key, $0.value, $0.key.hasPrefix("Cached") ? .UUIDAttributeType : .stringAttributeType) }
     let container = NSPersistentContainer(name: "Test", managedObjectModel: model)
     try container.persistentStoreCoordinator.addPersistentStore(ofType: NSInMemoryStoreType, configurationName: nil, at: nil)
-    let context = container.viewContext
+    return container.viewContext
+  }
+
+  @Test func storedListsAndDraftsGoWithTheirAccount() throws {
+    let context = try draftContext()
     let account = credential(first), other = credential(second)
     for account in [account, other] {
       let draft = try #require(ScreenAccount(account)?.draftKeys(for: "example").first)
-      for (name, key) in keys {
+      for (name, key) in storedKeys {
         NSEntityDescription.insertNewObject(forEntityName: name, into: context).setValue(name.hasPrefix("Cached") ? account.id as Any : draft, forKey: key)
       }
     }
     try context.save()
     AccountOwners.deleteStoredRows(for: account.id, in: context)
-    for (name, key) in keys {
+    for (name, key) in storedKeys {
       let left = try context.fetch(NSFetchRequest<NSManagedObject>(entityName: name)).map { "\($0.value(forKey: key) ?? "")" }
       #expect(left.count == 1)
       #expect(left.first?.contains(other.id.uuidString) == true)

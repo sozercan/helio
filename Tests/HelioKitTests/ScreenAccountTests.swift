@@ -11,7 +11,7 @@ struct ScreenAccountTests {
   }
 
   private func manager(_ credentials: [RedditCredential]) -> RedditCredentialsManager {
-    RedditCredentialsManager(credentials: credentials, owners: AccountOwners(load: { [:] }, save: { _ in }, forget: { _ in }))
+    RedditCredentialsManager(credentials: credentials, owners: AccountOwners(load: { [:] }, save: { _ in }, forget: { _, _ in }))
   }
 
   private func withSelection(_ id: UUID?, _ operation: () throws -> Void) rethrows {

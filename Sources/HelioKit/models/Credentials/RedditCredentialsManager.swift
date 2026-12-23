@@ -126,7 +126,7 @@ final class RedditCredentialsManager {
     persistence = nil
     self.installed = installed
     self.reloadSelectedProfile = reloadSelectedProfile
-    self.owners = owners ?? AccountOwners(load: { [:] }, save: { _ in }, forget: { _ in })
+    self.owners = owners ?? AccountOwners(load: { [:] }, save: { _ in }, forget: { _, _ in })
     self.credentials = credentials
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
     installed?.publish(credentials)
