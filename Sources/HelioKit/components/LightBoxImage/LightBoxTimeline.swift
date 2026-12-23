@@ -89,7 +89,7 @@ struct LightBoxTimeline: Identifiable {
       }
       guard let data = post.data, let postHelioData = post.helioData else { continue }
       let media = LightBoxMedia.of((postHelioData.crosspostOriginal?.helioData ?? postHelioData).extractedMedia)
-      guard !media.isEmpty, feedSettings.veil(for: data, blurNSFW: settings.blurNSFW, blurSpoilers: settings.blurNSFW) == nil else { continue }
+      guard !media.isEmpty, feedSettings.veil(for: data, listedIn: postHelioData.layoutScope.feed, blurNSFW: settings.blurNSFW, blurSpoilers: settings.blurNSFW) == nil else { continue }
       let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.toggleSeen(true) } : nil
       pages += LightBoxPost(key: post.id, title: data.title, badgeKit: data.badgeKit, avatarImageRequest: postHelioData.avatarImageRequest, markAsSeen: markAsSeen, feedID: post.id, entity: post).pages(media)
     }

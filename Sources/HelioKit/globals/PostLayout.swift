@@ -37,6 +37,14 @@ enum PostLayout: String, Codable, CaseIterable, Identifiable {
 enum PostLayoutScope: Hashable, Sendable {
   case feed(Feed)
   case standard
+
+  var feed: Feed? {
+    if case let .feed(feed) = self {
+      feed
+    } else {
+      nil
+    }
+  }
 }
 
 extension SubredditFeedDefSettings {

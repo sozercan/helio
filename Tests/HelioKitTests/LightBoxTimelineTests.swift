@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Testing
 @testable import HelioKit
@@ -75,6 +76,22 @@ struct LightBoxTimelineTests {
     #expect(timeline.pages.map(\.post.title) == ["Post a", "Post x"])
     #expect(timeline.pages.last?.media.image?.url.absoluteString == "https://i.redd.it/o.jpg")
     #expect(timeline.pages.last?.post.entity === crosspost)
+  }
+
+  @Test func skipsWhatTheListingBlurs() throws {
+    let posts = Defaults[.PostLinkDefSettings], feeds = Defaults[.SubredditFeedDefSettings]
+    defer {
+      Defaults[.PostLinkDefSettings] = posts
+      Defaults[.SubredditFeedDefSettings] = feeds
+    }
+    Defaults[.PostLinkDefSettings].blurNSFW = false
+    Defaults[.SubredditFeedDefSettings].blurNSFWPerSubreddit[.subreddit("listing")] = true
+    let first = try post("a")
+    let data = try #require(try post("n", over18: true).data)
+    let listed = Post(data: data, layoutScope: .feed(.subreddit("listing")), contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    let elsewhere = Post(data: data, layoutScope: .feed(.home), contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    #expect(try LightBoxTimeline.around(first.helioData, in: Feed([first, listed]), own: own(first), start: 0).pages.count == 1)
+    #expect(try LightBoxTimeline.around(first.helioData, in: Feed([first, elsewhere]), own: own(first), start: 0).pages.count == 2)
   }
 
   @Test func goesOnToTheFeedsVideosToo() throws {
