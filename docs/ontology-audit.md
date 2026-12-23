@@ -1,6 +1,6 @@
 # Ontology workaround audit
 
-Commit `7410bc65`. Every place found where code compensates for a model (type, identity, state, relationship or owner) that does not match the domain.
+Audited at commit `7410bc65`. Every place found where code compensates for a model (type, identity, state, relationship or owner) that does not match the domain.
 
 **Test used:** if the thing were modeled correctly, would this code be deletable, or a compile error to get wrong? Framework bugs, one-time wire decoding, caches and shipped-data migrations are excluded.
 
@@ -9,6 +9,41 @@ Commit `7410bc65`. Every place found where code compensates for a model (type, i
 - Bare file names are unique under `Sources/HelioKit`. Other paths are written in full.
 - **Checked** means the claim was re-read against the source after the audit. **Traced** means one auditor followed it through the source and it was not re-checked. The app was not built or run, so no bug here has been reproduced in it.
 - "ADR" says whether a decision record already describes the workaround.
+
+## Status
+
+All 44 roots have been addressed. The sections below describe the code as it was at `7410bc65`; paths and line numbers there no longer match. The decisions are in `docs/adr/`.
+
+| Root | Now modeled by | Left as is, and why |
+|---|---|---|
+| 1 | `ThingID(kind, bareID)`, required everywhere an id is sent or matched | |
+| 2, 5 | `Feed`, with capabilities as properties; `SubredditName` knows which names are user profiles | |
+| 3, 4, 26 | `SubredditName`, `PerFeed`, one `layouts` map | |
+| 6 | `RedditUser` and `AccountOwners`: data is owned by the Reddit user, and logout forgets it in one place | |
+| 7, 8, 18 | `ThemeID`, colour roles with their own high-contrast values, imports merged over the default theme | |
+| 9 | `SettingID` | |
+| 10 | `CommentItem` and `MoreComments` | |
+| 11 | `RedditCredential.signIn` and `CredentialDraft` | |
+| 12 | `Membership { subscribed, favorite }` | `CachedSub` is still one row, because splitting it changes the CloudKit schema. Device favorites are shared by all accounts, and Home Screen shortcuts list only Reddit favorites. |
+| 13 | `InboxItem` | |
+| 14, 15 | `SearchSort` and `FeedQuery` | |
+| 16, 30–36 | `Post.crosspostOriginal`, `HostedVideo`, `Sensitivity`, `Author`, `Score`, `MediaSize`, `MediaHeightLimit`, `RedditMarkdown`, `FlairLabel`, `AppURL`, `RedditLink` | A veiled Canvas tile opens the post instead of uncovering in place (ADR-0007). |
+| 17 | `PostForm`, `Submission.Body` and one stored `PostDraft` | |
+| 19, 20 | Keychain items saved one at a time; `CredentialSync` is outside the resettable preferences | Account selection and app lock still share `GeneralDefSettings`. |
+| 21 | `ScreenAccount` and a required `account:` | |
+| 22 | `ThingMarks` for read, vote, saved and hidden; `SeenPostStore` for storage | Reads stay device-wide. Unread mail already reconciles per sign-in. |
+| 23 | `CommentThread` | A separately fetched copy of the same post doesn't show a new reply until it reloads. |
+| 24 | `userCollapse`, with a computed default | AutoModerator collapses saved by a released version look like the reader's own, so they stay closed until opened once. |
+| 25 | `PostSurface`, required wherever a post is laid out | Row layout is still stored on the shared `Post`, so one post in two feeds or windows shares it. Moving it out risks scrolling performance. |
+| 27 | A non-optional subreddit on the post | |
+| 28 | Loaded extensions compared with enabled ones | |
+| 29 | `Page` and `RequestFailure` | |
+| 37, 40, 41 | `Route`, `NavEntry`, `NavPlace`, `ScreenState` | A few pending requests remain (search focus, inbox), with the reasons in ADR-0001. |
+| 38, 39 | `AppLock` and `AppCoordinator` | |
+| 42, 43 | A reading session and a `WindowCover` per window | Links, notifications and quick actions still navigate a covered window, because they come from outside it (ADR-0001). |
+| 44 | `HelioMacUpdaterInterface` for the updater | The perf shim's fakes stay (ADR-0008): replacing them could let a benchmark of an older checkout read the user's real accounts. |
+
+Two entries below were wrong or already out of date when their fix was made: in root 10, the unfiltered call at `Post.swift:441`; in root 25, `refreshPost` dropping the feed's compact setting (its missing window height was real).
 
 ## A. Identity
 
