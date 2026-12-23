@@ -407,10 +407,11 @@ struct DeferredLinkPreviewTests {
 
     let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
     let helioData = try #require(post.helioData)
-    switch helioData.extractedMediaForcedNormal {
-    case .post, .comment, .user, .subreddit: break
-    default: Issue.record("expected a linked Reddit entity")
+    guard case let .linked(link) = helioData.extractedMediaForcedNormal else {
+      Issue.record("expected a linked Reddit entity")
+      return
     }
+    #expect(parseRedditURL(link.url.absoluteString) == parseRedditURL(url))
     #expect(helioData.deferredMedia != nil)
 
     var resolved = 0
@@ -443,14 +444,19 @@ struct DeferredLinkPreviewTests {
 }
 
 struct FeedLinkTapTests {
-  @Test func linkedRedditCardsOpenFromTheFeedWhilePicturesFollowTheSetting() {
+  private func linked(_ target: RedditURLType) throws -> MediaExtractedType {
+    try .linked(#require(RedditLink(target)))
+  }
+
+  @Test func linkedRedditCardsOpenFromTheFeedWhilePicturesFollowTheSetting() throws {
     for compact in [false, true] {
-      #expect(MediaExtractedType.post(nil).isTappableInFeed(mediaTappable: false, compact: compact))
-      #expect(MediaExtractedType.subreddit(nil).isTappableInFeed(mediaTappable: false, compact: compact))
-      #expect(MediaExtractedType.user(nil).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.post(id: "abc123", subreddit: "apple")).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.subreddit(name: "apple")).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.user(username: "placeholder_user")).isTappableInFeed(mediaTappable: false, compact: compact))
       #expect(!MediaExtractedType.imgs([]).isTappableInFeed(mediaTappable: false, compact: compact))
     }
-    #expect(!MediaExtractedType.comment(nil).isTappableInFeed(mediaTappable: false, compact: false))
-    #expect(MediaExtractedType.comment(nil).isTappableInFeed(mediaTappable: false, compact: true))
+    let comment = try linked(.comment(id: "def456", postID: "abc123", subreddit: "apple"))
+    #expect(!comment.isTappableInFeed(mediaTappable: false, compact: false))
+    #expect(comment.isTappableInFeed(mediaTappable: false, compact: true))
   }
 }

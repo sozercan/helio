@@ -91,69 +91,17 @@ struct MediaPresenter: View, Equatable {
           OnlyURL(url: previewURL)
         }
       }
-    case let .post(postExtractedEntity):
-      if let postExtractedEntity {
-        if !showURLInstead {
-          if compact, let sub = postExtractedEntity.subredditID, let postID = postExtractedEntity.postID {
-            if let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.post(postExtractedEntity.entity))
-          }
-        } else if let sub = postExtractedEntity.subredditID, let postID = postExtractedEntity.postID, let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)") {
-          OnlyURL(url: url)
-        }
-      }
-    case let .comment(commentExtractedEntity):
-      if let commentExtractedEntity {
-        if !showURLInstead {
-          if compact, let sub = commentExtractedEntity.subredditID, let postID = commentExtractedEntity.postID, let commentID = commentExtractedEntity.commentID {
-            if let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)/comment/\(commentID)") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.comment(commentExtractedEntity.entity))
-          }
-        } else if let sub = commentExtractedEntity.subredditID, let postID = commentExtractedEntity.postID, let commentID = commentExtractedEntity.commentID, let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)/comment/\(commentID)") {
-          OnlyURL(url: url)
-        }
-      }
-    case let .subreddit(subExtractedEntity):
-      if let subExtractedEntity {
-        if !showURLInstead {
-          if compact {
-            if let url = URL(string: "https://reddit.com/r/\(subExtractedEntity.subredditID ?? "")") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.subreddit(subExtractedEntity.entity))
-          }
-        } else if let url = URL(string: "https://reddit.com/r/\(subExtractedEntity.subredditID ?? "")") {
-          OnlyURL(url: url)
-        }
-      }
-    case let .user(userExtractedEntity):
-      if let userExtractedEntity {
-        if !showURLInstead {
-          if compact {
-            if let url = URL(string: "https://reddit.com/u/\(userExtractedEntity.userID ?? "")") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.user(userExtractedEntity.entity))
-          }
-        } else if let url = URL(string: "https://reddit.com/u/\(userExtractedEntity.userID ?? "")") {
-          OnlyURL(url: url)
-        }
+    case let .linked(link):
+      if showURLInstead {
+        OnlyURL(url: link.url)
+      } else if compact {
+        PreviewLink(url: link.url, compact: compact, previewModel: .shared(link.url, compact: compact))
+      } else {
+        RedditMediaPost(entity: link.entity)
+          .task { helioData.resolveDeferredMedia() }
       }
     default:
       EmptyView()
     }
-  }
-
-  private func linkedEntity(_ entity: RedditEntityType) -> some View {
-    RedditMediaPost(entity: entity)
-      .task { helioData.resolveDeferredMedia() }
   }
 }

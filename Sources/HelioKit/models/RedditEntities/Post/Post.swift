@@ -113,12 +113,11 @@ extension Post {
             self.helioData?.deferredMedia = resolve
           }
         }
-      case .post, .comment, .user, .subreddit:
+      case .linked:
         if !fetchLinkMetadata {
           self.helioData?.deferredMedia = { [weak self] in
-            self?.helioData?.extractedMediaForcedNormal?.loadLinkedEntity()
-            if compact {
-              self?.helioData?.extractedMedia?.loadLinkedEntity()
+            if case let .linked(link) = self?.helioData?.extractedMediaForcedNormal {
+              link.load()
             }
           }
         }

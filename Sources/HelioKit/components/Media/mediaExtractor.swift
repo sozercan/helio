@@ -60,18 +60,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
   }
 }
 
-struct EntityExtracted<T: GenericRedditEntityDataType, B: Hashable>: Equatable {
-  static func == (lhs: EntityExtracted, rhs: EntityExtracted) -> Bool {
-    lhs.entity == rhs.entity
-  }
-
-  var subredditID: String?
-  var postID: String?
-  var commentID: String?
-  var userID: String?
-  let entity: GenericRedditEntity<T, B>
-}
-
 struct StreamableExtracted: Equatable {
   enum Provider: Equatable {
     case streamable, redgifs
@@ -159,33 +147,20 @@ enum MediaExtractedType: Equatable {
   case yt(YTMediaExtracted)
   case streamable(StreamableExtracted)
   case repost(Post)
-  case post(EntityExtracted<PostData, PostHelioData>?)
-  case comment(EntityExtracted<CommentData, CommentHelioData>?)
-  case subreddit(EntityExtracted<SubredditData, AnyHashable>?)
-  case user(EntityExtracted<UserData, AnyHashable>?)
+  case linked(RedditLink)
 }
 
 extension MediaExtractedType {
   func isTappableInFeed(mediaTappable: Bool, compact: Bool) -> Bool {
     switch self {
-    case .link, .post, .subreddit, .user: true
-    case .comment: compact || mediaTappable
-    default: mediaTappable
-    }
-  }
-
-  func loadLinkedEntity() {
-    switch self {
-    case let .post(extracted): extracted?.entity.fetchItself()
-    case let .comment(extracted): extracted?.entity.fetchItself()
-    case let .user(extracted): extracted?.entity.fetchItself()
-    case let .subreddit(extracted):
-      if let sub = extracted?.entity {
-        Task(priority: .utility) {
-          await sub.loadIfNeeded()
-        }
+    case .link: true
+    case let .linked(link):
+      if case .comment = link.entity {
+        compact || mediaTappable
+      } else {
+        true
       }
-    default: break
+    default: mediaTappable
     }
   }
 }
@@ -357,11 +332,20 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .streamable(StreamableExtracted(url: data.url))
   }
 
-  if let redditEntity = extractLinkedRedditEntity(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata) {
-    return redditEntity
+  return extractLink(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata)
+}
+
+private func extractLink(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
+  let isRedditPath = data.url.hasPrefix("/r/") || data.url.hasPrefix("/u/")
+  let linkedURL = isRedditPath ? "https://reddit.com\(data.url)" : data.url
+  if let link = RedditLink(parseRedditURL(linkedURL)) {
+    if fetchLinkMetadata {
+      link.load()
+    }
+    return .linked(link)
   }
 
-  if data.post_hint == "link" || !data.domain.isEmpty, let linkURL = URL(string: data.url) {
+  if isRedditPath || data.post_hint == "link" || !data.domain.isEmpty, let linkURL = URL(string: linkedURL) {
     return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
   }
 
@@ -371,29 +355,6 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
 extension URL {
   var isGIF: Bool {
     pathExtension.lowercased() == "gif"
-  }
-}
-
-private func extractLinkedRedditEntity(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
-  let actualURL = data.url.hasPrefix("/r/") || data.url.hasPrefix("/u/") ? "https://reddit.com\(data.url)" : data.url
-  func linked(_ media: MediaExtractedType) -> MediaExtractedType {
-    if fetchLinkMetadata {
-      media.loadLinkedEntity()
-    }
-    return media
-  }
-  switch parseRedditURL(actualURL) {
-  case let .comment(id, postID, subreddit):
-    return linked(.comment(EntityExtracted(subredditID: subreddit, postID: postID, commentID: id, entity: Comment(id: id, typePrefix: Comment.prefix))))
-  case let .post(id, subreddit):
-    return linked(.post(EntityExtracted(subredditID: subreddit, postID: id, entity: Post(id: id, typePrefix: Post.prefix))))
-  case let .subreddit(name):
-    return linked(.subreddit(EntityExtracted(subredditID: name, entity: Subreddit(id: name))))
-  case let .user(username):
-    return linked(.user(EntityExtracted(userID: username, entity: User(id: username, typePrefix: User.prefix))))
-  case .shareLink, .youtube, .other:
-    guard actualURL != data.url, let linkURL = URL(string: actualURL) else { return nil }
-    return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
   }
 }
 

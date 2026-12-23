@@ -72,8 +72,6 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     let showSelfPostThumbnails = CachedDefaults[.PostLinkDefSettings].compactMode.showPlaceholderThumbnail
     let compact = compact ?? CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[subId ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
     let showAuthorOnPostLinks = CachedDefaults[.PostLinkDefSettings].showAuthor
-    let maxDefaultHeight: CGFloat = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
-    let maxHeight: CGFloat = (maxDefaultHeight / 100) * windowHeight
     let extractedMedia = compact ? helioData?.extractedMedia : helioData?.extractedMediaForcedNormal
     let compactImgSize = scaledCompactModeThumbSize()
     let theme = selectedTheme.postLinks.theme
@@ -96,52 +94,13 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
       ACC_mediaSize = extractedMedia != nil || showSelfPostThumbnails ? compactMediaSize : .zero
     } else {
       if let extractedMedia {
-        func defaultMediaSize(_ size: CGSize, width: CGFloat) -> CGSize {
-          let knownSize = size.width > 0 && size.height > 0 ? size : CGSize(width: width, height: width)
-          let sourceHeight = knownSize.height
-          let sourceWidth = knownSize.width
-          let propHeight = (width * sourceHeight) / (sourceWidth == 0 ? 1 : sourceWidth)
-          let finalHeight = maxDefaultHeight != 110 ? Double(min(maxHeight, propHeight)) : Double(propHeight)
-          return CGSize(width: width, height: finalHeight)
-        }
-
-        switch extractedMedia {
-        case let .imgs(mediaExtracted):
-          if mediaExtracted.count == 1 {
-            ACC_mediaSize = defaultMediaSize(mediaExtracted[0].size, width: mediaWidth)
-          } else if mediaExtracted.count > 1 {
-            let size = ((mediaWidth - 8) / 2)
-            ACC_mediaSize = mediaExtracted.count == 2 ? CGSize(width: mediaWidth, height: size) : CGSize(width: mediaWidth, height: (size * 2) + ImageMediaPost.gallerySpacing)
-          }
-        case let .video(video):
-          ACC_mediaSize = defaultMediaSize(video.size, width: mediaWidth)
-        case .streamable:
-          ACC_mediaSize = CGSize(width: contentWidth, height: 100)
-        case let .yt(ytMediaExtracted):
-          let size = ytMediaExtracted.size
-          let actualHeight = (contentWidth * CGFloat(size.height)) / CGFloat(size.width)
-          ACC_mediaSize = CGSize(width: contentWidth, height: actualHeight)
-        case .link:
-          ACC_mediaSize = CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
-        case let .repost(repost):
-          if let repostSize = repost.helioData?.postDimensions {
-            ACC_mediaSize = repostSize.size
-          }
-        case .post:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .comment:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .subreddit:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .user:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        }
+        ACC_mediaSize = fullMediaSize(extractedMedia, contentWidth: contentWidth, mediaWidth: mediaWidth, windowHeight: windowHeight)
       }
     }
 
     if let extractedMedia {
       switch extractedMedia {
-      case .link, .post, .comment, .subreddit, .user, .repost:
+      case .link, .linked, .repost:
         urlTagHeight = OnlyURL.height
       default:
         break
@@ -210,6 +169,38 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     )
   }
   return .zero
+}
+
+private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, mediaWidth: CGFloat, windowHeight: Double) -> CGSize {
+  func fitted(_ size: CGSize) -> CGSize {
+    let known = size.width > 0 && size.height > 0 ? size : CGSize(width: mediaWidth, height: mediaWidth)
+    let height = mediaWidth * known.height / (known.width == 0 ? 1 : known.width)
+    let limit = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
+    return CGSize(width: mediaWidth, height: limit != 110 ? min(limit / 100 * windowHeight, height) : height)
+  }
+
+  switch media {
+  case let .imgs(images):
+    let side = (mediaWidth - 8) / 2
+    return switch images.count {
+    case 0: .zero
+    case 1: fitted(images[0].size)
+    case 2: CGSize(width: mediaWidth, height: side)
+    default: CGSize(width: mediaWidth, height: side * 2 + ImageMediaPost.gallerySpacing)
+    }
+  case let .video(video):
+    return fitted(video.size)
+  case .streamable:
+    return CGSize(width: contentWidth, height: 100)
+  case let .yt(video):
+    return CGSize(width: contentWidth, height: contentWidth * video.size.height / video.size.width)
+  case .link:
+    return CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
+  case .linked:
+    return CGSize(width: contentWidth, height: RedditMediaPost.height)
+  case let .repost(repost):
+    return repost.helioData?.postDimensions.size ?? .zero
+  }
 }
 
 private func postBadgeHeight(_ badge: BadgeTheme, showAuthor: Bool, dynamicTypeSize: DynamicTypeSize) -> Double {
