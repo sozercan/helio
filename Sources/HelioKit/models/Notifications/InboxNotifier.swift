@@ -33,6 +33,67 @@ extension Defaults.Keys {
   static let InboxNotificationDefSettings = Key<InboxNotificationDefSettings>("InboxNotificationDefSettings", default: .init())
 }
 
+extension InboxNotificationDefSettings {
+  mutating func merge(_ others: [RedditCredential], into account: RedditCredential) {
+    guard let authorization = account.authorizationID else { return }
+    let baselineKey = InboxNotificationPlan.baselineKey(for: authorization)
+    for other in others {
+      let key = other.authorizationID.map(InboxNotificationPlan.baselineKey)
+      if let index = baselinedAccounts.firstIndex(where: { $0 == key }) {
+        baselinedAccounts.remove(at: index)
+        if !baselinedAccounts.contains(baselineKey) {
+          baselinedAccounts.append(baselineKey)
+        }
+      }
+      let prefix = "\(other.id.uuidString):"
+      guard notifiedIDs.contains(where: { $0.hasPrefix(prefix) }) else { continue }
+      var seen = Set<String>()
+      notifiedIDs = notifiedIDs.map { key in
+        key.hasPrefix(prefix) ? InboxNotificationPlan.key(accountID: account.id, fullname: String(key.dropFirst(prefix.count))) : key
+      }.filter { seen.insert($0).inserted }
+    }
+  }
+
+  mutating func forget(_ account: RedditCredential) {
+    notifiedIDs.removeAll { $0.hasPrefix("\(account.id.uuidString):") }
+    if let authorization = account.authorizationID {
+      baselinedAccounts.removeAll { $0 == InboxNotificationPlan.baselineKey(for: authorization) }
+    }
+  }
+}
+
+struct InboxBadge {
+  struct Inbox {
+    var signIns: Set<RedditCredential.AuthorizationID>
+    var unread: Int
+  }
+
+  private(set) var inboxes: [Inbox] = []
+
+  var total: Int {
+    inboxes.reduce(0) { $0 + $1.unread }
+  }
+
+  mutating func add(_ signIns: [RedditCredential], unread: Int) {
+    inboxes.append(Inbox(signIns: Set(signIns.compactMap(\.authorizationID)), unread: unread))
+  }
+
+  mutating func apply(_ change: SelectedAccountProfile.InboxChange, for authorization: RedditCredential.AuthorizationID) -> Bool {
+    guard let index = inboxes.firstIndex(where: { $0.signIns.contains(authorization) }) else { return false }
+    let updated = change.applied(to: inboxes[index].unread)
+    guard updated != inboxes[index].unread else { return false }
+    inboxes[index].unread = updated
+    return true
+  }
+
+  mutating func forget(_ accountID: UUID) {
+    for index in inboxes.indices {
+      inboxes[index].signIns = inboxes[index].signIns.filter { $0.credentialID != accountID }
+    }
+    inboxes.removeAll(where: \.signIns.isEmpty)
+  }
+}
+
 struct InboxNotificationPlan: Equatable {
   struct Item: Equatable {
     let key: String
@@ -57,6 +118,18 @@ struct InboxNotificationPlan: Equatable {
     hasher.update(data: Data(authorization.credentialID.uuidString.utf8))
     hasher.update(data: authorization.grantID)
     return hasher.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func signInsByUser(_ accounts: [RedditCredential], preferring selectedID: UUID?) -> [[RedditCredential]] {
+    var users: [[RedditCredential]] = []
+    for account in accounts {
+      if let index = users.firstIndex(where: { $0.contains { $0.isSameUser(as: account) } }) {
+        users[index].insert(account, at: account.id == selectedID ? 0 : users[index].endIndex)
+      } else {
+        users.append([account])
+      }
+    }
+    return users
   }
 
   static func make(unread: [(accountID: UUID, messages: [MessageData])], alreadyNotified: [String], baselinedAccounts: [String], baselineKeys: [UUID: String] = [:], announce: Bool) -> InboxNotificationPlan {
@@ -127,7 +200,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "InboxNotifier")
   private var pollTask: Task<Void, Never>?
   private var generation = 0
-  private var badgeCounts: [RedditCredential.AuthorizationID: Int] = [:]
+  private var badge = InboxBadge()
   private var inAppReads = 0
   static let pageLimit = 100
   static let maxPages = 5
@@ -160,7 +233,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     guard enabled else {
       Defaults[.InboxNotificationDefSettings].enabled = false
       Defaults[.InboxNotificationDefSettings].baselinedAccounts = []
-      badgeCounts = [:]
+      badge = InboxBadge()
       pollTask?.cancel()
       pollTask = nil
       BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
@@ -237,12 +310,21 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     var messages: [MessageData] = []
     var after = ""
     for _ in 0 ..< Self.maxPages {
-      guard isCurrent(generation), isSignedIn(account), let page = await RedditAPI.shared.fetchUnreadPage(after: after, limit: Self.pageLimit, altCredential: account), page.skipped == 0 else { return nil }
-      messages += page.messages
-      guard let next = page.after, !next.isEmpty, !page.messages.isEmpty else { break }
+      guard isCurrent(generation), isSignedIn(account), case let .success(page) = await RedditAPI.shared.fetchInbox(folder: .unread, after: after, limit: Self.pageLimit, markRead: false, account: account), page.skipped == 0 else { return nil }
+      messages += page.items
+      guard let next = page.after, !next.isEmpty, !page.items.isEmpty else { break }
       after = next
     }
     return messages
+  }
+
+  private func fetchUnread(anyOf signIns: [RedditCredential], generation: Int) async -> (account: RedditCredential, messages: [MessageData])? {
+    for account in signIns {
+      if let messages = await fetchUnread(account, generation: generation), isSignedIn(account) {
+        return (account, messages)
+      }
+    }
+    return nil
   }
 
   private func isSignedIn(_ account: RedditCredential) -> Bool {
@@ -268,34 +350,36 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     guard isCurrent(generation) else { return false }
     var unread: [(accountID: UUID, messages: [MessageData])] = []
     var loadedAccounts: [RedditCredential] = []
-    var total = 0
-    var counts: [RedditCredential.AuthorizationID: Int] = [:]
+    var badge = InboxBadge()
+    var merged: [(account: RedditCredential, others: [RedditCredential])] = []
     var everyAccountLoaded = true
     var unknownAccounts: Set<UUID> = []
-    for account in RedditCredentialsManager.shared.validCredentials {
+    for signIns in InboxNotificationPlan.signInsByUser(RedditCredentialsManager.shared.validCredentials, preferring: Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
+      let loaded = await fetchUnread(anyOf: signIns, generation: generation)
       guard isCurrent(generation) else { return false }
-      guard let messages = await fetchUnread(account, generation: generation), isSignedIn(account) else {
+      guard let (account, messages) = loaded else {
         everyAccountLoaded = false
-        unknownAccounts.insert(account.id)
+        unknownAccounts.formUnion(signIns.map(\.id))
         continue
       }
       let fresh = messages.filter { $0.new ?? false }
-      total += fresh.count
-      if let authorization = account.authorizationID {
-        counts[authorization, default: 0] += fresh.count
-      }
+      badge.add(signIns, unread: fresh.count)
       unread.append((account.id, fresh))
       loadedAccounts.append(account)
+      merged.append((account, signIns.filter { $0.id != account.id }))
     }
     guard isCurrent(generation) else { return false }
     let current = Set(unread.flatMap { account in account.messages.compactMap { $0.name.map { InboxNotificationPlan.key(accountID: account.accountID, fullname: $0) } } })
-    let settings = Defaults[.InboxNotificationDefSettings]
+    var settings = Defaults[.InboxNotificationDefSettings]
+    for (account, others) in merged {
+      settings.merge(others, into: account)
+    }
     let baselineKeys = Dictionary(loadedAccounts.compactMap { account in account.authorizationID.map { (account.id, InboxNotificationPlan.baselineKey(for: $0)) } }, uniquingKeysWith: { first, _ in first })
     let plan = InboxNotificationPlan.make(unread: unread, alreadyNotified: settings.notifiedIDs, baselinedAccounts: settings.baselinedAccounts, baselineKeys: baselineKeys, announce: announce)
     Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering(plan.silentKeys, in: settings.notifiedIDs, keeping: current, unknownAccounts: unknownAccounts)
     Defaults[.InboxNotificationDefSettings].baselinedAccounts = plan.baselinedAccounts
     for item in plan.items {
-      guard isCurrent(generation), loadedAccounts.contains(where: { $0.id == item.accountID && isSignedIn($0) }) else { continue }
+      guard isCurrent(generation), let account = loadedAccounts.first(where: { $0.id == item.accountID }), isSignedIn(account) else { continue }
       let content = UNMutableNotificationContent()
       content.title = item.title
       content.body = item.body
@@ -303,12 +387,16 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       content.threadIdentifier = item.accountID.uuidString
       var userInfo = item.target?.userInfo ?? [:]
       userInfo[Self.accountKey] = item.accountID.uuidString
-      if let authorization = loadedAccounts.first(where: { $0.id == item.accountID })?.authorizationID {
+      if let authorization = account.authorizationID {
         userInfo[Self.authorizationKey] = InboxNotificationPlan.baselineKey(for: authorization)
       }
       content.userInfo = userInfo
       do {
         try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: item.key, content: content, trigger: nil))
+        guard isSignedIn(account) else {
+          UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [item.key])
+          continue
+        }
         let history = Defaults[.InboxNotificationDefSettings].notifiedIDs
         Defaults[.InboxNotificationDefSettings].notifiedIDs = InboxNotificationPlan.remembering([item.key], in: history, keeping: current, unknownAccounts: unknownAccounts)
       } catch {
@@ -321,19 +409,32 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
       return false
     }
     if loadedAccounts.allSatisfy(isSignedIn) {
-      badgeCounts = counts
-      try? await UNUserNotificationCenter.current().setBadgeCount(total)
+      self.badge = badge
+      try? await UNUserNotificationCenter.current().setBadgeCount(badge.total)
     }
     return true
   }
 
   func noteInAppRead(_ change: SelectedAccountProfile.InboxChange, for authorization: RedditCredential.AuthorizationID) {
     inAppReads += 1
-    guard isEnabled, let count = badgeCounts[authorization] else { return }
-    let updated = change.applied(to: count)
-    guard updated != count else { return }
-    badgeCounts[authorization] = updated
-    let total = badgeCounts.values.reduce(0, +)
+    guard isEnabled, badge.apply(change, for: authorization) else { return }
+    showBadge()
+  }
+
+  func forget(_ account: RedditCredential) {
+    let notified = Defaults[.InboxNotificationDefSettings].notifiedIDs.filter { $0.hasPrefix("\(account.id.uuidString):") }
+    Defaults[.InboxNotificationDefSettings].forget(account)
+    if !notified.isEmpty {
+      UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: notified)
+    }
+    badge.forget(account.id)
+    if isEnabled {
+      showBadge()
+    }
+  }
+
+  private func showBadge() {
+    let total = badge.total
     Task { try? await UNUserNotificationCenter.current().setBadgeCount(total) }
   }
 

@@ -48,16 +48,12 @@ struct RouterDestinationView: View {
     case let .reddit(reddDest):
       switch reddDest {
       case let .post(post):
-        if let sub = post.helioData?.subreddit {
-          PostView(post: post, subreddit: sub)
-        }
+        PostView(post: post, subreddit: post.subreddit)
       case let .postHighlighted(post, highlightID):
-        if let sub = post.helioData?.subreddit {
-          PostView(post: post, subreddit: sub, highlightID: highlightID)
-        }
+        PostView(post: post, subreddit: post.subreddit, highlightID: highlightID)
       case let .subFeed(sub):
         SubredditPosts(subreddit: sub)
-          .id(dest.subredditFeedName ?? sub.id)
+          .id(sub.id)
       case let .subInfo(sub):
         SubredditInfo(subreddit: sub)
       case let .multiFeed(multi):

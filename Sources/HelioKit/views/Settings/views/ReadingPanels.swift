@@ -9,18 +9,17 @@ struct FeedsPanel: View {
   @Default(.PostLinkDefSettings) private var post
   @Default(.PostPageDefSettings) private var page
   @Default(.SubredditFeedDefSettings) private var feed
-  @Default(.GeneralDefSettings) private var general
 
   var body: some View {
     List {
       Group {
         Section("On launch") {
           Picker("Launch feed", selection: $behavior.preferenceDefaultFeed) {
-            Text("Home").tag("home")
-            Text("For You").tag(forYouKeyword)
-            Text("Popular").tag("popular")
-            Text("All").tag("all")
-            Text("Subscription List").tag("subList")
+            Text("Home").tag(Feed?.some(.home))
+            Text("For You").tag(Feed?.some(.forYou))
+            Text("Popular").tag(Feed?.some(.popular))
+            Text("All").tag(Feed?.some(.all))
+            Text("Subscription List").tag(Feed?.none)
           }
           .settingID(.launchFeed)
 
@@ -28,7 +27,7 @@ struct FeedsPanel: View {
             .settingID(.restoreReadingSession)
             .onChange(of: behavior.restoreReadingSession) { _, enabled in
               if enabled {
-                if let accountID = general.redditCredentialSelectedID,
+                if let accountID = RedditCredentialsManager.selectedAccountID,
                    let snapshot = nav.currentSessionSnapshot(for: accountID)
                 {
                   ReadingSessionStore.save(feedName: snapshot.feedName, accountID: accountID, openPost: snapshot.openPost)

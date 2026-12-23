@@ -27,7 +27,10 @@ struct SettingsBackup: FileDocument {
     FileWrapper(regularFileWithContents: data)
   }
 
-  static func restore(_ data: Data, defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared) throws {
+  static func restore(
+    _ data: Data, defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared,
+    subredditNames: () -> [String: SubredditName] = { CachedSub.namesByFullname() },
+  ) throws {
     let invalid = CocoaError(.fileReadCorruptFile)
     guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid }
     let settings: [String: Any]
@@ -67,7 +70,7 @@ struct SettingsBackup: FileDocument {
       guard let value = raw as? Int, ContentTextScale.adjustmentRange.contains(value) else { throw invalid }
       validated[size] = value
     }
-    let canvas = Defaults.Keys.canvasSubreddits.name
+    let canvas = SubredditFeedDefSettings.canvasKey
     if let raw = settings[canvas] {
       guard let names = raw as? [String] else { throw invalid }
       validated[canvas] = names
@@ -79,5 +82,6 @@ struct SettingsBackup: FileDocument {
     for (key, value) in validated {
       defaults.set(value, forKey: key)
     }
+    SubredditFeedDefSettings.migrateStored(in: defaults, names: subredditNames)
   }
 }

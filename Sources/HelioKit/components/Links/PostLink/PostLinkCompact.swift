@@ -26,12 +26,12 @@ struct PostLinkCompactThumbPlaceholder: View, Equatable {
 struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.screenAccount) private var account
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
-    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.helioData === rhs.helioData && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.veil == rhs.veil
   }
 
   let post: Post
-  let sub: Subreddit
   let helioData: PostHelioData
   weak var controller: UIViewController?
   var theme: SubPostsListTheme
@@ -56,7 +56,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
     }
   }
 
@@ -71,7 +71,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @ViewBuilder
   func votesPiece() -> some View {
     if let data = post.data, defSettings.showVotesCluster {
-      VotesCluster(votesKit: data.votesKit, voteAction: post.vote, vertical: true, showUpVoteRatio: defSettings.showUpVoteRatio)
+      VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, vertical: true, showUpVoteRatio: defSettings.showUpVoteRatio)
     }
   }
 
@@ -148,7 +148,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
         .zIndex(1)
         .frame(maxWidth: .infinity, alignment: .topLeading)
       }
-      .postLinkStyle(post: post, sub: sub, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
+      .postLinkStyle(post: post, sub: helioData.subreddit, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
       .swipyUI(onTap: openPost, actionsSet: defSettings.swipeActions, entity: post)
     }
   }

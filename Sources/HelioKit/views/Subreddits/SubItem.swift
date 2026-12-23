@@ -20,24 +20,25 @@ struct SubItemButton: View, Equatable {
 
 struct SubItem: View, Equatable {
   static func == (lhs: SubItem, rhs: SubItem) -> Bool {
-    lhs.sub == rhs.sub && lhs.sub.data?.user_is_subscriber == rhs.sub.data?.user_is_subscriber && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
+    lhs.sub == rhs.sub && lhs.membership == rhs.membership && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
   }
 
   var isActive: Bool
   var inSidebar: Bool
   var sub: Subreddit
-  var cachedSub: CachedSub
+  var membership: Membership
   var open: () -> Void
   @Environment(\.backgroundProminence) private var prominence
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
 
   func favoriteToggle() {
-    sub.favoriteToggle(entity: cachedSub)
+    sub.favoriteToggle(account: account?.credential)
   }
 
   var body: some View {
     if let data = sub.data {
-      let favorite = cachedSub.user_has_favorited
+      let favorite = membership.favorite
       let name = data.display_name ?? sub.id
       HStack {
         Label {
@@ -71,13 +72,13 @@ struct SubItem: View, Equatable {
           ShareUtils.shareItem(item: "https://reddit.com/r/\(name)")
         }
         Divider()
-        if data.user_is_subscriber == true {
+        if membership.subscribed {
           Button("Unsubscribe", systemImage: "minus.circle", role: .destructive) {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         } else {
           Button("Subscribe", systemImage: "plus.circle") {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         }
       }

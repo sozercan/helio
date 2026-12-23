@@ -4,11 +4,11 @@ import SwiftUI
 struct SubredditsStack: View {
   @State var router: Router
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
-  @Default(.GeneralDefSettings) private var generalDefSettings
   @State private var columnVisibility: NavigationSplitViewVisibility = .all
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.windowMetrics) private var windowMetrics
+  @Environment(\.screenAccount) private var account
   private final class FrameBox {
     var frame: CGRect = .zero
   }
@@ -174,9 +174,9 @@ struct SubredditsStack: View {
 
   @ViewBuilder
   private func subsList(inSidebar: Bool) -> some View {
-    if let redditCredentialSelectedID = generalDefSettings.redditCredentialSelectedID {
-      Subreddits(firstDestination: sidebarSelection(inSidebar: inSidebar), loaded: loaded, currentCredentialID: redditCredentialSelectedID, inSidebar: inSidebar)
-        .id("subreddits-list-\(redditCredentialSelectedID)")
+    if let accountID = account?.id {
+      Subreddits(firstDestination: sidebarSelection(inSidebar: inSidebar), loaded: loaded, currentCredentialID: accountID, inSidebar: inSidebar)
+        .id("subreddits-list-\(accountID)")
         .attachViewControllerToRouter(tabID: .posts)
         .environment(\.navColumn, .feed)
         .hidesSidebarToggleOnMac()
@@ -209,7 +209,7 @@ struct SubredditsStack: View {
     let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
     guard !loaded, layout.measured else { return }
     let savedSnapshot: ReadingSessionSnapshot? = if behaviorDefSettings.restoreReadingSession,
-                                                    let accountID = generalDefSettings.redditCredentialSelectedID
+                                                    let accountID = account?.id
     {
       ReadingSessionStore.load(accountID: accountID)
     } else {
@@ -235,17 +235,17 @@ struct SubredditsStack: View {
     }
   }
 
-  static func launchFeed(defaultFeed: String, showsColumns: Bool, current: Router.NavDest?, forYouAvailable: Bool = true) -> Router.NavDest? {
+  static func launchFeed(defaultFeed: Feed?, showsColumns: Bool, current: Router.NavDest?, forYouAvailable: Bool = true) -> Router.NavDest? {
     guard current == nil else { return nil }
-    if defaultFeed != "subList" {
-      return supportedFeed(.reddit(.subFeed(QuickAction.subreddit(named: defaultFeed))), forYouAvailable: forYouAvailable)
+    if let defaultFeed {
+      return supportedFeed(.reddit(.subFeed(QuickAction.subreddit(for: defaultFeed))), forYouAvailable: forYouAvailable)
     }
-    return showsColumns ? .reddit(.subFeed(Subreddit(id: "home"))) : nil
+    return showsColumns ? .reddit(.subFeed(Subreddit(.home))) : nil
   }
 
   static func supportedFeed(_ dest: Router.NavDest?, forYouAvailable: Bool) -> Router.NavDest? {
-    if !forYouAvailable, case let .reddit(.subFeed(sub)) = dest, sub.id == forYouKeyword {
-      return .reddit(.subFeed(Subreddit(id: "home")))
+    if !forYouAvailable, dest?.feed == .forYou {
+      return .reddit(.subFeed(Subreddit(.home)))
     }
     return dest
   }
@@ -270,20 +270,16 @@ struct SubredditsStack: View {
           .attachViewControllerToRouter(tabID: .posts)
       case let .reddit(.subFeed(sub)):
         SubredditPosts(subreddit: sub)
-          .id("\(Router.NavDest.reddit(.subFeed(sub)).subredditFeedName ?? sub.id)-sub-first-tab")
+          .id("\(sub.id)-sub-first-tab")
           .attachViewControllerToRouter(tabID: .posts)
       case let .reddit(.post(post)):
-        if let sub = post.helioData?.subreddit {
-          PostView(post: post, subreddit: sub)
-            .id("\(post.id)-post-first-tab")
-            .attachViewControllerToRouter(tabID: .posts)
-        }
+        PostView(post: post, subreddit: post.subreddit)
+          .id("\(post.id)-post-first-tab")
+          .attachViewControllerToRouter(tabID: .posts)
       case let .reddit(.postHighlighted(post, highlightID)):
-        if let sub = post.helioData?.subreddit {
-          PostView(post: post, subreddit: sub, highlightID: highlightID)
-            .id("\(post.id)-\(highlightID)-post-first-tab")
-            .attachViewControllerToRouter(tabID: .posts)
-        }
+        PostView(post: post, subreddit: post.subreddit, highlightID: highlightID)
+          .id("\(post.id)-\(highlightID.rowID)-post-first-tab")
+          .attachViewControllerToRouter(tabID: .posts)
       case let .reddit(.user(user)):
         UserView(user: user)
           .id("\(user.id)-user-first-tab")

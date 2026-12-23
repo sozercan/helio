@@ -79,6 +79,6 @@ struct ListingDecodingTests {
     let data = try JSONSerialization.data(withJSONObject: ["kind": "Listing", "data": ["children": [["kind": "t1", "data": comment]]]])
     let listing = try JSONDecoder().decode(Listing<CommentData>.self, from: data)
 
-    #expect(Post(id: "p", subID: "pics").getCommentIds(comments: listing.data) == ["c1"])
+    #expect(Post(id: "p", subreddit: "pics").getCommentIds(comments: listing.data) == ["c1"])
   }
 }

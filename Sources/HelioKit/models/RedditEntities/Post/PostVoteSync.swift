@@ -1,5 +1,5 @@
-import Defaults
 import Foundation
+import SwiftUI
 import Synchronization
 
 final class PostVoteSync: Sendable {
@@ -26,9 +26,11 @@ final class PostVoteSync: Sendable {
 
   private final class WeakPost: @unchecked Sendable {
     weak var post: Post?
+    let accountID: UUID?
 
-    init(_ post: Post) {
+    init(_ post: Post, _ accountID: UUID?) {
       self.post = post
+      self.accountID = accountID
     }
   }
 
@@ -46,15 +48,13 @@ final class PostVoteSync: Sendable {
 
   private let state = Mutex(State())
   private let now: @Sendable () -> Date
-  private let accountID: @Sendable () -> UUID?
 
-  init(now: @escaping @Sendable () -> Date = Date.init, accountID: @escaping @Sendable () -> UUID? = { Defaults[.GeneralDefSettings].redditCredentialSelectedID }) {
+  init(now: @escaping @Sendable () -> Date = Date.init) {
     self.now = now
-    self.accountID = accountID
   }
 
-  func reconciled(_ data: PostData) -> PostData {
-    let key = VoteKey(accountID: accountID(), postID: data.id)
+  func reconciled(_ data: PostData, for accountID: UUID?) -> PostData {
+    let key = VoteKey(accountID: accountID, postID: data.id)
     let now = now()
     let vote: Vote? = state.withLock { state in
       guard let entry = state.votes[key] else { return nil }
@@ -87,9 +87,9 @@ final class PostVoteSync: Sendable {
     }
   }
 
-  func register(_ post: Post) {
+  func register(_ post: Post, for accountID: UUID?) {
     let id = post.id
-    let ref = WeakPost(post)
+    let ref = WeakPost(post, accountID)
     state.withLock { state in
       var refs = state.posts[id, default: []].filter { $0.post != nil && $0.post !== post }
       refs.append(ref)
@@ -102,13 +102,12 @@ final class PostVoteSync: Sendable {
   }
 
   @discardableResult
-  func record(_ likes: Bool?, for id: String, replacing previous: Bool? = nil) -> Vote {
-    let account = accountID()
+  func record(_ likes: Bool?, for id: String, by accountID: UUID?, replacing previous: Bool? = nil) -> Vote {
     let castAt = now()
     return state.withLock { state in
       state.nextSequence += 1
-      let vote = Vote(sequence: state.nextSequence, accountID: account, likes: likes, castAt: castAt)
-      let key = VoteKey(accountID: account, postID: id)
+      let vote = Vote(sequence: state.nextSequence, accountID: accountID, likes: likes, castAt: castAt)
+      let key = VoteKey(accountID: accountID, postID: id)
       var entry = state.votes[key] ?? Entry()
       if entry.pending.isEmpty, entry.confirmed == nil {
         entry.base = previous
@@ -133,7 +132,7 @@ final class PostVoteSync: Sendable {
 
   func fail(_ vote: Vote, for id: String) -> Fallback? {
     let key = VoteKey(accountID: vote.accountID, postID: id)
-    let fallback: Fallback? = state.withLock { state in
+    return state.withLock { state in
       guard var entry = state.votes[key], entry.pending.contains(vote) else { return nil }
       let wasShown = entry.pending.last == vote && entry.confirmed.map { $0.sequence < vote.sequence } ?? true
       entry.pending.removeAll { $0 == vote }
@@ -147,11 +146,24 @@ final class PostVoteSync: Sendable {
       state.votes[key] = entry.pending.isEmpty && entry.confirmed == nil ? nil : entry
       return wasShown ? Fallback(likes: likes) : nil
     }
-    return vote.accountID == accountID() ? fallback : nil
   }
 
-  func copies(of id: String, except post: Post) -> [Post] {
+  func shown(_ id: String, to accountID: UUID?) -> [Post] {
     let refs = state.withLock { state in state.posts[id] ?? [] }
-    return refs.compactMap(\.post).filter { $0 !== post }
+    return refs.filter { $0.accountID == accountID }.compactMap(\.post)
+  }
+}
+
+struct JoinsVoteSync: ViewModifier {
+  let post: Post
+  @Environment(\.screenAccount) private var account
+
+  private struct Key: Hashable {
+    let post: ObjectIdentifier
+    let accountID: UUID?
+  }
+
+  func body(content: Content) -> some View {
+    content.task(id: Key(post: ObjectIdentifier(post), accountID: account?.id)) { post.joinVoteSync(for: account?.id) }
   }
 }

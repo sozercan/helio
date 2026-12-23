@@ -39,40 +39,23 @@ struct FeedRequestTests {
     return Session(configuration: configuration)
   }
 
-  @Test(arguments: [false, true]) func savedUsesOneAccountForItsURLAndAuthorization(legacyFetch: Bool) async throws {
+  @Test func savedUsesOneAccountForItsURLAndAuthorization() async throws {
     let first = account("placeholder_first")
-    let second = account("placeholder_second")
-    let reads = Mutex(0)
-    let api = RedditAPI(session: session(), currentAccount: {
-      let count = reads.withLock { $0 += 1
-        return $0
-      }
-      return count == 1 ? first : second
-    })
-    if legacyFetch {
-      let result = await api.fetchSavedPosts(savedKeyword)
-      #expect(result != nil)
-    } else {
-      let result = await api.fetchSubPosts(savedKeyword, limit: 15)
-      #expect(result != nil)
-    }
+    let api = RedditAPI(session: session())
+    let result = await api.fetchSubPosts(.saved, limit: 15, account: first)
+    #expect(result.value != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
     #expect(requests.count == 1)
-    let expectedPath = legacyFetch ? "/user/placeholder_first/saved" : "/user/placeholder_first/saved/best.json"
-    #expect(request.url?.path == expectedPath)
+    #expect(request.url?.path == "/user/placeholder_first/saved/best.json")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer placeholder-placeholder_first-access-token")
-    let accountReads = reads.withLock { $0 }
-    #expect(accountReads == 1)
   }
 
   @Test(arguments: [nil, ""] as [String?]) func savedWithoutAUsernameFailsWithoutRequestingHome(name: String?) async {
     let credential = account(name)
-    let api = RedditAPI(session: session(), currentAccount: { credential })
-    let feed = await api.fetchSubPosts(savedKeyword)
-    let saved = await api.fetchSavedPosts(savedKeyword)
-    #expect(feed == nil)
-    #expect(saved == nil)
+    let api = RedditAPI(session: session())
+    let feed = await api.fetchSubPosts(.saved, account: credential)
+    #expect(feed.value == nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.isEmpty)
   }
@@ -82,11 +65,11 @@ struct FeedRequestTests {
     let credential = account(nil)
     let manager = RedditCredentialsManager(credentials: [credential])
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder_migrated","name":"placeholder_migrated"}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in data }, persistUserName: { manager.backfillUserName($0, for: $1) })
+    let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in data }, confirmUser: { manager.confirmUser($0, for: $1) })
     await profile.refresh()
-    let api = RedditAPI(session: session(), currentAccount: { await manager.selectedCredential })
-    let result = await api.fetchSubPosts(savedKeyword)
-    #expect(result != nil)
+    let api = RedditAPI(session: session())
+    let result = try await api.fetchSubPosts(.saved, account: #require(manager.selectedCredential))
+    #expect(result.value != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
     #expect(request.url?.path == "/user/placeholder_migrated/saved/best.json")
@@ -96,11 +79,11 @@ struct FeedRequestTests {
 
   @Test func everyFeedEndpointUsesItsExplicitLimit() async throws {
     let credential = account(nil)
-    let api = RedditAPI(session: session(), currentAccount: { credential })
-    _ = await api.fetchSubPosts("", limit: 15)
-    _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
-    _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: nil, sortOption: .best, limit: 15))
+    let api = RedditAPI(session: session())
+    _ = await api.fetchSubPosts(.home, limit: 15, account: credential)
+    _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15, account: credential)
+    _ = await api.fetchUserOverview("placeholder", limit: 15, account: credential)
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(), sort: .relevance(.all), limit: 15), account: credential)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -111,13 +94,24 @@ struct FeedRequestTests {
     #expect(requests.first?.url?.path == "/best.json")
   }
 
+  @Test(arguments: [
+    (Feed.home, "/best.json"), (.popular, "/r/popular/best.json"), (.all, "/r/all/best.json"),
+    (.subreddit("home"), "/r/home/best.json"), (Feed(named: "All"), "/r/all/best.json"), (Feed(named: "one+two"), "/r/one+two/best.json"),
+  ]) func aSubredditNamedLikeAFeedLoadsTheSubreddit(feed: Feed, path: String) async {
+    let credential = account(nil)
+    let api = RedditAPI(session: session())
+    _ = await api.fetchSubPosts(feed, limit: 15, account: credential)
+    let requests = FeedRequestProtocol.requests.withLock { $0 }
+    #expect(requests.map(\.url?.path) == [path])
+  }
+
   @Test func everyFeedEndpointAsksForUnescapedText() async throws {
     let credential = account(nil)
-    let api = RedditAPI(session: session(), currentAccount: { credential })
-    _ = await api.fetchSubPosts("", limit: 15)
-    _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
-    _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: ["A & B"], searchQuery: "cats & dogs", sortOption: .best, limit: 15))
+    let api = RedditAPI(session: session())
+    _ = await api.fetchSubPosts(.home, limit: 15, account: credential)
+    _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15, account: credential)
+    _ = await api.fetchUserOverview("placeholder", limit: 15, account: credential)
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "cats & dogs", flair: "A & B"), sort: .relevance(.all), limit: 15), account: credential)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -129,52 +123,19 @@ struct FeedRequestTests {
 }
 
 extension FeedRequestTests {
-  @MainActor
-  @Test func anAccountSwitchAndBackDuringDispatchCannotFetchAnotherAccountsSavedItems() async throws {
+  @Test func everyFeedEndpointSendsTheGivenAccount() async {
     let first = account("placeholder_first")
-    let second = account("placeholder_second")
-    var selected = first
-    let reads = Mutex(0)
-    let api = RedditAPI(session: session(), currentAccount: {
-      reads.withLock { $0 += 1 }
-      return second
-    })
-    let manager = FeedItemsManager(sorting: .best, currentCredential: { selected }, fetchFn: { after, sorting, _, _, context in
-      selected = second
-      let result = await api.fetchSubPosts(savedKeyword, limit: context.limit, sort: sorting ?? .best, after: after, altCredential: context.credential)
-      selected = first
-      guard let result else { return nil }
-      return ([], result.1)
-    })
-    await manager.reload()
-    let requests = FeedRequestProtocol.requests.withLock { $0 }
-    let request = try #require(requests.first)
-    #expect(requests.count == 1)
-    #expect(request.url?.path == "/user/placeholder_first/saved/best.json")
-    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer placeholder-placeholder_first-access-token")
-    #expect(reads.withLock { $0 } == 0)
-    #expect(manager.displayMode == .empty)
-  }
-
-  @Test func everyFeedEndpointHonorsTheCapturedCredentialWithoutReadingSelection() async {
-    let first = account("placeholder_first")
-    let second = account("placeholder_second")
-    let reads = Mutex(0)
-    let api = RedditAPI(session: session(), currentAccount: {
-      reads.withLock { $0 += 1 }
-      return second
-    })
-    _ = await api.fetchSubPosts("", limit: 15, altCredential: first)
-    _ = await api.fetchMultiPosts(path: "/user/placeholder_first/m/example", limit: 15, altCredential: first)
-    _ = await api.fetchUserOverview("placeholder_first", limit: 15, altCredential: first)
-    _ = await api.fetchInbox(limit: 15, altCredential: first)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: nil, sortOption: .best, limit: 15), altCredential: first)
+    let api = RedditAPI(session: session())
+    _ = await api.fetchSubPosts(.home, limit: 15, account: first)
+    _ = await api.fetchMultiPosts(path: "/user/placeholder_first/m/example", limit: 15, account: first)
+    _ = await api.fetchUserOverview("placeholder_first", limit: 15, account: first)
+    _ = await api.fetchInbox(limit: 15, account: first)
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(), sort: .relevance(.all), limit: 15), account: first)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 5)
     for request in requests {
       #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer placeholder-placeholder_first-access-token")
     }
-    #expect(reads.withLock { $0 } == 0)
   }
 }
 
@@ -195,10 +156,10 @@ extension FeedRequestTests {
   ])
   func multiFeedsRequestTheChosenSort(_ sortCase: MultiSortCase) async throws {
     let credential = account("placeholder")
-    let api = RedditAPI(session: session(), currentAccount: { credential })
+    let api = RedditAPI(session: session())
     for multiPath in ["/user/placeholder/m/example", "/user/placeholder/m/example/"] {
       FeedRequestProtocol.requests.withLock { $0 = [] }
-      _ = await api.fetchMultiPosts(path: multiPath, sort: sortCase.sort, limit: 15, altCredential: credential)
+      _ = await api.fetchMultiPosts(path: multiPath, sort: sortCase.sort, limit: 15, account: credential)
       let request = try #require(FeedRequestProtocol.requests.withLock { $0 }.first)
       let url = try #require(request.url)
       let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems

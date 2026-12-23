@@ -4,7 +4,7 @@ import Testing
 
 struct CommandTargetsTests {
   private func posts(_ ids: [String]) -> [Post] {
-    ids.map { Post(id: $0, subID: "apple") }
+    ids.map { Post(id: $0, subreddit: "apple") }
   }
 
   @Test func nextAndPreviousPostFollowTheFeed() {
@@ -22,7 +22,7 @@ struct CommandTargetsTests {
 
   @Test func aPostThatIsNotInTheFeedHasNoNeighbors() {
     let feed = posts(["a", "b"])
-    #expect(CommandTargets.post(1, from: Post(id: "z", subID: "apple").id, in: feed) == nil)
+    #expect(CommandTargets.post(1, from: Post(id: "z", subreddit: "apple").id, in: feed) == nil)
   }
 
   @Test func refreshActsOnTheScreenShownLast() {
@@ -54,7 +54,7 @@ struct CommandTargetsTests {
     var focused: [String] = []
     _ = targets.register(.init(kind: .subs, focusSearch: { focused.append("subs") }))
     let feed = targets.register(.init(kind: .feed, focusSearch: { focused.append("feed") }))
-    _ = targets.register(.init(kind: .post, post: Post(id: "a", subID: "apple")))
+    _ = targets.register(.init(kind: .post, post: Post(id: "a", subreddit: "apple")))
     targets.find(nav: Nav())
     targets.unregister(feed)
     targets.find(nav: Nav())
@@ -64,8 +64,8 @@ struct CommandTargetsTests {
 
   @Test func theOpenPostIsThePostShownLast() {
     let targets = CommandTargets()
-    let first = Post(id: "a", subID: "apple")
-    let second = Post(id: "b", subID: "apple")
+    let first = Post(id: "a", subreddit: "apple")
+    let second = Post(id: "b", subreddit: "apple")
     let a = targets.register(.init(kind: .post, post: first))
     _ = targets.register(.init(kind: .feed, refresh: {}))
     #expect(targets.openPost?.post === first)
@@ -94,9 +94,9 @@ struct CommandTargetsTests {
 }
 
 struct AdjacentPostTests {
-  private let feed = ["a", "b", "c"].map { Post(id: $0, subID: "apple") }
-  private let home = Router.NavDest.reddit(.subFeed(Subreddit(id: "home")))
-  private let profile = Router.NavDest.reddit(.user(User(id: "someone")))
+  private let feed = ["a", "b", "c"].map { Post(id: $0, subreddit: "apple") }
+  private let home = Router.NavDest.reddit(.subFeed(Subreddit(.home)))
+  private let profile = Router.NavDest.reddit(.user(User(name: "someone")))
 
   private func router(open: Int, columns: Bool, above: [Router.NavDest] = []) -> Router {
     let router = Router(id: "test")
@@ -160,7 +160,7 @@ struct AdjacentPostTests {
     router.firstIsSidebarSelection = true
     router.fullPath = [.reddit(.post(feed[0])), profile, .reddit(.post(feed[1]))]
     #expect(CommandTargets.feedPostID(in: router) == feed[1].id)
-    router.fullPath = [home, .reddit(.subInfo(Subreddit(id: "apple"))), .reddit(.post(feed[1]))]
+    router.fullPath = [home, .reddit(.subInfo(Subreddit(name: "apple"))), .reddit(.post(feed[1]))]
     #expect(CommandTargets.feedPostID(in: router) == nil)
   }
 
@@ -194,7 +194,7 @@ struct AdjacentPostTests {
   @Test func nextPastTheLoadedPostsLoadsTheNextPageAndOpensItsFirstPost() async {
     let targets = CommandTargets()
     var loaded = feed
-    let more = Post(id: "d", subID: "apple")
+    let more = Post(id: "d", subreddit: "apple")
     let registration = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: { loaded.append(more) }))
     targets.unregister(registration)
     let router = router(open: 2, columns: false)
@@ -208,7 +208,7 @@ struct AdjacentPostTests {
     let targets = CommandTargets()
     var loaded = feed
     var pages = 0
-    let more = Post(id: "d", subID: "apple")
+    let more = Post(id: "d", subreddit: "apple")
     let registration = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: {
       pages += 1
       if pages == 2 {
@@ -247,7 +247,7 @@ struct AdjacentPostTests {
     var loaded = feed
     let router = router(open: 2, columns: false)
     _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: {
-      loaded.append(Post(id: "d", subID: "apple"))
+      loaded.append(Post(id: "d", subreddit: "apple"))
       router.closePost()
     }))
     await targets.openAdjacentPost(1, in: router)?.value
@@ -258,7 +258,7 @@ struct AdjacentPostTests {
     let targets = CommandTargets()
     var loaded = feed
     _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: {
-      loaded.append(Post(id: "d", subID: "apple"))
+      loaded.append(Post(id: "d", subreddit: "apple"))
       _ = targets.register(.init(kind: .modal))
     }))
     let router = router(open: 2, columns: false)
@@ -271,7 +271,7 @@ struct AdjacentPostTests {
     var loaded = feed
     let router = router(open: 2, columns: true)
     _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: {
-      loaded.append(Post(id: "d", subID: "apple"))
+      loaded.append(Post(id: "d", subreddit: "apple"))
       router.navigateTo(profile, from: .post)
     }))
     await targets.openAdjacentPost(1, in: router)?.value
@@ -282,7 +282,7 @@ struct AdjacentPostTests {
     let targets = CommandTargets()
     var loaded = feed
     _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: {
-      loaded.append(Post(id: "d", subID: "apple"))
+      loaded.append(Post(id: "d", subreddit: "apple"))
       _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }))
     }))
     let router = router(open: 2, columns: true)
@@ -293,7 +293,7 @@ struct AdjacentPostTests {
   @Test func aPageThatArrivesAfterLeavingThePostsTabDoesntOpenAPost() async {
     let targets = CommandTargets()
     var loaded = feed
-    _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: { loaded.append(Post(id: "d", subID: "apple")) }))
+    _ = targets.register(.init(kind: .feed, column: .feed, posts: { loaded }, canLoadMore: { true }, loadMore: { loaded.append(Post(id: "d", subreddit: "apple")) }))
     let router = router(open: 2, columns: true)
     await targets.openAdjacentPost(1, in: router, stillShown: { false })?.value
     #expect(router.postColumn.first?.id == feed[2].id)
@@ -310,7 +310,7 @@ struct AdjacentPostTests {
 struct ModalTests {
   @Test func aModalSuspendsThePostCommands() {
     let targets = CommandTargets()
-    _ = targets.register(.init(kind: .post, post: Post(id: "a", subID: "apple")))
+    _ = targets.register(.init(kind: .post, post: Post(id: "a", subreddit: "apple")))
     #expect(!targets.showsModal)
     let reply = targets.register(.init(kind: .modal))
     #expect(targets.showsModal)
@@ -335,8 +335,8 @@ struct CommandTargetUpdateTests {
 }
 
 struct SubsListSelectionTests {
-  private let pics = Router.NavDest.reddit(.subFeed(Subreddit(id: "pics")))
-  private let apple = Router.NavDest.reddit(.subFeed(Subreddit(id: "apple")))
+  private let pics = Router.NavDest.reddit(.subFeed(Subreddit(name: "pics")))
+  private let apple = Router.NavDest.reddit(.subFeed(Subreddit(name: "apple")))
 
   @Test func aFavoritesTwoRowsAreDifferentRowsForTheSameFeed() {
     let favorite = Subreddits.RowSelection(dest: pics, inFavorites: true)
@@ -358,7 +358,7 @@ struct SubsListSelectionTests {
     #expect(Set([row]).contains(.init(dest: apple)))
     #expect(Subreddits.RowSelection(dest: apple, inFavorites: true) != row)
     let rHome = try Router.NavDest.reddit(.subFeed(Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(#"{"name": "t5_2qs0q", "id": "2qs0q", "display_name": "home", "url": "/r/home/", "public_description": ""}"#.utf8)))))
-    #expect(Subreddits.RowSelection(dest: .reddit(.subFeed(Subreddit(id: "home")))) != .init(dest: rHome))
+    #expect(Subreddits.RowSelection(dest: .reddit(.subFeed(Subreddit(.home)))) != .init(dest: rHome))
   }
 
   @Test func aFavoriteRowThatNoLongerShowsFallsBackToTheRegularRow() {

@@ -15,22 +15,12 @@ class Nav: Identifiable, Equatable {
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
     let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
       MainActor.assumeIsolated {
-        let account = RedditCredentialsManager.shared.selectedCredential
-        let profile = RedditCredentialsManager.profile
-        return Self.signedInUserName(account: account?.authorizationID, accountName: account?.userName, profile: profile.authorizationID, profileName: profile.user?.data?.name)
+        RedditCredentialsManager.shared.selectedCredential?.userName
       }
     } else {
       nil
     }
     to(dest, reset, from: column, signedInUserName: signedInUserName)
-  }
-
-  static func signedInUserName<Authorization: Equatable>(account: Authorization?, accountName: String?, profile: Authorization?, profileName: String?) -> String? {
-    if let accountName {
-      return accountName
-    }
-    guard let account, profile == account else { return nil }
-    return profileName
   }
 
   func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
@@ -63,31 +53,31 @@ class Nav: Identifiable, Equatable {
     case posts, inbox, me, search, settings
   }
 
-  enum PresentingSheet: Codable, Hashable, Identifiable, Equatable {
+  enum PresentingSheet: Hashable, Identifiable {
     case onboarding
     case whatsNew
     case redditSignIn(RedditCredential?)
-    case editingCredential(RedditCredential)
+    case editingCredential(CredentialDraft)
     case selectText(RedditMarkdown)
     case translateText(String)
-    case report(Post)
-    case crosspost(Post)
+    case report(Post, ScreenAccount?)
+    case crosspost(Post, ScreenAccount?)
     case userTag(String)
-    case composeMessage(String)
+    case composeMessage(String, ScreenAccount?)
 
     var id: String {
       var newID = ""
       switch self {
-      case let .editingCredential(cred): newID = cred.id.uuidString
+      case let .editingCredential(draft): newID = draft.id.uuidString
       case .onboarding: newID = "onboarding"
       case .whatsNew: newID = "whats-new"
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
-      case let .report(post): newID = "report-\(post.id)"
-      case let .crosspost(post): newID = "crosspost-\(post.id)"
+      case let .report(post, _): newID = "report-\(post.id)"
+      case let .crosspost(post, _): newID = "crosspost-\(post.id)"
       case let .userTag(name): newID = "user-tag-\(name)"
-      case let .composeMessage(name): newID = "compose-\(name)"
+      case let .composeMessage(name, _): newID = "compose-\(name)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }
@@ -113,7 +103,7 @@ class Nav: Identifiable, Equatable {
     didSet {
       if ReadingSessionStore.latestFeedName(in: self[activeTab].fullPath) != nil,
          let entry = lastVisitedFeedByTab[activeTab],
-         entry.accountID == Defaults[.GeneralDefSettings].redditCredentialSelectedID
+         entry.accountID == RedditCredentialsManager.selectedAccountID
       {
         recordVisitedFeed(entry.feedName, for: activeTab, isExplicitSelection: false)
       }
@@ -183,7 +173,7 @@ class Nav: Identifiable, Equatable {
   }
 
   private func recordVisitedFeed(_ feedName: String, for tab: TabIdentifier, isExplicitSelection: Bool) {
-    guard let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID else { return }
+    guard let accountID = RedditCredentialsManager.selectedAccountID else { return }
     if !isExplicitSelection, lastVisitedFeedByTab[tab]?.accountID != accountID {
       return
     }
@@ -192,6 +182,11 @@ class Nav: Identifiable, Equatable {
     guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
     let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
     ReadingSessionStore.save(feedName: feedName, accountID: accountID, openPost: openPost)
+  }
+
+  func forgetVisitedFeeds(for accountID: UUID) {
+    lastVisitedFeedByAccount.removeValue(forKey: accountID)
+    lastVisitedFeedByTab = lastVisitedFeedByTab.filter { $0.value.accountID != accountID }
   }
 
   func currentFeedName(for accountID: UUID?) -> String? {
@@ -223,16 +218,16 @@ class Nav: Identifiable, Equatable {
   }
 
   func openIncomingFeed(named name: String) {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: name)))
+    let dest = Router.NavDest.reddit(.subFeed(Subreddit(name: name)))
     let router = self[.posts]
     if activeTab == .posts {
-      if router.fullPath.last?.isSameFeed(as: dest) == true {
+      if router.fullPath.last == dest {
         return
       }
-      if router.showsPostBesideFeed, router.feedPanePath.last?.isSameFeed(as: dest) == true {
+      if router.showsPostBesideFeed, router.feedPanePath.last == dest {
         return
       }
-    } else if router.firstSelected?.isSameFeed(as: dest) == true {
+    } else if router.firstSelected == dest {
       selectFeed(dest, popToFeed: true)
       return
     }
@@ -345,9 +340,8 @@ class Nav: Identifiable, Equatable {
       if case .editingCredential = presentingSheet {
         return
       }
-      var credential = RedditCredentialsManager.shared.credentials.first { $0.apiAppID == appID } ?? .init(apiAppID: appID)
-      credential.apiAppSecret = appSecret
-      present(.editingCredential(credential))
+      let account = RedditCredentialsManager.shared.account(forAPIApp: appID)
+      present(.editingCredential(CredentialDraft(account ?? RedditCredential(), app: .init(id: appID, secret: appSecret))))
     case .themeFile:
       break
     }
@@ -432,9 +426,9 @@ class Nav: Identifiable, Equatable {
 
   private static func destination(for target: RedditURLType) -> Router.NavDest? {
     switch target {
-    case let .post(postID, subID): .reddit(.post(Post(id: postID, subID: subID)))
-    case let .comment(commentID, postID, subID): .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID))
-    case let .subreddit(name): .reddit(.subFeed(Subreddit(id: name)))
+    case let .post(postID, subreddit): .reddit(.post(Post(id: postID, subreddit: subreddit)))
+    case let .comment(commentID, postID, subreddit): .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), ThingID(.comment, commentID)))
+    case let .subreddit(name): .reddit(.subFeed(Subreddit(name: name)))
     case let .user(username): Author(username).profile
     case .shareLink, .youtube, .other: nil
     }

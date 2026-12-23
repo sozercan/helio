@@ -2,12 +2,12 @@ import Foundation
 
 enum Author: Hashable {
   case deleted
-  case user(String)
+  case user(Username)
 
   private static let deletedName = "[deleted]"
 
   init(_ name: String) {
-    self = name == Self.deletedName ? .deleted : .user(name)
+    self = name == Self.deletedName ? .deleted : .user(Username(name))
   }
 
   var label: String {
@@ -15,15 +15,15 @@ enum Author: Hashable {
   }
 
   var name: String? {
-    if case let .user(name) = self {
-      name
+    if case let .user(username) = self {
+      username.name
     } else {
       nil
     }
   }
 
   var profile: Router.NavDest? {
-    name.map { .reddit(.user(User(id: $0))) }
+    name.map { .reddit(.user(User(name: $0))) }
   }
 
   func isSameUser(as other: Author?) -> Bool {

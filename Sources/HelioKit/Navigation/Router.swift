@@ -72,7 +72,7 @@ class Router: Hashable, Equatable, Identifiable {
     set {
       if let newValue {
         let explicitFeed = ReadingSessionStore.feedIdentifier(for: newValue)
-        if let first = fullPath.first, first.isSameFeed(as: newValue) {
+        if let first = fullPath.first, first == newValue {
           first.takeSubredditDetails(from: newValue)
           if let explicitFeed {
             onFeedVisit?(explicitFeed, true)
@@ -197,9 +197,9 @@ class Router: Hashable, Equatable, Identifiable {
     case feed, post
   }
 
-  func feedColumnShowsBeside(subredditNamed name: String) -> Bool {
+  func feedColumnShowsBeside(subredditNamed name: SubredditName) -> Bool {
     guard showsPostBesideFeed, let top = feedPath.last ?? fullPath.first, top.carriesSubredditData else { return false }
-    return top.subredditFeedName == name.lowercased()
+    return top.feed == .subreddit(name)
   }
 
   var postColumnStart: Int? {
@@ -254,7 +254,7 @@ class Router: Hashable, Equatable, Identifiable {
     }
   }
 
-  enum NavDest: Hashable, Codable, Identifiable {
+  enum NavDest: Hashable, Identifiable {
     var id: String {
       switch self {
       case let .reddit(reddit): reddit.id
@@ -268,9 +268,8 @@ class Router: Hashable, Equatable, Identifiable {
     case web(URL)
 
     func isProfile(of userName: String?) -> Bool {
-      guard case let .reddit(.user(user)) = self, let userName,
-            let name = user.data?.name ?? (user.id.isEmpty ? nil : user.id) else { return false }
-      return name.caseInsensitiveCompare(userName) == .orderedSame
+      guard case let .reddit(.user(user)) = self, let userName else { return false }
+      return user.identity == Username(userName)
     }
 
     var opensInPostColumn: Bool {
@@ -280,7 +279,7 @@ class Router: Hashable, Equatable, Identifiable {
       }
     }
 
-    enum Reddit: Hashable, Codable, Identifiable {
+    enum Reddit: Hashable, Identifiable {
       var id: String {
         switch self {
         case let .post(post): post.id
@@ -297,7 +296,7 @@ class Router: Hashable, Equatable, Identifiable {
       }
 
       case post(Post)
-      case postHighlighted(Post, String)
+      case postHighlighted(Post, ThingID)
       case subFeed(Subreddit)
       case subInfo(Subreddit)
       case multiFeed(Multi)
@@ -308,7 +307,7 @@ class Router: Hashable, Equatable, Identifiable {
       case recentlyRead
     }
 
-    enum Setting: String, Hashable, Codable, Identifiable {
+    enum Setting: String, Hashable, Identifiable {
       var id: String {
         self.rawValue
       }
@@ -331,17 +330,13 @@ class Router: Hashable, Equatable, Identifiable {
   func showFeedRoot(_ dest: NavDest) {
     let explicitFeed = ReadingSessionStore.feedIdentifier(for: dest)
     setPath(reportingExplicitFeed: explicitFeed) {
-      if let first = fullPath.first, first.isSameFeed(as: dest) {
+      if let first = fullPath.first, first == dest {
         first.takeSubredditDetails(from: dest)
         fullPath = [first]
       } else {
         fullPath = [dest]
       }
     }
-  }
-
-  enum CodingKeys: String, CodingKey {
-    case id, firstSelected, path
   }
 
   static func == (lhs: Router, rhs: Router) -> Bool {
@@ -356,12 +351,9 @@ class Router: Hashable, Equatable, Identifiable {
 }
 
 extension Router.NavDest {
-  var subredditFeedName: String? {
+  var feed: Feed? {
     guard case let .reddit(.subFeed(sub)) = self else { return nil }
-    if sub.data == nil, builtInFeedIDs.contains(sub.id) {
-      return "feed:\(sub.id)"
-    }
-    return sub.rawSubredditName.lowercased()
+    return sub.feed
   }
 
   var isFeed: Bool {
@@ -383,13 +375,4 @@ extension Router.NavDest {
           sub !== otherSub, let data = otherSub.data else { return }
     sub.data = sub.data.map { $0.takingAccountState(from: data) } ?? data
   }
-
-  func isSameFeed(as other: Router.NavDest) -> Bool {
-    if let name = subredditFeedName, let otherName = other.subredditFeedName {
-      return name == otherName
-    }
-    return self == other
-  }
 }
-
-let builtInFeedIDs: Set<String> = ["home", forYouKeyword, "popular", "all", savedKeyword, discoverKeyword]

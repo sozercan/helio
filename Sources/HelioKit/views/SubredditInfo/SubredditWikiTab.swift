@@ -1,4 +1,3 @@
-import Defaults
 import MarkdownUI
 import SwiftUI
 
@@ -10,17 +9,12 @@ struct SubredditWikiTab: View {
   }
 
   private struct LoadKey: Hashable {
-    var subredditID: String
-    var credentialID: UUID?
-    var authorization: RedditCredential.AuthorizationID?
+    var subreddit: Feed
+    var account: ScreenAccount?
   }
 
   @State private var state = LoadState.loading
-  @Default(.GeneralDefSettings) private var generalDefSettings
-
-  private var credential: RedditCredential? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
-  }
+  @Environment(\.screenAccount) private var account
 
   @Environment(\.contentTypeSize) private var dynamicTypeSize
 
@@ -29,13 +23,13 @@ struct SubredditWikiTab: View {
       Color.clear
         .frame(height: 0)
         .accessibilityHidden(true)
-        .task(id: LoadKey(subredditID: subreddit.id, credentialID: credential?.id, authorization: credential?.authorizationID)) { await load() }
+        .task(id: LoadKey(subreddit: subreddit.feed, account: account)) { await load() }
       switch state {
       case .loading:
         ProgressView()
           .frame(maxWidth: .infinity, minHeight: 200)
       case let .loaded(markdown):
-        Markdown(markdown, baseURL: Self.baseURL(for: subreddit.rawSubredditName))
+        Markdown(markdown, baseURL: Self.baseURL(for: subreddit.name?.name ?? ""))
           .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
           .markdownImageProvider(.helio)
           .opensLinksInItsColumn()
@@ -67,10 +61,12 @@ struct SubredditWikiTab: View {
 
   private func load() async {
     state = .loading
-    let name = subreddit.rawSubredditName
-    let credential = credential
-    let result = await RedditAPI.shared.fetchWikiPage(name, altCredential: credential)
-    guard !Task.isCancelled, name == subreddit.rawSubredditName, credential?.id == self.credential?.id, credential?.authorizationID == self.credential?.authorizationID else { return }
+    guard let name = subreddit.name, let credential = account?.credential else {
+      state = .failed
+      return
+    }
+    let result = await RedditAPI.shared.fetchWikiPage(name.name, account: credential)
+    guard !Task.isCancelled, name == subreddit.name, ScreenAccount.selected?.id == credential.id else { return }
     withAnimation {
       switch result {
       case let .page(markdown): state = .loaded(markdown)

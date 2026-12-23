@@ -8,7 +8,6 @@ extension Defaults.Keys {
     .PostLinkDefSettings, .VideoDefSettings, .AppearanceDefSettings, .BehaviorDefSettings,
     .SubredditFeedDefSettings, .CommentLinkDefSettings, .CommentsSectionDefSettings,
     .PostPageDefSettings, .darkBackground, .ContentFilterDefSettings, .contentTextSizeAdjustment,
-    .canvasSubreddits,
   ]
 }
 

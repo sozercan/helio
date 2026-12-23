@@ -4,8 +4,8 @@ import Foundation
 import UIKit
 
 extension RedditAPI {
-  func getFlairs(_ subName: String) async -> [Flair]? {
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/r/\(subName)/api/link_flair_v2?raw_json=1", method: .get, decodable: [Flair].self) {
+  func getFlairs(_ subName: String, account: RedditCredential) async -> [Flair]? {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/r/\(subName)/api/link_flair_v2?raw_json=1", method: .get, decodable: [Flair].self, account: account) {
     case let .success(data):
       data
     case .failure:
@@ -14,7 +14,7 @@ extension RedditAPI {
   }
 }
 
-struct Flair: GenericRedditEntityDataType, Identifiable, Defaults.Serializable, Sendable {
+struct Flair: Codable, Hashable, Identifiable, Defaults.Serializable, Sendable {
   let type: String?
   let text_editable: Bool?
   let allowable_content: String?

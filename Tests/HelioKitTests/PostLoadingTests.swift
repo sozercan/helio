@@ -23,9 +23,8 @@ struct PostLoadingTests {
 
   @Test func rowsFollowTheirOwnPostEvenWhenTheIDIsTheSame() throws {
     func row(_ post: Post) throws -> PostLink {
-      try PostLink(post: post, sub: sub, helioData: #require(post.helioData), theme: defaultTheme.postLinks, compactPerSubreddit: nil, contentWidth: 400)
+      try PostLink(post: post, helioData: #require(post.helioData), theme: defaultTheme.postLinks, compact: false, contentWidth: 400)
     }
-    let sub = Subreddit(id: "example")
     let post = Post(data: postSampleData, fetchAvatar: false)
     let refreshed = Post(data: postSampleData, fetchAvatar: false)
     #expect(try row(post) == row(post))

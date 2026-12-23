@@ -9,6 +9,7 @@ public struct HelioScene: Scene {
 
   public init() {
     CredentialSync.adoptLegacyChoice()
+    SubredditFeedDefSettings.migrateStored()
   }
 
   public var body: some Scene {

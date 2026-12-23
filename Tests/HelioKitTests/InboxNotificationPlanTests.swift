@@ -91,7 +91,7 @@ struct InboxNotificationPlanTests {
   @Test func opensANotificationOnlyForTheSignInItWasFor() throws {
     let original = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-a")
     var replacement = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant-b")
-    replacement.id = original.id
+    replacement = replacement.withID(original.id)
     let digest = try InboxNotificationPlan.baselineKey(for: #require(original.authorizationID))
     #expect(InboxNotifier.credential(for: original.id, authorization: digest, in: [original])?.id == original.id)
     #expect(InboxNotifier.credential(for: original.id, authorization: digest, in: [replacement]) == nil)

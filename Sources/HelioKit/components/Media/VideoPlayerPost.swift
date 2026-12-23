@@ -214,6 +214,7 @@ struct VideoPlayerPost: View, Equatable {
   @State private var lightbox: LightBoxTimeline?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
+  @Environment(\.screenAccount) private var account
   @Environment(\.lightBoxPostEntity) private var entity
   @Environment(\.navColumn) private var navColumn
   @Environment(\.windowMetrics) private var windowMetrics
@@ -247,6 +248,7 @@ struct VideoPlayerPost: View, Equatable {
     let own = post.pages([.video(sharedVideo, holder: holder)])
     var timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: 0)
     timeline.column = navColumn
+    timeline.account = account
     if let presenter {
       presenter.timeline = timeline
     } else {

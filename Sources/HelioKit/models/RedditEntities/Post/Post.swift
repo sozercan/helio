@@ -10,63 +10,54 @@ typealias Post = GenericRedditEntity<PostData, PostHelioData>
 
 extension Post {
   static var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
-  static var prefix = "t3"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
-  convenience init(data: T, sub: Subreddit? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+  convenience init(data: T, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let theme = theme ?? InMemoryTheme.shared.currentTheme
-    let data = PostVoteSync.shared.reconciled(data)
-    self.init(data: data, typePrefix: "\(Post.prefix)_")
-    setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
+    let data = PostVoteSync.shared.reconciled(data, for: RedditCredentialsManager.selectedAccountID)
+    self.init(identity: data.identity, data: data)
+    let community = Feed(named: data.subreddit)
+    self.helioData = PostHelioData(subreddit: sub.flatMap { $0.feed == community ? $0 : nil } ?? Subreddit(community), listing: layoutScope ?? sub.map { .feed($0.feed) })
+    setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
   }
 
-  convenience init(id: String, sub: Subreddit? = nil) {
-    self.init(id: id, typePrefix: "\(Post.prefix)_")
-    let newHelioData = PostHelioData()
-    newHelioData.subreddit = sub
-    self.helioData = newHelioData
+  convenience init(id: String, subreddit: String?) {
+    self.init(identity: ThingID(.post, id))
+    self.helioData = PostHelioData(subreddit: subreddit.map { Subreddit(name: $0) } ?? Subreddit(.all))
   }
 
-  convenience init(id: String, subID: String) {
-    self.init(id: id, typePrefix: "\(Post.prefix)_")
-    let newHelioData = PostHelioData()
-    newHelioData._strongSubreddit = Subreddit(id: subID)
-    self.helioData = newHelioData
+  var subreddit: Subreddit {
+    helioData?.subreddit ?? data.map { Subreddit(name: $0.subreddit) } ?? Subreddit(.all)
   }
 
   func fetchItself() {
-    let fullname = fullname
+    let identity = identity
     Task(priority: .utility) {
-      if let data = await RedditInfoLoader.shared.post(fullname) {
-        let data = PostVoteSync.shared.reconciled(data)
+      if let account = await ScreenAccount.selected?.credential, let data = await RedditInfoLoader.shared.post(identity, account: account) {
+        let data = PostVoteSync.shared.reconciled(data, for: account.id)
         await MainActor.run {
           withAnimation {
             self.data = data
-            if self.helioData == nil {
-              self.helioData = PostHelioData()
-            }
-            if self.helioData?.subreddit == nil {
-              self.helioData?._strongSubreddit = Subreddit(id: data.subreddit)
-            }
+            self.joinCommunity(of: data)
           }
         }
       }
     }
   }
 
+  private func joinCommunity(of data: PostData) {
+    let community = Feed(named: data.subreddit)
+    if let helioData, helioData.subreddit.feed == community {
+      return
+    }
+    if let helioData {
+      helioData.subreddit = Subreddit(community)
+    } else {
+      helioData = PostHelioData(subreddit: Subreddit(community))
+    }
+  }
+
   func layoutIfNeeded(contentWidth: Double? = nil) {
     guard let data, helioData?.layoutWidth ?? 0 == 0 else { return }
-    setupHelioData(data: data, contentWidth: contentWidth, theme: InMemoryTheme.shared.currentTheme, sub: helioData?.subreddit)
-  }
-
-  static func isCompact(_ data: PostData, sub: Subreddit?) -> Bool {
-    CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[sub?.settingsKey ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
-  }
-
-  static func fetchesLinkMetadata(_ data: PostData, sub: Subreddit?) -> Bool {
-    !PostLayout.isCanvas(sub?.settingsKey ?? data.subreddit_id ?? "", canvasSubreddits: CachedDefaults[.canvasSubreddits])
+    setupHelioData(data: data, contentWidth: contentWidth, theme: InMemoryTheme.shared.currentTheme)
   }
 
   func shouldUpdateAvatarFamily(fetchAvatar: Bool) -> Bool {
@@ -77,17 +68,16 @@ extension Post {
     return Self.avatarSubjects(for: [self]).contains { $0.helioData?.avatarImageRequest != nil }
   }
 
-  func setupHelioData(data: PostData? = nil, contentWidth: Double? = nil, secondary: Bool = false, theme: HelioTheme, sub: Subreddit? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+  func setupHelioData(data: PostData? = nil, contentWidth: Double? = nil, secondary: Bool = false, theme: HelioTheme, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let updateAvatarFamily = shouldUpdateAvatarFamily(fetchAvatar: fetchAvatar)
     let lastWidth = self.helioData?.layoutWidth ?? 0
     let contentWidth = contentWidth ?? (lastWidth > 0 ? lastWidth : .screenW)
     let textSize = ContentTextScale.dynamicTypeSize
     if let data = data ?? self.data {
-      let compact = Post.isCompact(data, sub: sub)
-      let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || Post.fetchesLinkMetadata(data, sub: sub))
-      if self.helioData == nil {
-        self.helioData = .init()
-      }
+      joinCommunity(of: data)
+      let layout = self.helioData?.layout ?? .large
+      let compact = layout == .compact
+      let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || layout != .canvas)
       self.helioData?.fetchesLinkMetadata = fetchLinkMetadata
 
       self.helioData?.permaURL = URL(string: "https://reddit.com\(data.permalink.urlEncoded)")
@@ -103,7 +93,7 @@ extension Post {
       }
       self.helioData?.crosspostOriginal = Self.crosspostOriginal(of: data, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
 
-      self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize)
+      self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, dynamicTypeSize: textSize)
       self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
       self.helioData?.layoutWidth = contentWidth
       self.helioData?.layoutDynamicTypeSize = textSize
@@ -113,12 +103,6 @@ extension Post {
 
       self.helioData?.titleAttr = createTitleTagsAttrString(titleTheme: theme.postLinks.theme.titleText, postData: data, textColor: theme.postLinks.theme.titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleFlair, dynamicTypeSize: textSize)
       self.helioData?.layoutTitleStyle = theme.postLinks.theme.titleStyle
-
-      if let sub {
-        self.helioData?.subreddit = sub
-      } else {
-        self.helioData?._strongSubreddit = Subreddit(id: data.subreddit)
-      }
 
       if fetchLinkMetadata, case let .hosted(video) = helioData?.extractedMedia, video.provider == .streamable, video.shouldResolve() {
         resolveHostedVideo(video)
@@ -162,7 +146,8 @@ extension Post {
     return subjects
   }
 
-  static func initMultiple(datas: [T], sub: Subreddit? = nil, contentWidth: CGFloat = 0) -> [Post] {
+  static func initMultiple(datas: [T], sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: CGFloat = 0) -> [Post] {
+    SubredditFeedDefSettings.learnSubredditNames(Dictionary(datas.compactMap { data in data.subreddit_id.flatMap { id in SubredditName(data.subreddit).map { (id, $0) } } }, uniquingKeysWith: { $1 }))
     let context = PersistenceController.shared.container.newBackgroundContext()
     let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
     fetchRequest.predicate = NSPredicate(format: "postID IN %@", datas.map(\.id))
@@ -175,7 +160,7 @@ extension Post {
 
       let posts = Array(datas.enumerated()).concurrentMap { _, data in
         let seen = seenByID[data.id]
-        let newPost = Post(data: data, sub: sub, contentWidth: contentWidth, theme: theme, fetchAvatar: false)
+        let newPost = Post(data: data, sub: sub, layoutScope: layoutScope, contentWidth: contentWidth, theme: theme, fetchAvatar: false)
         newPost.data?.helioSeen = seen != nil
 
         if let seen {
@@ -243,7 +228,7 @@ extension Post {
     let clearGeneration: UInt64
 
     static func current() -> SeenVisitContext {
-      let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+      let accountID = RedditCredentialsManager.selectedAccountID
       return SeenVisitContext(
         accountID: accountID,
         visitedAt: Date(),
@@ -442,7 +427,7 @@ extension Post {
 
     if let children = comments?.children {
       for child in children {
-        if child.kind == "more" {
+        if Comment.kind(child.kind) == .more {
           continue
         }
 
@@ -464,9 +449,9 @@ extension Post {
     return ids
   }
 
-  func reply(_ text: String, credential: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
+  func reply(_ text: String, account: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
     guard let fullname = data?.name else { return .failed }
-    let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
+    let result = await RedditAPI.shared.newReply(text, fullname, account: account)
     if case .submitted = result, let updateComments {
       await MainActor.run {
         withAnimation {
@@ -478,29 +463,35 @@ extension Post {
   }
 
   func refreshPost(
-    commentID: String? = nil,
+    account: RedditCredential,
+    commentID: ThingID? = nil,
     sort: CommentSortOption = .confidence,
     subreddit: String? = nil,
     full: Bool = true,
-    prefetched: Task<RedditAPI.FetchPostCommentsResponse?, Never>? = nil,
+    prefetched: Task<Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>, Never>? = nil,
     appliesDetails: @MainActor @escaping () -> Bool = { true },
-  ) async -> ([Comment]?, String?)? {
-    guard let subreddit = data?.subreddit ?? subreddit else { return nil }
+  ) async -> Result<[Comment], RequestFailure> {
+    let subreddit = data?.subreddit ?? subreddit
     let fetched = if let prefetched {
       await prefetched.value
     } else {
-      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort)
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort, account: account)
     }
-    guard let response = fetched else { return nil }
+    let response: RedditAPI.FetchPostCommentsResponse
+    switch fetched {
+    case let .success(answer): response = answer
+    case let .failure(failure): return .failure(failure)
+    }
 
     if full, let actualData = response.post {
       await MainActor.run {
         guard appliesDetails() else { return }
-        var newData = actualData.data?.children?.first?.data.map(PostVoteSync.shared.reconciled)
+        var newData = actualData.data?.children?.first?.data.map { PostVoteSync.shared.reconciled($0, for: account.id) }
         if self.data?.helioSeen == true {
           newData?.helioSeen = true
         }
         self.data = newData
+        PostVoteSync.shared.register(self, for: account.id)
         setupHelioData(data: newData, secondary: false, theme: InMemoryTheme.shared.currentTheme)
         if let newData, let pendingVisit = self.helioData?.pendingRecentlyReadVisit {
           self.helioData?.pendingRecentlyReadVisit = nil
@@ -523,9 +514,9 @@ extension Post {
       Task(priority: .background) { [weak self] in
         await self?.saveSeenComments(comments: data)
       }
-      return (comments, data.after)
+      return .success(comments)
     }
-    return nil
+    return .failure(.unreadable)
   }
 
   private static func prewarmCommentMarkdown(_ roots: [Comment], limit: Int = 40) {
@@ -545,16 +536,16 @@ extension Post {
     walk(roots)
   }
 
-  func saveToggle() async -> Bool {
-    if let data {
+  func saveToggle(account: RedditCredential?) async -> Bool {
+    if let account, let data {
       let prev = data.saved
       await MainActor.run {
         withAnimation {
           self.data?.saved = !prev
         }
       }
-      let success = await RedditAPI.shared.save(!prev, id: data.name)
-      if !(success ?? false) {
+      let success = await RedditAPI.shared.save(!prev, id: data.name, account: account)
+      if !success {
         await MainActor.run {
           withAnimation {
             self.data?.saved = prev
@@ -567,29 +558,34 @@ extension Post {
     return false
   }
 
-  func vote(_ action: RedditAPI.VoteAction) async -> Bool? {
+  func vote(_ action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
+    guard let account else { return false }
     let oldLikes = data?.likes
     let oldUps = data?.ups ?? 0
     var newAction = action
     newAction = action.boolVersion() == oldLikes ? .none : action
     let vote = await MainActor.run { [newAction] in
-      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id, replacing: oldLikes)
+      PostVoteSync.shared.register(self, for: account.id)
+      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id, by: account.id, replacing: oldLikes)
       withAnimation(.spring()) {
         data?.likes = newAction.boolVersion()
         data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
-        showVoteOnCopies(newAction.boolVersion())
+        for copy in PostVoteSync.shared.shown(id, to: account.id) where copy !== self {
+          copy.data = copy.data.map { PostVoteSync.applying(newAction.boolVersion(), to: $0) }
+        }
       }
       return vote
     }
-    let result = await RedditAPI.shared.vote(newAction, id: fullname)
-    if result == true {
+    let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
+    if result {
       PostVoteSync.shared.confirm(vote, for: id)
     } else {
       await MainActor.run {
         guard let fallback = PostVoteSync.shared.fail(vote, for: id) else { return }
         withAnimation(.spring()) {
-          data = data.map { PostVoteSync.applying(fallback.likes, to: $0) }
-          showVoteOnCopies(fallback.likes)
+          for post in PostVoteSync.shared.shown(id, to: account.id) {
+            post.data = post.data.map { PostVoteSync.applying(fallback.likes, to: $0) }
+          }
         }
       }
     }
@@ -597,19 +593,12 @@ extension Post {
   }
 
   @MainActor
-  func joinVoteSync(_ sync: PostVoteSync = .shared) {
-    sync.register(self)
+  func joinVoteSync(_ sync: PostVoteSync = .shared, for accountID: UUID?) {
+    sync.register(self, for: accountID)
     guard let data else { return }
-    let reconciled = sync.reconciled(data)
+    let reconciled = sync.reconciled(data, for: accountID)
     if reconciled.likes != data.likes || reconciled.ups != data.ups {
       self.data = reconciled
-    }
-  }
-
-  @MainActor
-  private func showVoteOnCopies(_ likes: Bool?) {
-    for copy in PostVoteSync.shared.copies(of: id, except: self) {
-      copy.data = copy.data.map { PostVoteSync.applying(likes, to: $0) }
     }
   }
 }

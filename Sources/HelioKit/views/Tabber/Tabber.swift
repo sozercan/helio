@@ -119,7 +119,7 @@ struct Tabber: View {
     }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
-      AppLock.shared.whenUnlocked { nav.navigateTo(.posts, .reddit(.subFeed(Subreddit.named(name))), true) }
+      AppLock.shared.whenUnlocked { nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(name: name))), true) }
     }
     #if targetEnvironment(macCatalyst)
     .background(MacTabToolbarInstaller(toolbar: macTabToolbar))

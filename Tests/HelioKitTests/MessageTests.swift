@@ -56,7 +56,7 @@ struct MessageTests {
       return
     }
     #expect(post.id == "abc123")
-    #expect(highlight == "t1_c1")
+    #expect(highlight == ThingID(.comment, "c1"))
   }
 
   @Test func postRepliesHighlightTheReply() throws {
@@ -68,7 +68,7 @@ struct MessageTests {
       Issue.record("expected a highlighted post")
       return
     }
-    #expect(highlight == "t1_r2")
+    #expect(highlight == ThingID(.comment, "r2"))
   }
 
   @Test func messageNamesAreNotHighlighted() throws {

@@ -120,7 +120,7 @@ struct Search: View {
     case let .post(post):
       if let helioData = post.helioData {
         let veil = feedDefSettings.veil(for: post.data, blurNSFW: postLinkDefSettings.blurNSFW, blurSpoilers: postLinkDefSettings.blurNSFW)
-        PostLink(post: post, sub: search.subreddit, helioData: helioData, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings, veil: veil)
+        PostLink(post: post, helioData: helioData, theme: theme.postLinks, showSub: true, compact: helioData.layout == .compact, contentWidth: contentWidth, defSettings: postLinkDefSettings, veil: veil)
       }
     case .multi, .message, .comment:
       EmptyView()

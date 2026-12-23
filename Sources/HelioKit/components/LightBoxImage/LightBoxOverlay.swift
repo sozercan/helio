@@ -25,6 +25,7 @@ struct LightBoxOverlay: View {
   @Binding var doneNote: String?
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   @State private var shareTask: Task<Void, Never>?
 
   private var controlInset: CGFloat {
@@ -125,7 +126,7 @@ struct LightBoxOverlay: View {
   @ViewBuilder
   private var voteGroup: some View {
     if let entity, let data = entity.data {
-      VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
+      VotesCluster(votesKit: data.votesKit, voteAction: { await entity.vote($0, account: account?.credential) }, vertical: false, showUpVoteRatio: false)
         .environment(\.glassVoteButtons, true)
       Button {
         openComments(entity)

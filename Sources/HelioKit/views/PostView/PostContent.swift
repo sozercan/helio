@@ -29,7 +29,7 @@ struct PostContent: View, Equatable {
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
     }
   }
 
@@ -72,7 +72,7 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
-    .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
+    .modifier(JoinsVoteSync(post: post))
   }
 
   @ViewBuilder
@@ -108,8 +108,8 @@ struct PostContent: View, Equatable {
                       .environment(\.lightBoxPostEntity, post)
                   }
 
-                  if let original = layout.crosspostOriginal, let originalHelioData = original.helioData, let originalSub = originalHelioData.subreddit {
-                    PostLink(post: original, sub: originalSub, helioData: originalHelioData, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: originalHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
+                  if let original = layout.crosspostOriginal, let originalHelioData = original.helioData {
+                    PostLink(post: original, helioData: originalHelioData, theme: selectedTheme.postLinks, showSub: true, secondary: true, compact: originalHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
                   }

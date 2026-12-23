@@ -29,8 +29,8 @@ struct AppURLTests {
     #expect(try link("helioapp://old.reddit.com/r/swift/") == .reddit(.subreddit(name: "swift")))
     #expect(try link("helioapp://u/placeholder_user") == .reddit(.user(username: "placeholder_user")))
     #expect(try link("helioapp:///u/placeholder_user") == .reddit(.user(username: "placeholder_user")))
-    #expect(try link("helioapp://redd.it/abc123") == .reddit(.post(id: "abc123", subreddit: "all")))
-    #expect(try link("helioapp://www.redd.it/abc123") == .reddit(.post(id: "abc123", subreddit: "all")))
+    #expect(try link("helioapp://redd.it/abc123") == .reddit(.post(id: "abc123", subreddit: nil)))
+    #expect(try link("helioapp://www.redd.it/abc123") == .reddit(.post(id: "abc123", subreddit: nil)))
     let share = try #require(URL(string: "https://www.reddit.com/r/swift/s/shareToken?utm_source=share"))
     #expect(try link("helioapp://reddit.com/r/swift/s/shareToken?utm_source=share") == .reddit(.shareLink(url: share)))
   }
@@ -73,17 +73,24 @@ struct AppURLTests {
     #expect(AppURL(download) == .web(download))
   }
 
+  @Test func aLinkWithoutItsSubredditKeepsItUnknown() throws {
+    for target in [RedditURLType.post(id: "abc123", subreddit: nil), .comment(id: "def456", postID: "abc123", subreddit: nil), .comment(id: "def456", postID: "abc123", subreddit: "swift")] {
+      let url = try #require(target.webURL)
+      #expect(parseRedditURL(url.absoluteString) == target)
+    }
+  }
+
   @MainActor
   @Test func aCredentialLinkOnlyOpensTheEditor() throws {
     let nav = Nav()
     let credentialLink = try #require(try link("helioapp://?appID=placeholder-id&appSecret=placeholder-secret"))
     nav.openIncoming(credentialLink)
-    guard case let .editingCredential(credential) = nav.presentingSheet else {
+    guard case let .editingCredential(draft) = nav.presentingSheet else {
       Issue.record("expected the credential editor")
       return
     }
-    #expect(credential.apiAppID == "placeholder-id")
-    #expect(credential.apiAppSecret == "placeholder-secret")
+    #expect(draft.app.id == "placeholder-id")
+    #expect(draft.app.secret == "placeholder-secret")
     #expect(nav[.posts].fullPath.isEmpty)
   }
 

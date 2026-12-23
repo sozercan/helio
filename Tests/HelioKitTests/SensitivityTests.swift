@@ -37,7 +37,7 @@ struct SensitivityTests {
 
   @Test func theOriginalsSubredditCanHideACrosspost() {
     var settings = SubredditFeedDefSettings()
-    settings.blurNSFWPerSubreddit = ["originalsub": true]
+    settings.blurNSFWPerSubreddit[.subreddit("originalsub")] = true
     let crosspost = post(original: post([.nsfw], subreddit: "originalsub"))
     #expect(veil(crosspost, settings: settings, blurNSFW: false) == .nsfw)
     #expect(veil(post([.nsfw]), settings: settings, blurNSFW: false) == nil)

@@ -281,10 +281,10 @@ extension Nav {
     }
     switch route {
     case let .subreddit(name):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit.named(name))))
+      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: name))))
     case let .post(id, subreddit):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit.named(subreddit))))
-      self[.posts].navigateTo(.reddit(.post(Post(id: id, subID: subreddit))))
+      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: subreddit))))
+      self[.posts].navigateTo(.reddit(.post(Post(id: id, subreddit: subreddit))))
     }
   }
 }

@@ -34,7 +34,7 @@ struct DiscoverFeedTests {
       hideFilteredContent: true,
       contentFilter: { ContentFilter(ContentFilterDefSettings(hideNSFW: hideNSFW)) },
       currentCredential: { Self.testCredential },
-      fetchFn: { _, _, _, _, _ in (rows, nil) },
+      fetchFn: { _, _, _, _, _ in .page(rows, nil) },
     )
     await manager.reload()
     #expect(names(manager.entities) == ["placeholder_a", "placeholder_nsfw"])
@@ -48,8 +48,10 @@ struct DiscoverFeedTests {
   }
 
   @Test func offersNoLayoutsBecauseCommunityRowsHaveOnlyOneLook() {
-    #expect(PostLayout.available(for: discoverKeyword).isEmpty)
-    #expect(!PostLayout.isCanvas(discoverKeyword, canvasSubreddits: [discoverKeyword]))
+    #expect(PostLayout.available(for: .discover).isEmpty)
+    var settings = SubredditFeedDefSettings()
+    settings.layouts[.discover] = .canvas
+    #expect(settings.layout(for: .feed(.discover), compactByDefault: false) == .large)
   }
 
   @Test func leavesOutCommunitiesYouAlreadyJoined() throws {
@@ -63,10 +65,10 @@ struct DiscoverFeedTests {
   }
 
   @Test func discoverIsABuiltInFeedWithoutSortOrPosting() {
-    let discover = Subreddit(id: discoverKeyword)
-    #expect(Router.NavDest.reddit(.subFeed(discover)).subredditFeedName == "feed:\(discoverKeyword)")
-    #expect(discover.isFeed)
+    let discover = Subreddit(.discover)
+    #expect(ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(discover))) == "feed:helioDiscover")
+    #expect(discover.feed.isBuiltIn)
     #expect(!SubredditPosts.acceptsPosts(discover))
-    #expect(SubredditPosts.unsortedFeedIDs.contains(discoverKeyword))
+    #expect(!Feed.discover.isSorted)
   }
 }

@@ -6,14 +6,14 @@ struct MessageLink: View {
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
   @Environment(\.inboxReadAll) private var readAll
+  @Environment(\.screenAccount) private var account
 
   private var isOwn: Bool {
-    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName, !me.isEmpty else { return false }
-    return author.caseInsensitiveCompare(me) == .orderedSame
+    account?.user?.isNamed(message.data?.author) == true
   }
 
   private var reply: (() -> Void)? {
-    guard let composeMessage, message.data?.commentDestination == nil, message.data?.name?.hasPrefix("t4_") == true, !isOwn else { return nil }
+    guard let composeMessage, message.data?.commentDestination == nil, message.identity.kind == .message, !isOwn else { return nil }
     return { composeMessage(.reply(message)) }
   }
 
@@ -49,7 +49,7 @@ struct MessageLink: View {
       .contentShape(Rectangle())
       .swipyUI(
         onTap: {
-          message.markReadIfNew()
+          message.markReadIfNew(account: account?.credential)
           if let destination {
             nav.to(destination)
           } else {
@@ -64,14 +64,14 @@ struct MessageLink: View {
           Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
         }
         Button(readToggleTitle(data), systemImage: (data.new ?? false) ? "envelope.open" : "envelope.badge") {
-          Task { _ = await message.toggleRead() }
+          Task { _ = await message.toggleRead(account: account?.credential) }
         }
       }
       .accessibilityAction(named: Text(readToggleTitle(data))) {
-        Task { _ = await message.toggleRead() }
+        Task { _ = await message.toggleRead(account: account?.credential) }
       }
       .task(id: readAll) {
-        guard let data = message.data, readAll.applies(to: data, currentAuthorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID) else { return }
+        guard let data = message.data, readAll.applies(to: data, currentAuthorization: account?.authorization) else { return }
         message.data?.helioReadAllGeneration = readAll.generation
         if message.data?.new == true, (message.data?.created_utc ?? 0) <= readAll.cutoff {
           withAnimation { message.data?.new = false }

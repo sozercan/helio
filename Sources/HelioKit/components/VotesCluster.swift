@@ -16,7 +16,7 @@ struct VotesCluster: View, Equatable {
   }
 
   var votesKit: VotesKit
-  var voteAction: (RedditAPI.VoteAction) async -> Bool?
+  var voteAction: (RedditAPI.VoteAction) async -> Bool
   var vertical = false
   var showScore = true
   var showUpVoteRatio: Bool

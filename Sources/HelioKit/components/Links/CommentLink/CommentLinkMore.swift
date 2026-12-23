@@ -12,6 +12,7 @@ struct CommentLinkMore: View {
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.commentSort) private var sort
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
     let theme = selectedTheme.comments
@@ -82,7 +83,7 @@ struct CommentLinkMore: View {
       loadMoreLoading = true
     }
     Task(priority: .userInitiated) {
-      await comment.loadChildren(parent: parentElement, postFullname: postFullname, avatarSize: selectedTheme.comments.theme.badge.avatar.size, post: post, sort: sort)
+      await comment.loadChildren(parent: parentElement, postFullname: postFullname, avatarSize: selectedTheme.comments.theme.badge.avatar.size, post: post, sort: sort, account: account?.credential)
       await MainActor.run {
         doThisAfter(0.5) {
           withAnimation(spring) {

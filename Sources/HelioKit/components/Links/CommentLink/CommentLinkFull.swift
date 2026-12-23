@@ -47,7 +47,7 @@ struct CommentLinkFull: View {
       .background(bars ? theme.bg() : curveColor)
       .contentShape(Rectangle())
       .onTapGesture {
-        if let parentID = data.parent_id, parentID.hasPrefix("t1_") {
+        if let parentID = data.parent_id.flatMap({ ThingID(fullname: $0) }), parentID.kind == .comment {
           nav.to(.reddit(.postHighlighted(post, parentID)), from: navColumn)
         } else {
           nav.to(.reddit(.post(post)), from: navColumn)

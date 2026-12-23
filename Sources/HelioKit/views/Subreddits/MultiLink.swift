@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MultiLink: View {
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   var multi: Multi
   var selected = false
 
@@ -18,7 +19,7 @@ struct MultiLink: View {
           SubItemButton(data: data, action: { nav.selectFeed(.reddit(.subFeed(sub))) })
         }
       }
-      if multi.data?.can_edit == true || RedditAPI.canEditMulti(path: multi.data?.path, userName: RedditCredentialsManager.shared.selectedCredential?.userName) {
+      if multi.data?.can_edit == true || RedditAPI.canEditMulti(path: multi.data?.path, userName: account?.user?.name) {
         Section {
           Button("Edit Multireddit", systemImage: "pencil") {
             nav.to(.reddit(.multiInfo(multi)))

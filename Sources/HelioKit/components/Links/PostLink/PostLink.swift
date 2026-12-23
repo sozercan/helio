@@ -4,18 +4,17 @@ import SwiftUI
 
 struct PostLink: View, Equatable, Identifiable {
   static func == (lhs: PostLink, rhs: PostLink) -> Bool {
-    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.helioData === rhs.helioData && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compact == rhs.compact && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
   }
 
   let post: Post
-  let sub: Subreddit
   let helioData: PostHelioData
   weak var controller: UIViewController?
   var repostAvatarRequest: ImageRequest?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary = false
-  let compactPerSubreddit: Bool?
+  let compact: Bool
   let contentWidth: CGFloat
   var defSettings: PostLinkDefSettings = CachedDefaults[.PostLinkDefSettings]
   var veil: Sensitivity?
@@ -25,10 +24,9 @@ struct PostLink: View, Equatable, Identifiable {
   }
 
   var body: some View {
-    if compactPerSubreddit ?? defSettings.compactMode.enabled {
+    if compact {
       PostLinkCompact(
         post: post,
-        sub: sub,
         helioData: helioData,
         controller: controller,
         theme: theme,
@@ -42,7 +40,6 @@ struct PostLink: View, Equatable, Identifiable {
     } else {
       PostLinkNormal(
         post: post,
-        sub: sub,
         helioData: helioData,
         controller: controller,
         theme: theme,
@@ -68,7 +65,7 @@ extension View {
       }
       .overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: seen, badge: false), alignment: .topTrailing)
       .geometryGroup()
-      .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
+      .modifier(JoinsVoteSync(post: post))
       .contentShape(Rectangle())
       .opacity(fadeReadPosts && seen ? theme.unseenFadeOpacity : 1)
       .overlay {

@@ -5,9 +5,9 @@ struct WithCredentialOnly<Content: View>: View {
   let credential: RedditCredential?
   @ViewBuilder let content: () -> Content
   var body: some View {
-    if let credential, credential.isWebSession, credential.webSessionCookies == nil {
+    if let credential, credential.signIn == .signedOut(.webSession) {
       signedOut(credential)
-    } else if !((credential?.validationStatus ?? .invalid) == .authorized) {
+    } else if credential?.isSignedIn != true {
       VStack(spacing: 20) {
         VStack(spacing: 12) {
           Image(systemName: credential == nil ? "questionmark.key.filled" : "key.slash.fill")

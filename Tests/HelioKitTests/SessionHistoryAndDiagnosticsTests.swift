@@ -47,9 +47,9 @@ struct SessionHistoryAndDiagnosticsTests {
     #expect(legacy.scrollAnchorID == nil)
 
     let path: [Router.NavDest] = [
-      .reddit(.subFeed(Subreddit(id: "swift"))),
-      .reddit(.post(Post(id: "oldpost", subID: "swift"))),
-      .reddit(.subFeed(Subreddit(id: "apple"))),
+      .reddit(.subFeed(Subreddit(name: "swift"))),
+      .reddit(.post(Post(id: "oldpost", subreddit: "swift"))),
+      .reddit(.subFeed(Subreddit(name: "apple"))),
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "apple")
     #expect(ReadingSessionStore.latestPostReference(in: path) == nil)

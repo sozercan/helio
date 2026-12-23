@@ -90,10 +90,10 @@ struct EditCredWhatToDoBannerBody: View, Equatable {
 
 struct EditCredWhatToDoBanner: View, Equatable {
   static func == (lhs: EditCredWhatToDoBanner, rhs: EditCredWhatToDoBanner) -> Bool {
-    lhs.draftCredential.validationStatus != rhs.draftCredential.validationStatus
+    lhs.draft.account.validationStatus != rhs.draft.account.validationStatus
   }
 
-  @Binding var draftCredential: RedditCredential
+  @Binding var draft: CredentialDraft
   var padding: EdgeInsets = .init(top: 12, leading: 16, bottom: 14, trailing: 16)
   var advanced = false
 
@@ -104,7 +104,8 @@ struct EditCredWhatToDoBanner: View, Equatable {
 
   func authorize() {
     Task {
-      let result = await RedditAPI.shared.authorize(appID: draftCredential.apiAppID, using: webAuthenticationSession)
+      let app = draft.app
+      let result = await RedditAPI.shared.authorize(appID: app.id, using: webAuthenticationSession)
       guard completionStatus == .waitingForCallback else { return }
       switch result {
       case .cancelled:
@@ -112,14 +113,13 @@ struct EditCredWhatToDoBanner: View, Equatable {
       case .failed:
         withAnimation(.spring) { completionStatus = .wrongUrl }
       case let .code(authCode):
-        var tempCred = draftCredential
-        let success = await RedditAPI.shared.injectFirstAccessTokenInto(&tempCred, authCode: authCode)
+        let account = await RedditAPI.shared.signIn(app: app, id: draft.id, authCode: authCode)
         withAnimation(.spring) {
-          completionStatus = success ? .success : .fetchError
+          completionStatus = account == nil ? .fetchError : .success
         }
-        if success {
+        if let account {
           doThisAfter(2) {
-            withAnimation { draftCredential = tempCred }
+            withAnimation { draft.authorize(account) }
           }
         }
       }
@@ -127,7 +127,8 @@ struct EditCredWhatToDoBanner: View, Equatable {
   }
 
   var body: some View {
-    let status = draftCredential.validationStatus
+    let account = draft.account
+    let status = account.validationStatus
     let statusMeta = status.getMeta()
     if status != .authorized {
       VStack(alignment: .leading, spacing: 8) {
@@ -140,7 +141,7 @@ struct EditCredWhatToDoBanner: View, Equatable {
 
         Divider()
 
-        EditCredWhatToDoBannerBody(status: status, advanced: advanced, webSession: draftCredential.isWebSession, authorize: authorize, completionStatus: $completionStatus).equatable()
+        EditCredWhatToDoBannerBody(status: status, advanced: advanced, webSession: account.isWebSession, authorize: authorize, completionStatus: $completionStatus).equatable()
           .transition(.identity)
           .id(statusMeta.label)
           .padding(EdgeInsets(top: 0, leading: padding.leading, bottom: padding.bottom, trailing: padding.trailing))

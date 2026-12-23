@@ -5,20 +5,16 @@ import UIKit
 typealias Multi = GenericRedditEntity<MultiData, AnyHashable>
 
 extension Multi {
-  static var prefix = "LabeledMulti"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "\(Post.prefix)_")
+    self.init(identity: data.identity, data: data)
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, contentWidth: CGFloat = .screenW, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
-    if let data, let response = await RedditAPI.shared.fetchMultiPosts(path: data.path, sort: sort, after: after, limit: limit, altCredential: altCredential), let data = response.0 {
-      return (Post.initMultiple(datas: visibility.visible(data.compactMap(\.data)), contentWidth: contentWidth).map { .post($0) }, response.1)
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, contentWidth: CGFloat = .screenW, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility()) async -> PageResult<RedditEntityType> {
+    guard let data else { return .failure(.unreadable) }
+    return await RedditAPI.shared.fetchMultiPosts(path: data.path, sort: sort, after: after, limit: limit, account: account).map { page in
+      page.compactMap { visibility.hides($0) ? nil : $0 }
+        .mapItems { Post.initMultiple(datas: $0, contentWidth: contentWidth).map { .post($0) } }
     }
-    return nil
   }
 }
 
@@ -45,6 +41,10 @@ struct MultiData: GenericRedditEntityDataType, Defaults.Serializable, Sendable {
     path
   }
 
+  var identity: MultiPath {
+    MultiPath(path)
+  }
+
   init(entity: CachedMulti) {
     self.display_name = entity.display_name ?? ""
     self.name = entity.name ?? ""
@@ -54,7 +54,7 @@ struct MultiData: GenericRedditEntityDataType, Defaults.Serializable, Sendable {
     self.icon_url = entity.icon_url
     self.subreddits = entity.subsArray.map { x in
       let data = SubredditData(entity: x)
-      return MultiSub(name: data.name, data: data)
+      return MultiSub(name: data.display_name ?? "", data: data)
     }
     self.created_utc = nil
     self.visibility = nil

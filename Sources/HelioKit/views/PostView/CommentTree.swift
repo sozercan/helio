@@ -55,7 +55,7 @@ enum CommentTree {
     guard let data = comment.data else { return }
     let isRoot = parent == nil
 
-    if comment.kind == "more" {
+    if comment.isMore {
       let row = data.id == "_"
         ? CommentRow(id: "\(parent?.id ?? "root")-continue", kind: .continueThread, comment: comment, arrowKinds: arrowKinds, isRoot: isRoot)
         : CommentRow(id: comment.id, kind: .more(parent: parent), comment: comment, arrowKinds: arrowKinds, isRoot: isRoot)
@@ -76,7 +76,7 @@ enum CommentTree {
 
   static func replyCount(_ comments: [Comment]) -> Int {
     comments.reduce(0) { total, comment in
-      total + (comment.kind == "more" ? (comment.data?.count ?? 0) : 1 + replyCount(comment.childrenHelio))
+      total + (comment.isMore ? (comment.data?.count ?? 0) : 1 + replyCount(comment.childrenHelio))
     }
   }
 }
@@ -95,7 +95,7 @@ struct CommentTreeRowView: View, Equatable {
   var row: CommentRow
   var post: Post
   var postFullname: String
-  var highlightID: String?
+  var highlightID: ThingID?
   var seenComments: String?
   var collapseAutoModerator: Bool
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>

@@ -97,7 +97,6 @@ final class AppCoordinator {
     started = true
     ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300))
     let accounts = RedditCredentialsManager.shared
-    autoSelectCredentialIfNil()
     showsOnboarding = switch Defaults[.GeneralDefSettings].onboardingState {
     case .active: true
     case .unknown: accounts.credentials.isEmpty

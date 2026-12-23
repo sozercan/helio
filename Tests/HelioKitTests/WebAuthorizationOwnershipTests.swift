@@ -8,10 +8,7 @@ struct WebAuthorizationOwnershipTests {
   private let replacementCookies = "reddit_session=placeholder-replacement-session"
 
   private func webCredential() -> RedditCredential {
-    var account = RedditCredential(userName: "placeholder-user")
-    account.signInMethod = .webSession
-    account.webSessionCookies = originalCookies
-    return account
+    .web(originalCookies, userName: "placeholder-user")
   }
 
   private func apiCredential() -> RedditCredential {
@@ -27,36 +24,29 @@ struct WebAuthorizationOwnershipTests {
 
   @Test func webAuthorizationNeedsCookiesButNotAPIKeysOrAnAccessToken() throws {
     var account = webCredential()
-    #expect(account.apiAppID.isEmpty)
-    #expect(account.apiAppSecret.isEmpty)
+    #expect(account.apiApp == nil)
     #expect(account.refreshToken == nil)
     #expect(account.accessToken == nil)
     let authorization = try #require(account.authorizationID)
-    let sessionID = account.webSessionID
 
-    account.accessToken = token("placeholder-first-access-token", timestamp: 100)
+    account.replaceToken(token("placeholder-first-access-token", timestamp: 100))
     #expect(account.authorizationID == authorization)
-    account.accessToken = token("placeholder-newer-access-token", timestamp: 200)
+    account.replaceToken(token("placeholder-newer-access-token", timestamp: 200))
     #expect(account.authorizationID == authorization)
-    #expect(account.webSessionID == sessionID)
 
-    account.webSessionCookies = nil
+    account.signOut()
     #expect(account.authorizationID == nil)
   }
 
   @Test func webAuthorizationAndSessionIDSurviveCodableRoundTrip() throws {
     var account = webCredential()
-    account.accessToken = token("placeholder-access-token", timestamp: 100)
+    account.replaceToken(token("placeholder-access-token", timestamp: 100))
     let authorization = try #require(account.authorizationID)
     let encoded = try JSONEncoder().encode(account)
-    let stored = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-    let storedSessionID = try #require(stored["webSessionID"] as? String)
-    #expect(UUID(uuidString: storedSessionID) == account.webSessionID)
 
     let decoded = try JSONDecoder().decode(RedditCredential.self, from: encoded)
     #expect(decoded == account)
-    #expect(decoded.signInMethod == .webSession)
-    #expect(decoded.webSessionID == account.webSessionID)
+    #expect(decoded.isWebSession)
     #expect(decoded.authorizationID == authorization)
   }
 
@@ -70,12 +60,10 @@ struct WebAuthorizationOwnershipTests {
     let first = try JSONDecoder().decode(RedditCredential.self, from: data)
     let second = try JSONDecoder().decode(RedditCredential.self, from: data)
     let authorization = try #require(first.authorizationID)
-    #expect(first.webSessionID == first.id)
-    #expect(second.webSessionID == first.id)
+    #expect(first.signIn == .webSession(.init(id: first.id, cookies: originalCookies)))
     #expect(second.authorizationID == authorization)
 
     let roundTripped = try JSONDecoder().decode(RedditCredential.self, from: JSONEncoder().encode(first))
-    #expect(roundTripped.webSessionID == first.id)
     #expect(roundTripped.authorizationID == authorization)
   }
 
@@ -83,17 +71,14 @@ struct WebAuthorizationOwnershipTests {
   func directCookieReplacementRejectsOldResults(signedOut: Bool, restoreOriginalCookies: Bool) throws {
     var account = webCredential()
     let authorization = try #require(account.authorizationID)
-    let sessionID = account.webSessionID
-    account.webSessionCookies = replacementCookies
-    #expect(account.webSessionID != sessionID)
+    account.replaceCookies(replacementCookies)
     #expect(try #require(account.authorizationID) != authorization)
 
     if restoreOriginalCookies {
-      account.webSessionCookies = originalCookies
+      account.replaceCookies(originalCookies)
     }
-    #expect(account.webSessionID != sessionID)
     #expect(try #require(account.authorizationID) != authorization)
-    account.accessToken = token("placeholder-replacement-access-token", timestamp: 200)
+    account.replaceToken(token("placeholder-replacement-access-token", timestamp: 200))
     let before = account
     let delayedToken = signedOut ? nil : token("placeholder-delayed-access-token", timestamp: 300)
     let updated = account.updateWebAccessToken(
@@ -106,8 +91,7 @@ struct WebAuthorizationOwnershipTests {
   @Test func cookieRenewalPreservesGrantAndCurrentMetadata() throws {
     var account = webCredential()
     let authorization = try #require(account.authorizationID)
-    let sessionID = account.webSessionID
-    account.userName = "placeholder-updated-user"
+    account.user = .init(name: "placeholder-updated-user")
     account.userAgent = "placeholder-custom-agent"
     let firstToken = token("placeholder-first-access-token", timestamp: 100)
     let updated1 = account.updateWebAccessToken(
@@ -116,7 +100,6 @@ struct WebAuthorizationOwnershipTests {
     #expect(updated1)
     #expect(account.accessToken == firstToken)
     #expect(account.webSessionCookies == renewedCookies)
-    #expect(account.webSessionID == sessionID)
     #expect(account.authorizationID == authorization)
 
     let nextToken = token("placeholder-next-access-token", timestamp: 200)
@@ -126,7 +109,6 @@ struct WebAuthorizationOwnershipTests {
     #expect(updated2)
     #expect(account.accessToken == nextToken)
     #expect(account.webSessionCookies == replacementCookies)
-    #expect(account.webSessionID == sessionID)
     #expect(account.authorizationID == authorization)
     #expect(account.userName == "placeholder-updated-user")
     #expect(account.userAgent == "placeholder-custom-agent")
@@ -172,7 +154,7 @@ struct WebAuthorizationOwnershipTests {
     let source = webCredential()
     let authorization = try #require(source.authorizationID)
     var other = source
-    other.id = UUID()
+    other = other.withID(UUID())
     #expect(try #require(other.authorizationID) != authorization)
     let before = other
     let updated6 = other.updateWebAccessToken(
@@ -194,36 +176,6 @@ struct WebAuthorizationOwnershipTests {
     #expect(account == before)
   }
 
-  @Test(arguments: [false, true])
-  func webTokenUpdaterCannotMutateAPIAuthorization(signedOut: Bool) throws {
-    var account = apiCredential()
-    account.webSessionCookies = originalCookies
-    let authorization = try #require(account.authorizationID)
-    let before = account
-    let result = signedOut ? nil : token("placeholder-web-access-token", timestamp: 100)
-    let updated8 = account.updateWebAccessToken(
-      result, cookies: renewedCookies, renewedFrom: originalCookies, for: authorization,
-    )
-    #expect(!updated8)
-    #expect(account == before)
-  }
-
-  @Test func changingSignInMethodChangesAuthorizationEvenWithBothGrantsPresent() throws {
-    var account = apiCredential()
-    account.webSessionCookies = originalCookies
-    let apiAuthorization = try #require(account.authorizationID)
-    account.signInMethod = .webSession
-    let webAuthorization = try #require(account.authorizationID)
-    #expect(webAuthorization != apiAuthorization)
-    let before = account
-    let updated9 = account.updateWebAccessToken(
-      token("placeholder-access-token", timestamp: 100), cookies: renewedCookies,
-      renewedFrom: originalCookies, for: apiAuthorization,
-    )
-    #expect(!updated9)
-    #expect(account == before)
-  }
-
   @Test func apiRenewalAndRejectionKeepTheirExistingIdentityAndNameBehavior() throws {
     var account = apiCredential()
     let authorization = try #require(account.authorizationID)
@@ -238,13 +190,13 @@ struct WebAuthorizationOwnershipTests {
     #expect(account.authorizationID == nil)
     #expect(account.refreshToken == nil)
     #expect(account.accessToken == nil)
-    #expect(account.userName == nil)
+    #expect(account.userName == "placeholder-user")
   }
 
   @Test func webSignOutRemovesAuthorizationButKeepsNameAndCannotBeUndoneByLateResult() throws {
     var account = webCredential()
     let authorization = try #require(account.authorizationID)
-    account.accessToken = token("placeholder-access-token", timestamp: 100)
+    account.replaceToken(token("placeholder-access-token", timestamp: 100))
     let updated12 = account.updateWebAccessToken(
       nil, cookies: renewedCookies, renewedFrom: originalCookies, for: authorization,
     )
@@ -252,7 +204,7 @@ struct WebAuthorizationOwnershipTests {
     #expect(account.authorizationID == nil)
     #expect(account.webSessionCookies == nil)
     #expect(account.accessToken == nil)
-    #expect(account.signInMethod == .webSession)
+    #expect(account.signIn == .signedOut(.webSession))
     #expect(account.userName == "placeholder-user")
     let before = account
     let updated13 = account.updateWebAccessToken(
@@ -265,25 +217,7 @@ struct WebAuthorizationOwnershipTests {
     let decoded = try JSONDecoder().decode(RedditCredential.self, from: JSONEncoder().encode(account))
     #expect(decoded.authorizationID == nil)
     #expect(decoded.userName == "placeholder-user")
-    account.webSessionCookies = originalCookies
+    account.replaceCookies(originalCookies)
     #expect(try #require(account.authorizationID) != authorization)
-  }
-
-  @Test func explicitIdentityRemovalClearsWebNameAndRejectsLateResult() throws {
-    var account = webCredential()
-    let authorization = try #require(account.authorizationID)
-    account.accessToken = token("placeholder-access-token", timestamp: 100)
-    account.clearIdentity()
-    #expect(account.authorizationID == nil)
-    #expect(account.webSessionCookies == nil)
-    #expect(account.accessToken == nil)
-    #expect(account.userName == nil)
-    let before = account
-    let updated14 = account.updateWebAccessToken(
-      token("placeholder-delayed-access-token", timestamp: 200), cookies: renewedCookies,
-      renewedFrom: originalCookies, for: authorization,
-    )
-    #expect(!updated14)
-    #expect(account == before)
   }
 }

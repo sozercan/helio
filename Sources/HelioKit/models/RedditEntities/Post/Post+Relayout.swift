@@ -31,7 +31,7 @@ extension Post {
     let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
     helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleStyle.flair, dynamicTypeSize: textSize)
     guard helioData.layoutWidth > 0 else { return }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, subId: helioData.subreddit?.settingsKey, dynamicTypeSize: textSize, windowHeight: helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH)
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, dynamicTypeSize: textSize, windowHeight: helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH)
   }
 
   func remeasure(theme: HelioTheme) {
@@ -45,8 +45,7 @@ extension Post {
   func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false, windowHeight: Double = .screenH) {
     guard let helioData, let data, contentWidth > 0 else { return }
     let textSize = ContentTextScale.dynamicTypeSize
-    let sub = helioData.subreddit
-    let compact = Post.isCompact(data, sub: sub)
+    let compact = helioData.layout == .compact
     let compactChanged = helioData.layoutCompact != compact
     let mediaChanged = helioData.layoutWidth != contentWidth || helioData.layoutWindowHeight != windowHeight || helioData.layoutSecondary != secondary || compactChanged
     let titleText = theme.postLinks.theme.titleText
@@ -69,7 +68,7 @@ extension Post {
     if titleChanged {
       helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: titleStyle.flair, dynamicTypeSize: textSize)
     }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize, windowHeight: windowHeight)
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, dynamicTypeSize: textSize, windowHeight: windowHeight)
     helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
     helioData.layoutWidth = contentWidth
     helioData.layoutWindowHeight = windowHeight
@@ -164,7 +163,7 @@ private struct RelayoutPostsModifier: ViewModifier {
         guard !Task.isCancelled else { return }
         posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
       }
-      .onChange(of: feedDefSettings.compactPerSubreddit) {
+      .onChange(of: feedDefSettings.layouts) {
         withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) } }
       }
       .onChange(of: postLinkDefSettings.compactMode.enabled) {

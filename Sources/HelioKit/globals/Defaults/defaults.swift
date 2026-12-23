@@ -35,8 +35,6 @@ extension Defaults.Keys {
 
   static let contentTextSizeAdjustment = Key<Int>("contentTextSizeAdjustment", default: 0)
 
-  static let canvasSubreddits = Key<Set<String>>("canvasSubreddits", default: [])
-
   static let syncsCredentials = Key<Bool?>("syncsCredentials")
 
   static let subsSyncedAt = Key<[String: Date]>("subsSyncedAt", default: [:])

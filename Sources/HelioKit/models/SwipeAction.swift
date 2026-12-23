@@ -81,13 +81,23 @@ struct SwipeStyle: Encodable {
   static let reply = Self("Reply", "arrowshape.turn.up.left.fill")
 }
 
+struct SwipeContext {
+  let account: ScreenAccount?
+  let replies: ReplyModalInstance
+
+  @MainActor
+  func reply(_ target: ReplyModalInstance.Target) {
+    replies.subject = .init(target: target, account: account)
+  }
+}
+
 struct SwipeCommand<Entity> {
   let style: SwipeStyle
-  let enabled: @MainActor (Entity) -> Bool
-  let active: @MainActor (Entity) -> Bool
-  let run: @MainActor (Entity, ReplyModalInstance) async -> Void
+  let enabled: @MainActor (Entity, ScreenAccount?) -> Bool
+  let active: @MainActor (Entity, ScreenAccount?) -> Bool
+  let run: @MainActor (Entity, SwipeContext) async -> Void
 
-  init(_ style: SwipeStyle, enabled: @escaping @MainActor (Entity) -> Bool = { _ in true }, active: @escaping @MainActor (Entity) -> Bool = { _ in false }, run: @escaping @MainActor (Entity, ReplyModalInstance) async -> Void) {
+  init(_ style: SwipeStyle, enabled: @escaping @MainActor (Entity, ScreenAccount?) -> Bool = { _, _ in true }, active: @escaping @MainActor (Entity, ScreenAccount?) -> Bool = { _, _ in false }, run: @escaping @MainActor (Entity, SwipeContext) async -> Void) {
     self.style = style
     self.enabled = enabled
     self.active = active
@@ -95,7 +105,7 @@ struct SwipeCommand<Entity> {
   }
 
   static var none: Self {
-    Self(.init("None", "circle.dashed", color: "7F7F80", background: "000000"), enabled: { _ in false }, run: { _, _ in })
+    Self(.init("None", "circle.dashed", color: "7F7F80", background: "000000"), enabled: { _, _ in false }, run: { _, _ in })
   }
 }
 
@@ -111,23 +121,23 @@ enum PostSwipe: String, SwipeAction {
 
   var command: SwipeCommand<Post> {
     switch self {
-    case .upvote: .init(.upvote, active: { $0.data?.likes == true }, run: { post, _ in _ = await post.vote(.up) })
-    case .downvote: .init(.downvote, active: { $0.data?.likes == false }, run: { post, _ in _ = await post.vote(.down) })
-    case .save: .init(.save, active: { $0.data?.saved == true }, run: { post, _ in _ = await post.saveToggle() })
-    case .seen: .init(.init("See/Unsee", "eye.fill", "eye.slash.fill"), active: { $0.data?.helioSeen == true }, run: { post, _ in
+    case .upvote: .init(.upvote, active: { item, _ in item.data?.likes == true }, run: { post, context in _ = await post.vote(.up, account: context.account?.credential) })
+    case .downvote: .init(.downvote, active: { item, _ in item.data?.likes == false }, run: { post, context in _ = await post.vote(.down, account: context.account?.credential) })
+    case .save: .init(.save, active: { item, _ in item.data?.saved == true }, run: { post, context in _ = await post.saveToggle(account: context.account?.credential) })
+    case .seen: .init(.init("See/Unsee", "eye.fill", "eye.slash.fill"), active: { item, _ in item.data?.helioSeen == true }, run: { post, _ in
         await post.toggleSeen(optimistic: true)
       })
-    case .filter: .init(.init("Filter Subreddit", "hand.raised.fill", "hand.raised.slash.fill"), active: { post in
+    case .filter: .init(.init("Filter Subreddit", "hand.raised.fill", "hand.raised.slash.fill"), active: { post, _ in
         post.data.map { UserCollectionsStore.shared.isSubredditFiltered($0.subreddit) } ?? false
       }, run: { post, _ in
         if let subreddit = post.data?.subreddit {
           await post.toggleFilterSubreddit(subreddit)
         }
       })
-    case .hide: .init(.init("Hide", "eye.slash.fill", "eye.fill", color: "FFFFFF", background: "8E8E93"), active: { $0.isHiddenByUser }, run: { post, _ in
-        _ = await post.toggleHidden()
+    case .hide: .init(.init("Hide", "eye.slash.fill", "eye.fill", color: "FFFFFF", background: "8E8E93"), active: { post, account in post.isHidden(for: account?.authorization) }, run: { post, context in
+        _ = await post.toggleHidden(account: context.account?.credential)
       })
-    case .reply: .init(.reply) { $1.subject = .post($0) }
+    case .reply: .init(.reply) { $1.reply(.post($0)) }
     case .none: .none
     }
   }
@@ -145,26 +155,25 @@ enum CommentSwipe: String, SwipeAction {
   case collapse = "collapse-comment-swipe-action"
   case none
 
-  @MainActor private static func isAuthor(_ comment: Comment) -> Bool {
-    guard let author = comment.data?.author else { return false }
-    return author == RedditCredentialsManager.profile.user?.data?.name
+  @MainActor private static func isAuthor(_ comment: Comment, _ account: ScreenAccount?) -> Bool {
+    account?.user?.isNamed(comment.data?.author) == true
   }
 
   var command: SwipeCommand<Comment> {
     switch self {
-    case .upvote: .init(.upvote, active: { $0.data?.likes == true }, run: { comment, _ in _ = await comment.vote(action: .up) })
-    case .downvote: .init(.downvote, active: { $0.data?.likes == false }, run: { comment, _ in _ = await comment.vote(action: .down) })
-    case .save: .init(.save, active: { $0.data?.saved == true }, run: { comment, _ in _ = await comment.saveToggle() })
-    case .edit: .init(.init("Edit comment", "pencil"), enabled: Self.isAuthor) { $1.subject = .commentEdit($0) }
-    case .reply: .init(.reply) { $1.subject = .comment($0) }
+    case .upvote: .init(.upvote, active: { item, _ in item.data?.likes == true }, run: { comment, context in _ = await comment.vote(action: .up, account: context.account?.credential) })
+    case .downvote: .init(.downvote, active: { item, _ in item.data?.likes == false }, run: { comment, context in _ = await comment.vote(action: .down, account: context.account?.credential) })
+    case .save: .init(.save, active: { item, _ in item.data?.saved == true }, run: { comment, context in _ = await comment.saveToggle(account: context.account?.credential) })
+    case .edit: .init(.init("Edit comment", "pencil"), enabled: Self.isAuthor) { $1.reply(.commentEdit($0)) }
+    case .reply: .init(.reply) { $1.reply(.comment($0)) }
     case .selectText: .init(.init("Select text", "selection.pin.in.out")) { comment, _ in
         comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
     case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
         UIPasteboard.general.string = comment.data?.body?.plainText ?? ""
       }
-    case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, _ in
-        _ = await comment.del()
+    case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, context in
+        _ = await comment.del(account: context.account?.credential)
       }
     case .collapse: .init(.init("Collapse comment", "eye.slash.fill", color: "FFFFFF", background: "FEA00A", activeBackground: "FF463B")) { comment, _ in
         comment.toggleCollapsed(optimistic: true)
@@ -180,8 +189,8 @@ enum MessageSwipe: String, SwipeAction {
 
   var command: SwipeCommand<Message> {
     switch self {
-    case .toggleRead: .init(.init("Read/Unread", "eye.fill", "eye.slash.fill", color: "FFFFFF", background: "0B84FE"), active: { $0.data?.new != true }, run: { message, _ in
-        _ = await message.toggleRead()
+    case .toggleRead: .init(.init("Read/Unread", "eye.fill", "eye.slash.fill", color: "FFFFFF", background: "0B84FE"), active: { item, _ in item.data?.new != true }, run: { message, context in
+        _ = await message.toggleRead(account: context.account?.credential)
       })
     case .none: .none
     }

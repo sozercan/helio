@@ -22,9 +22,9 @@ struct RedditUserListData: Codable, Hashable {
 }
 
 extension RedditAPI {
-  func fetchFriends(altCredential: RedditCredential? = nil) async -> [RedditFriend]? {
+  func fetchFriends(account: RedditCredential) async -> [RedditFriend]? {
     let url = "\(RedditAPI.redditApiURLBase)/api/v1/me/friends"
-    switch await self.doRequest(url, method: .get, decodable: RedditUserList.self, altCredential: altCredential) {
+    switch await self.doRequest(url, method: .get, decodable: RedditUserList.self, account: account) {
     case let .success(list):
       return list.data?.children ?? []
     case let .failure(error):
@@ -33,21 +33,21 @@ extension RedditAPI {
     }
   }
 
-  func setFriend(_ username: String, isFriend: Bool, altCredential: RedditCredential? = nil) async -> Bool {
+  func setFriend(_ username: String, isFriend: Bool, account: RedditCredential) async -> Bool {
     guard let encoded = username.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed), !encoded.isEmpty else {
       return false
     }
     let url = "\(RedditAPI.redditApiURLBase)/api/v1/me/friends/\(encoded)"
     if isFriend {
-      return await addFriend(url: url, username: username, altCredential: altCredential)
+      return await addFriend(url: url, username: username, account: account)
     } else {
-      return await removeFriend(url: url, altCredential: altCredential)
+      return await removeFriend(url: url, account: account)
     }
   }
 
-  private func addFriend(url: String, username: String, altCredential: RedditCredential?) async -> Bool {
+  private func addFriend(url: String, username: String, account: RedditCredential) async -> Bool {
     let payload = AddFriendPayload(name: username)
-    switch await self.doJSONRequest(url, method: .put, body: payload, altCredential: altCredential) {
+    switch await self.doJSONRequest(url, method: .put, body: payload, account: account) {
     case .success:
       return true
     case let .failure(error):
@@ -56,8 +56,8 @@ extension RedditAPI {
     }
   }
 
-  private func removeFriend(url: String, altCredential: RedditCredential?) async -> Bool {
-    switch await self.doRequest(url, method: .delete, params: EmptyParameters(), paramsLocation: .queryString, altCredential: altCredential) {
+  private func removeFriend(url: String, account: RedditCredential) async -> Bool {
+    switch await self.doRequest(url, method: .delete, params: EmptyParameters(), paramsLocation: .queryString, account: account) {
     case .success:
       return true
     case let .failure(error):

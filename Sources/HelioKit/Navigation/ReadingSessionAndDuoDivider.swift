@@ -90,16 +90,22 @@ enum ReadingSessionStore {
     return loadAll(defaults: defaults)[accountID.uuidString]
   }
 
+  static func clear(accountID: UUID, defaults: UserDefaults = .standard) {
+    var snapshots = loadAll(defaults: defaults)
+    guard snapshots.removeValue(forKey: accountID.uuidString) != nil, let data = try? JSONEncoder().encode(snapshots) else { return }
+    defaults.set(data, forKey: storageKey)
+  }
+
   static func clearAll(defaults: UserDefaults = .standard) {
     defaults.removeObject(forKey: storageKey)
   }
 
   static func feedIdentifier(for dest: Router.NavDest) -> String? {
     switch dest {
-    case .reddit(.subFeed):
-      return dest.subredditFeedName
+    case let .reddit(.subFeed(sub)):
+      return sub.feed.name?.key ?? "\(builtInPrefix)\(sub.feed.key)"
     case let .reddit(.multiFeed(multi)):
-      let path = (multi.data?.path ?? multi.id).trimmingCharacters(in: .whitespacesAndNewlines)
+      let path = (multi.data?.path ?? multi.identity.path).trimmingCharacters(in: .whitespacesAndNewlines)
       guard !path.isEmpty else { return nil }
       return "\(multiPrefix)\(path)"
     default:
@@ -110,7 +116,7 @@ enum ReadingSessionStore {
   static func postReference(for dest: Router.NavDest) -> ReadingSessionPostRef? {
     switch dest {
     case let .reddit(.post(post)), let .reddit(.postHighlighted(post, _)):
-      let sub = post.data?.subreddit ?? post.helioData?.subreddit?.rawSubredditName ?? ""
+      let sub = post.data?.subreddit ?? post.subreddit.name?.name ?? ""
       guard !post.id.isEmpty, !sub.isEmpty else { return nil }
       return ReadingSessionPostRef(postID: post.id, subreddit: sub)
     default:
@@ -149,40 +155,27 @@ enum ReadingSessionStore {
 
   static func postDestination(for ref: ReadingSessionPostRef) -> Router.NavDest? {
     guard !ref.postID.isEmpty, !ref.subreddit.isEmpty else { return nil }
-    let post = Post(id: ref.postID, subID: ref.subreddit)
+    let post = Post(id: ref.postID, subreddit: ref.subreddit)
     return .reddit(.post(post))
   }
 
   static func destination(
     forSavedFeedName savedName: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
-    resolveSubreddit: (String) -> Subreddit = { resolveOrdinarySubreddit(named: $0) },
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
+    resolveSubreddit: (String) -> Subreddit = QuickAction.cachedSubreddit(named:),
     resolveMulti: (String, UUID?) -> Multi? = { cachedMulti(path: $0, accountID: $1) },
   ) -> Router.NavDest? {
     let trimmed = savedName.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     if trimmed.hasPrefix(builtInPrefix) {
-      let builtInID = String(trimmed.dropFirst(builtInPrefix.count))
-      guard !builtInID.isEmpty else { return nil }
-      return .reddit(.subFeed(Subreddit(id: builtInID)))
+      return Feed(key: String(trimmed.dropFirst(builtInPrefix.count))).map { .reddit(.subFeed(Subreddit($0))) }
     }
     if trimmed.hasPrefix(multiPrefix) {
       let multiPath = String(trimmed.dropFirst(multiPrefix.count))
       guard !multiPath.isEmpty, let multi = resolveMulti(multiPath, accountID) else { return nil }
       return .reddit(.multiFeed(multi))
     }
-    return .reddit(.subFeed(resolveSubreddit(trimmed)))
-  }
-
-  static func resolveOrdinarySubreddit(
-    named name: String,
-    lookupCached: (String) -> Subreddit = QuickAction.cachedSubreddit(named:),
-  ) -> Subreddit {
-    let sub = lookupCached(name)
-    if sub.data == nil, builtInFeedIDs.contains(sub.id) {
-      return Subreddit(id: "/r/\(name)/")
-    }
-    return sub
+    return SubredditName(trimmed).map { .reddit(.subFeed(resolveSubreddit($0.name))) }
   }
 
   static func cachedMulti(

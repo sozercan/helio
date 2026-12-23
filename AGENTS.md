@@ -19,7 +19,7 @@ swiftformat . && swiftlint --strict && swift run -q --package-path Tools/repo-ch
 
 - Privacy is the app's main promise. Its own services are Reddit's OAuth REST API and sign-in only. Content a post points to (media, link previews, embeds) may be fetched only while the user views it, never with account data or identifiers.
 - Never put real Reddit secrets, tokens, session cookies, usernames or client ids in code, tests, logs, commits or PR text; use obvious placeholders.
-- Reddit ids in the models have the kind appended (`"abc"` + `"t1"`); compare `data.id` when matching Reddit ids.
+- Build Reddit ids as `ThingID` and send `fullname` to the API. An entity's `id` is only a row key (comments append the kind, `"abct1"`); compare `identity` or `data.id` when matching.
 - Code that treats a listing as complete, such as a sync that deletes whatever is missing, must fail when `ListingData.skippedChildren > 0`.
 - Every feed fetch ends in a visible state: items, empty, end of feed, or the error row. Load through `FeedItemsManager` (`reload`, `loadMore`, `retry`).
 - The window changes size at runtime (iPad multitasking, Mac resizing, folding the iPhone Duo), so layout must follow `WindowMetrics`, not fixed sizes.

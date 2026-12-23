@@ -27,7 +27,7 @@ struct CredentialsPanel: View {
           }
           .settingID(.signIn)
           Button("Use an Existing API Key", systemImage: "key") {
-            nav.present(.editingCredential(.init()))
+            nav.present(.editingCredential(CredentialDraft()))
           }
           .settingID(.existingAPIKey)
         }

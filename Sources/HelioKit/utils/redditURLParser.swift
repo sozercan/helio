@@ -2,8 +2,8 @@ import Foundation
 import Synchronization
 
 enum RedditURLType: Equatable, Hashable {
-  case post(id: String, subreddit: String)
-  case comment(id: String, postID: String, subreddit: String)
+  case post(id: String, subreddit: String?)
+  case comment(id: String, postID: String, subreddit: String?)
   case subreddit(name: String)
   case user(username: String)
   case shareLink(url: URL)
@@ -93,15 +93,15 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
   if pathComponents.count >= 2, pathComponents[0].lowercased() == "gallery" {
     let postID = pathComponents[1]
     if !postID.isEmpty, postID.allSatisfy({ $0.isLetter || $0.isNumber }) {
-      return .post(id: postID, subreddit: "all")
+      return .post(id: postID, subreddit: nil)
     }
   }
 
   if pathComponents.count >= 2, pathComponents[0].lowercased() == "comments" {
     let postID = pathComponents[1]
     return pathComponents.count >= 4
-      ? .comment(id: pathComponents[3], postID: postID, subreddit: "all")
-      : .post(id: postID, subreddit: "all")
+      ? .comment(id: pathComponents[3], postID: postID, subreddit: nil)
+      : .post(id: postID, subreddit: nil)
   }
 
   guard pathComponents.count > 1 else { return .other(link: fallback) }
@@ -116,9 +116,10 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
     }
     if pathComponents.count >= 4, pathComponents[2].lowercased() == "comments" {
       let postID = pathComponents[3]
+      let profile = SubredditName(profileOf: pathComponents[1]).name
       return pathComponents.count >= 6
-        ? .comment(id: pathComponents[5], postID: postID, subreddit: "u_\(pathComponents[1])")
-        : .post(id: postID, subreddit: "u_\(pathComponents[1])")
+        ? .comment(id: pathComponents[5], postID: postID, subreddit: profile)
+        : .post(id: postID, subreddit: profile)
     }
     return .user(username: pathComponents[1])
   default:
@@ -163,7 +164,7 @@ func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
        !pathComponents[0].contains("."),
        pathComponents[0].allSatisfy({ $0.isLetter || $0.isNumber })
     {
-      return .post(id: pathComponents[0], subreddit: "all")
+      return .post(id: pathComponents[0], subreddit: nil)
     }
     return .other(link: normalized)
   }

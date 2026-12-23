@@ -28,8 +28,8 @@ struct ReadingSessionAndDuoDividerTests {
     )
     let multi = Multi(data: multiData)
     let path: [Router.NavDest] = [
-      .reddit(.subFeed(Subreddit(id: "home"))),
-      .reddit(.post(Post(id: "p1", subID: "apple"))),
+      .reddit(.subFeed(Subreddit(.home))),
+      .reddit(.post(Post(id: "p1", subreddit: "apple"))),
       .reddit(.multiFeed(multi)),
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "multi:/user/alice/m/tech/")
@@ -51,24 +51,16 @@ struct ReadingSessionAndDuoDividerTests {
     #expect(restoredMulti == .reddit(.multiFeed(multi)))
 
     let builtIn = ReadingSessionStore.destination(forSavedFeedName: "feed:home")
-    #expect(builtIn?.subredditFeedName == "feed:home")
-    if case let .reddit(.subFeed(sub)) = builtIn {
-      #expect(sub.isFeed)
-    } else {
-      Issue.record("expected built-in subFeed")
-    }
+    #expect(builtIn?.feed == .home)
 
-    let ordinaryHome = ReadingSessionStore.destination(
-      forSavedFeedName: "home",
-      resolveSubreddit: { ReadingSessionStore.resolveOrdinarySubreddit(named: $0, lookupCached: { Subreddit(id: $0) }) },
-    )
-    #expect(ordinaryHome?.subredditFeedName == "home")
-    if case let .reddit(.subFeed(sub)) = ordinaryHome {
-      #expect(!sub.isFeed)
-      #expect(sub.id == "/r/home/")
-      #expect(sub.rawSubredditName == "home")
-    } else {
-      Issue.record("expected ordinary subFeed for r/home")
+    for saved in ["home", "/r/home/", "Home"] {
+      let ordinaryHome = ReadingSessionStore.destination(forSavedFeedName: saved, resolveSubreddit: { Subreddit(name: $0) })
+      #expect(ordinaryHome?.feed == .subreddit("home"))
+      #expect(ordinaryHome.flatMap(ReadingSessionStore.feedIdentifier(for:)) == "home")
+    }
+    for feed in Feed.builtIn {
+      let id = try #require(ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(Subreddit(feed)))))
+      #expect(ReadingSessionStore.destination(forSavedFeedName: id)?.feed == feed)
     }
   }
 
@@ -77,31 +69,31 @@ struct ReadingSessionAndDuoDividerTests {
     var visited: [(String, Bool)] = []
     router.onFeedVisit = { visited.append(($0, $1)) }
 
-    router.firstSelected = .reddit(.subFeed(Subreddit(id: "home")))
+    router.firstSelected = .reddit(.subFeed(Subreddit(.home)))
     #expect(visited.last?.0 == "feed:home")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.post(Post(id: "p1", subID: "home"))), from: .feed)
+    router.navigateTo(.reddit(.post(Post(id: "p1", subreddit: "home"))), from: .feed)
     #expect(visited.last?.0 == "feed:home")
     #expect(visited.last?.1 == false)
 
-    router.navigateTo(.reddit(.subFeed(Subreddit(id: "apple"))), from: .post)
+    router.navigateTo(.reddit(.subFeed(Subreddit(name: "apple"))), from: .post)
     #expect(visited.last?.0 == "apple")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.subFeed(Subreddit(id: "swift"))), from: .feed)
+    router.navigateTo(.reddit(.subFeed(Subreddit(name: "swift"))), from: .feed)
     #expect(visited.last?.0 == "swift")
     #expect(visited.last?.1 == true)
 
-    router.firstSelected = .reddit(.subFeed(Subreddit(id: "pics")))
+    router.firstSelected = .reddit(.subFeed(Subreddit(name: "pics")))
     #expect(visited.last?.0 == "pics")
     #expect(visited.last?.1 == true)
 
-    router.showFeedRoot(.reddit(.subFeed(Subreddit(id: "news"))))
+    router.showFeedRoot(.reddit(.subFeed(Subreddit(name: "news"))))
     #expect(visited.last?.0 == "news")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.post(Post(id: "p2", subID: "news"))), from: .feed)
+    router.navigateTo(.reddit(.post(Post(id: "p2", subreddit: "news"))), from: .feed)
     #expect(visited.last?.0 == "news")
     #expect(visited.last?.1 == false)
 
@@ -114,7 +106,7 @@ struct ReadingSessionAndDuoDividerTests {
     let decoded = try JSONDecoder().decode(BehaviorDefSettings.self, from: legacy)
     #expect(decoded.openYoutubeApp)
     #expect(!decoded.openLinksInDefaultBrowser)
-    #expect(decoded.preferenceDefaultFeed == "home")
+    #expect(decoded.preferenceDefaultFeed == .home)
     #expect(!decoded.restoreReadingSession)
   }
 

@@ -99,20 +99,20 @@ struct AccountListPersistence {
     }
   }
 
-  func isSubscribed(fullname: String) async -> Bool? {
+  func membership(fullname: String) async -> Membership? {
     let source = context ?? PersistenceController.shared.accountListsContext
     let manager = credentialsManager
     let authorization = authorization
     let credentialID = credential.id
-    return await source.perform { () -> Bool? in
+    return await source.perform { () -> Membership? in
       guard manager.containsAuthorization(authorization),
             let coordinator = source.persistentStoreCoordinator, !coordinator.persistentStores.isEmpty
       else { return nil }
       do {
-        return try source.fetch(requestForSubreddit(credentialID, fullname: fullname)).contains(where: \.user_is_subscriber)
+        return try source.fetch(requestForSubreddit(credentialID, fullname: fullname)).membership(fullname: fullname, credentialID: credentialID)
       } catch {
         Logger(subsystem: "com.sertacozercan.helio", category: "AccountListPersistence")
-          .error("Failed to read subscription baseline: \(error.localizedDescription)")
+          .error("Failed to read membership baseline: \(error.localizedDescription)")
         return nil
       }
     }
@@ -124,6 +124,7 @@ struct AccountListPersistence {
     guard snapshot.authorization == authorization else { return false }
     let revisions = Self.stateRevisions
     let credentialID = credential.id
+    SubredditFeedDefSettings.learnSubredditNames(Dictionary(subscriptions.compactMap { data in data.identity.community.map { (data.name, $0) } }, uniquingKeysWith: { $1 }))
     return await bulkTransaction { context in
       let request = CachedSub.fetchRequest()
       request.predicate = predicateForAccount(credentialID)

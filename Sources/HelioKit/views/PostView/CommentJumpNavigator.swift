@@ -35,7 +35,7 @@ enum CommentJumpNavigator {
   private static func visibleTargets(_ roots: [Comment], matching predicate: (CommentData) -> Bool) -> [String] {
     var results: [String] = []
     func visit(_ comment: Comment) {
-      guard let data = comment.data, comment.kind != "more" else { return }
+      guard let data = comment.data, !comment.isMore else { return }
       if predicate(data) {
         results.append(comment.id)
       }
@@ -51,7 +51,7 @@ enum CommentJumpNavigator {
   }
 
   static func setThreadsCollapsed(_ collapsed: Bool, roots: [Comment]) {
-    for root in roots where root.kind != "more" && !root.childrenHelio.isEmpty {
+    for root in roots where !root.isMore && !root.childrenHelio.isEmpty {
       root.data?.collapsed = collapsed
     }
   }

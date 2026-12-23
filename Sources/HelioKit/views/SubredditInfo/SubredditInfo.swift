@@ -1,4 +1,3 @@
-import AlertToast
 import SwiftDate
 import SwiftUI
 
@@ -18,11 +17,10 @@ struct SubredditInfo: View {
 
   @State private var selectedTab: SubInfoTabs = .info
 
-  @State private var addedToFavs = false
-  private let userCollections = UserCollectionsStore.shared
+  @State private var loadFailed = false
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
   var body: some View {
-    let isliked = userCollections.isLocallyFavorited(subreddit)
     List {
       Group {
         if let data = subreddit.data {
@@ -53,22 +51,7 @@ struct SubredditInfo: View {
           .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
           .toolbar {
             ToolbarItem {
-              Button {
-                Task {
-                  if !data.user_has_favorited! {
-                    let liked = subreddit.localFavoriteToggle()
-                    if liked {
-                      addedToFavs.toggle()
-                    }
-                  } else {
-                    subreddit.favoriteToggle()
-                  }
-                }
-              } label: {
-                Label("Favorites", systemImage: (isliked || data.user_has_favorited!) ? "star.fill" : "star")
-                  .foregroundColor(.blue)
-                  .labelStyle(.iconOnly)
-              }
+              FavoriteButton(subreddit: subreddit)
             }
           }
 
@@ -84,11 +67,51 @@ struct SubredditInfo: View {
           case .wiki:
             SubredditWikiTab(subreddit: subreddit)
           }
+        } else if loadFailed {
+          VStack(spacing: 12) {
+            Text("There was an error")
+              .foregroundStyle(Color.secondaryText)
+            Button("Try again", systemImage: "arrow.clockwise") {
+              Task { await load() }
+            }
+            .buttonStyle(.actionSecondary)
+          }
+          .frame(maxWidth: .infinity, minHeight: 200)
+          .listRowBackground(Color.clear)
+        } else {
+          ProgressView()
+            .frame(maxWidth: .infinity, minHeight: 200)
+            .listRowBackground(Color.clear)
         }
       }
       .listRowSeparator(.hidden)
     }
     .themedListBG(theme.lists.bg)
     .navigationBarTitleDisplayMode(.inline)
+    .task { await load() }
+  }
+
+  private func load() async {
+    loadFailed = false
+    await subreddit.loadIfNeeded(account: account?.credential)
+    loadFailed = subreddit.data == nil
+  }
+}
+
+private struct FavoriteButton: View {
+  @FetchRequest(sortDescriptors: [], animation: .default) private var subs: FetchedResults<CachedSub>
+  @Environment(\.screenAccount) private var account
+  var subreddit: Subreddit
+
+  var body: some View {
+    let favorite = UserCollectionsStore.shared.isLocallyFavorited(subreddit)
+      || subs.membership(fullname: subreddit.data?.name, credentialID: account?.id).favorite
+    Button {
+      subreddit.favoriteToggle(account: account?.credential)
+    } label: {
+      Label("Favorites", systemImage: favorite ? "star.fill" : "star")
+        .foregroundStyle(.blue)
+        .labelStyle(.iconOnly)
+    }
   }
 }

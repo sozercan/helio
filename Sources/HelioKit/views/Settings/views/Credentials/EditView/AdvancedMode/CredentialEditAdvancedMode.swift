@@ -1,21 +1,21 @@
 import SwiftUI
 
 struct CredentialEditAdvancedMode: View {
-  var credential: RedditCredential
-  @Binding var draftCredential: RedditCredential
+  @Binding var draft: CredentialDraft
 
   @Environment(\.useTheme) private var theme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) var openURL
 
   func renewAccessToken() async {
-    let newToken = await draftCredential.getUpToDateToken(forceRenew: true)
-    draftCredential.accessToken = newToken
+    let account = draft.account
+    guard let authorization = account.authorizationID, let token = await account.getUpToDateToken(forceRenew: true) else { return }
+    draft.renew(token, for: authorization)
   }
 
   var body: some View {
-    let credMeta = draftCredential.validationStatus.getMeta()
-    let anyChanges = credential != draftCredential
+    let account = draft.account
+    let credMeta = account.validationStatus.getMeta()
 
     ScrollView {
       VStack(spacing: 24) {
@@ -25,19 +25,19 @@ struct CredentialEditAdvancedMode: View {
           VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
               BigInput(l: "App ID", bg: .acceptablePrimary, t: Binding(get: {
-                draftCredential.apiAppID
-              }, set: { draftCredential.apiAppID = $0.replacingOccurrences(of: " ", with: "")
+                draft.app.id
+              }, set: { draft.setApp(id: $0)
               }), placeholder: "Ex: aijsd78_UN4iuq8dm7m@mr")
 
               BigInput(l: "App Secret", bg: .acceptablePrimary, t: Binding(get: {
-                draftCredential.apiAppSecret
-              }, set: { draftCredential.apiAppSecret = $0.replacingOccurrences(of: " ", with: "")
+                draft.app.secret
+              }, set: { draft.setApp(secret: $0)
               }), placeholder: "Ex: JS9amd9imaims98ajmsi-_000_md2")
             }
             .padding(.horizontal, 12)
 
-            if draftCredential.validationStatus != .empty {
-              EditCredWhatToDoBanner(draftCredential: $draftCredential, padding: EdgeInsets(top: 0, leading: 16, bottom: 2, trailing: 16), advanced: true)
+            if account.validationStatus != .empty {
+              EditCredWhatToDoBanner(draft: $draft, padding: EdgeInsets(top: 0, leading: 16, bottom: 2, trailing: 16), advanced: true)
             }
           }
           .padding(.vertical, 10)
@@ -51,8 +51,8 @@ struct CredentialEditAdvancedMode: View {
         }
         NiceCredentialSection("Tokens") {
           HStack {
-            BigInfoCredential(label: "Refresh", value: draftCredential.refreshToken)
-            BigInfoCredential(label: "Access", value: draftCredential.accessToken?.token, refresh: renewAccessToken)
+            BigInfoCredential(label: "Refresh", value: account.refreshToken)
+            BigInfoCredential(label: "Access", value: account.accessToken?.token, refresh: renewAccessToken)
           }.frame(height: 108)
         }
         Button {
@@ -72,23 +72,22 @@ struct CredentialEditAdvancedMode: View {
       .padding(.top, 16)
       .padding(.horizontal, 16)
     }
-    .animation(.spring, value: draftCredential.validationStatus)
+    .animation(.spring, value: account.validationStatus)
     .themedListBG(theme.lists.bg)
     .navigationTitle("Advanced")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         Button("Save") {
-          RedditCredentialsManager.shared.saveDraft(draftCredential, openedAs: credential)
+          RedditCredentialsManager.shared.saveDraft(draft)
           dismiss()
         }
-        .disabled(!anyChanges)
+        .disabled(!draft.hasChanges)
       }
     }
     .onOpenURLWhenUnlocked { url in
       if case let .credential(appID, appSecret) = AppURL(url) {
-        draftCredential.apiAppID = appID
-        draftCredential.apiAppSecret = appSecret
+        draft.setApp(id: appID, secret: appSecret)
       }
     }
   }

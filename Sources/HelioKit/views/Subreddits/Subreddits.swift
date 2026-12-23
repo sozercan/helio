@@ -23,7 +23,7 @@ struct Subreddits: View, Equatable {
     self._firstDestination = firstDestination
     self.loaded = loaded
     self.inSidebar = inSidebar
-    self._subreddits = FetchRequest<CachedSub>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: NSPredicate(format: "helioCredentialID == %@", currentCredentialID as CVarArg), animation: .default)
+    self._subreddits = FetchRequest<CachedSub>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: CachedSub.joinedCommunities(credentialID: currentCredentialID), animation: .default)
     self._multis = FetchRequest<CachedMulti>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: NSPredicate(format: "helioCredentialID == %@", currentCredentialID as CVarArg), animation: .default)
   }
 
@@ -33,6 +33,7 @@ struct Subreddits: View, Equatable {
   @State private var searchText: String = ""
   @State private var searchPresented = false
   @State private var namingMulti = false
+  @Environment(\.screenAccount) private var account
   @FocusState private var searchFocused: Bool
 
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
@@ -43,8 +44,14 @@ struct Subreddits: View, Equatable {
     let enabled: Bool
   }
 
+  private let userCollections = UserCollectionsStore.shared
+
+  private var favorites: [FavoriteSubreddit] {
+    FavoriteSubreddit.list(joined: subreddits, local: userCollections.likedButNotSubbed)
+  }
+
   private var subscribedNames: [String] {
-    subreddits.filter(\.user_is_subscriber).compactMap(\.display_name)
+    subreddits.compactMap(\.display_name)
   }
 
   @Environment(\.useTheme) private var selectedTheme
@@ -54,7 +61,7 @@ struct Subreddits: View, Equatable {
   }
 
   private func groupedSections() -> [(letter: String, subs: [CachedSub])] {
-    let grouped = Dictionary(grouping: subreddits.filter(\.user_is_subscriber)) { sub in
+    let grouped = Dictionary(grouping: subreddits) { sub in
       String((sub.display_name?.first ?? "a")).uppercased()
     }
     return grouped.keys.sorted().map { letter in
@@ -66,22 +73,9 @@ struct Subreddits: View, Equatable {
     var dest: Router.NavDest
     var inFavorites = false
 
-    static func == (lhs: RowSelection, rhs: RowSelection) -> Bool {
-      lhs.inFavorites == rhs.inFavorites && lhs.dest.isSameFeed(as: rhs.dest)
-    }
-
-    func hash(into hasher: inout Hasher) {
-      hasher.combine(inFavorites)
-      if let name = dest.subredditFeedName {
-        hasher.combine(name)
-      } else {
-        hasher.combine(dest)
-      }
-    }
-
     static func row(for dest: Router.NavDest?, chosen: RowSelection?, favoriteShows: (Router.NavDest) -> Bool = { _ in true }) -> RowSelection? {
       guard let dest else { return nil }
-      let inFavorites = chosen.map { $0.inFavorites && $0.dest.isSameFeed(as: dest) } == true && favoriteShows(dest)
+      let inFavorites = chosen.map { $0.inFavorites && $0.dest == dest } == true && favoriteShows(dest)
       return RowSelection(dest: dest, inFavorites: inFavorites)
     }
   }
@@ -100,21 +94,27 @@ struct Subreddits: View, Equatable {
   }
 
   private func favoriteRowShows(_ dest: Router.NavDest) -> Bool {
-    guard searchText.isEmpty, let name = dest.subredditFeedName else { return false }
-    return subreddits.contains { $0.user_has_favorited && $0.user_is_subscriber && $0.display_name?.lowercased() == name }
+    guard searchText.isEmpty, let name = dest.feed?.community else { return false }
+    return favorites.contains { $0.name == name }
   }
 
-  private func subItem(_ cachedSub: CachedSub, inFavorites: Bool = false, selected: RowSelection?) -> some View {
+  private func subItem(_ cachedSub: CachedSub, selected: RowSelection?) -> some View {
     let sub = Subreddit(data: SubredditData(entity: cachedSub))
+    var membership = cachedSub.membership
+    membership.favorite = membership.favorite || userCollections.isLocallyFavorited(sub)
+    return subItem(sub, membership: membership, selected: selected)
+  }
+
+  private func subItem(_ sub: Subreddit, membership: Membership, inFavorites: Bool = false, selected: RowSelection?) -> some View {
     let row = RowSelection(dest: .reddit(.subFeed(sub)), inFavorites: inFavorites)
-    return SubItem(isActive: row == selected, inSidebar: inSidebar, sub: sub, cachedSub: cachedSub) {
+    return SubItem(isActive: row == selected, inSidebar: inSidebar, sub: sub, membership: membership) {
       selection.wrappedValue = row
     }
     .tag(row)
   }
 
-  private func feedTile(_ label: String, icon: String, color: Color, id: String) -> some View {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: id)))
+  private func feedTile(_ label: String, icon: String, color: Color, feed: Feed) -> some View {
+    let dest = Router.NavDest.reddit(.subFeed(Subreddit(feed)))
     return ListBigBtn(icon: icon, iconColor: color, label: label, selected: dest == firstDestination) {
       firstDestination = dest
     }
@@ -128,28 +128,28 @@ struct Subreddits: View, Equatable {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
           if RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential(id: currentCredentialID)) {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
-              feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, id: forYouKeyword)
+              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
+              feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, feed: .forYou)
             }
             GridRow {
-              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
-              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
+              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
+              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
             }
             GridRow {
-              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
-              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
+              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
             }
           } else {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
-              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
+              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
+              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
             }
             GridRow {
-              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
-              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
+              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
             }
             GridRow {
-              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
             }
           }
         }
@@ -187,21 +187,24 @@ struct Subreddits: View, Equatable {
           }
 
         } else {
-          let favs = subreddits.filter { $0.user_has_favorited && $0.user_is_subscriber }
-          if !favs.isEmpty {
+          let favorites = favorites
+          if !favorites.isEmpty {
             Section("Favorites") {
-              let favs = Array(favs.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
-              ForEach(favs, id: \.self.element) { _, cachedSub in
-                subItem(cachedSub, inFavorites: true, selected: selectedRow)
-                  .id("\(cachedSub.uuid ?? "")-fav")
+              ForEach(favorites) { favorite in
+                subItem(favorite.subreddit(), membership: favorite.membership, inFavorites: true, selected: selectedRow)
+                  .id("\(favorite.name.key)-fav")
               }
-              .onDelete(perform: deleteFromFavorites)
+              .onDelete { offsets in
+                for offset in offsets {
+                  favorites[offset].subreddit().favoriteToggle(account: account?.credential)
+                }
+              }
             }
           }
 
           if appearanceDefSettings.disableAlphabetLettersSectionsInSubsList {
             Section("Subs") {
-              let subs = Array(subreddits.filter(\.user_is_subscriber).sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
+              let subs = Array(subreddits.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
               ForEach(subs, id: \.self.element) { _, cachedSub in
                 subItem(cachedSub, selected: selectedRow)
               }
@@ -231,7 +234,7 @@ struct Subreddits: View, Equatable {
     .listStyle(.sidebar)
     .scrollDismissesKeyboard(.immediately)
     .loader(!loaded && subreddits.isEmpty)
-    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: RedditCredentialsManager.shared.selectedCredential?.userName == nil ? nil : { namingMulti = true })
+    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: account?.user == nil ? nil : { namingMulti = true })
     .newMultiAlerts(isPresented: $namingMulti)
     .commandTarget(CommandTargets.Target(kind: .subs, refresh: { Task { await refresh() } }, focusSearch: {
       searchPresented = true
@@ -253,25 +256,18 @@ struct Subreddits: View, Equatable {
   }
 
   private func refresh() async {
+    guard let credential = account?.credential else { return }
     Task(priority: .utility) {
-      _ = await RedditAPI.shared.fetchMyMultis()
+      _ = await RedditAPI.shared.fetchMyMultis(account: credential)
     }
-    _ = await RedditAPI.shared.fetchSubsAndSyncCoreData()
-  }
-
-  func deleteFromFavorites(at offsets: IndexSet) {
-    for i in offsets {
-      Task(priority: .background) {
-        Subreddit(data: SubredditData(entity: subreddits.filter { $0.user_has_favorited && $0.user_is_subscriber }.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") })[i])).subscribeToggle(optimistic: true)
-      }
-    }
+    _ = await RedditAPI.shared.fetchSubsAndSyncCoreData(account: credential)
   }
 
   func deleteFromList(at offsets: IndexSet, in subs: [CachedSub]) {
     for i in offsets where subs.indices.contains(i) {
       let sub = subs[i]
       Task(priority: .background) {
-        Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true)
+        Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true, account: account?.credential)
       }
     }
   }

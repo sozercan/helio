@@ -1,4 +1,3 @@
-import Alamofire
 import Foundation
 import os
 
@@ -58,18 +57,13 @@ extension RedditAPI {
     guard let encoded = raw.removingPercentEncoding,
           let data = Data(base64Encoded: encoded),
           let id = String(bytes: data, encoding: .utf8),
-          id.hasPrefix("t3_")
+          ThingID(fullname: id)?.kind == .post
     else { return nil }
     return id
   }
 
-  func fetchForYouPosts(after: String? = nil, altCredential: RedditCredential? = nil, visibility: PostVisibility? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
-    let account = if let altCredential {
-      altCredential
-    } else {
-      await captureAccount()
-    }
-    guard let account, Self.supportsForYou(account) else { return nil }
+  func fetchForYouPosts(after: String? = nil, account: RedditCredential) async -> PageResult<Either<PostData, CommentData>> {
+    guard Self.supportsForYou(account) else { return .failure(.notSignedIn) }
     let params = FetchForYouPayload(after: after.map { Data($0.utf8).base64EncodedString() })
     let html: String
     switch await doRequest(
@@ -77,40 +71,43 @@ extension RedditAPI {
       method: .get,
       params: params,
       paramsLocation: .queryString,
-      altCredential: account,
+      account: account,
       webSessionAuth: .cookie(host: Self.forYouHost),
     ) {
     case let .success(body):
       html = body
     case let .failure(error):
-      Self.forYouLogger.error("For You page failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
-      return nil
+      Self.forYouLogger.error("For You page failed: \(error.logKind, privacy: .public)")
+      return .failure(error)
     }
 
     let page = Self.parseForYouPage(html)
     Self.forYouLogger.info("For You page: \(html.utf8.count, privacy: .public) bytes, \(page.postIDs.count, privacy: .public) posts, signedIn \(page.signedIn, privacy: .public), more \(page.nextCursor != nil, privacy: .public)")
-    guard !page.postIDs.isEmpty, page.signedIn else { return nil }
-    guard let things = await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account) else {
+    guard !page.postIDs.isEmpty, page.signedIn else { return .failure(.unreadable) }
+    let things: [RedditInfoLoader.Thing]
+    switch await fetchInfoThings(fullnames: page.postIDs, subredditNames: [], account: account) {
+    case let .success(found):
+      things = found
+    case let .failure(error):
       Self.forYouLogger.error("For You posts failed to load from /api/info")
-      return nil
+      return .failure(error)
     }
 
-    var posts: [String: PostData] = [:]
+    var posts: [ThingID: PostData] = [:]
     var hiddenCount = 0
     for case let .post(post) in things {
       if post.hidden {
         hiddenCount += 1
       } else {
-        posts["t3_\(post.id)"] = post
+        posts[post.identity] = post
       }
     }
     guard !posts.isEmpty || hiddenCount > 0 else {
       Self.forYouLogger.error("For You got no posts back from /api/info")
-      return nil
+      return .failure(.unreadable)
     }
-    visibility?.tally.add(hiddenCount)
-    let children = page.postIDs.compactMap { posts[$0] }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
-    return (children, page.nextCursor)
+    let items = page.postIDs.compactMap { ThingID(fullname: $0).flatMap { posts[$0] } }.map { Either<PostData, CommentData>.first($0) }
+    return .success(Page(items: items, after: page.nextCursor, leftOut: hiddenCount))
   }
 
   struct FetchForYouPayload: Encodable {
@@ -121,18 +118,6 @@ extension RedditAPI {
     enum CodingKeys: String, CodingKey {
       case after, feed
       case renderMode = "render-mode"
-    }
-  }
-}
-
-extension AFError {
-  var logKind: String {
-    switch self {
-    case .sessionTaskFailed: "network"
-    case .responseSerializationFailed: "decode"
-    case .responseValidationFailed: "status"
-    case .explicitlyCancelled: "cancelled"
-    default: "other"
     }
   }
 }

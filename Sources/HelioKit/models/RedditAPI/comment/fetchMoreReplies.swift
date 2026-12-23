@@ -4,7 +4,7 @@ import Foundation
 extension RedditAPI {
   static let moreChildrenLimit = 100
 
-  func fetchMoreReplies(comments: [String], moreID: String, postFullname: String, sort: CommentSortOption = .confidence) async -> [ListingChild<CommentData>]? {
+  func fetchMoreReplies(comments: [String], moreID: String, postFullname: String, sort: CommentSortOption = .confidence, account: RedditCredential) async -> [ListingChild<CommentData>]? {
     let params = MoreRepliesPayload(children: comments.joined(separator: ","), link_id: postFullname, sort: sort.rawVal.value, id: moreID)
     switch await self.doRequest(
       "\(RedditAPI.redditApiURLBase)/api/morechildren.json",
@@ -12,6 +12,7 @@ extension RedditAPI {
       params: params,
       paramsLocation: .queryString,
       decodable: MoreRepliesResponse.self,
+      account: account,
       webSessionAuth: .cookie(),
     ) {
     case let .success(data):

@@ -7,20 +7,22 @@ struct AuthorAndScoreTests {
     #expect(Author("[deleted]") == .deleted)
     #expect(Author.deleted.label == "[deleted]")
     #expect(Author.deleted.profile == nil)
-    #expect(Author("placeholder_user").profile == .reddit(.user(User(id: "placeholder_user"))))
+    #expect(Author("placeholder_user").profile == .reddit(.user(User(name: "placeholder_user"))))
     #expect(try Nav.linkDestination(for: #require(URL(string: "https://www.reddit.com/user/%5Bdeleted%5D"))) == nil)
   }
 
   @Test func twoDeletedAuthorsAreNotTheSameUser() {
     #expect(!Author.deleted.isSameUser(as: .deleted))
-    #expect(!Author.user("placeholder_user").isSameUser(as: nil))
-    #expect(Author.user("placeholder_user").isSameUser(as: Author("placeholder_user")))
+    #expect(!Author("placeholder_user").isSameUser(as: nil))
+    #expect(Author("placeholder_user").isSameUser(as: Author("Placeholder_User")))
   }
 
   @MainActor
-  @Test func aDeletedAuthorCannotBeBlockedOrTagged() {
-    #expect(!PostModerationMenu.canBlock(.deleted))
-    #expect(PostModerationMenu.canBlock(.user("placeholder_user")))
+  @Test func onlyOtherPeopleCanBeBlocked() throws {
+    #expect(!PostModerationMenu.canBlock(.deleted, account: nil))
+    #expect(PostModerationMenu.canBlock(Author("placeholder_user"), account: nil))
+    let mine = try #require(ScreenAccount(RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant", userName: "placeholder_user")))
+    #expect(!PostModerationMenu.canBlock(Author("Placeholder_User"), account: mine))
   }
 
   @MainActor
@@ -29,7 +31,7 @@ struct AuthorAndScoreTests {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(shown)) as? [String: Any])
     json["hide_score"] = true
     let hidden = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
-    let tile = CanvasTile(post: Post(id: "abc"), sub: Subreddit(id: "pics"), size: 100, theme: defaultTheme.postLinks.theme)
+    let tile = CanvasTile(post: Post(id: "abc"), sub: Subreddit(name: "pics"), size: 100, theme: defaultTheme.postLinks.theme)
     #expect(hidden.displayedScore == .hidden)
     #expect(hidden.displayedScore.text == nil)
     #expect(tile.accessibilityValue(hidden).hasPrefix("Score hidden"))

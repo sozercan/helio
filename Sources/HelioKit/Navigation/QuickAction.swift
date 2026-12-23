@@ -10,12 +10,12 @@ enum QuickAction: Equatable {
   static let maxSubreddits = 2
 
   static func list(favorites: [String]) -> [QuickAction] {
-    var seen = Set<String>()
+    var seen = Set<SubredditName>()
     let subs = favorites
-      .map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+      .compactMap { SubredditName($0) }
+      .filter { seen.insert($0).inserted }
       .prefix(maxSubreddits)
-      .map(QuickAction.subreddit)
+      .map { QuickAction.subreddit($0.name) }
     return [.search, .saved] + subs
   }
 
@@ -55,18 +55,18 @@ enum QuickAction: Equatable {
         nav.activeTab = .search
       }
       nav.searchFocusRequest += 1
-    case .saved: nav.selectFeed(.reddit(.subFeed(Subreddit(id: savedKeyword))), popToFeed: true)
+    case .saved: nav.selectFeed(.reddit(.subFeed(Subreddit(.saved))), popToFeed: true)
     case let .subreddit(name): nav.selectFeed(.reddit(.subFeed(subreddit(name))), popToFeed: true)
     }
   }
 
-  static func subreddit(named name: String) -> Subreddit {
-    builtInFeedIDs.contains(name) ? Subreddit(id: name) : cachedSubreddit(named: name)
+  static func subreddit(for feed: Feed) -> Subreddit {
+    feed.name.map { cachedSubreddit(named: $0.name) } ?? Subreddit(feed)
   }
 
   static func cachedSubreddit(named name: String) -> Subreddit {
     let context = PersistenceController.shared.container.viewContext
-    if let credentialID = Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+    if let credentialID = RedditCredentialsManager.selectedAccountID {
       let request = CachedSub.fetchRequest()
       request.predicate = NSPredicate(format: "helioCredentialID == %@ AND display_name =[c] %@", credentialID as CVarArg, name)
       request.fetchLimit = 1
@@ -74,14 +74,14 @@ enum QuickAction: Equatable {
         return Subreddit(data: SubredditData(entity: cached))
       }
     }
-    return Subreddit(id: name)
+    return Subreddit(name: name)
   }
 
   static func updateShortcutItems(context: NSManagedObjectContext) {
     var favorites: [String] = []
-    if let credentialID = Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+    if let credentialID = RedditCredentialsManager.selectedAccountID {
       let request = CachedSub.fetchRequest()
-      request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_has_favorited == YES AND user_is_subscriber == YES", credentialID as CVarArg)
+      request.predicate = CachedSub.joinedCommunities(credentialID: credentialID, favoritesOnly: true)
       request.sortDescriptors = [NSSortDescriptor(key: "display_name", ascending: true, selector: #selector(NSString.caseInsensitiveCompare(_:)))]
       favorites = ((try? context.fetch(request)) ?? []).compactMap(\.display_name)
     }

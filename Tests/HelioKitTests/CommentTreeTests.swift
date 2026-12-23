@@ -7,7 +7,7 @@ private typealias RedditComment = HelioKit.Comment
 
 @MainActor
 struct CommentTreeTests {
-  private func comment(_ id: String, kind: String = "t1", count: Int? = nil, collapsed: Bool = false, children: [RedditComment] = []) -> RedditComment {
+  private func comment(_ id: String, kind: ThingID.Kind = .comment, count: Int? = nil, collapsed: Bool = false, children: [RedditComment] = []) -> RedditComment {
     var data = CommentData(id: id)
     data.count = count
     data.collapsed = collapsed
@@ -93,7 +93,7 @@ struct CommentTreeTests {
   @Test func collapsedCommentHidesRepliesAndCountsThem() {
     let roots = [comment("a", collapsed: true, children: [
       comment("a1", children: [comment("a1x")]),
-      comment("more1", kind: "more", count: 5),
+      comment("more1", kind: .more, count: 5),
     ])]
     let rows = CommentTree.rows(for: roots)
     #expect(labels(rows) == ["a-top", "a", "a-bottom"])
@@ -105,9 +105,9 @@ struct CommentTreeTests {
 
   @Test func routesMoreStubsAndKeysContinueThreadsByParent() {
     let roots = [comment("a", children: [
-      comment("a1", children: [comment("_", kind: "more", count: 0)]),
-      comment("a2", children: [comment("_", kind: "more", count: 0)]),
-      comment("more1", kind: "more", count: 3),
+      comment("a1", children: [comment("_", kind: .more, count: 0)]),
+      comment("a2", children: [comment("_", kind: .more, count: 0)]),
+      comment("more1", kind: .more, count: 3),
     ])]
     let rows = CommentTree.rows(for: roots)
     #expect(labels(rows) == ["a-top", "a", "a1", "continue", "a2", "continue", "more:more1", "a-bottom"])
@@ -142,11 +142,11 @@ struct CommentDataTests {
     var d4 = CommentData(id: "c4")
     d4.author = "carol"
 
-    let c2 = RedditComment(data: d2, kind: "t1")
-    let c3 = RedditComment(data: d3, kind: "t1")
-    let c1 = RedditComment(data: d1, kind: "t1")
+    let c2 = RedditComment(data: d2, kind: .comment)
+    let c3 = RedditComment(data: d3, kind: .comment)
+    let c1 = RedditComment(data: d1, kind: .comment)
     c1.childrenHelio = [c2, c3]
-    let c4 = RedditComment(data: d4, kind: "t1")
+    let c4 = RedditComment(data: d4, kind: .comment)
 
     let targets = CommentJumpNavigator.targetIDs(
       roots: [c1, c4],
@@ -168,7 +168,7 @@ struct CommentDataTests {
     #expect(CommentJumpNavigator.targetIDs(roots: [c1, c4], mode: .newComments, seenComments: nil, activeUsername: "currentuser").isEmpty)
     #expect(CommentJumpNavigator.targetIDs(roots: [c1, c4], mode: .newComments, seenComments: "", activeUsername: "currentuser") == [c1.id, c2.id, c4.id])
 
-    let session = PostSession(sort: .confidence)
+    let session = PostSession(account: nil, sort: .confidence)
     session.comments = [c1, c4]
     session.rowShown(c3.id)
     session.rowShown(c4.id)
@@ -189,7 +189,7 @@ struct CommentDataTests {
     defer { Defaults[.PostPageDefSettings] = previous }
     Defaults[.PostPageDefSettings] = PostPageDefSettings()
     let post = Post(id: "example")
-    let session = PostSession(sort: .confidence)
+    let session = PostSession(account: nil, sort: .confidence)
     session.selectSort(.top, for: post.id)
     #expect(session.sort == .top)
     #expect(Defaults[.PostPageDefSettings].postSorts.isEmpty)
