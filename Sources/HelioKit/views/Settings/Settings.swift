@@ -39,7 +39,7 @@ struct Settings: View {
           NavigationStack(path: $router.settingsDetailPath) {
             destination(router.settingsCategory)
               .id(router.settingsCategory)
-              .navigationDestination(for: Router.NavDest.self, destination: destination)
+              .navigationDestination(for: NavEntry.self, destination: destination)
           }
           .environment(\.paneHingeEdges, hinge == nil ? [] : .leading)
           .columnContentWidth()
@@ -50,7 +50,7 @@ struct Settings: View {
             .listStyle(.insetGrouped)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
             .readableWidth()
-            .navigationDestination(for: Router.NavDest.self, destination: destination)
+            .navigationDestination(for: NavEntry.self, destination: destination)
         }
         .columnContentWidth()
       }
@@ -147,9 +147,9 @@ struct Settings: View {
     }
   }
 
-  private func destination(_ destination: Router.NavDest) -> some View {
+  private func destination(_ destination: NavEntry) -> some View {
     ScrollViewReader { proxy in
-      RouterDestinationView(dest: destination, tabID: .settings)
+      RouterDestinationView(dest: destination, place: .tab(.settings), tabID: .settings)
         .simultaneousGesture(
           DragGesture().onChanged { drag in
             if selected != nil, abs(drag.translation.height) > abs(drag.translation.width) {
@@ -168,11 +168,11 @@ struct Settings: View {
 }
 
 extension Router {
-  var settingsCategory: NavDest {
+  var settingsCategory: NavEntry {
     firstSelected ?? .setting(.appearance)
   }
 
-  var settingsDetailPath: [NavDest] {
+  var settingsDetailPath: [NavEntry] {
     get { path }
     set {
       guard firstSelected != nil || !newValue.isEmpty else { return }

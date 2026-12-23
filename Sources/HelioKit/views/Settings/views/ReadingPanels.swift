@@ -27,11 +27,8 @@ struct FeedsPanel: View {
             .settingID(.restoreReadingSession)
             .onChange(of: behavior.restoreReadingSession) { _, enabled in
               if enabled {
-                if let accountID = RedditCredentialsManager.selectedAccountID,
-                   let snapshot = nav.currentSessionSnapshot(for: accountID)
-                {
-                  ReadingSessionStore.save(feedName: snapshot.feedName, accountID: accountID, openPost: snapshot.openPost)
-                }
+                WindowState.windows.forEach { $0.nav.saveReadingSessions() }
+                nav.saveReadingSessions()
               } else {
                 ReadingSessionStore.clearAll()
               }

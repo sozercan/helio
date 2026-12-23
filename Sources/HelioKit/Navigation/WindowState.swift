@@ -11,7 +11,8 @@ final class WindowState {
   let moderation = ModerationFeedback()
 
   private(set) weak var window: UIWindow?
-  private var preparedBeforeWindow: Bool
+  private var ignoresFirstRoute: Bool
+  private var routeBeforeScene: Route??
 
   private static var all: [Weak] = []
   private static var latest = Weak()
@@ -22,7 +23,7 @@ final class WindowState {
   }
 
   init(preparedBeforeWindow: Bool = false, app: AppCoordinator = .shared) {
-    self.preparedBeforeWindow = preparedBeforeWindow
+    ignoresFirstRoute = preparedBeforeWindow
     Self.all.append(Weak(state: self))
     nav.appSheet = { [weak self] in
       MainActor.assumeIsolated {
@@ -73,13 +74,26 @@ final class WindowState {
     windows.first { $0.window?.windowScene === scene }
   }
 
-  func open(_ route: WindowRoute?) {
-    guard let route else { return }
-    if preparedBeforeWindow {
-      preparedBeforeWindow = false
+  func open(_ route: Route?) {
+    guard nav.sceneID != nil else {
+      routeBeforeScene = route
       return
     }
-    nav.open(route)
+    let ignored = ignoresFirstRoute
+    ignoresFirstRoute = false
+    if let route, !ignored {
+      nav.open(route)
+    }
+  }
+
+  func connect(sceneID: String) {
+    if nav.attach(sceneID: sceneID) {
+      ignoresFirstRoute = true
+    }
+    if let route = routeBeforeScene {
+      routeBeforeScene = nil
+      open(route)
+    }
   }
 
   func performPendingQuickAction() {
@@ -96,8 +110,10 @@ final class WindowState {
     guard self.window !== window else { return }
     self.window = window
     nav.window = window
-    commandTargets.window = window
     if let window {
+      if let session = window.windowScene?.session {
+        connect(sceneID: session.persistentIdentifier)
+      }
       if window.isKeyWindow || Self.latest.state?.window == nil {
         activate()
       }
@@ -240,14 +256,14 @@ extension EnvironmentValues {
   }
 }
 
-private struct WindowStateFocusedValueKey: FocusedValueKey {
-  typealias Value = WindowState
+private struct CommandWindowKey: FocusedValueKey {
+  typealias Value = CommandWindow
 }
 
 extension FocusedValues {
-  var windowState: WindowState? {
-    get { self[WindowStateFocusedValueKey.self] }
-    set { self[WindowStateFocusedValueKey.self] = newValue }
+  var commandWindow: CommandWindow? {
+    get { self[CommandWindowKey.self] }
+    set { self[CommandWindowKey.self] = newValue }
   }
 }
 
@@ -259,38 +275,26 @@ extension View {
       .environment(\.replyModal, state.replies)
       .environment(\.logOutConfirmation, state.logOut)
       .environment(\.moderationFeedback, state.moderation)
-      .focusedSceneValue(\.windowState, state)
+      .focusedSceneValue(\.commandWindow, CommandWindow(state))
       .background(WindowStateAttacher(state: state))
   }
 }
 
-enum WindowRoute: Codable, Hashable {
-  case post(id: String, subreddit: String)
-  case subreddit(String)
-
-  init?(post: Post) {
-    guard let data = post.data else { return nil }
-    self = .post(id: data.id, subreddit: data.subreddit)
-  }
-}
-
 extension Nav {
-  func open(_ route: WindowRoute) {
+  func open(_ route: Route) {
     if activeTab != .posts {
       activeTab = .posts
     }
-    switch route {
-    case let .subreddit(name):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: name))))
-    case let .post(id, subreddit):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: subreddit))))
-      self[.posts].navigateTo(.reddit(.post(Post(id: id, subreddit: subreddit))))
+    if let subreddit = route.post?.subreddit {
+      self[.posts].showFeedRoot(NavEntry(.feed(Feed(named: subreddit))), then: NavEntry(route))
+    } else {
+      self[.posts].showFeedRoot(NavEntry(route))
     }
   }
 }
 
 struct OpenInNewWindowButton: View {
-  let route: WindowRoute?
+  let route: Route?
   @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
   @Environment(\.openWindow) private var openWindow
 

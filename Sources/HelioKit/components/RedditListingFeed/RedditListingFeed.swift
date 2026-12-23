@@ -17,10 +17,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let moderationApplies: @MainActor () -> Bool
   private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager.ItemsFetchFn
-  var forceRefresh: Binding<Bool>?
+  private let source: AnyHashable?
+  private let refresher: FeedRefresher?
   @Environment(\.screenAccount) private var account
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil, onRefresh: (() async -> Void)? = nil) {
+  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
@@ -31,9 +32,10 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     self.header = header
     self.footer = footer
     self.subreddit = subreddit
-    self.sessionFeedName = sessionFeedName ?? subreddit.flatMap { ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed($0))) }
+    self.sessionFeedName = sessionFeedName ?? subreddit.flatMap { ReadingSessionStore.feedIdentifier(for: .feed($0)) }
     self.disableSearch = disableSearch
-    self.forceRefresh = forceRefresh
+    self.source = source
+    self.refresher = refresher
     self.fetch = fetch
     let includesHiddenPosts: @MainActor () -> Bool = { [subreddit] in
       guard let subreddit,
@@ -44,7 +46,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       return CachedDefaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[subreddit.feed] ?? false
     }
     let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, fetchFn: fetch) }
-    self._lease = .init(initialValue: stateOwner.map { ScreenStates.shared.lease("feed", owner: $0, make: make) } ?? ScreenStateLease(unshared: make()))
+    self._kept = .init(initialValue: state.keep(make))
     self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit?.feed.community), animation: .default)
   }
 
@@ -52,9 +54,9 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 
   @SilentState private var fetchedFilters: Bool = false
 
-  @State private var lease: ScreenStateLease<FeedItemsManager>
+  @State private var kept: KeptModel<FeedItemsManager>
   private var itemsManager: FeedItemsManager {
-    lease.model
+    kept.model
   }
 
   @State private var searchPresented = false
@@ -66,10 +68,9 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.paneHingeEdges) private var paneHingeEdges
-  @Environment(\.screenStateScope) private var screenStateScope
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
@@ -105,10 +106,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private struct ReloadKey: Equatable {
     let authorization: RedditCredential.AuthorizationID?
     let showHidden: Bool
+    let source: AnyHashable?
   }
 
   private var reloadKey: ReloadKey {
-    ReloadKey(authorization: account?.authorization, showHidden: effectiveShowHidden)
+    ReloadKey(authorization: account?.authorization, showHidden: effectiveShowHidden, source: source)
   }
 
   private var effectiveShowHidden: Bool {
@@ -220,7 +222,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                     }
                     .onTapGesture {
                       if let data = comment.data, let postID = data.link_id.flatMap({ ThingID(fullname: $0) }) {
-                        nav.to(.reddit(.postHighlighted(Post(id: postID.bareID, subreddit: data.subreddit), comment.identity)), from: navColumn)
+                        nav.to(.post(Post(id: postID.bareID, subreddit: data.subreddit), comment: comment.identity), from: navPlace)
                       }
                     }
                     .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
@@ -328,7 +330,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           ToolbarSpacer(.fixed, placement: .topBarTrailing)
           ToolbarItem(placement: .topBarTrailing) {
             Button {
-              nav.to(.reddit(.subInfo(sub)), from: navColumn)
+              nav.to(.subredditInfo(sub), from: navPlace)
             } label: {
               SubredditIcon(subredditIconKit: data.subredditIconKit)
             }
@@ -346,7 +348,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       .refreshable { await refetch() }
       .feedCommandTarget(CommandTargets.Target(
         kind: .feed,
-        column: navColumn,
+        place: navPlace,
         refresh: { Task { await refetch() } },
         focusSearch: disableSearch ? nil : {
           searchPresented = true
@@ -368,18 +370,13 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           restoreAnchorGeneration &+= 1
           restoredPersistedAnchor = false
         }
+        if oldValue.source != newValue.source {
+          itemsManager.changeSource(to: fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
+        }
         Task { await refetch(clearItems: true) }
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
       .modifier(DropsFilteredPosts(manager: itemsManager))
-      .onChange(of: forceRefresh?.wrappedValue) { newValue in
-        if newValue == true {
-          Task {
-            await refetch()
-            forceRefresh?.wrappedValue = false
-          }
-        }
-      }
       .onScrollPhaseChange { oldPhase, phase in
         if phase == .interacting || phase == .decelerating {
           restoreAnchorGeneration &+= 1
@@ -387,16 +384,15 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         if phase == .idle, oldPhase != .idle {
           itemsManager.saveScrollAnchor()
           if Defaults[.BehaviorDefSettings].restoreReadingSession,
-             let feedName = sessionFeedName,
-             let accountID = RedditCredentialsManager.selectedAccountID
+             let feedName = sessionFeedName
           {
-            ReadingSessionStore.updateScrollAnchor(itemsManager.scrollAnchorID, forFeed: feedName, accountID: accountID)
+            nav.saveScrollAnchor(itemsManager.scrollAnchorID, in: feedName)
           }
         }
       }
       .onAppear {
-        lease.adopt(in: screenStateScope)
-        if lease.takeHandedOver() {
+        refresher?.manager = itemsManager
+        if kept.takesOverOnAppear() {
           itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
           if let anchor = itemsManager.scrollAnchorID {
             if canvas {
@@ -452,6 +448,15 @@ private struct FeedWindowHeightSync: View {
   }
 }
 
+@MainActor
+final class FeedRefresher {
+  weak var manager: FeedItemsManager?
+
+  func refresh() {
+    Task { await manager?.reload() }
+  }
+}
+
 extension RedditListingFeed {
   private func restorePersistedScrollAnchorIfNeeded(proxy: ScrollViewProxy, canvas: Bool) async {
     guard !restoredPersistedAnchor else { return }
@@ -459,7 +464,7 @@ extension RedditListingFeed {
     guard Defaults[.BehaviorDefSettings].restoreReadingSession,
           let feedName = sessionFeedName,
           let accountID = RedditCredentialsManager.selectedAccountID,
-          let snapshot = ReadingSessionStore.load(accountID: accountID),
+          let snapshot = nav.readingSession(for: accountID),
           snapshot.feedName == feedName,
           let anchor = snapshot.scrollAnchorID,
           !anchor.isEmpty
@@ -584,7 +589,7 @@ extension RedditListingFeed {
         ))
       }
       if subreddit.data != nil {
-        actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
+        actions.append(.subredditInfo(subreddit, from: navPlace, nav: nav))
       }
     }
     return actions

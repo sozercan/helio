@@ -25,11 +25,11 @@ struct PostContent: View, Equatable {
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.contentTypeSize) private var contentTypeSize
 
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
+      nav.to(.feed(Subreddit(name: subName)), from: navPlace)
     }
   }
 

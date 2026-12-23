@@ -116,7 +116,7 @@ Implemented in `Sources/HelioKit/components/LightBoxImage/LightBoxImage.swift`, 
 - **Accessibility and Mac command isolation**:
   - The action bar offers Live Text when VisionKit detects text or codes. While highlights are active, the bar yields to VisionKit's own controls and Quick Actions. Images without a post overlay keep the system button. The media store scopes this handoff by page index just like playback.
   - `LightBoxElementView` keeps Live Text recognized text and codes reachable to VoiceOver instead of collapsing them into the image's accessibility label.
-  - `LightBoxImage` registers a `.modal` command target so Mac menu-bar Post commands cannot navigate the underlying post while the lightbox covers it.
+  - `LightBoxImage` registers as covering its window (`.coversWindow(.viewer)`) so menu-bar commands cannot navigate the underlying post while the lightbox covers it.
 
 ### 5. Picture in Picture (PiP) Lifetime and Audio Handoff
 

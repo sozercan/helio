@@ -55,8 +55,8 @@ enum QuickAction: Equatable {
         nav.activeTab = .search
       }
       nav.searchFocusRequest += 1
-    case .saved: nav.selectFeed(.reddit(.subFeed(Subreddit(.saved))), popToFeed: true)
-    case let .subreddit(name): nav.selectFeed(.reddit(.subFeed(subreddit(name))), popToFeed: true)
+    case .saved: nav.selectFeed(.feed(Subreddit(.saved)), popToFeed: true)
+    case let .subreddit(name): nav.selectFeed(.feed(subreddit(name)), popToFeed: true)
     }
   }
 

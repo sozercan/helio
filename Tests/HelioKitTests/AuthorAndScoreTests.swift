@@ -7,7 +7,7 @@ struct AuthorAndScoreTests {
     #expect(Author("[deleted]") == .deleted)
     #expect(Author.deleted.label == "[deleted]")
     #expect(Author.deleted.profile == nil)
-    #expect(Author("placeholder_user").profile == .reddit(.user(User(name: "placeholder_user"))))
+    #expect(Author("placeholder_user").profile == .user(User(name: "placeholder_user")))
     #expect(try Nav.linkDestination(for: #require(URL(string: "https://www.reddit.com/user/%5Bdeleted%5D"))) == nil)
   }
 

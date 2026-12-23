@@ -20,12 +20,11 @@ struct PostView: View, Equatable {
   @Environment(\.globalLoaderStart) private var globalLoaderStart
   @Environment(\.globalLoaderDismiss) private var globalLoaderDismiss
   @Environment(\.windowMetrics) private var windowMetrics
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
-  @Environment(\.screenStateScope) private var screenStateScope
-  @State private var lease: ScreenStateLease<PostSession>
+  @State private var kept: KeptModel<PostSession>
   private var session: PostSession {
-    lease.model
+    kept.model
   }
 
   private var ignoreSpecificComment: Bool {
@@ -73,7 +72,7 @@ struct PostView: View, Equatable {
   @State private var findFocusID: String?
   @State private var findMatches: [String] = []
 
-  init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: ThingID? = nil) {
+  init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: ThingID? = nil, state: ScreenState = ScreenState()) {
     self.post = post
     self.subreddit = subreddit
     self.forceCollapse = forceCollapse
@@ -86,7 +85,7 @@ struct PostView: View, Equatable {
     #else
       let startHidden = true
     #endif
-    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(account: .selected, sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID?.rowID ?? "")", owner: post) { PostSession(account: .selected, sort: sort, hideElements: startHidden) })
+    _kept = State(initialValue: state.keep { PostSession(account: .selected, sort: sort, hideElements: startHidden) })
   }
 
   static func initialSort(for post: Post) -> CommentSortOption {
@@ -235,7 +234,7 @@ struct PostView: View, Equatable {
       .navigationTitle(navTitle)
       .navigationSubtitle(navSubtitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), column: navColumn, findInComments: startFinding, setCollapsed: setCollapsed) }
+      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), place: navPlace, findInComments: startFinding, setCollapsed: setCollapsed) }
       .onChange(of: sort) { _ in
         updatePost()
       }
@@ -252,8 +251,7 @@ struct PostView: View, Equatable {
         }
       }
       .onAppear {
-        lease.adopt(in: screenStateScope)
-        let handedOver = lease.takeHandedOver()
+        let handedOver = kept.takesOverOnAppear()
         let anchor = handedOver ? session.scrollAnchorRowID() : nil
         if handedOver, !hideElements, anchor != nil || session.scrolled {
           if let anchor {
@@ -263,7 +261,7 @@ struct PostView: View, Equatable {
           if handedOver, highlightID != nil, !commentsLoad.loaded {
             awaitsHighlight = true
           }
-          let showsBesideFeed = nav.activeTab == .posts && navColumn == .post && nav[.posts].showsPostBesideFeed
+          let showsBesideFeed = nav.activeTab == .posts && navPlace == .posts(.post) && nav[.posts].showsPostBesideFeed
           if showsBesideFeed || !hideElements {
             hideElements = false
             if highlightID != nil, !scrollToHighlight(proxy) {
@@ -303,7 +301,7 @@ struct PostView: View, Equatable {
           }
         }
       }
-      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: refresh, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, vote: { [session] action in await post.vote(action, account: session.account?.credential) }, actions: actions), updatingWith: ObjectIdentifier(post))
+      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, place: navPlace, refresh: refresh, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, vote: { [session] action in await post.vote(action, account: session.account?.credential) }, actions: actions), updatingWith: ObjectIdentifier(post))
       .sheet(isPresented: $showReplyModal) {
         ReplyModalPost(post: post, account: session.account, updateComments: {
           ignoreSpecificComment = true
@@ -331,7 +329,7 @@ struct PostView: View, Equatable {
       actions.append(.findInComments(startFinding))
     }
     if subreddit.feed.community != nil {
-      actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
+      actions.append(.subredditInfo(subreddit, from: navPlace, nav: nav))
     }
     return actions
   }
@@ -553,7 +551,7 @@ private struct Toolbar: ToolbarContent {
   var hideElements: Bool
   var subreddit: Subreddit
   @Binding var sort: CommentSortOption
-  var column: Router.Column?
+  var place: NavPlace
   var findInComments: () -> Void
   var setCollapsed: (Bool) -> Void
   @Default(.CommentsSectionDefSettings) private var settings
@@ -595,12 +593,12 @@ private struct Toolbar: ToolbarContent {
       .animation(nil, value: sort)
     }
 
-    if let community = subreddit.feed.community, !(column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: community)) {
+    if let community = subreddit.feed.community, !(place.column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: community)) {
       ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
       ToolbarItem(id: "postview-sub", placement: .topBarTrailing) {
         Button {
-          nav.to(.reddit(.subInfo(subreddit)), from: column)
+          nav.to(.subredditInfo(subreddit), from: place)
         } label: {
           SubredditIcon(subredditIconKit: subreddit.iconKit)
         }

@@ -89,7 +89,7 @@ struct ReportPostSheet: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .coversWindow()
     .task {
       guard let subreddit = (post.data?.subreddit).flatMap({ SubredditName($0) }), let credential = account?.credential, let rules = await RedditAPI.shared.fetchSubRules(subreddit, account: credential) else { return }
       subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
@@ -139,6 +139,7 @@ struct CrosspostSheet: View {
   var post: Post
   let account: ScreenAccount?
 
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.dismiss) private var dismiss
   @State private var subreddit = ""
   @State private var title = ""
@@ -189,7 +190,7 @@ struct CrosspostSheet: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .coversWindow()
     .onAppear {
       if title.isEmpty {
         title = post.data?.title ?? ""
@@ -213,7 +214,7 @@ struct CrosspostSheet: View {
     case let .posted(id, url):
       dismiss()
       if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {
-        nav.to(.reddit(.post(Post(id: ThingID(fullname: id)?.bareID ?? id, subreddit: target))))
+        nav.to(NavEntry(.post(PostRef(postID: ThingID(fullname: id)?.bareID ?? id, subreddit: target))), from: navPlace)
       }
     case .processing:
       dismiss()

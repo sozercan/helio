@@ -7,7 +7,7 @@ struct OnlyURL: View {
   @Environment(\.nav) private var nav
   static let height: Double = 22
   var url: URL
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var body: some View {
     HStack(spacing: 4) {
       Image(systemName: "link")
@@ -21,7 +21,7 @@ struct OnlyURL: View {
     .lineLimit(1)
     .foregroundStyle(.white)
     .highPriorityGesture(TapGesture().onEnded {
-      nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navPlace)
     })
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isLink)

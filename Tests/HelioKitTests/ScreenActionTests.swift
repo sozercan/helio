@@ -8,22 +8,22 @@ struct ScreenActionTests {
 
   @Test func actionsComeFromTheScreenShownLastInEachColumn() {
     let targets = CommandTargets()
-    _ = targets.register(.init(kind: .feed, column: .feed, actions: [sort("first feed")]))
-    let second = targets.register(.init(kind: .feed, column: .feed, actions: [sort("second feed")]))
-    _ = targets.register(.init(kind: .post, column: .post, actions: [sort("post")]))
-    _ = targets.register(.init(kind: .feed, column: .feed))
-    #expect(targets.actions(in: .feed).map(\.title) == ["second feed"])
-    #expect(targets.actions(in: .post).map(\.title) == ["post"])
-    #expect(targets.actions(in: nil).isEmpty)
+    _ = targets.register(.init(kind: .feed, place: .posts(.feed), actions: [sort("first feed")]))
+    let second = targets.register(.init(kind: .feed, place: .posts(.feed), actions: [sort("second feed")]))
+    _ = targets.register(.init(kind: .post, place: .posts(.post), actions: [sort("post")]))
+    _ = targets.register(.init(kind: .feed, place: .posts(.feed)))
+    #expect(targets.actions(at: .posts(.feed)).map(\.title) == ["second feed"])
+    #expect(targets.actions(at: .posts(.post)).map(\.title) == ["post"])
+    #expect(targets.actions(at: .tab(.me)).isEmpty)
     targets.unregister(second)
-    #expect(targets.actions(in: .feed).map(\.title) == ["first feed"])
+    #expect(targets.actions(at: .posts(.feed)).map(\.title) == ["first feed"])
   }
 
   @Test func theMenuBarUsesTheActionOfTheScreenShownLast() {
     let targets = CommandTargets()
     let info = ScreenAction(id: .subredditInfo, title: "About r/apple", systemImage: "info.circle", content: .button {})
-    _ = targets.register(.init(kind: .feed, column: .feed, actions: [sort("feed"), info]))
-    let post = targets.register(.init(kind: .post, column: .post, actions: [ScreenAction(id: .subredditInfo, title: "About r/pics", systemImage: "info.circle", content: .button {})]))
+    _ = targets.register(.init(kind: .feed, place: .posts(.feed), actions: [sort("feed"), info]))
+    let post = targets.register(.init(kind: .post, place: .posts(.post), actions: [ScreenAction(id: .subredditInfo, title: "About r/pics", systemImage: "info.circle", content: .button {})]))
     #expect(targets.action(.subredditInfo)?.title == "About r/pics")
     #expect(targets.action(.sortPosts)?.title == "feed")
     #expect(targets.action(.sortComments) == nil)
@@ -33,10 +33,10 @@ struct ScreenActionTests {
 
   @Test func updatingATargetChangesItsActionsInPlace() {
     let targets = CommandTargets()
-    let id = targets.register(.init(kind: .feed, column: .feed, actions: [sort("hot")]))
-    _ = targets.register(.init(kind: .post, column: .post))
-    targets.update(id, to: .init(kind: .feed, column: .feed, actions: [sort("new")]))
-    #expect(targets.actions(in: .feed).map(\.title) == ["new"])
+    let id = targets.register(.init(kind: .feed, place: .posts(.feed), actions: [sort("hot")]))
+    _ = targets.register(.init(kind: .post, place: .posts(.post)))
+    targets.update(id, to: .init(kind: .feed, place: .posts(.feed), actions: [sort("new")]))
+    #expect(targets.actions(at: .posts(.feed)).map(\.title) == ["new"])
     #expect(targets.targets.map(\.target.kind) == [.feed, .post])
   }
 

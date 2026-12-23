@@ -411,6 +411,11 @@ final class FeedItemsManager {
     }
   }
 
+  func changeSource(to fetchFn: @escaping ItemsFetchFn, moderationApplies: @escaping @MainActor () -> Bool, hidesUnhidden: @escaping @MainActor () -> Bool) {
+    discardResults()
+    replaceFetch(fetchFn, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
+  }
+
   func rowShown(_ id: String) {
     shownRowIDs[id, default: 0] += 1
   }

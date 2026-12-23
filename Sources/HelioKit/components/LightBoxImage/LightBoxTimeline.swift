@@ -64,7 +64,7 @@ struct LightBoxTimeline: Identifiable {
   var pages: [LightBoxPage]
   var start: Int
   var reveal: ((String) -> Void)?
-  var column: Router.Column?
+  var place = NavPlace.posts(.feed)
   var account: ScreenAccount?
 
   @MainActor
@@ -154,7 +154,7 @@ private struct LightBoxPresenting: ViewModifier {
     content
       .environment(\.lightBoxPresenter, presenter)
       .fullScreenCover(item: $presenter.timeline) { timeline in
-        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, column: timeline.column)
+        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, place: timeline.place)
           .environment(\.screenAccount, timeline.account)
       }
   }

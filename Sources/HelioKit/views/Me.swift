@@ -51,9 +51,9 @@ struct Me: View {
           ToolbarItem(placement: .topBarLeading) { AccountSwitcherMenu() }
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .profile, actions: [ScreenAction.switchAccount(addAccount: { [weak nav] in nav?.present(.editingCredential(.init())) }, logOut: { [weak logOut] in logOut?.ask($0) })].compactMap(\.self)))
+      .commandTarget(CommandTargets.Target(kind: .profile, place: .tab(.me), actions: [ScreenAction.switchAccount(addAccount: { [weak nav] in nav?.present(.editingCredential(.init())) }, logOut: { [weak logOut] in logOut?.ask($0) })].compactMap(\.self)))
       .attachViewControllerToRouter(tabID: .me)
-      .injectInTabDestinations()
+      .injectInTabDestinations(.tab(.me))
     }
   }
 }

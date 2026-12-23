@@ -47,7 +47,7 @@ struct BadgeKit: Equatable {
 
 struct BadgeView: View, Equatable {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
     lhs.avatarURL == rhs.avatarURL && lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
@@ -77,7 +77,7 @@ struct BadgeView: View, Equatable {
 
   private func openUser() {
     if let profile = author.profile {
-      nav.to(profile, from: navColumn)
+      nav.to(profile, from: navPlace)
     }
   }
 
@@ -236,7 +236,7 @@ private extension BadgeView {
 
 struct AuthorLink: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   let author: Author
   let color: Color
   var isOP = false
@@ -244,7 +244,7 @@ struct AuthorLink: View {
   var body: some View {
     Group {
       if let profile = author.profile {
-        Button { nav.to(profile, from: navColumn) } label: {
+        Button { nav.to(profile, from: navPlace) } label: {
           Text(author.label).foregroundStyle(color)
         }
         .buttonStyle(.plain)

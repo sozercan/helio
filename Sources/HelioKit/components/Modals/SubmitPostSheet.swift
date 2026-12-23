@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SubmitPostSheet: View {
   @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var navPlace
   var subreddit: String
 
   @Environment(\.dismiss) private var dismiss
@@ -118,7 +119,7 @@ struct SubmitPostSheet: View {
       }
       .interactiveDismissDisabled(posting)
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .coversWindow()
     .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
     .task {
       loadDraft()
@@ -150,7 +151,7 @@ struct SubmitPostSheet: View {
     deleteDraft()
     dismiss()
     if let id {
-      nav.to(.reddit(.post(Post(id: ThingID(fullname: id)?.bareID ?? id, subreddit: subreddit))))
+      nav.to(NavEntry(.post(PostRef(postID: ThingID(fullname: id)?.bareID ?? id, subreddit: subreddit))), from: navPlace)
     }
   }
 

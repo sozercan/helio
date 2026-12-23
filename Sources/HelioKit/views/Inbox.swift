@@ -13,7 +13,7 @@ struct Inbox: View {
   }
 
   @State private var composing: ComposeSheetItem?
-  @State private var refreshFeed = false
+  @State private var refresher = FeedRefresher()
   @State private var readAll = InboxReadAll()
 
   @Environment(\.useTheme) private var selectedTheme
@@ -76,13 +76,13 @@ struct Inbox: View {
   var body: some View {
     @Bindable var router = nav[.inbox]
     NavigationStack(path: $router.fullPath) {
-      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, forceRefresh: $refreshFeed, extraActions: actions)
+      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, refresher: refresher, extraActions: actions)
         .id(nav.inboxRoute.id)
-        .onChange(of: InboxRefreshSignal.shared.generation) { refreshFeed = true }
+        .onChange(of: InboxRefreshSignal.shared.generation) { refresher.refresh() }
         .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: account) }
         .environment(\.inboxReadAll, readAll)
         .readableWidth()
-        .injectInTabDestinations()
+        .injectInTabDestinations(.tab(.inbox))
         .attachViewControllerToRouter(tabID: .inbox)
     }
     .onChange(of: window.isInboxReplyBlocked, initial: true) { _, blocked in
@@ -93,7 +93,7 @@ struct Inbox: View {
     .sheet(item: $composing, onDismiss: presentPendingReply) { item in
       ComposeMessageSheet(mode: item.mode, account: item.account) {
         if folder == .sent || folder == .messages {
-          refreshFeed = true
+          refresher.refresh()
         }
       }
     }

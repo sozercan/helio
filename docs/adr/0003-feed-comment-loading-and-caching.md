@@ -23,6 +23,7 @@ Implemented in `Sources/HelioKit/components/RedditListingFeed/FeedItemsManager.s
 - **Reload continuity and paging intent**:
   - A non-clearing refresh keeps `displayMode` at `.items` while `entities` are present so displayed rows stay mounted until replaced.
   - `loadMoreHeldBack` records paging intent during an in-flight reload because still-visible rows will not re-fire `onAppear` if the refresh returns the same posts.
+- **A feed's source is part of its reload key** (`RedditListingFeed`, `UserView`): a profile's section is passed as `source`, and the fetch closure is built for that section. When it changes, `changeSource` drops the old section's request, items and cursor before the new one loads, so they can't end up under the new heading. A refresh asked for from outside the feed is a call on `FeedRefresher`, not a stored flag, because a flag that is already set can't ask again.
   - First-page and subsequent fetches deduplicate post IDs within a single page because Reddit occasionally repeats the same post in one response; the first copy is kept.
   - While the account is rate-limited, `FeedItemsManager` holds paging and reloads and schedules an automatic retry when the rate-limit window resets, rather than failing on every scroll. Holds before a fetch check the `oauth.reddit.com` budget, which feeds use; the retry after a failed fetch waits until the time in its `RequestFailure.rateLimited`, as a web-session feed may have fallen back to another host. A pending first-page reload in `.error(.reload)` (e.g. after a sort or filter change) must not be superseded by stale pagination even if the rate-limit window has just expired.
 - **End-of-feed and hidden-read pagination**:
@@ -32,9 +33,9 @@ Implemented in `Sources/HelioKit/components/RedditListingFeed/FeedItemsManager.s
   - `indexByID` mirrors `entities` for O(1) lookup as rows appear, avoiding quadratic scroll-time scans.
   - Appending fetched rows intentionally omits `withAnimation`, which causes scroll jumps and eagerly builds every new row in one frame.
   - Canvas mode disables media prefetching (`prefetchMedia` off) so only on-screen thumbnails load.
-  - `shownRowIDs` is reference-counted rather than a `Set` because outgoing and incoming lists overlap and share the manager during layout transitions (`ScreenStates`).
+  - `shownRowIDs` is reference-counted rather than a `Set` because outgoing and incoming lists overlap and share the manager during layout transitions.
   - `scrollAnchorID` is recorded when scrolling stops rather than on row disappearance (covering the list hides rows in order and would record the last row as top). `onScrollPhaseChange` requires `oldPhase != .idle` so a newly built list starting idle at the top after a layout change does not overwrite the handed-over anchor before restoring it.
-  - `replaceFetch` rebinds the manager's fetch closure to the new screen when `ScreenStates` preserves a manager across a layout switch and destroys the previous screen; `RedditListingFeed` retains the closure for this handoff.
+  - `replaceFetch` rebinds the manager's fetch closure to the new screen when a layout switch destroys the previous screen and the entry keeps its manager; `RedditListingFeed` retains the closure for this handoff.
 - **Reddit ids**: `ThingID` holds the kind and the bare id, and is required to build a post, comment, message or user. Its `fullname` is what Reddit's API takes. `rowID` is what lists and saved data use: comments keep the kind appended (`abct1`) because collapsed comments are stored that way, posts use the bare id. An entity's identity never changes when its details load.
 
 ### 2. Settings, Subreddit Metadata, Flairs, and Video Cache
@@ -112,8 +113,8 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
 - **Three-mode Posts tab and layout state handoff**:
   - `SubredditsStack` adapts between a 3-column `NavigationSplitView` on wide windows, a collapsed single stack on narrow windows (overriding `horizontalSizeClass` to `.compact` on narrow regular-width iPad/Mac windows), and a custom two-pane layout (`usesPanes`) on open iPhone Duo.
   - `SubredditsStack` tracks its measured `frame` rather than screen size. `chooseLaunchFeed` waits until `layout.measured` is true so narrow regular-width windows aren't misclassified, falling back to Home when columns show to avoid an empty feed column while preserving any feed already chosen (e.g. by a quick action).
-  - `LayoutSwitch.show(...)` notifies `ScreenStates` before building the new layout's views so feeds, comments, and web history transfer across layout switches; `LayoutSwitch` is non-observable because it mutates during `body` evaluation.
-  - `subsList` sets `.environment(\.navColumn, .feed)` so saved posts opened from the sidebar replace the open post in the detail column. The detail post is keyed with `.id(post)` on the full destination (two highlighted comments from one post are distinct threads) and its empty placeholder uses `selectedTheme.posts.bg` so the column does not change shade when a post opens.
+  - Feeds, comments and web history survive a layout switch because their models live in the [navigation entry](0001-navigation-and-adaptive-layout.md), not in the view.
+  - `subsList` sets `.environment(\.navPlace, .posts(.feed))` so saved posts opened from the sidebar replace the open post in the detail column. The detail post is keyed with `.id(post.route)` (two highlighted comments from one post are distinct threads) and its empty placeholder uses `selectedTheme.posts.bg` so the column does not change shade when a post opens.
 - **Open iPhone Duo hinge layout**:
   - Open Duo always forces `showsColumns = true` because a single column would be bisected by the hinge, and filters `division` for vertical hinges (`height > width`).
   - It bypasses both `NavigationSplitView` (neither half meets `minPostWidth`, causing the feed to overlay the post) and `ArrangementView` (which splits space left of the side tab bar in half, letting the post pane cross the hinge).
@@ -138,7 +139,7 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
 
 ## Consequences
 
-- Feed scrolling, paging, and layout switches avoid duplicate API calls, scroll jumps, quadratic row lookups, and lost scroll/comment state, at the cost of explicit coordination between `FeedItemsManager`, `ScreenStates`, and `LayoutSwitch`.
+- Feed scrolling, paging, and layout switches avoid duplicate API calls, scroll jumps, quadratic row lookups, and lost scroll/comment state, at the cost of explicit coordination between `FeedItemsManager` and the navigation entry that keeps it.
 - Account-list persistence guarantees multi-account isolation and rollback safety against concurrent syncs and CloudKit duplicates, requiring all bulk and local mutations to route through the shared private queue and `MutationKey` reservation.
 - Platform-specific layout and SwiftUI workarounds (iPhone Duo hinge panes, iOS 26+ search placement, Mac Catalyst toolbar chrome, `ShareLink` context-menu bypass) are centralized in their respective views and must be re-verified when minimum OS targets or SwiftUI behaviors change.
 

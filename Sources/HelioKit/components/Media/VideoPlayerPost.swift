@@ -216,7 +216,7 @@ struct VideoPlayerPost: View, Equatable {
   @Environment(\.lightBoxPresenter) private var presenter
   @Environment(\.screenAccount) private var account
   @Environment(\.lightBoxPostEntity) private var entity
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
 
   private var inLightbox: Bool {
@@ -247,7 +247,7 @@ struct VideoPlayerPost: View, Equatable {
     post.entity = post.entity ?? entity
     let own = post.pages([.video(sharedVideo, holder: holder)])
     var timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: 0)
-    timeline.column = navColumn
+    timeline.place = navPlace
     timeline.account = account
     if let presenter {
       presenter.timeline = timeline
@@ -385,7 +385,7 @@ struct VideoPlayerPost: View, Equatable {
           }
         }
         .fullScreenCover(item: $lightbox) { lightbox in
-          LightBoxImage(pages: lightbox.pages, i: lightbox.start, reveal: lightbox.reveal, column: lightbox.column)
+          LightBoxImage(pages: lightbox.pages, i: lightbox.start, reveal: lightbox.reveal, place: lightbox.place)
         }
       }
     }

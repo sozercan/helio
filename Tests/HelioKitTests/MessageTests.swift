@@ -51,12 +51,7 @@ struct MessageTests {
     {"id": "r1", "name": "t1_r1", "author": "someone", "subreddit": "apple", "parent_id": "t1_c1",
      "type": "comment_reply", "was_comment": true, "context": "/r/apple/comments/abc123/t/r1/?context=3"}
     """)
-    guard case let .reddit(.postHighlighted(post, highlight)) = data.commentDestination else {
-      Issue.record("expected a highlighted post")
-      return
-    }
-    #expect(post.id == "abc123")
-    #expect(highlight == ThingID(.comment, "c1"))
+    #expect(data.commentDestination?.route == .post(PostRef(postID: "abc123", subreddit: "apple", comment: ThingID(.comment, "c1"))))
   }
 
   @Test func postRepliesHighlightTheReply() throws {
@@ -64,11 +59,7 @@ struct MessageTests {
     {"id": "r2", "name": "t1_r2", "author": "someone", "subreddit": "apple", "parent_id": "t3_abc123",
      "type": "post_reply", "was_comment": true, "context": "/r/apple/comments/abc123/t/r2/?context=3"}
     """)
-    guard case let .reddit(.postHighlighted(_, highlight)) = data.commentDestination else {
-      Issue.record("expected a highlighted post")
-      return
-    }
-    #expect(highlight == ThingID(.comment, "r2"))
+    #expect(data.commentDestination?.route == .post(PostRef(postID: "abc123", subreddit: "apple", comment: ThingID(.comment, "r2"))))
   }
 
   @Test func messageNamesAreNotHighlighted() throws {
@@ -76,11 +67,7 @@ struct MessageTests {
     {"id": "m1", "name": "t4_m1", "subreddit": "apple", "parent_id": null,
      "context": "/r/apple/comments/abc123/t/c9/?context=3"}
     """)
-    guard case let .reddit(.post(post)) = data.commentDestination else {
-      Issue.record("expected an unhighlighted post")
-      return
-    }
-    #expect(post.id == "abc123")
+    #expect(data.commentDestination?.route == .post(PostRef(postID: "abc123", subreddit: "apple")))
   }
 
   @Test func privateMessagesHaveNoPost() throws {

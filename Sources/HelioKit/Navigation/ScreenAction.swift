@@ -186,9 +186,9 @@ extension ScreenAction {
     ScreenAction(id: .composeMessage, title: String(localized: "New Message"), systemImage: "square.and.pencil", content: .button(start))
   }
 
-  static func subredditInfo(_ sub: Subreddit, column: Router.Column?, nav: Nav) -> ScreenAction {
+  static func subredditInfo(_ sub: Subreddit, from place: NavPlace, nav: Nav) -> ScreenAction {
     ScreenAction(id: .subredditInfo, title: "About r/\(sub.name?.name ?? "")", systemImage: "info.circle", content: .button { [weak nav] in
-      nav?.to(.reddit(.subInfo(sub)), from: column)
+      nav?.to(.subredditInfo(sub), from: place)
     })
   }
 

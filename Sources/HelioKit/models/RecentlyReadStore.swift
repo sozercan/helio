@@ -252,7 +252,7 @@ final class RecentlyReadStore: @unchecked Sendable {
 
 struct RecentlyReadView: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.useTheme) private var theme
   @Environment(\.screenAccount) private var account
   @State private var store = RecentlyReadStore.shared
@@ -281,7 +281,7 @@ struct RecentlyReadView: View {
           ForEach(results) { entry in
             Button {
               let post = Post(id: entry.postID, subreddit: entry.subreddit)
-              nav.to(.reddit(.post(post)), from: navColumn)
+              nav.to(.post(post), from: navPlace)
             } label: {
               VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title.isEmpty ? "Post \(entry.postID)" : entry.title)

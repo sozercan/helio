@@ -22,8 +22,8 @@ enum Author: Hashable {
     }
   }
 
-  var profile: Router.NavDest? {
-    name.map { .reddit(.user(User(name: $0))) }
+  var profile: NavEntry? {
+    name.map { .user(User(name: $0)) }
   }
 
   func isSameUser(as other: Author?) -> Bool {

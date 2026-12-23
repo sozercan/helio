@@ -11,7 +11,7 @@ struct LightBoxOverlay: View {
   var opacity: CGFloat
   var safeArea = EdgeInsets()
   var closeEdge: HorizontalEdge = .trailing
-  var navColumn: Router.Column?
+  var navPlace: NavPlace
   var img: ImgExtracted?
   var liveText: LightBoxLiveText?
   var gallery: [ImgExtracted] = []
@@ -148,9 +148,8 @@ struct LightBoxOverlay: View {
 
   private func openComments(_ post: Post) {
     dismiss()
-    let top = nav.activeRouter.fullPath.last.flatMap(ReadingSessionStore.postReference(for:))
-    guard top?.postID != post.id else { return }
-    nav.to(.reddit(.post(post)), from: navColumn)
+    guard nav.activeRouter.fullPath.last?.route.post?.id != post.identity else { return }
+    nav.to(.post(post), from: navPlace)
   }
 
   @ViewBuilder

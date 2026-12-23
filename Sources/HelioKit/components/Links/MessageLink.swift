@@ -3,6 +3,7 @@ import SwiftUI
 
 struct MessageLink: View {
   @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var navPlace
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
   @Environment(\.inboxReadAll) private var readAll
@@ -51,7 +52,7 @@ struct MessageLink: View {
         onTap: {
           message.markReadIfNew(account: account?.credential)
           if let destination {
-            nav.to(destination)
+            nav.to(destination, from: navPlace)
           } else {
             reply?()
           }

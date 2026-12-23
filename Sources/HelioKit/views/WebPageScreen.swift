@@ -4,26 +4,26 @@ import WebKit
 struct WebPageScreen: View {
   @Environment(\.nav) private var nav
   let url: URL
-  @Environment(\.navColumn) private var navColumn
-  @Environment(\.screenStateScope) private var screenStateScope
-  @State private var lease: ScreenStateLease<WebPageSlot>
+  @Environment(\.navPlace) private var navPlace
+  @State private var kept: KeptModel<WebPageSlot>
+  @State private var appeared = false
   private var page: WebPageModel? {
-    get { lease.model.page }
-    nonmutating set { lease.model.page = newValue }
+    get { kept.model.page }
+    nonmutating set { kept.model.page = newValue }
   }
 
   private var showsBesideFeed: Bool {
-    navColumn == .post && nav[.posts].showsPostBesideFeed
+    navPlace == .posts(.post) && nav[.posts].showsPostBesideFeed
   }
 
-  init(url: URL) {
+  init(url: URL, state: ScreenState) {
     self.url = url
-    _lease = State(initialValue: ScreenStates.shared.lease("web:\(url.absoluteString)", owner: nil) { WebPageSlot() })
+    _kept = State(initialValue: state.keep { WebPageSlot() })
   }
 
   var body: some View {
     Group {
-      if let page, lease.settled {
+      if let page, appeared {
         PageView(webView: page.webView)
           .ignoresSafeArea(.container, edges: .bottom)
           .overlay(alignment: .top) {
@@ -34,7 +34,7 @@ struct WebPageScreen: View {
           }
           .navigationTitle(page.title.isEmpty ? url.host() ?? url.absoluteString : page.title)
           .navigationBarTitleDisplayMode(.inline)
-          .commandTarget(CommandTargets.Target(kind: .web, column: navColumn, refresh: { page.webView.reload() }, actions: [.openInBrowser(page.url ?? url)]), updatingWith: page.url)
+          .commandTarget(CommandTargets.Target(kind: .web, place: navPlace, refresh: { page.webView.reload() }, actions: [.openInBrowser(page.url ?? url)]), updatingWith: page.url)
         #if !targetEnvironment(macCatalyst)
           .toolbar { PageToolbar(page: page, url: url) }
           .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
@@ -46,7 +46,7 @@ struct WebPageScreen: View {
       }
     }
     .onAppear {
-      lease.adopt(in: screenStateScope)
+      appeared = true
       if let page {
         WebExtensionRuntime.shared.activate(page.webView)
       }

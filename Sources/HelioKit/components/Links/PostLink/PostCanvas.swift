@@ -111,11 +111,11 @@ struct CanvasTile: View, Equatable {
   var veil: Sensitivity?
   var readOnScroll = false
 
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.displayScale) private var displayScale
 
   private func open() {
-    nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.post(post), from: navPlace)
   }
 
   var body: some View {

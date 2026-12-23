@@ -24,7 +24,7 @@ struct GlobalDestinationsProvider<C: View>: View {
             case let .selectText(text): SelectableTextSheet(markdown: text)
             case let .translateText(text): TranslationSheet(sourceText: text)
             case let .report(post, account): ReportPostSheet(post: post, account: account)
-            case let .crosspost(post, account): CrosspostSheet(post: post, account: account)
+            case let .crosspost(post, account, place): CrosspostSheet(post: post, account: account).environment(\.navPlace, place)
             case let .userTag(name): UserTagSheet(username: name)
             case let .composeMessage(name, account): ComposeMessageSheet(mode: .new(recipient: name), account: account) { InboxRefreshSignal.shared.request() }
             }
@@ -33,6 +33,7 @@ struct GlobalDestinationsProvider<C: View>: View {
         }
         .coordinateSpace(name: "sheet")
         .environment(\.themeSurface, .sheet)
+        .environment(\.navPlace, nav.frontPlace)
       }
   }
 }

@@ -22,7 +22,7 @@ struct AccountOwners {
     RecentlyReadStore.shared.clear(accountID: account.id)
     ReadingSessionStore.clear(accountID: account.id)
     for window in WindowState.windows {
-      window.nav.forgetVisitedFeeds(for: account.id)
+      window.nav.forgetReadingSession(for: account.id)
     }
     HiddenContent.shared.forget(account.id)
     Defaults[.subsSyncedAt] = Defaults[.subsSyncedAt].filter { !$0.key.hasPrefix(account.id.uuidString) }

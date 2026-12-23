@@ -61,10 +61,10 @@ func postTitleAccessibilityLabel(_ data: PostData) -> String {
 struct OpenPostSelectedTrait: ViewModifier {
   let postID: String
   let marks: Bool
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
-    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, column: navColumn, in: nav) ? .isSelected : [])
+    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, place: navPlace, in: nav) ? .isSelected : [])
   }
 }

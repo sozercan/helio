@@ -1,7 +1,7 @@
 import Foundation
 
 enum InboxNotificationTarget: Equatable, Sendable {
-  case comment(subreddit: String, postID: String, comment: ThingID)
+  case comment(PostRef)
   case message(String)
 
   init?(message: MessageData) {
@@ -16,7 +16,7 @@ enum InboxNotificationTarget: Equatable, Sendable {
               let subreddit, subreddit.wholeMatch(of: /[a-zA-Z0-9_-]+/) != nil,
               let postID, postID.wholeMatch(of: /[a-zA-Z0-9]+/) != nil
     {
-      self = .comment(subreddit: subreddit, postID: postID, comment: comment)
+      self = .comment(PostRef(postID: postID, subreddit: subreddit, comment: comment))
     } else {
       return nil
     }
@@ -28,8 +28,8 @@ enum InboxNotificationTarget: Equatable, Sendable {
 
   var userInfo: [String: String] {
     switch self {
-    case let .comment(subreddit, postID, comment):
-      ["subreddit": subreddit, "postID": postID, "fullname": comment.fullname]
+    case let .comment(ref):
+      ["subreddit": ref.subreddit?.name, "postID": ref.id.bareID, "fullname": ref.comment?.fullname].compactMapValues(\.self)
     case let .message(fullname):
       ["fullname": fullname]
     }
@@ -53,7 +53,7 @@ struct InboxRoute {
 
 extension WindowState {
   var isInboxReplyBlocked: Bool {
-    replies.subject != nil || commandTargets.isCoveredObservably(nav: nav)
+    replies.subject != nil || nav.cover.isShown
   }
 
   func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {
@@ -73,9 +73,9 @@ extension Nav {
   func openInboxNotification(_ target: InboxNotificationTarget?, for authorization: RedditCredential.AuthorizationID) {
     self[.inbox].fullPath = []
     switch target {
-    case let .comment(subreddit, postID, comment):
+    case let .comment(ref):
       inboxRoute = InboxRoute()
-      navigateTo(.inbox, .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), comment)))
+      navigateTo(.inbox, NavEntry(.post(ref)))
     case let .message(fullname):
       inboxRoute = InboxRoute(message: fullname, authorization: authorization)
       activeTab = .inbox

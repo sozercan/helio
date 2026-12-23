@@ -66,14 +66,11 @@ struct MessageData: GenericRedditEntityDataType {
 }
 
 extension MessageData {
-  var commentDestination: Router.NavDest? {
+  var commentDestination: NavEntry? {
     guard let subreddit, let context, let postID = getPostId(from: context) else { return nil }
-    let post = Post(id: postID, subreddit: subreddit)
     let parent = parent_id.flatMap { ThingID(fullname: $0) }
-    if let highlight = [parent, identity].compactMap(\.self).first(where: { $0.kind == .comment }) {
-      return .reddit(.postHighlighted(post, highlight))
-    }
-    return .reddit(.post(post))
+    let comment = [parent, identity].compactMap(\.self).first { $0.kind == .comment }
+    return NavEntry(.post(PostRef(postID: postID, subreddit: subreddit, comment: comment)))
   }
 }
 

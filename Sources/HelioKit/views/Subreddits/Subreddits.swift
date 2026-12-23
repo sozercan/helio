@@ -14,11 +14,11 @@ struct Subreddits: View, Equatable {
     lhs.loaded == rhs.loaded && lhs.currentCredentialID == rhs.currentCredentialID && lhs.inSidebar == rhs.inSidebar
   }
 
-  @Binding var firstDestination: Router.NavDest?
+  @Binding var firstDestination: NavEntry?
   var loaded: Bool
   var currentCredentialID: UUID
   var inSidebar: Bool
-  init(firstDestination: Binding<Router.NavDest?>, loaded: Bool, currentCredentialID: UUID, inSidebar: Bool) {
+  init(firstDestination: Binding<NavEntry?>, loaded: Bool, currentCredentialID: UUID, inSidebar: Bool) {
     self.currentCredentialID = currentCredentialID
     self._firstDestination = firstDestination
     self.loaded = loaded
@@ -70,10 +70,10 @@ struct Subreddits: View, Equatable {
   }
 
   struct RowSelection: Hashable {
-    var dest: Router.NavDest
+    var dest: NavEntry
     var inFavorites = false
 
-    static func row(for dest: Router.NavDest?, chosen: RowSelection?, favoriteShows: (Router.NavDest) -> Bool = { _ in true }) -> RowSelection? {
+    static func row(for dest: NavEntry?, chosen: RowSelection?, favoriteShows: (NavEntry) -> Bool = { _ in true }) -> RowSelection? {
       guard let dest else { return nil }
       let inFavorites = chosen.map { $0.inFavorites && $0.dest == dest } == true && favoriteShows(dest)
       return RowSelection(dest: dest, inFavorites: inFavorites)
@@ -93,8 +93,8 @@ struct Subreddits: View, Equatable {
     }
   }
 
-  private func favoriteRowShows(_ dest: Router.NavDest) -> Bool {
-    guard searchText.isEmpty, let name = dest.feed?.community else { return false }
+  private func favoriteRowShows(_ dest: NavEntry) -> Bool {
+    guard searchText.isEmpty, case let .feed(feed) = dest.route, let name = feed.community else { return false }
     return favorites.contains { $0.name == name }
   }
 
@@ -106,7 +106,7 @@ struct Subreddits: View, Equatable {
   }
 
   private func subItem(_ sub: Subreddit, membership: Membership, inFavorites: Bool = false, selected: RowSelection?) -> some View {
-    let row = RowSelection(dest: .reddit(.subFeed(sub)), inFavorites: inFavorites)
+    let row = RowSelection(dest: .feed(sub), inFavorites: inFavorites)
     return SubItem(isActive: row == selected, inSidebar: inSidebar, sub: sub, membership: membership) {
       selection.wrappedValue = row
     }
@@ -114,7 +114,7 @@ struct Subreddits: View, Equatable {
   }
 
   private func feedTile(_ label: String, icon: String, color: Color, feed: Feed) -> some View {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(feed)))
+    let dest = NavEntry.feed(Subreddit(feed))
     return ListBigBtn(icon: icon, iconColor: color, label: label, selected: dest == firstDestination) {
       firstDestination = dest
     }
@@ -166,7 +166,7 @@ struct Subreddits: View, Equatable {
               HStack(spacing: 16) {
                 ForEach(multis) { multi in
                   let multi = Multi(data: MultiData(entity: multi))
-                  MultiLink(multi: multi, selected: firstDestination == .reddit(.multiFeed(multi)))
+                  MultiLink(multi: multi, selected: firstDestination == .multi(multi))
                 }
               }
               .padding(.horizontal, 16)
@@ -236,7 +236,7 @@ struct Subreddits: View, Equatable {
     .loader(!loaded && subreddits.isEmpty)
     .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: account?.user == nil ? nil : { namingMulti = true })
     .newMultiAlerts(isPresented: $namingMulti)
-    .commandTarget(CommandTargets.Target(kind: .subs, refresh: { Task { await refresh() } }, focusSearch: {
+    .commandTarget(CommandTargets.Target(kind: .subs, place: .posts(.feed), refresh: { Task { await refresh() } }, focusSearch: {
       searchPresented = true
       searchFocused = true
     }))

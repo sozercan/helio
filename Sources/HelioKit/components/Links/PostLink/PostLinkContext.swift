@@ -13,9 +13,10 @@ struct PostLinkContextPreview: View {
 struct PostLinkContext: View {
   @Environment(\.nav) private var nav
   @Environment(\.screenAccount) private var account
+  @Environment(\.navPlace) private var navPlace
   var post: Post
   var body: some View {
-    OpenInNewWindowButton(route: WindowRoute(post: post))
+    OpenInNewWindowButton(route: post.data.map { _ in .post(PostRef(post)) })
 
     SwipeMenu(actions: PostSwipe.allCases, entity: post)
 
@@ -42,7 +43,7 @@ struct PostLinkContext: View {
     if let data = post.data {
       Section {
         Button("Crosspost…", systemImage: "arrow.triangle.branch") {
-          nav.present(.crosspost(post, account))
+          nav.present(.crosspost(post, account, from: navPlace))
         }
         Button("Report…", systemImage: "flag") {
           nav.present(.report(post, account))

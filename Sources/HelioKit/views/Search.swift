@@ -188,7 +188,7 @@ struct Search: View {
       .listStyle(.plain)
       .modifier(DropsFilteredPosts(manager: search.manager))
       .attachViewControllerToRouter(tabID: .search)
-      .injectInTabDestinations()
+      .injectInTabDestinations(.tab(.search))
       .scrollDismissesKeyboard(.automatic)
       .searchable(text: $query.text, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
       .searchFocused($searchFocused)
@@ -216,7 +216,7 @@ struct Search: View {
           presentSearchField()
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .search, refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
+      .commandTarget(CommandTargets.Target(kind: .search, place: .tab(.search), refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
       .onChange(of: nav.searchFocusRequest) {
         presentSearchField()
       }

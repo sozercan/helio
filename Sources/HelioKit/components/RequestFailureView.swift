@@ -6,7 +6,7 @@ struct RequestFailureView: View {
   let retryTitle: LocalizedStringKey
   let retry: () -> Void
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
 
   var body: some View {
     VStack(spacing: 10) {
@@ -20,7 +20,7 @@ struct RequestFailureView: View {
         HStack(spacing: 12) {
           if let webURL = warning.webURL {
             Button("Open on Reddit", systemImage: "safari") {
-              nav.openWebFallback(webURL, from: navColumn, source: .contentWarning)
+              nav.openWebFallback(webURL, from: navPlace, source: .contentWarning)
             }
             .buttonStyle(.actionSecondary)
           }

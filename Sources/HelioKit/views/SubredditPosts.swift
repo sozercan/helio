@@ -7,6 +7,7 @@ struct SubredditPosts: View, Equatable {
   }
 
   var subreddit: Subreddit
+  let state: ScreenState
 
   @Environment(\.useTheme) private var selectedTheme
   @State private var submitting = false
@@ -35,7 +36,7 @@ struct SubredditPosts: View, Equatable {
 
   var body: some View {
     let feed = subreddit.feed
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
+    RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
       .sheet(isPresented: $submitting) {
         SubmitPostSheet(subreddit: subreddit.name?.name ?? "", account: account)
       }

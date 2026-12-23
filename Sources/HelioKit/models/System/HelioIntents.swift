@@ -20,7 +20,7 @@ public struct OpenSubredditIntent: AppIntent {
   @MainActor
   public func perform() async throws -> some IntentResult {
     guard let subreddit = SubredditName(name) else { return .result() }
-    AppLock.shared.whenUnlocked { WindowState.active.nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(.init(named: subreddit)))), true) }
+    AppLock.shared.whenUnlocked { WindowState.active.nav.navigateTo(.posts, .feed(Subreddit(.init(named: subreddit))), true) }
     return .result()
   }
 }
