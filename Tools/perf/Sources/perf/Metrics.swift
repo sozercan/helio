@@ -186,7 +186,7 @@ enum Metrics {
     let budget = object.compactMapValues { ($0 as? NSNumber)?.doubleValue }
     let median = summarize(label).median
     guard (median["requests.feed"] ?? 0) > 0, (median["post_request_ms"] ?? -1) >= 0 else {
-      fail("the benchmark didn't load Home and a post's comments; see the run logs")
+      fail("the benchmark didn't load the feed and a post's comments; see the run logs")
     }
     let rows = budgetRows(median: median, budget: budget)
     for row in rows {
