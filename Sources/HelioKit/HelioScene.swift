@@ -13,7 +13,7 @@ public struct HelioScene: Scene {
   }
 
   public var body: some Scene {
-    WindowGroup(for: WindowRoute.self) { $route in
+    WindowGroup(for: Route.self) { $route in
       WindowRoot(route: route)
         .trackContentTextScale()
         .environment(\.managedObjectContext, persistenceController.container.viewContext)
@@ -24,7 +24,7 @@ public struct HelioScene: Scene {
 }
 
 private struct WindowRoot: View {
-  let route: WindowRoute?
+  let route: Route?
   @State private var window = WindowState.claim()
 
   private static let whatsNew = WhatsNewEnvironment(currentVersion: .current(), whatsNewCollection: getCurrentChangelog())

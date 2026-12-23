@@ -10,7 +10,7 @@ struct LightBoxImage: View {
   var i: Int
   private let doLiveText = ImageAnalyzer.isSupported && Defaults[.BehaviorDefSettings].doLiveText
   var reveal: ((String) -> Void)?
-  var column: Router.Column?
+  var place: NavPlace
   @State private var revealedFeedID: String?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.windowMetrics) private var windowMetrics
@@ -35,11 +35,11 @@ struct LightBoxImage: View {
   @State private var seenPosts: Set<String> = []
   @GestureState private var dragging = false
 
-  init(pages: [LightBoxPage], i: Int, reveal: ((String) -> Void)? = nil, column: Router.Column? = nil) {
+  init(pages: [LightBoxPage], i: Int, reveal: ((String) -> Void)? = nil, place: NavPlace) {
     self.pages = pages
     self.i = i
     self.reveal = reveal
-    self.column = column
+    self.place = place
     _revealedFeedID = State(initialValue: pages.indices.contains(i) ? pages[i].post.feedID : nil)
     _media = State(initialValue: LightBoxMediaStore(pages: pages))
     _activeIndex = State(initialValue: i)
@@ -47,7 +47,7 @@ struct LightBoxImage: View {
 
   init(postTitle: String? = nil, badgeKit: BadgeKit? = nil, avatarImageRequest: ImageRequest? = nil, markAsSeen: (() async -> Void)? = nil, i: Int, imagesArr: [ImgExtracted]) {
     let post = LightBoxPost(key: "", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen)
-    self.init(pages: post.pages(imagesArr), i: i)
+    self.init(pages: post.pages(imagesArr), i: i, place: .posts(.feed))
   }
 
   private enum Axis {
@@ -168,7 +168,7 @@ struct LightBoxImage: View {
       let page = pages[activeIndex]
       let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
       let liveText = doLiveText ? media.liveText(activeIndex) : nil
-      LightBoxOverlay(postKey: page.post.key, postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: liveText?.highlighted == true ? 0 : opacity, safeArea: sideInsets, closeEdge: closeEdge, navColumn: column, img: page.media.image, liveText: liveText, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
+      LightBoxOverlay(postKey: page.post.key, postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: liveText?.highlighted == true ? 0 : opacity, safeArea: sideInsets, closeEdge: closeEdge, navPlace: place, img: page.media.image, liveText: liveText, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
     }
   }
 
@@ -366,7 +366,7 @@ struct LightBoxImage: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .lightbox))
+    .commandTarget(CommandTargets.Target(kind: .lightbox, place: .posts(.feed)))
     .transition(.opacity)
   }
 }

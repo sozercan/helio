@@ -8,7 +8,7 @@ final class CommandTargets {
     enum Kind { case feed, post, subs, search, profile, web, modal, lightbox }
 
     var kind: Kind
-    var column: Router.Column?
+    var place: NavPlace
     var refresh: (() -> Void)?
     var focusSearch: (() -> Void)?
     var posts: (() -> [Post])?
@@ -36,7 +36,7 @@ final class CommandTargets {
   func register(_ target: Target) -> UUID {
     let id = UUID()
     targets.append((id, target))
-    if target.kind == .feed, target.column == .feed, target.posts != nil {
+    if target.kind == .feed, target.place == .posts(.feed), target.posts != nil {
       postsFeed = (id, target)
     }
     return id
@@ -105,12 +105,8 @@ final class CommandTargets {
     targets.last { $0.target.kind == .post && $0.target.post != nil }?.target
   }
 
-  func actions(in column: Router.Column?, postsTab: Bool = false) -> [ScreenAction] {
-    targets.last { entry in
-      let target = entry.target
-      let resolved = postsTab ? target.column ?? (target.kind == .post ? .post : .feed) : target.column
-      return resolved == column && !target.actions.isEmpty
-    }?.target.actions ?? []
+  func actions(at place: NavPlace) -> [ScreenAction] {
+    targets.last { $0.target.place == place && !$0.target.actions.isEmpty }?.target.actions ?? []
   }
 
   func action(_ id: ScreenAction.ID) -> ScreenAction? {
@@ -203,23 +199,23 @@ final class CommandTargets {
 
   private func openLoadedPost(_ offset: Int, in router: Router) {
     guard let post = adjacentPost(offset, in: router) else { return }
-    router.openAdjacentPost(.reddit(.post(post)))
+    router.openAdjacentPost(.post(post))
     if let feed = postsFeed, targets.contains(where: { $0.id == feed.id }) {
       feed.target.reveal?(post)
     }
   }
 
   static func feedPostID(in router: Router) -> String? {
-    guard let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop), let post = router.postColumn.first,
+    guard let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop.route), let post = router.postColumn.first?.route.post,
           router.showsPostBesideFeed || router.postPath.isEmpty else { return nil }
-    return post.id
+    return post.id.bareID
   }
 
-  private static func listsPosts(_ dest: Router.NavDest) -> Bool {
-    if case .reddit(.user) = dest {
+  private static func listsPosts(_ route: Route) -> Bool {
+    if case .user = route {
       return true
     }
-    return dest.isFeed
+    return route.isFeed
   }
 
   static func post(_ offset: Int, from id: String, in posts: [Post]) -> Post? {

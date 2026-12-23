@@ -66,7 +66,7 @@ struct DiscoverFeedTests {
 
   @Test func discoverIsABuiltInFeedWithoutSortOrPosting() {
     let discover = Subreddit(.discover)
-    #expect(ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(discover))) == "feed:helioDiscover")
+    #expect(ReadingSessionStore.feedIdentifier(for: .feed(discover)) == "feed:helioDiscover")
     #expect(discover.feed.isBuiltIn)
     #expect(!SubredditPosts.acceptsPosts(discover))
     #expect(!Feed.discover.isSorted)

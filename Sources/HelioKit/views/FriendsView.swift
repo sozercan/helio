@@ -70,7 +70,7 @@ struct FriendsView: View {
   @State private var model = FriendsListModel()
   @State private var removingIDs: Set<String> = []
   @Environment(\.useTheme) private var selectedTheme
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.screenAccount) private var account
 
   var body: some View {
@@ -104,7 +104,7 @@ struct FriendsView: View {
           Section {
             ForEach(model.friends) { friend in
               Button {
-                nav.to(.reddit(.user(User(name: friend.name))), from: navColumn)
+                nav.to(.user(User(name: friend.name)), from: navPlace)
               } label: {
                 HStack(spacing: 12) {
                   VStack(alignment: .leading, spacing: 2) {

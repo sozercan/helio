@@ -30,7 +30,7 @@ struct FeedSwitcherMenu: View {
   var body: some View {
     Picker("Feed", selection: Binding(get: { current }, set: { feed in
       guard feed != current else { return }
-      nav.selectFeed(.reddit(.subFeed(Subreddit(feed))), popToFeed: true)
+      nav.selectFeed(.feed(Subreddit(feed)), popToFeed: true)
     })) {
       let showsForYou = RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)
       ForEach(Self.choices.filter { showsForYou || $0.feed != .forYou }, id: \.feed) { choice in

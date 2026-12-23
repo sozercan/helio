@@ -18,7 +18,7 @@ struct LightBoxOverlayTests {
 
     var body: some View {
       let badge = BadgeKit(numComments: 0, ups: 0, saved: false, author: page.author, authorFullname: "", userFlair: "", created: page.now - page.age)
-      LightBoxOverlay(postKey: page.key, postTitle: "Photo", badgeKit: badge, avatarImageRequest: nil, opacity: 1, index: 0, count: 1, loading: .constant(false), done: .constant(false), doneNote: .constant(nil))
+      LightBoxOverlay(postKey: page.key, postTitle: "Photo", badgeKit: badge, avatarImageRequest: nil, opacity: 1, navPlace: .posts(.feed), index: 0, count: 1, loading: .constant(false), done: .constant(false), doneNote: .constant(nil))
         .frame(width: 360, height: 480)
     }
   }

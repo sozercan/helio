@@ -69,18 +69,18 @@
     private func itemIdentifiers() -> [NSToolbarItem.Identifier] {
       actions = [:]
       guard !targets.showsLightbox else { return [] }
-      func items(_ column: Router.Column?) -> [NSToolbarItem.Identifier] {
-        targets.actions(in: column, postsTab: nav.activeTab == .posts).map { action in
-          let id = NSToolbarItem.Identifier("helio.\(column.map { "\($0)" } ?? "screen").\(action.id.rawValue)")
+      func items(_ place: NavPlace) -> [NSToolbarItem.Identifier] {
+        targets.actions(at: place).map { action in
+          let id = NSToolbarItem.Identifier("helio.\(place.tab == .posts ? "\(place.column)" : "screen").\(action.id.rawValue)")
           actions[id] = action
           return id
         }
       }
       guard nav.activeTab == .posts else {
-        return items(nil) + [.flexibleSpace, Self.tabsID]
+        return items(.tab(nav.activeTab)) + [.flexibleSpace, Self.tabsID]
       }
-      let post = items(.post)
-      return [.toggleSidebar, .primarySidebarTrackingSeparatorItemIdentifier, .flexibleSpace] + items(.feed)
+      let post = items(.posts(.post))
+      return [.toggleSidebar, .primarySidebarTrackingSeparatorItemIdentifier, .flexibleSpace] + items(.posts(.feed))
         + [.supplementarySidebarTrackingSeparatorItemIdentifier, .flexibleSpace] + post
         + (post.isEmpty ? [] : [.space]) + [Self.tabsID]
     }

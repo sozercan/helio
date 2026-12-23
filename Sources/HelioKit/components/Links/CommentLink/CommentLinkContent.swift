@@ -425,7 +425,7 @@ struct SpoilerToggle: View {
 
 struct CommentHeaderLine: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var data: CommentData
   var avatarRequest: ImageRequest?
   var isOP: Bool
@@ -441,7 +441,7 @@ struct CommentHeaderLine: View {
 
       if let author = data.author {
         Button {
-          nav.to(.reddit(.user(User(name: author))), from: navColumn)
+          nav.to(.user(User(name: author)), from: navPlace)
         } label: {
           Text(author)
             .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)

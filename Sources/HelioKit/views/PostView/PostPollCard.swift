@@ -59,7 +59,7 @@ struct PostPollCard: View {
   let poll: PollData
   let permalink: String
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.openURL) private var openURL
 
   private var pollURL: URL? {
@@ -138,7 +138,7 @@ struct PostPollCard: View {
 
         if !poll.isClosed(now: now), let url = pollURL {
           Button {
-            nav.openWebFallback(url, from: navColumn)
+            nav.openWebFallback(url, from: navPlace)
           } label: {
             Label("Vote on Reddit", systemImage: "safari")
               .font(.footnote.weight(.medium))

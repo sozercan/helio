@@ -78,7 +78,7 @@ func flairWithoutEmojis(str: String?) -> [String]? {
 
 struct BadgeView: View, Equatable {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
     lhs.avatarURL == rhs.avatarURL && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.votesCount == rhs.votesCount && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.userFlairEmojis == rhs.userFlairEmojis && lhs.subName == rhs.subName
@@ -108,7 +108,7 @@ struct BadgeView: View, Equatable {
   @State private var showAbsoluteTimestamp = false
 
   nonisolated func openUser() {
-    nav.to(.reddit(.user(User(name: author))), from: navColumn)
+    nav.to(.user(User(name: author)), from: navPlace)
   }
 
   var body: some View {

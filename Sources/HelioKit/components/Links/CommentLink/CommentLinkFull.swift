@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CommentLinkFull: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var post: Post
   var arrowKinds: [ArrowKind]
   var comment: Comment
@@ -48,9 +48,9 @@ struct CommentLinkFull: View {
       .contentShape(Rectangle())
       .onTapGesture {
         if let parentID = data.parent_id.flatMap({ ThingID(fullname: $0) }), parentID.kind == .comment {
-          nav.to(.reddit(.postHighlighted(post, parentID)), from: navColumn)
+          nav.to(.post(post, comment: parentID), from: navPlace)
         } else {
-          nav.to(.reddit(.post(post)), from: navColumn)
+          nav.to(.post(post), from: navPlace)
         }
       }
       .allowsHitTesting(!loadMoreLoading)

@@ -9,13 +9,13 @@ struct UserView: View {
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
   @Environment(\.screenAccount) private var account
   @Environment(\.useTheme) private var selectedTheme
-  @Environment(\.navColumn) private var navColumn
-  @Environment(\.screenStateScope) private var screenStateScope
+  @Environment(\.navPlace) private var navPlace
 
-  @State private var lease: ScreenStateLease<UserViewSession>
+  private let state: ScreenState
+  @State private var kept: KeptModel<UserViewSession>
   private var selectedSection: UserListingSection {
-    get { lease.model.selectedSection }
-    nonmutating set { lease.model.selectedSection = newValue }
+    get { kept.model.selectedSection }
+    nonmutating set { kept.model.selectedSection = newValue }
   }
 
   @State private var forceRefresh = false
@@ -24,10 +24,11 @@ struct UserView: View {
   @State private var profileRefreshFailed = false
   @State private var userFetchID = UUID()
 
-  init(user: User, isOwnProfile: Bool = false) {
+  init(user: User, isOwnProfile: Bool = false, state: ScreenState = ScreenState()) {
     self.user = user
     self.isOwnProfile = isOwnProfile
-    _lease = State(initialValue: ScreenStates.shared.lease("user", owner: user) { UserViewSession() })
+    self.state = state
+    _kept = State(initialValue: state.keep { UserViewSession() })
   }
 
   private var isCurrentUser: Bool {
@@ -246,7 +247,7 @@ struct UserView: View {
 
           if isCurrentUser, user.data?.is_mod == true {
             Button {
-              nav.to(.reddit(.modQueue), from: navColumn)
+              nav.to(.modQueue, from: navPlace)
             } label: {
               HStack(spacing: 12) {
                 Image(systemName: "shield.lefthalf.filled")
@@ -272,7 +273,7 @@ struct UserView: View {
 
           if isCurrentUser {
             Button {
-              nav.to(.reddit(.recentlyRead), from: navColumn)
+              nav.to(.recentlyRead, from: navPlace)
             } label: {
               HStack(spacing: 12) {
                 Image(systemName: "clock.arrow.circlepath")
@@ -296,7 +297,7 @@ struct UserView: View {
             .padding(.horizontal, 8)
 
             Button {
-              nav.to(.reddit(.friends), from: navColumn)
+              nav.to(.friends, from: navPlace)
             } label: {
               HStack(spacing: 12) {
                 Image(systemName: "person.2.fill")
@@ -372,11 +373,8 @@ struct UserView: View {
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
       .transition(.opacity)
-    }, disableSearch: true, forceRefresh: $forceRefresh, moderationApplies: { [lease] in lease.model.selectedSection != .hidden }, hidesUnhidden: { [lease] in lease.model.selectedSection == .hidden }, stateOwner: user, onRefresh: reloadUserForCurrentAccount)
+    }, disableSearch: true, forceRefresh: $forceRefresh, moderationApplies: { [kept] in kept.model.selectedSection != .hidden }, hidesUnhidden: { [kept] in kept.model.selectedSection == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
       .navigationBarTitleDisplayMode(.inline)
-      .onAppear {
-        lease.adopt(in: screenStateScope)
-      }
       .task {
         if user.data == nil || !isCurrentUser {
           await reloadUserForCurrentAccount()

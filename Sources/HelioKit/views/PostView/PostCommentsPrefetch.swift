@@ -45,19 +45,12 @@ final class PostCommentsPrefetch {
     Request(account: account, postID: postID, commentID: commentID, sort: sort)
   }
 
-  func start(for dest: Router.NavDest) {
-    let post: Post, commentID: ThingID?
-    switch dest {
-    case let .reddit(.post(opened)):
-      (post, commentID) = (opened, nil)
-    case let .reddit(.postHighlighted(opened, highlightID)):
-      (post, commentID) = (opened, highlightID)
-    default:
-      return
-    }
+  func start(for dest: NavEntry) {
+    guard let ref = dest.route.post else { return }
+    let post = dest.post(ref)
     let subredditName = post.data?.subreddit ?? post.subreddit.feed.community?.name
     guard let credential = credential(), let authorization = credential.authorizationID else { return }
-    let request = Request(account: authorization, postID: post.id, commentID: commentID, sort: PostView.initialSort(for: post))
+    let request = Request(account: authorization, postID: post.id, commentID: ref.comment, sort: PostView.initialSort(for: post))
     start(request, subreddit: subredditName, credential: credential)
   }
 

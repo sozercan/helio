@@ -2,23 +2,18 @@ import CoreData
 import Defaults
 import Foundation
 
-struct ReadingSessionPostRef: Equatable, Codable, Sendable {
-  let postID: String
-  let subreddit: String
-}
-
 struct ReadingSessionSnapshot: Equatable, Codable, Sendable {
   let accountID: UUID
   let feedName: String
   let savedAt: Date
-  let openPost: ReadingSessionPostRef?
+  let openPost: PostRef?
   let scrollAnchorID: String?
 
   init(
     accountID: UUID,
     feedName: String,
     savedAt: Date,
-    openPost: ReadingSessionPostRef? = nil,
+    openPost: PostRef? = nil,
     scrollAnchorID: String? = nil,
   ) {
     self.accountID = accountID
@@ -37,7 +32,7 @@ enum ReadingSessionStore {
   static func save(
     feedName: String,
     accountID: UUID,
-    openPost: ReadingSessionPostRef? = nil,
+    openPost: PostRef? = nil,
     scrollAnchorID: String? = nil,
     defaults: UserDefaults = .standard,
     now: Date = Date(),
@@ -100,12 +95,12 @@ enum ReadingSessionStore {
     defaults.removeObject(forKey: storageKey)
   }
 
-  static func feedIdentifier(for dest: Router.NavDest) -> String? {
-    switch dest {
-    case let .reddit(.subFeed(sub)):
-      return sub.feed.name?.key ?? "\(builtInPrefix)\(sub.feed.key)"
-    case let .reddit(.multiFeed(multi)):
-      let path = (multi.data?.path ?? multi.identity.path).trimmingCharacters(in: .whitespacesAndNewlines)
+  static func feedIdentifier(for dest: NavEntry) -> String? {
+    switch dest.route {
+    case let .feed(feed):
+      return feed.name?.key ?? "\(builtInPrefix)\(feed.key)"
+    case let .multi(multi):
+      let path = multi.path.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !path.isEmpty else { return nil }
       return "\(multiPrefix)\(path)"
     default:
@@ -113,19 +108,14 @@ enum ReadingSessionStore {
     }
   }
 
-  static func postReference(for dest: Router.NavDest) -> ReadingSessionPostRef? {
-    switch dest {
-    case let .reddit(.post(post)), let .reddit(.postHighlighted(post, _)):
-      let sub = post.data?.subreddit ?? post.subreddit.name?.name ?? ""
-      guard !post.id.isEmpty, !sub.isEmpty else { return nil }
-      return ReadingSessionPostRef(postID: post.id, subreddit: sub)
-    default:
-      return nil
-    }
+  static func postReference(for dest: NavEntry) -> PostRef? {
+    guard let ref = dest.route.post else { return nil }
+    let shown = PostRef(dest.post(ref))
+    return ref.id.bareID.isEmpty || shown.subreddit == nil ? nil : shown
   }
 
-  static func latestPostReference(in path: [Router.NavDest]) -> ReadingSessionPostRef? {
-    let tail: ArraySlice<Router.NavDest> = if let lastFeedIndex = path.lastIndex(where: { feedIdentifier(for: $0) != nil }) {
+  static func latestPostReference(in path: [NavEntry]) -> PostRef? {
+    let tail: ArraySlice<NavEntry> = if let lastFeedIndex = path.lastIndex(where: { feedIdentifier(for: $0) != nil }) {
       path[(lastFeedIndex + 1)...]
     } else {
       path[...]
@@ -133,12 +123,12 @@ enum ReadingSessionStore {
     return tail.last(where: { postReference(for: $0) != nil }).flatMap(postReference(for:))
   }
 
-  static func latestFeedName(in path: [Router.NavDest]) -> String? {
+  static func latestFeedName(in path: [NavEntry]) -> String? {
     path.last(where: { feedIdentifier(for: $0) != nil }).flatMap(feedIdentifier(for:))
   }
 
   static func saveCurrentFeed(
-    in path: [Router.NavDest],
+    in path: [NavEntry],
     accountID: UUID?,
     defaults: UserDefaults = .standard,
     now: Date = Date(),
@@ -153,10 +143,9 @@ enum ReadingSessionStore {
     )
   }
 
-  static func postDestination(for ref: ReadingSessionPostRef) -> Router.NavDest? {
-    guard !ref.postID.isEmpty, !ref.subreddit.isEmpty else { return nil }
-    let post = Post(id: ref.postID, subreddit: ref.subreddit)
-    return .reddit(.post(post))
+  static func postDestination(for ref: PostRef) -> NavEntry? {
+    guard !ref.id.bareID.isEmpty, ref.subreddit != nil else { return nil }
+    return NavEntry(.post(ref))
   }
 
   static func destination(
@@ -164,18 +153,18 @@ enum ReadingSessionStore {
     accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     resolveSubreddit: (String) -> Subreddit = QuickAction.cachedSubreddit(named:),
     resolveMulti: (String, UUID?) -> Multi? = { cachedMulti(path: $0, accountID: $1) },
-  ) -> Router.NavDest? {
+  ) -> NavEntry? {
     let trimmed = savedName.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     if trimmed.hasPrefix(builtInPrefix) {
-      return Feed(key: String(trimmed.dropFirst(builtInPrefix.count))).map { .reddit(.subFeed(Subreddit($0))) }
+      return Feed(key: String(trimmed.dropFirst(builtInPrefix.count))).map { .feed(Subreddit($0)) }
     }
     if trimmed.hasPrefix(multiPrefix) {
       let multiPath = String(trimmed.dropFirst(multiPrefix.count))
       guard !multiPath.isEmpty, let multi = resolveMulti(multiPath, accountID) else { return nil }
-      return .reddit(.multiFeed(multi))
+      return .multi(multi)
     }
-    return SubredditName(trimmed).map { .reddit(.subFeed(resolveSubreddit($0.name))) }
+    return SubredditName(trimmed).map { .feed(resolveSubreddit($0.name)) }
   }
 
   static func cachedMulti(

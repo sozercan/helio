@@ -82,7 +82,7 @@ struct Inbox: View {
         .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: account) }
         .environment(\.inboxReadAll, readAll)
         .readableWidth()
-        .injectInTabDestinations()
+        .injectInTabDestinations(.tab(.inbox))
         .attachViewControllerToRouter(tabID: .inbox)
     }
     .onChange(of: window.isInboxReplyBlocked, initial: true) { _, blocked in

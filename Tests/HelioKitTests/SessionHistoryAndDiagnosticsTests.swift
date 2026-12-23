@@ -11,7 +11,7 @@ struct SessionHistoryAndDiagnosticsTests {
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
     let accountID = UUID()
-    let postRef = ReadingSessionPostRef(postID: "abc123", subreddit: "swift")
+    let postRef = PostRef(postID: "abc123", subreddit: "swift")
     ReadingSessionStore.save(
       feedName: "swift",
       accountID: accountID,
@@ -46,10 +46,10 @@ struct SessionHistoryAndDiagnosticsTests {
     #expect(legacy.openPost == nil)
     #expect(legacy.scrollAnchorID == nil)
 
-    let path: [Router.NavDest] = [
-      .reddit(.subFeed(Subreddit(name: "swift"))),
-      .reddit(.post(Post(id: "oldpost", subreddit: "swift"))),
-      .reddit(.subFeed(Subreddit(name: "apple"))),
+    let path: [NavEntry] = [
+      .feed(Subreddit(name: "swift")),
+      .post(Post(id: "oldpost", subreddit: "swift")),
+      .feed(Subreddit(name: "apple")),
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "apple")
     #expect(ReadingSessionStore.latestPostReference(in: path) == nil)

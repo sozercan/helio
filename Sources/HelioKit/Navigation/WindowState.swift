@@ -73,7 +73,7 @@ final class WindowState {
     windows.first { $0.window?.windowScene === scene }
   }
 
-  func open(_ route: WindowRoute?) {
+  func open(_ route: Route?) {
     guard let route else { return }
     if preparedBeforeWindow {
       preparedBeforeWindow = false
@@ -264,33 +264,21 @@ extension View {
   }
 }
 
-enum WindowRoute: Codable, Hashable {
-  case post(id: String, subreddit: String)
-  case subreddit(String)
-
-  init?(post: Post) {
-    guard let data = post.data else { return nil }
-    self = .post(id: data.id, subreddit: data.subreddit)
-  }
-}
-
 extension Nav {
-  func open(_ route: WindowRoute) {
+  func open(_ route: Route) {
     if activeTab != .posts {
       activeTab = .posts
     }
-    switch route {
-    case let .subreddit(name):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: name))))
-    case let .post(id, subreddit):
-      self[.posts].showFeedRoot(.reddit(.subFeed(Subreddit(name: subreddit))))
-      self[.posts].navigateTo(.reddit(.post(Post(id: id, subreddit: subreddit))))
+    if let subreddit = route.post?.subreddit {
+      self[.posts].showFeedRoot(NavEntry(.feed(Feed(named: subreddit))), then: NavEntry(route))
+    } else {
+      self[.posts].showFeedRoot(NavEntry(route))
     }
   }
 }
 
 struct OpenInNewWindowButton: View {
-  let route: WindowRoute?
+  let route: Route?
   @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
   @Environment(\.openWindow) private var openWindow
 

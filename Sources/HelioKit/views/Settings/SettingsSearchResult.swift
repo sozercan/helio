@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingID: Hashable {
-  case panel(Router.NavDest.Setting)
+  case panel(Route.Setting)
   case defaultBrowser
   case openYouTubeExternally
   case hapticFeedback
@@ -57,17 +57,17 @@ extension View {
 }
 
 struct SettingsSearchResult: Identifiable {
-  let panel: Router.NavDest.Setting
+  let panel: Route.Setting
   let id: SettingID
   let title: String
   let icon: String?
   private let terms: [String]
 
-  private init(_ panel: Router.NavDest.Setting, _ label: String, icon: String? = nil, aliases: [String] = []) {
+  private init(_ panel: Route.Setting, _ label: String, icon: String? = nil, aliases: [String] = []) {
     self.init(panel, .panel(panel), label, icon: icon, aliases: aliases)
   }
 
-  private init(_ panel: Router.NavDest.Setting, _ id: SettingID, _ label: String, icon: String? = nil, aliases: [String] = []) {
+  private init(_ panel: Route.Setting, _ id: SettingID, _ label: String, icon: String? = nil, aliases: [String] = []) {
     self.panel = panel
     self.icon = icon
     self.id = id
@@ -159,7 +159,7 @@ struct SettingsSearchResult: Identifiable {
     Self.categories.first { $0.panel == (panel.parent ?? panel) }
   }
 
-  func path(swipeAnywhere: Bool) -> [Router.NavDest] {
+  func path(swipeAnywhere: Bool) -> [NavEntry] {
     guard let parent = panel.parent else { return [.setting(panel)] }
     if parent == .gestures, swipeAnywhere {
       return [.setting(parent)]

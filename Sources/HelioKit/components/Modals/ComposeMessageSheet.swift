@@ -112,7 +112,7 @@ struct ComposeMessageSheet: View {
       }
       .interactiveDismissDisabled(sending || !text.isEmpty)
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .commandTarget(CommandTargets.Target(kind: .modal, place: .posts(.feed)))
     .onAppear {
       if case let .new(initial) = mode, recipient.isEmpty {
         recipient = initial

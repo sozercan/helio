@@ -22,12 +22,11 @@ struct SubredditsStack: View {
   }
 
   @State private var loaded = false
-  @State private var layoutSwitch = LayoutSwitch()
+  @State private var stack = Stack()
   @AppStorage(DuoSplitDividerGeometry.defaultShareKey) private var savedDuoFeedShare: Double = 0
 
   var body: some View {
     let currentLayout = layout
-    let _ = layoutSwitch.show(layout: currentLayout)
     Group {
       if currentLayout.usesPanes {
         panes(currentLayout)
@@ -37,7 +36,7 @@ struct SubredditsStack: View {
         compactStack
       }
     }
-    .environment(\.screenStateScope, layoutSwitch)
+    .environment(\.screenStack, stack)
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
       lastFrame.frame = newFrame
       updateLayout(for: newFrame, sizeClass: horizontalSizeClass, division: windowMetrics.divisionFrame)
@@ -80,29 +79,16 @@ struct SubredditsStack: View {
     }
   }
 
-  @MainActor
-  private final class LayoutSwitch {
-    private enum Mode: Equatable { case compact, splitView, panes }
-    private var mode: Mode?
-
-    func show(layout: SplitLayout) {
-      let next: Mode = layout.usesPanes ? .panes : layout.showsColumns ? .splitView : .compact
-      if let shown = self.mode, shown != next {
-        ScreenStates.shared.beginHandoff(in: self)
-      }
-      self.mode = next
-    }
-  }
+  private final class Stack {}
 
   private var compactStack: some View {
     NavigationStack(path: $router.compactPath) {
       subsList(inSidebar: false)
         .navigationDestination(for: Router.CompactPathEntry.self) { entry in
-          RouterDestinationView(dest: entry.dest, tabID: .posts)
-            .environment(\.navColumn, entry.column)
+          RouterDestinationView(dest: entry.dest, place: .posts(entry.column), tabID: .posts)
         }
     }
-    .environment(\.navColumn, .feed)
+    .environment(\.navPlace, .posts(.feed))
     .columnContentWidth()
   }
 
@@ -112,11 +98,10 @@ struct SubredditsStack: View {
     } content: {
       NavigationStack(path: $router.feedPath) {
         feedRoot
-          .readableWidth()
-          .injectInTabDestinations(column: .feed)
+          .injectInTabDestinations(.posts(.feed), measuringFeeds: true)
           .hidesSidebarToggleOnMac()
       }
-      .environment(\.navColumn, .feed)
+      .environment(\.navPlace, .posts(.feed))
       .columnContentWidth()
       .navigationSplitViewColumnWidth(min: SplitLayout.minFeedWidth, ideal: SplitLayout.idealFeedWidth, max: SplitLayout.maxFeedWidth)
     } detail: {
@@ -165,9 +150,9 @@ struct SubredditsStack: View {
     NavigationStack(path: $router.feedPanePath) {
       subsList(inSidebar: false)
         .ignoresPaneHingeInsets()
-        .injectInTabDestinations()
+        .injectInTabDestinations(.posts(.feed))
     }
-    .environment(\.navColumn, .feed)
+    .environment(\.navPlace, .posts(.feed))
     .columnContentWidth()
     .environment(\.horizontalSizeClass, .compact)
   }
@@ -178,7 +163,7 @@ struct SubredditsStack: View {
       Subreddits(firstDestination: sidebarSelection(inSidebar: inSidebar), loaded: loaded, currentCredentialID: accountID, inSidebar: inSidebar)
         .id("subreddits-list-\(accountID)")
         .attachViewControllerToRouter(tabID: .posts)
-        .environment(\.navColumn, .feed)
+        .environment(\.navPlace, .posts(.feed))
         .hidesSidebarToggleOnMac()
     }
   }
@@ -187,8 +172,8 @@ struct SubredditsStack: View {
     NavigationStack(path: $router.postPath) {
       Group {
         if let post = router.postColumn.first {
-          RouterDestinationView(dest: post)
-            .id(post)
+          RouterDestinationView(dest: post, place: .posts(.post))
+            .id(post.route)
             .hidesNavigationBarOnMac(layout.showsColumns)
             .closesWebPage(post, router: router)
         } else {
@@ -199,9 +184,9 @@ struct SubredditsStack: View {
       }
       .ignoresPaneHingeInsets()
       .attachViewControllerToRouter(tabID: .posts)
-      .injectInTabDestinations(column: .post)
+      .injectInTabDestinations(.posts(.post), measuringFeeds: true)
     }
-    .environment(\.navColumn, .post)
+    .environment(\.navPlace, .posts(.post))
     .columnContentWidth()
   }
 
@@ -215,7 +200,7 @@ struct SubredditsStack: View {
     } else {
       nil
     }
-    let restoredDestination: Router.NavDest? = if let savedSnapshot {
+    let restoredDestination: NavEntry? = if let savedSnapshot {
       ReadingSessionStore.destination(forSavedFeedName: savedSnapshot.feedName, accountID: savedSnapshot.accountID)
     } else {
       nil
@@ -235,22 +220,22 @@ struct SubredditsStack: View {
     }
   }
 
-  static func launchFeed(defaultFeed: Feed?, showsColumns: Bool, current: Router.NavDest?, forYouAvailable: Bool = true) -> Router.NavDest? {
+  static func launchFeed(defaultFeed: Feed?, showsColumns: Bool, current: NavEntry?, forYouAvailable: Bool = true) -> NavEntry? {
     guard current == nil else { return nil }
     if let defaultFeed {
-      return supportedFeed(.reddit(.subFeed(QuickAction.subreddit(for: defaultFeed))), forYouAvailable: forYouAvailable)
+      return supportedFeed(.feed(QuickAction.subreddit(for: defaultFeed)), forYouAvailable: forYouAvailable)
     }
-    return showsColumns ? .reddit(.subFeed(Subreddit(.home))) : nil
+    return showsColumns ? .feed(Subreddit(.home)) : nil
   }
 
-  static func supportedFeed(_ dest: Router.NavDest?, forYouAvailable: Bool) -> Router.NavDest? {
-    if !forYouAvailable, dest?.feed == .forYou {
-      return .reddit(.subFeed(Subreddit(.home)))
+  static func supportedFeed(_ dest: NavEntry?, forYouAvailable: Bool) -> NavEntry? {
+    if !forYouAvailable, dest?.route == .feed(.forYou) {
+      return .feed(Subreddit(.home))
     }
     return dest
   }
 
-  private func sidebarSelection(inSidebar: Bool) -> Binding<Router.NavDest?> {
+  private func sidebarSelection(inSidebar: Bool) -> Binding<NavEntry?> {
     Binding {
       router.firstSelected
     } set: { dest in
@@ -262,37 +247,12 @@ struct SubredditsStack: View {
 
   @ViewBuilder
   private var feedRoot: some View {
-    if let firstSelected = router.firstSelected {
-      switch firstSelected {
-      case let .reddit(.multiFeed(multi)):
-        MultiPostsView(multi: multi)
-          .id("\(multi.id)-multi-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      case let .reddit(.subFeed(sub)):
-        SubredditPosts(subreddit: sub)
-          .id("\(sub.id)-sub-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      case let .reddit(.post(post)):
-        PostView(post: post, subreddit: post.subreddit)
-          .id("\(post.id)-post-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      case let .reddit(.postHighlighted(post, highlightID)):
-        PostView(post: post, subreddit: post.subreddit, highlightID: highlightID)
-          .id("\(post.id)-\(highlightID.rowID)-post-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      case let .reddit(.user(user)):
-        UserView(user: user)
-          .id("\(user.id)-user-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      case let .web(url):
-        WebPageScreen(url: url)
-          .id("\(url.absoluteString)-web-first-tab")
-          .attachViewControllerToRouter(tabID: .posts)
-      default:
-        EmptyView()
-      }
+    if let feed = router.firstSelected {
+      RouterDestinationView(dest: feed, place: .posts(.feed), tabID: .posts)
+        .id(feed.route)
     } else {
       ContentUnavailableView("No Feed Selected", systemImage: "rectangle.stack", description: Text("Pick a feed or subreddit."))
+        .readableWidth()
         .attachViewControllerToRouter(tabID: .posts)
     }
   }
@@ -414,11 +374,11 @@ private extension View {
   }
 
   @ViewBuilder
-  func closesWebPage(_ dest: Router.NavDest, router: Router) -> some View {
+  func closesWebPage(_ dest: NavEntry, router: Router) -> some View {
     #if targetEnvironment(macCatalyst)
       self
     #else
-      if case .web = dest {
+      if case .web = dest.route {
         toolbar {
           ToolbarItem(placement: .topBarLeading) {
             Button("Close", systemImage: "xmark") {

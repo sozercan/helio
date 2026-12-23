@@ -32,11 +32,11 @@ struct PreviewLinkContentRaw: View, Equatable {
   var description: String?
   var loading: Bool
   var url: URL
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.useTheme) private var selectedTheme
 
   func open() {
-    nav.openLink(url, from: navColumn)
+    nav.openLink(url, from: navPlace)
   }
 
   var body: some View {

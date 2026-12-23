@@ -14,18 +14,18 @@ private struct OpenFromWebListener: ViewModifier {
     withAnimation {
       switch parsed {
       case let .post(postID, subreddit):
-        nav.navigateTo(.posts, .reddit(.post(Post(id: postID, subreddit: subreddit))), reset)
+        nav.navigateTo(.posts, NavEntry(.post(PostRef(postID: postID, subreddit: subreddit))), reset)
       case let .comment(commentID, postID, subreddit):
-        nav.navigateTo(.posts, .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), ThingID(.comment, commentID))), reset)
+        nav.navigateTo(.posts, NavEntry(.post(PostRef(postID: postID, subreddit: subreddit, comment: ThingID(.comment, commentID)))), reset)
       case let .subreddit(name):
         nav.openIncomingFeed(named: name)
       case let .user(username):
-        nav.navigateTo(.posts, .reddit(.user(User(name: username))), reset)
+        nav.navigateTo(.posts, .user(User(name: username)), reset)
       case let .shareLink(shareURL):
-        nav.resolveShareLink(shareURL, from: nil) { resolved in
+        nav.resolveShareLink(shareURL, from: nav.frontPlace) { resolved in
           let resolvedParsed = parseRedditURL(resolved.absoluteString)
           if case .shareLink = resolvedParsed {
-            nav.openWebFallback(shareURL, from: nil, source: .incoming)
+            nav.openWebFallback(shareURL, from: nav.frontPlace, source: .incoming)
           } else {
             routeParsed(resolvedParsed, originalURL: resolved)
           }
@@ -42,7 +42,7 @@ private struct OpenFromWebListener: ViewModifier {
             hostingController.overrideUserInterfaceStyle = .dark
             (nav.window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(hostingController, animated: true)
           } else {
-            nav.openWebFallback(safariURL, from: nil, source: .incoming)
+            nav.openWebFallback(safariURL, from: nav.frontPlace, source: .incoming)
           }
         }
       }

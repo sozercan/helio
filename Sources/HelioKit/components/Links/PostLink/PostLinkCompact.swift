@@ -25,7 +25,7 @@ struct PostLinkCompactThumbPlaceholder: View, Equatable {
 
 struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.screenAccount) private var account
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
     lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.forceNSFW == rhs.forceNSFW
@@ -49,12 +49,12 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   }
 
   func openPost() {
-    nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.post(post), from: navPlace)
   }
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
+      nav.to(.feed(Subreddit(name: subName)), from: navPlace)
     }
   }
 

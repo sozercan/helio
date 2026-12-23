@@ -15,7 +15,7 @@ struct AppearancePanel: View {
           .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
       }
       Section("Colors") {
-        NavigationLink(value: Router.NavDest.setting(.themeGallery)) {
+        NavigationLink(value: NavEntry.setting(.themeGallery)) {
           LabeledContent("Theme") {
             HStack(spacing: 7) {
               ThemeSwatch(cell: theme.postLinks.theme.bg.color, accent: theme.general.accentColor)

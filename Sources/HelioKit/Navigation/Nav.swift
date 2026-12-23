@@ -12,24 +12,32 @@ class Nav: Identifiable, Equatable {
     activeRouter.goBack()
   }
 
-  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
-    let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
+  func to(_ dest: NavEntry, from place: NavPlace) {
+    let signedInUserName: String? = if place.tab == .me, Thread.isMainThread {
       MainActor.assumeIsolated {
         RedditCredentialsManager.shared.selectedCredential?.userName
       }
     } else {
       nil
     }
-    to(dest, reset, from: column, signedInUserName: signedInUserName)
+    to(dest, from: place, signedInUserName: signedInUserName)
   }
 
-  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
+  func to(_ dest: NavEntry, from place: NavPlace, signedInUserName: String?) {
     cancelPendingShareLinkResolution()
-    if activeTab == .me, dest.isProfile(of: signedInUserName) {
-      activeRouter.resetNavPath()
+    if place.tab == .me, dest.route.isProfile(of: signedInUserName) {
+      self[.me].resetNavPath()
       return
     }
-    activeRouter.navigateTo(dest, reset, from: column)
+    if place.tab != activeTab {
+      switchTab(to: place.tab)
+    }
+    self[place.tab].open(dest, from: place.column)
+  }
+
+  var frontPlace: NavPlace {
+    let router = activeRouter
+    return NavPlace(tab: activeTab, column: router.showsPostBesideFeed && !router.postColumn.isEmpty ? .post : .feed)
   }
 
   func present(_ content: PresentingSheet?) {
@@ -61,7 +69,7 @@ class Nav: Identifiable, Equatable {
     case selectText(String)
     case translateText(String)
     case report(Post, ScreenAccount?)
-    case crosspost(Post, ScreenAccount?)
+    case crosspost(Post, ScreenAccount?, from: NavPlace)
     case userTag(String)
     case composeMessage(String, ScreenAccount?)
 
@@ -75,7 +83,7 @@ class Nav: Identifiable, Equatable {
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
       case let .report(post, _): newID = "report-\(post.id)"
-      case let .crosspost(post, _): newID = "crosspost-\(post.id)"
+      case let .crosspost(post, _, _): newID = "crosspost-\(post.id)"
       case let .userTag(name): newID = "user-tag-\(name)"
       case let .composeMessage(name, _): newID = "compose-\(name)"
       }
@@ -194,10 +202,10 @@ class Nav: Identifiable, Equatable {
     return lastVisitedFeedByAccount[accountID]?.feedName
   }
 
-  func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: ReadingSessionPostRef?)? {
+  func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: PostRef?)? {
     guard let accountID, let entry = lastVisitedFeedByAccount[accountID] else { return nil }
     let tabEntry = lastVisitedFeedByTab[entry.tab]
-    let openPost: ReadingSessionPostRef? = if tabEntry?.accountID == accountID, tabEntry?.feedName == entry.feedName {
+    let openPost: PostRef? = if tabEntry?.accountID == accountID, tabEntry?.feedName == entry.feedName {
       ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
     } else {
       nil
@@ -205,12 +213,12 @@ class Nav: Identifiable, Equatable {
     return (entry.feedName, openPost)
   }
 
-  func navigateTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = true) {
+  func navigateTo(_ tab: TabIdentifier, _ dest: NavEntry, _ reset: Bool = true) {
     cancelPendingShareLinkResolution()
     if tab != activeTab {
       switchTab(to: tab)
     }
-    if tab == .settings, case .setting = dest {
+    if tab == .settings, case .setting = dest.route {
       self[tab].firstSelected = dest
     } else {
       routers[tab]?.navigateTo(dest, reset)
@@ -218,7 +226,7 @@ class Nav: Identifiable, Equatable {
   }
 
   func openIncomingFeed(named name: String) {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(name: name)))
+    let dest = NavEntry.feed(Subreddit(name: name))
     let router = self[.posts]
     if activeTab == .posts {
       if router.fullPath.last == dest {
@@ -234,7 +242,7 @@ class Nav: Identifiable, Equatable {
     navigateTo(.posts, dest, activeTab != .posts)
   }
 
-  func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {
+  func selectFeed(_ dest: NavEntry, popToFeed: Bool = false) {
     cancelPendingShareLinkResolution()
     if activeTab != .posts {
       switchTab(to: .posts)
@@ -281,12 +289,14 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func webLinkTarget(for url: URL, from column: Router.Column?, source: WebLinkSource) -> WebLinkTarget {
+  func webLinkTarget(for url: URL, from place: NavPlace, source: WebLinkSource) -> WebLinkTarget {
     if source != .incoming, Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser {
       return .system(Self.defaultBrowserURL(for: url))
     }
     guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return .system(url) }
-    if source == .contentWarning || opensWebPageInApp(from: column) {
+    if source == .contentWarning || Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions
+      || (source != .incoming && place.tab == .posts && self[.posts].showsPostBesideFeed)
+    {
       return .webPage
     }
     return .safariView
@@ -310,12 +320,12 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func openWebFallback(_ url: URL, from column: Router.Column?, source: WebLinkSource = .link) {
-    switch webLinkTarget(for: url, from: column, source: source) {
+  func openWebFallback(_ url: URL, from place: NavPlace, source: WebLinkSource = .link) {
+    switch webLinkTarget(for: url, from: place, source: source) {
     case let .system(target):
       UIApplication.shared.open(target)
     case .webPage:
-      withAnimation { to(.web(url), from: column) }
+      withAnimation { to(.web(url), from: place) }
     case .safariView:
       let vc = SFSafariViewController(url: url)
       (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(vc, animated: true)
@@ -323,7 +333,7 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func resolveShareLink(_ shareURL: URL, from column: Router.Column?, onResolution: (@MainActor (URL) -> Void)? = nil) {
+  func resolveShareLink(_ shareURL: URL, from place: NavPlace, onResolution: (@MainActor (URL) -> Void)? = nil) {
     cancelPendingShareLinkResolution()
     let generation = shareLinkGeneration
     shareLinkTask = Task { @MainActor [weak self] in
@@ -332,32 +342,32 @@ class Nav: Identifiable, Equatable {
       if let onResolution {
         onResolution(resolved ?? shareURL)
       } else if let resolved, let dest = Self.linkDestination(for: resolved) {
-        if self.activeTab == .posts {
-          withAnimation { self.to(dest, from: column) }
+        if place.tab == .posts {
+          withAnimation { self.to(dest, from: place) }
         } else {
           withAnimation { self.navigateTo(.posts, dest, true) }
         }
       } else {
-        self.openWebFallback(shareURL, from: column)
+        self.openWebFallback(shareURL, from: place)
       }
     }
   }
 
   @MainActor
-  func openLink(_ url: URL, from column: Router.Column?) {
+  func openLink(_ url: URL, from place: NavPlace) {
     cancelPendingShareLinkResolution()
     let parsed = parseRedditURL(Self.appLink(for: url))
     if case let .shareLink(shareURL) = parsed {
-      resolveShareLink(shareURL, from: column)
+      resolveShareLink(shareURL, from: place)
       return
     }
     let dest = Self.linkDestination(for: url)
-    if let dest, activeTab == .posts {
-      withAnimation { to(dest, from: column) }
+    if let dest, place.tab == .posts {
+      withAnimation { to(dest, from: place) }
     } else if let dest {
       withAnimation { navigateTo(.posts, dest, true) }
     } else {
-      openWebFallback(url, from: column)
+      openWebFallback(url, from: place)
     }
   }
 
@@ -369,20 +379,12 @@ class Nav: Identifiable, Equatable {
     #endif
   }()
 
-  @MainActor
-  private func opensWebPageInApp(from column: Router.Column?) -> Bool {
-    if Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
-      return true
-    }
-    return column != nil && activeTab == .posts && self[.posts].showsPostBesideFeed
-  }
-
-  static func linkDestination(for url: URL) -> Router.NavDest? {
+  static func linkDestination(for url: URL) -> NavEntry? {
     switch parseRedditURL(appLink(for: url)) {
-    case let .post(postID, subreddit): .reddit(.post(Post(id: postID, subreddit: subreddit)))
-    case let .comment(commentID, postID, subreddit): .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), ThingID(.comment, commentID)))
-    case let .subreddit(name): .reddit(.subFeed(Subreddit(name: name)))
-    case let .user(username): .reddit(.user(User(name: username)))
+    case let .post(postID, subreddit): .post(Post(id: postID, subreddit: subreddit))
+    case let .comment(commentID, postID, subreddit): .post(Post(id: postID, subreddit: subreddit), comment: ThingID(.comment, commentID))
+    case let .subreddit(name): .feed(Subreddit(name: name))
+    case let .user(username): .user(User(name: username))
     default: nil
     }
   }
@@ -399,12 +401,12 @@ extension View {
 }
 
 private struct ColumnLinkOpener: ViewModifier {
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
     content.environment(\.openURL, OpenURLAction { url in
-      nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navPlace)
       return .handled
     })
   }

@@ -65,6 +65,7 @@ struct Tabber: View {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
           Inbox(window: window)
         }
+        .environment(\.navPlace, .tab(.inbox))
         .columnContentWidth()
         .hidesTabBarOnMac()
       }
@@ -74,6 +75,7 @@ struct Tabber: View {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
           Me(router: nav[.me])
         }
+        .environment(\.navPlace, .tab(.me))
         .columnContentWidth()
         .hidesTabBarOnMac()
       } label: {
@@ -90,6 +92,7 @@ struct Tabber: View {
 
       Tab("Settings", systemImage: "gearshape.fill", value: Nav.TabIdentifier.settings) {
         Settings(router: nav[.settings])
+          .environment(\.navPlace, .tab(.settings))
           .hidesTabBarOnMac()
       }
 
@@ -98,6 +101,7 @@ struct Tabber: View {
           Search(router: nav[.search])
             .id(redditCredentialsManager.selectedCredential?.authorizationID)
         }
+        .environment(\.navPlace, .tab(.search))
         .columnContentWidth()
         .hidesTabBarOnMac()
       }
@@ -121,7 +125,7 @@ struct Tabber: View {
     }
     .onContinueUserActivity(CSSearchableItemActionType) { activity in
       guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, let name = SpotlightIndex.subreddit(from: identifier) else { return }
-      AppLock.shared.whenUnlocked { nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(name: name))), true) }
+      AppLock.shared.whenUnlocked { nav.navigateTo(.posts, .feed(Subreddit(name: name)), true) }
     }
     #if targetEnvironment(macCatalyst)
     .background(MacTabToolbarInstaller(toolbar: macTabToolbar))

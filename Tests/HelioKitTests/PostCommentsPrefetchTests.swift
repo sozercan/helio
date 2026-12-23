@@ -57,8 +57,8 @@ struct PostCommentsPrefetchTests {
     let requests = Requests()
     let prefetch = prefetch(requests)
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
+    prefetch.start(for: .post(opened))
     let request = prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))
     let task = prefetch.take(request)
     #expect(task != nil)
@@ -73,7 +73,7 @@ struct PostCommentsPrefetchTests {
     let prefetch = prefetch(requests)
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.postHighlighted(opened, ThingID(.comment, "c1"))))
+    prefetch.start(for: .post(opened, comment: ThingID(.comment, "c1")))
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: ThingID(.comment, "c1"), sort: sort)) != nil)
   }
@@ -83,7 +83,7 @@ struct PostCommentsPrefetchTests {
     let prefetch = prefetch(requests)
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     let other = CommentSortOption.allCases.first { $0 != sort } ?? sort
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: other)) == nil)
     let otherAccount = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
@@ -96,7 +96,7 @@ struct PostCommentsPrefetchTests {
     var now = Date(timeIntervalSince1970: 0)
     let prefetch = prefetch(requests, now: { now })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     now += PostCommentsPrefetch.lifetime
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
@@ -104,15 +104,15 @@ struct PostCommentsPrefetchTests {
   @Test func otherScreensDontPrefetch() {
     let requests = Requests()
     let prefetch = prefetch(requests)
-    prefetch.start(for: .reddit(.subFeed(Subreddit(name: "apple"))))
-    prefetch.start(for: .reddit(.user(User(name: "someone"))))
+    prefetch.start(for: .feed(Subreddit(name: "apple")))
+    prefetch.start(for: .user(User(name: "someone")))
     #expect(requests.subreddits.isEmpty)
   }
 
   @Test func theRequestGoesOutWhileTheMainThreadIsBusy() {
     let requests = Requests()
     let prefetch = prefetch(requests)
-    prefetch.start(for: .reddit(.post(post())))
+    prefetch.start(for: .post(post()))
     #expect(requests.firstSent.wait(timeout: .now() + 30) == .success)
   }
 
@@ -125,7 +125,7 @@ struct PostCommentsPrefetchTests {
     }, credential: { selected }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     let first = account
     selected = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
     #expect(prefetch.take(prefetch.request(account: selected.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
@@ -143,7 +143,7 @@ struct PostCommentsPrefetchTests {
       return .failed
     }, credential: { account }, sleep: { _ in })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     var iterator = cancelled.makeAsyncIterator()
     _ = await iterator.next()
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
@@ -158,7 +158,7 @@ struct PostCommentsPrefetchTests {
       return .failed
     }, credential: { account }, now: { now }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     now += PostCommentsPrefetch.lifetime
     #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
     var iterator = cancelled.makeAsyncIterator()
@@ -171,17 +171,17 @@ struct PostCommentsPrefetchTests {
       requests.record(subreddit, request, credential)
       return .failed
     }, credential: { nil })
-    prefetch.start(for: .reddit(.post(post())))
-    prefetch.start(for: .reddit(.post(post("p2"))))
+    prefetch.start(for: .post(post()))
+    prefetch.start(for: .post(post("p2")))
     #expect(requests.subreddits.isEmpty)
   }
 
   @Test func theRouterReportsEveryPostItOpens() {
     let router = Router(id: "test")
-    var opened: [Router.NavDest] = []
+    var opened: [NavEntry] = []
     router.onOpen = { opened.append($0) }
-    let first = Router.NavDest.reddit(.post(post("p1")))
-    let second = Router.NavDest.reddit(.post(post("p2")))
+    let first = NavEntry.post(post("p1"))
+    let second = NavEntry.post(post("p2"))
     router.navigateTo(first)
     router.openAdjacentPost(second)
     #expect(opened == [first, second])
@@ -189,13 +189,13 @@ struct PostCommentsPrefetchTests {
 
   @Test func reselectingAPostAlreadyOnScreenSendsNothing() {
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(Subreddit(name: "apple")))
+    router.firstSelected = .feed(Subreddit(name: "apple"))
     router.showsPostBesideFeed = true
-    var opened: [Router.NavDest] = []
+    var opened: [NavEntry] = []
     router.onOpen = { opened.append($0) }
-    let shown = Router.NavDest.reddit(.post(post("p1")))
-    router.navigateTo(shown, from: .feed)
-    router.navigateTo(shown, from: .feed)
+    let shown = NavEntry.post(post("p1"))
+    router.open(shown, from: .feed)
+    router.open(shown, from: .feed)
     router.openAdjacentPost(shown)
     #expect(opened == [shown])
   }

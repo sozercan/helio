@@ -27,10 +27,10 @@ struct ReadingSessionAndDuoDividerTests {
       from: Data(#"{"display_name":"Tech","name":"tech","visibility":"private","path":"/user/alice/m/tech/"}"#.utf8),
     )
     let multi = Multi(data: multiData)
-    let path: [Router.NavDest] = [
-      .reddit(.subFeed(Subreddit(.home))),
-      .reddit(.post(Post(id: "p1", subreddit: "apple"))),
-      .reddit(.multiFeed(multi)),
+    let path: [NavEntry] = [
+      .feed(Subreddit(.home)),
+      .post(Post(id: "p1", subreddit: "apple")),
+      .multi(multi),
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "multi:/user/alice/m/tech/")
 
@@ -48,19 +48,19 @@ struct ReadingSessionAndDuoDividerTests {
         savedPath == "/user/alice/m/tech/" && id == accountID ? multi : nil
       },
     )
-    #expect(restoredMulti == .reddit(.multiFeed(multi)))
+    #expect(restoredMulti == .multi(multi))
 
     let builtIn = ReadingSessionStore.destination(forSavedFeedName: "feed:home")
-    #expect(builtIn?.feed == .home)
+    #expect(builtIn?.route == .feed(.home))
 
     for saved in ["home", "/r/home/", "Home"] {
       let ordinaryHome = ReadingSessionStore.destination(forSavedFeedName: saved, resolveSubreddit: { Subreddit(name: $0) })
-      #expect(ordinaryHome?.feed == .subreddit("home"))
+      #expect(ordinaryHome?.route == .feed(.subreddit("home")))
       #expect(ordinaryHome.flatMap(ReadingSessionStore.feedIdentifier(for:)) == "home")
     }
     for feed in Feed.builtIn {
-      let id = try #require(ReadingSessionStore.feedIdentifier(for: .reddit(.subFeed(Subreddit(feed)))))
-      #expect(ReadingSessionStore.destination(forSavedFeedName: id)?.feed == feed)
+      let id = try #require(ReadingSessionStore.feedIdentifier(for: .feed(Subreddit(feed))))
+      #expect(ReadingSessionStore.destination(forSavedFeedName: id)?.route == .feed(feed))
     }
   }
 
@@ -69,31 +69,31 @@ struct ReadingSessionAndDuoDividerTests {
     var visited: [(String, Bool)] = []
     router.onFeedVisit = { visited.append(($0, $1)) }
 
-    router.firstSelected = .reddit(.subFeed(Subreddit(.home)))
+    router.firstSelected = .feed(Subreddit(.home))
     #expect(visited.last?.0 == "feed:home")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.post(Post(id: "p1", subreddit: "home"))), from: .feed)
+    router.open(.post(Post(id: "p1", subreddit: "home")), from: .feed)
     #expect(visited.last?.0 == "feed:home")
     #expect(visited.last?.1 == false)
 
-    router.navigateTo(.reddit(.subFeed(Subreddit(name: "apple"))), from: .post)
+    router.open(.feed(Subreddit(name: "apple")), from: .post)
     #expect(visited.last?.0 == "apple")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.subFeed(Subreddit(name: "swift"))), from: .feed)
+    router.open(.feed(Subreddit(name: "swift")), from: .feed)
     #expect(visited.last?.0 == "swift")
     #expect(visited.last?.1 == true)
 
-    router.firstSelected = .reddit(.subFeed(Subreddit(name: "pics")))
+    router.firstSelected = .feed(Subreddit(name: "pics"))
     #expect(visited.last?.0 == "pics")
     #expect(visited.last?.1 == true)
 
-    router.showFeedRoot(.reddit(.subFeed(Subreddit(name: "news"))))
+    router.showFeedRoot(.feed(Subreddit(name: "news")))
     #expect(visited.last?.0 == "news")
     #expect(visited.last?.1 == true)
 
-    router.navigateTo(.reddit(.post(Post(id: "p2", subreddit: "news"))), from: .feed)
+    router.open(.post(Post(id: "p2", subreddit: "news")), from: .feed)
     #expect(visited.last?.0 == "news")
     #expect(visited.last?.1 == false)
 
