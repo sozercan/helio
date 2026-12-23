@@ -182,7 +182,7 @@ extension MediaExtractedType {
     case let .subreddit(extracted):
       if let sub = extracted?.entity {
         Task(priority: .utility) {
-          await sub.loadIfNeeded()
+          await sub.loadIfNeeded(account: ScreenAccount.selected?.credential)
         }
       }
     default: break

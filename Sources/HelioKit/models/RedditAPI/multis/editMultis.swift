@@ -29,26 +29,20 @@ extension RedditAPI {
     return MultiModelPayload(model: json)
   }
 
-  private func runMultiRequest(_ endpoint: String, method: HTTPMethod, payload: MultiModelPayload?, altCredential: RedditCredential?) async -> Bool {
+  private func runMultiRequest(_ endpoint: String, method: HTTPMethod, payload: MultiModelPayload?, account: RedditCredential) async -> Bool {
     let url = "\(RedditAPI.redditApiURLBase)\(endpoint)"
     let result = if let payload {
-      await doRequest(url, method: method, params: payload, altCredential: altCredential)
+      await doRequest(url, method: method, params: payload, account: account)
     } else {
-      await doRequest(url, method: method, params: [String: String](), altCredential: altCredential)
+      await doRequest(url, method: method, params: [String: String](), account: account)
     }
-    let succeeded = Self.multiRequestSucceeded(result)
-    if !succeeded, case let .failure(error) = result {
-      Logger(subsystem: "com.sertacozercan.helio", category: "Multis")
-        .error("Multireddit \(method.rawValue, privacy: .public) request failed with status \(error.responseCode ?? -1, privacy: .public): \(error.localizedDescription, privacy: .public)")
-    }
-    return succeeded
-  }
-
-  static func multiRequestSucceeded(_ result: Result<String, AFError>) -> Bool {
     switch result {
-    case .success: true
-    case .failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)): true
-    case .failure: false
+    case .success:
+      return true
+    case let .failure(error):
+      Logger(subsystem: "com.sertacozercan.helio", category: "Multis")
+        .error("Multireddit \(method.rawValue, privacy: .public) request failed: \(error.logKind, privacy: .public)")
+      return false
     }
   }
 
@@ -66,26 +60,26 @@ extension RedditAPI {
     return existedBefore == false && existsAfter == true ? .created : .failed
   }
 
-  func createMulti(named displayName: String, owner: String, altCredential: RedditCredential? = nil) async -> CreateMultiResult {
+  func createMulti(named displayName: String, owner: String, account: RedditCredential) async -> CreateMultiResult {
     let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
     let name = Self.multiName(from: trimmed)
     guard !name.isEmpty, let model = multiModel(["display_name": trimmed, "visibility": "private", "subreddits": []]) else { return .failed }
     let path = Self.multiPath(owner: owner, name: name)
     let key = Self.normalizedMultiPath(path)
-    let existedBefore = await myMultiPaths(altCredential: altCredential).map { $0.contains(key) }
+    let existedBefore = await myMultiPaths(account: account).map { $0.contains(key) }
     if existedBefore == true {
       return .alreadyExists
     }
-    let posted = await runMultiRequest(Self.multiEndpoint(path), method: .post, payload: model, altCredential: altCredential)
-    let existsAfter = posted || existedBefore == nil ? nil : await myMultiPaths(altCredential: altCredential).map { $0.contains(key) }
+    let posted = await runMultiRequest(Self.multiEndpoint(path), method: .post, payload: model, account: account)
+    let existsAfter = posted || existedBefore == nil ? nil : await myMultiPaths(account: account).map { $0.contains(key) }
     return Self.createMultiOutcome(posted: posted, existedBefore: existedBefore, existsAfter: existsAfter)
   }
 
-  func deleteMulti(path: String, altCredential: RedditCredential? = nil) async -> Bool {
-    if await runMultiRequest(Self.multiEndpoint(path), method: .delete, payload: nil, altCredential: altCredential) {
+  func deleteMulti(path: String, account: RedditCredential) async -> Bool {
+    if await runMultiRequest(Self.multiEndpoint(path), method: .delete, payload: nil, account: account) {
       return true
     }
-    guard let paths = await myMultiPaths(altCredential: altCredential) else { return false }
+    guard let paths = await myMultiPaths(account: account) else { return false }
     return !paths.contains(Self.normalizedMultiPath(path))
   }
 
@@ -97,32 +91,32 @@ extension RedditAPI {
     return String(trimmed)
   }
 
-  private func myMultiPaths(altCredential: RedditCredential?) async -> Set<String>? {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/multi/mine", method: .get, params: FetchMyMultisPayload(expand_srs: false), paramsLocation: .queryString, decodable: [MultiContainerResponse].self, altCredential: altCredential) {
+  private func myMultiPaths(account: RedditCredential) async -> Set<String>? {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/multi/mine", method: .get, params: FetchMyMultisPayload(expand_srs: false), paramsLocation: .queryString, decodable: [MultiContainerResponse].self, account: account) {
     case let .success(data): Set(data.compactMap { $0.data.map { Self.normalizedMultiPath($0.path) } })
     case .failure: nil
     }
   }
 
-  func addSubreddit(_ subreddit: String, toMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
+  func addSubreddit(_ subreddit: String, toMulti path: String, account: RedditCredential) async -> Bool {
     guard let name = SubredditName(subreddit), let model = multiModel(["name": name.name]) else { return false }
-    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .put, payload: model, altCredential: altCredential) {
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .put, payload: model, account: account) {
       return true
     }
-    return await multiSubredditNames(path, altCredential: altCredential)?.contains(name) == true
+    return await multiSubredditNames(path, account: account)?.contains(name) == true
   }
 
-  func removeSubreddit(_ subreddit: String, fromMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
+  func removeSubreddit(_ subreddit: String, fromMulti path: String, account: RedditCredential) async -> Bool {
     guard let name = SubredditName(subreddit) else { return false }
-    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .delete, payload: nil, altCredential: altCredential) {
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .delete, payload: nil, account: account) {
       return true
     }
-    guard let names = await multiSubredditNames(path, altCredential: altCredential) else { return false }
+    guard let names = await multiSubredditNames(path, account: account) else { return false }
     return !names.contains(name)
   }
 
-  private func multiSubredditNames(_ path: String, altCredential: RedditCredential?) async -> Set<SubredditName>? {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)\(Self.multiEndpoint(path))", method: .get, decodable: MultiContainerResponse.self, altCredential: altCredential) {
+  private func multiSubredditNames(_ path: String, account: RedditCredential) async -> Set<SubredditName>? {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)\(Self.multiEndpoint(path))", method: .get, decodable: MultiContainerResponse.self, account: account) {
     case let .success(response): response.data.map { Set(($0.subreddits ?? []).compactMap { SubredditName($0.name) }) }
     case .failure: nil
     }
@@ -152,10 +146,10 @@ extension RedditAPI {
     return .failed
   }
 
-  func fetchWikiPage(_ subreddit: String, page: String = "index", altCredential: RedditCredential? = nil) async -> WikiResult {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, altCredential: altCredential) {
+  func fetchWikiPage(_ subreddit: String, page: String = "index", account: RedditCredential) async -> WikiResult {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, account: account) {
     case let .success(response): Self.wikiResult(content: response.data?.content_md, statusCode: nil)
-    case let .failure(error): Self.wikiResult(content: nil, statusCode: error.responseCode)
+    case let .failure(error): Self.wikiResult(content: nil, statusCode: error.statusCode)
     }
   }
 

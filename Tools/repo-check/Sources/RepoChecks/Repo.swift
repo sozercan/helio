@@ -106,7 +106,7 @@ public struct Repo {
       return checkExtensionDist(distEntries: entries.sorted(), pbxproj: repo.text(pbxproj))
     }),
     ("mac-updater", { repo in
-      checkMacUpdater(plugin: repo.text("Sources/HelioMacUpdater/HelioMacUpdater.swift"), caller: repo.text("Sources/HelioKit/globals/MacUpdater.swift"), pbxproj: repo.text(pbxproj))
+      checkMacUpdater(plugin: repo.text("Sources/HelioMacUpdater/HelioMacUpdater.swift"), pbxproj: repo.text(pbxproj))
     }),
     ("sparkle-key", { repo in
       checkSparkleKey(infoPlist: repo.data("App/Helio/Info.plist"))

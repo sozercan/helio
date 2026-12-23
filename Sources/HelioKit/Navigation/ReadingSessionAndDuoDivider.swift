@@ -90,6 +90,12 @@ enum ReadingSessionStore {
     return loadAll(defaults: defaults)[accountID.uuidString]
   }
 
+  static func clear(accountID: UUID, defaults: UserDefaults = .standard) {
+    var snapshots = loadAll(defaults: defaults)
+    guard snapshots.removeValue(forKey: accountID.uuidString) != nil, let data = try? JSONEncoder().encode(snapshots) else { return }
+    defaults.set(data, forKey: storageKey)
+  }
+
   static func clearAll(defaults: UserDefaults = .standard) {
     defaults.removeObject(forKey: storageKey)
   }
@@ -155,7 +161,7 @@ enum ReadingSessionStore {
 
   static func destination(
     forSavedFeedName savedName: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     resolveSubreddit: (String) -> Subreddit = QuickAction.cachedSubreddit(named:),
     resolveMulti: (String, UUID?) -> Multi? = { cachedMulti(path: $0, accountID: $1) },
   ) -> Router.NavDest? {

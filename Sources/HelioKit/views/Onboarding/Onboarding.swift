@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct Onboarding: View {
@@ -36,8 +35,7 @@ struct Onboarding: View {
     .closeSheetBtn { confirmingDismissal = true }
     .alert("Close welcome screen?", isPresented: $confirmingDismissal) {
       Button("Yes", role: .destructive) {
-        Defaults[.GeneralDefSettings].onboardingState = .dismissed
-        nav.present(nil)
+        AppCoordinator.shared.finishOnboarding()
       }
       Button("Cancel", role: .cancel) {}
     } message: {

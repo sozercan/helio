@@ -25,8 +25,8 @@ struct PostReplies: View {
     let horPad = theme.theme.outerHPadding
     let rows = CommentTree.rows(for: comments)
     Group {
-      if commentsLoad.loaded, commentsLoad.failed, !comments.isEmpty {
-        errorView(minHeight: 80)
+      if commentsLoad.loaded, let failure = commentsLoad.failure, !comments.isEmpty {
+        errorView(failure, minHeight: 80)
       }
 
       let postFullname = post.data?.name ?? ""
@@ -58,8 +58,8 @@ struct PostReplies: View {
           .frame(maxWidth: .infinity, minHeight: 100)
           .listRowBackground(Color.clear)
           .id("loading-comments")
-      } else if commentsLoad.failed, comments.isEmpty {
-        errorView(minHeight: 200)
+      } else if let failure = commentsLoad.failure, comments.isEmpty {
+        errorView(failure, minHeight: 200)
       } else if comments.isEmpty {
         Text(QuirkyMessageUtil.noCommentsFoundMessage())
           .frame(maxWidth: .infinity, minHeight: 300)
@@ -71,21 +71,10 @@ struct PostReplies: View {
     }
   }
 
-  private func errorView(minHeight: CGFloat) -> some View {
-    VStack(spacing: 12) {
-      if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
-        Text(RedditRateLimit.retryText(until: limitedUntil))
-          .multilineTextAlignment(.center)
-      } else {
-        Text("Couldn't load comments")
-      }
-      Button("Try again", systemImage: "arrow.clockwise", action: retry)
-        .buttonStyle(.actionSecondary)
-    }
-    .frame(maxWidth: .infinity, minHeight: minHeight)
-    .compositingGroup()
-    .opacity(0.6)
-    .listRowBackground(Color.clear)
-    .id("comments-load-error")
+  private func errorView(_ failure: RequestFailure, minHeight: CGFloat) -> some View {
+    RequestFailureView(failure: failure, text: "Couldn't load comments", retryTitle: "Try again", retry: retry)
+      .frame(maxWidth: .infinity, minHeight: minHeight)
+      .listRowBackground(Color.clear)
+      .id("comments-load-error")
   }
 }

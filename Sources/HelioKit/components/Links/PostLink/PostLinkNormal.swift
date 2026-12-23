@@ -19,6 +19,7 @@ struct PostLinkNormalSelftext: View, Equatable {
 struct PostLinkNormal: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.screenAccount) private var account
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
     lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.forceNSFW == rhs.forceNSFW
   }
@@ -128,7 +129,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
             HStack(spacing: 0) {
               PostLinkMoreMenu(post: post)
               if defSettings.showVotesCluster {
-                VotesCluster(votesKit: data.votesKit, voteAction: post.vote, showScore: false, showUpVoteRatio: false)
+                VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, showScore: false, showUpVoteRatio: false)
               }
             }
           }

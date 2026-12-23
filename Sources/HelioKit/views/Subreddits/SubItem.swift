@@ -30,6 +30,11 @@ struct SubItem: View, Equatable {
   var open: () -> Void
   @Environment(\.backgroundProminence) private var prominence
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
+
+  func favoriteToggle() {
+    sub.favoriteToggle(account: account?.credential)
+  }
 
   var body: some View {
     if let data = sub.data {
@@ -44,7 +49,7 @@ struct SubItem: View, Equatable {
 
         Spacer()
 
-        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star.fill", action: sub.favoriteToggle)
+        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star.fill", action: favoriteToggle)
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .foregroundStyle(starColor(favorite: favorite))
@@ -62,23 +67,23 @@ struct SubItem: View, Equatable {
       .contextMenu {
         Button("Open", systemImage: "arrow.forward", action: open)
         OpenInNewWindowButton(route: .subreddit(name))
-        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: sub.favoriteToggle)
+        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: favoriteToggle)
         Button("Share", systemImage: "square.and.arrow.up") {
           ShareUtils.shareItem(item: "https://reddit.com/r/\(name)")
         }
         Divider()
         if membership.subscribed {
           Button("Unsubscribe", systemImage: "minus.circle", role: .destructive) {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         } else {
           Button("Subscribe", systemImage: "plus.circle") {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         }
       }
       .accessibilityValue(favorite ? "Favorite" : "")
-      .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", sub.favoriteToggle)
+      .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", favoriteToggle)
     } else {
       Text("Error")
     }

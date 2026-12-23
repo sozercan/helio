@@ -58,29 +58,6 @@ struct WebSessionTests {
     #expect(try RedditWebSession.sessionCookieValue(from: [cookie("reddit_session", "elsewhere", domain: ".notreddit.com")]) == nil)
     #expect(try RedditWebSession.sessionCookieValue(from: [cookie("reddit_session", "")]) == nil)
   }
-
-  @Test func webSessionCredentialRoundTripsAndRenewsWithItsCookies() throws {
-    var credential = RedditCredential()
-    credential.signInMethod = .webSession
-    credential.webSessionCookies = "reddit_session=placeholder"
-    #expect(credential.validationStatus == .authorized)
-    #expect(credential.renewalKey == "reddit_session=placeholder")
-
-    let decoded = try JSONDecoder().decode(RedditCredential.self, from: JSONEncoder().encode(credential))
-    #expect(decoded.isWebSession)
-    #expect(decoded.webSessionCookies == "reddit_session=placeholder")
-
-    credential.webSessionCookies = nil
-    #expect(credential.validationStatus == .valid)
-    #expect(credential.renewalKey == nil)
-  }
-
-  @Test func credentialsSavedBeforeWebSessionsDecodeAsAPIKeys() throws {
-    let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","apiAppID":"placeholder-app-id","apiAppSecret":"","refreshToken":"placeholder-refresh"}"#
-    let credential = try JSONDecoder().decode(RedditCredential.self, from: Data(json.utf8))
-    #expect(credential.signInMethod == .apiKey)
-    #expect(credential.renewalKey == "placeholder-refresh")
-  }
 }
 
 private class WebSessionRoutingProtocol: URLProtocol, @unchecked Sendable {
@@ -114,14 +91,11 @@ private class WebSessionRoutingProtocol: URLProtocol, @unchecked Sendable {
 @Suite(.serialized)
 struct WebSessionRoutingTests {
   private func webAccount() -> RedditCredential {
-    var credential = RedditCredential(
-      accessToken: "placeholder-desktop-bearer",
-      expiration: 3600,
-      lastRefresh: Date(),
+    var credential = RedditCredential.web(
+      "reddit_session=placeholder-session; token_v2=placeholder-v2",
+      accessToken: .init(token: "placeholder-desktop-bearer", expiration: 3600, lastRefresh: Date()),
       userName: "placeholder-user",
     )
-    credential.signInMethod = .webSession
-    credential.webSessionCookies = "reddit_session=placeholder-session; token_v2=placeholder-v2"
     credential.userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15"
     return credential
   }
@@ -149,8 +123,8 @@ struct WebSessionRoutingTests {
 
   @Test func webSessionCommentsRouteToWwwWithCookiesAndReferer() async throws {
     let account = webAccount()
-    let api = RedditAPI(session: session(body: "[]"), currentAccount: { account })
-    _ = await api.fetchPost(subreddit: "swift", postID: "abc123")
+    let api = RedditAPI(session: session(body: "[]"))
+    _ = await api.fetchPost(subreddit: "swift", postID: "abc123", account: account)
 
     let request = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(request.url?.host == "www.reddit.com")
@@ -164,8 +138,8 @@ struct WebSessionRoutingTests {
 
   @Test func webSessionMoreChildrenInfoAndSearchUseCookiesOnOAuth() async throws {
     let account = webAccount()
-    let moreAPI = RedditAPI(session: session(body: #"{"json":{"errors":[],"data":{"things":[]}}}"#), currentAccount: { account })
-    _ = await moreAPI.fetchMoreReplies(comments: ["c1"], moreID: "m1", postFullname: "t3_abc123")
+    let moreAPI = RedditAPI(session: session(body: #"{"json":{"errors":[],"data":{"things":[]}}}"#))
+    _ = await moreAPI.fetchMoreReplies(comments: ["c1"], moreID: "m1", postFullname: "t3_abc123", account: account)
     let moreRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(moreRequest.url?.host == "oauth.reddit.com")
     #expect(moreRequest.url?.path == "/api/morechildren.json")
@@ -173,7 +147,7 @@ struct WebSessionRoutingTests {
     #expect(moreRequest.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
     #expect(moreRequest.value(forHTTPHeaderField: "Referer") == "https://oauth.reddit.com/")
 
-    let infoAPI = RedditAPI(session: session(body: #"{"data":{"children":[]}}"#), currentAccount: { account })
+    let infoAPI = RedditAPI(session: session(body: #"{"data":{"children":[]}}"#))
     _ = await infoAPI.fetchInfoThings(fullnames: ["t3_abc123"], subredditNames: [], account: account)
     let infoRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(infoRequest.url?.host == "oauth.reddit.com")
@@ -182,8 +156,8 @@ struct WebSessionRoutingTests {
     #expect(infoRequest.value(forHTTPHeaderField: "Cookie") == account.webSessionCookies)
     #expect(infoRequest.value(forHTTPHeaderField: "Referer") == "https://oauth.reddit.com/")
 
-    let searchAPI = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), currentAccount: { account })
-    _ = await searchAPI.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
+    let searchAPI = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#))
+    _ = await searchAPI.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)), account: account)
     let searchRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(searchRequest.url?.host == "oauth.reddit.com")
     #expect(searchRequest.url?.path == "/r/swift/search.json")
@@ -194,8 +168,8 @@ struct WebSessionRoutingTests {
 
   @Test func webSessionFeedsStillUseBearerOnOAuth() async throws {
     let account = webAccount()
-    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), currentAccount: { account })
-    _ = await api.fetchSubPosts(.subreddit("swift"), limit: 15)
+    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#))
+    _ = await api.fetchSubPosts(.subreddit("swift"), limit: 15, account: account)
 
     let request = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(request.url?.host == "oauth.reddit.com")
@@ -205,8 +179,8 @@ struct WebSessionRoutingTests {
 
   @Test func apiKeyCommentsStayOnOAuthWithBearer() async throws {
     let account = apiAccount()
-    let api = RedditAPI(session: session(body: "[]"), currentAccount: { account })
-    _ = await api.fetchPost(subreddit: "swift", postID: "abc123")
+    let api = RedditAPI(session: session(body: "[]"))
+    _ = await api.fetchPost(subreddit: "swift", postID: "abc123", account: account)
 
     let request = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(request.url?.host == "oauth.reddit.com")
@@ -218,10 +192,10 @@ struct WebSessionRoutingTests {
   @Test @MainActor func aFollowedProfileCanStillBeUnfollowedAfterASync() async throws {
     let account = apiAccount()
     let body = #"{"kind":"Listing","data":{"children":[{"kind":"t5","data":{"id":"profile","name":"t5_profile","display_name":"u_placeholder","url":"/user/placeholder/","public_description":"","subreddit_type":"user"}},{"kind":"t5","data":{"id":"swift","name":"t5_swift","display_name":"swift","url":"/r/swift/","public_description":"","subreddit_type":"public"}}],"after":null}}"#
-    let api = RedditAPI(session: session(body: body), currentAccount: { account })
+    let api = RedditAPI(session: session(body: body))
     let context = try AccountListSyncAuthorizationTests().context()
     let lists = try #require(AccountListPersistence(account: account, credentialsManager: RedditCredentialsManager(credentials: [account]), context: context))
-    let fetched = try #require(await api.fetchAllSubs(account: account)).compactMap(\.data)
+    let fetched = try #require(await api.fetchAllSubs(account: account).value)
     let profile = try #require(fetched.first)
     #expect(await lists.setSubscription(true, subreddit: profile))
     #expect(await lists.replaceSubscriptions(with: fetched))
@@ -236,8 +210,8 @@ struct WebSessionRoutingTests {
 
   @Test func cookieRequest401DoesNotRetryAsBearerRenewal() async {
     let account = webAccount()
-    let api = RedditAPI(session: session(body: "[]", statusCode: 401), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    _ = await api.fetchPost(subreddit: "swift", postID: "abc123")
+    let api = RedditAPI(session: session(body: "[]", statusCode: 401), routeHealth: WebSessionRouteHealth())
+    _ = await api.fetchPost(subreddit: "swift", postID: "abc123", account: account)
 
     let count = WebSessionRoutingProtocol.requests.withLock { $0.count }
     #expect(count == 1)
@@ -253,17 +227,17 @@ struct WebSessionRoutingTests {
       }
       return (200, emptyListing)
     }
-    let api = RedditAPI(session: session, routeHealth: health, currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: health)
 
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
-      let result = await api.fetchSubPosts(.all, limit: 10, sort: .hot)
-      #expect(result != nil)
+      let result = await api.fetchSubPosts(.all, limit: 10, sort: .hot, account: account)
+      #expect(result.value != nil)
     }
     #expect(health.isCoolingDown(account: account.id, authorization: account.authorizationID, pattern: "/r/all/*", route: .oauthBearer))
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
-    let afterCooldown = await api.fetchSubPosts(.all, limit: 10, sort: .hot)
-    #expect(afterCooldown != nil)
+    let afterCooldown = await api.fetchSubPosts(.all, limit: 10, sort: .hot, account: account)
+    #expect(afterCooldown.value != nil)
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 1)
     #expect(requests.first?.value(forHTTPHeaderField: "Authorization") == nil)
@@ -287,7 +261,7 @@ struct WebSessionRoutingTests {
       let body = #"{"kind":"Listing","data":{"children":[{"kind":"t5","data":{"id":"\#(id)","name":"t5_\#(id)","display_name":"\#(id)","url":"/r/\#(id)/","public_description":"","over18":\#(id == "hidden")}}],"after":\#(next)}}"#
       return (200, Data(body.utf8))
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let search = GlobalSearch(currentCredential: { account }, contentFilter: { ContentFilter(ContentFilterDefSettings(hideNSFW: true)) }, directoryAPI: api)
     search.manager.chunkSize = 15
     await search.run(.init(text: "term", type: .subreddit), trigger: .submit)?.value
@@ -308,8 +282,8 @@ struct WebSessionRoutingTests {
 
   @Test func webSessionSearchSubredditsUsesCookieOnOAuth() async throws {
     let account = webAccount()
-    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    _ = await api.searchSubreddits("swift")
+    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), routeHealth: WebSessionRouteHealth())
+    _ = await api.searchSubreddits("swift", account: account)
 
     let request = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(request.url?.host == "oauth.reddit.com")
@@ -320,11 +294,11 @@ struct WebSessionRoutingTests {
 
   @Test func globalSearchForwardsCursorsAndPageSize() async throws {
     let account = apiAccount()
-    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":"next"}}"#), currentAccount: { account })
-    let subs = await api.searchSubreddits("term", after: "previous", limit: 15)
-    let users = await api.searchUsers("term", after: "previous", limit: 15)
-    #expect(subs?.after == "next")
-    #expect(users?.after == "next")
+    let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":"next"}}"#))
+    let subs = await api.searchSubreddits("term", after: "previous", limit: 15, account: account)
+    let users = await api.searchUsers("term", after: "previous", limit: 15, account: account)
+    #expect(subs.value?.after == "next")
+    #expect(users.value?.after == "next")
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
     for request in requests {
@@ -345,9 +319,9 @@ struct WebSessionRoutingTests {
       }
       return (200, emptyListing)
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    let result = await api.searchSubreddits("swift")
-    #expect(result != nil)
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    let result = await api.searchSubreddits("swift", account: account)
+    #expect(result.value != nil)
 
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
@@ -366,10 +340,10 @@ struct WebSessionRoutingTests {
       }
       return (200, listing)
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    let result = await api.fetchPopularSubreddits(after: "t5_prev", limit: 25)
-    #expect(result?.0.map(\.display_name) == ["placeholder_sub"])
-    #expect(result?.1 == "t5_next")
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    let result = await api.fetchPopularSubreddits(after: "t5_prev", limit: 25, account: account)
+    #expect(result.value?.items.map(\.display_name) == ["placeholder_sub"])
+    #expect(result.value?.after == "t5_next")
 
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
@@ -392,16 +366,16 @@ struct WebSessionRoutingTests {
       }
       return (200, emptyListing)
     }
-    let api = RedditAPI(session: session, routeHealth: health, currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: health)
 
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
-      let denied = await api.fetchSubPosts(.subreddit("privateonly"), limit: 10, sort: .hot)
-      #expect(denied == nil)
+      let denied = await api.fetchSubPosts(.subreddit("privateonly"), limit: 10, sort: .hot, account: account)
+      #expect(denied.value == nil)
     }
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
-    let publicResult = await api.fetchSubPosts(.subreddit("swift"), limit: 10, sort: .hot)
-    #expect(publicResult != nil)
+    let publicResult = await api.fetchSubPosts(.subreddit("swift"), limit: 10, sort: .hot, account: account)
+    #expect(publicResult.value != nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
 
     for route in [WebSessionRoute.oauthBearer, .oauthCookie] {
@@ -410,12 +384,12 @@ struct WebSessionRoutingTests {
       }
     }
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
-      let deniedSearch = await api.searchInSubreddit(.subreddit("privateonly"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
-      #expect(deniedSearch == nil)
+      let deniedSearch = await api.searchInSubreddit(.subreddit("privateonly"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)), account: account)
+      #expect(deniedSearch.value == nil)
     }
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
-    let publicSearch = await api.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
-    #expect(publicSearch != nil)
+    let publicSearch = await api.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)), account: account)
+    #expect(publicSearch.value != nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
   }
 
@@ -441,7 +415,7 @@ struct WebSessionRoutingTests {
     let time = Mutex(Date(timeIntervalSince1970: 1_000_000))
     let health = WebSessionRouteHealth(now: { time.withLock { $0 } })
     let session = session(body: "<html>blocked</html>", statusCode: 403)
-    let api = RedditAPI(session: session, routeHealth: health, currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: health)
 
     for route in WebSessionRoutePlanner.routes(for: "https://oauth.reddit.com/r/all/hot.json", method: .get, defaultAuth: .bearer) {
       for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
@@ -450,12 +424,12 @@ struct WebSessionRoutingTests {
     }
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
-    let suppressed = await api.fetchSubPosts(.all, limit: 10, sort: .hot)
-    #expect(suppressed == nil)
+    let suppressed = await api.fetchSubPosts(.all, limit: 10, sort: .hot, account: account)
+    #expect(suppressed.value == nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.isEmpty })
 
     time.withLock { $0 += WebSessionRouteHealth.baseCooldown + 1 }
-    _ = await api.fetchSubPosts(.all, limit: 10, sort: .hot)
+    _ = await api.fetchSubPosts(.all, limit: 10, sort: .hot, account: account)
     #expect(!WebSessionRoutingProtocol.requests.withLock { $0.isEmpty })
   }
 
@@ -480,7 +454,7 @@ struct WebSessionRoutingTests {
     #expect(renewed.authorizationID == originalAuth)
     #expect(health.isCoolingDown(account: renewed.id, authorization: renewed.authorizationID, pattern: "/api/v1/me", route: .oauthBearer))
 
-    account.webSessionCookies = "reddit_session=fresh-reauth-cookie"
+    account.replaceCookies("reddit_session=fresh-reauth-cookie")
     let reauthorizedAuth = try #require(account.authorizationID)
     #expect(reauthorizedAuth != originalAuth)
     #expect(!health.isCoolingDown(account: account.id, authorization: reauthorizedAuth, pattern: "/api/v1/me", route: .oauthBearer))

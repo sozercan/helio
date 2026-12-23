@@ -65,7 +65,7 @@ struct ContentFilterTests {
       hideFilteredContent: true,
       contentFilter: { ContentFilter(ContentFilterDefSettings(keywords: ["election"])) },
       currentCredential: { credential },
-      fetchFn: { _, _, _, _, _ in ([entity("a", "Election results"), entity("b", "Cute cat")], nil) },
+      fetchFn: { _, _, _, _, _ in .page([entity("a", "Election results"), entity("b", "Cute cat")], nil) },
     )
     await manager.reload()
     #expect(manager.entities.count == 1)

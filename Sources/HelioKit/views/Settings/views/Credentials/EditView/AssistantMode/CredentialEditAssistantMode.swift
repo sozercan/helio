@@ -10,7 +10,7 @@ let questions: [PeakQuestion] = [
 
 struct CredentialEditAssistantMode: View {
   weak var player: AVLooperPlayer?
-  @Binding var draftCredential: RedditCredential
+  @Binding var draft: CredentialDraft
   @Binding var nav: [CredentialEditStack.Mode]
   enum AssistantScene { case tutorial, credsCaptured, urlError, authSuccess, authError, loadingRefreshToken }
   enum AssistantCommonScene { case waiting, empty }
@@ -26,18 +26,20 @@ struct CredentialEditAssistantMode: View {
 
   func authorize() {
     Task {
-      switch await RedditAPI.shared.authorize(appID: draftCredential.apiAppID, using: webAuthenticationSession) {
+      let app = draft.app
+      switch await RedditAPI.shared.authorize(appID: app.id, using: webAuthenticationSession) {
       case .cancelled:
         break
       case .failed:
         withAnimation(.spring) { scene = .urlError }
       case let .code(authCode):
         withAnimation(.spring) { scene = .loadingRefreshToken }
-        var tempCred = draftCredential
-        let success = await RedditAPI.shared.injectFirstAccessTokenInto(&tempCred, authCode: authCode)
+        let account = await RedditAPI.shared.signIn(app: app, id: draft.id, authCode: authCode)
         withAnimation(.spring) {
-          draftCredential = tempCred
-          scene = success ? .authSuccess : .authError
+          if let account {
+            draft.authorize(account)
+          }
+          scene = account == nil ? .authError : .authSuccess
         }
       }
     }
@@ -62,7 +64,7 @@ struct CredentialEditAssistantMode: View {
           case .authError:
             GuidedErrorScene(text: "It seems that your credentials aren't working!", nav: $nav, scene: $scene)
           case .authSuccess:
-            GuidedAuthSuccessScene(draftCredential: draftCredential)
+            GuidedAuthSuccessScene(draft: draft)
           case .tutorial:
             GuidedTutorialScene(player: player, enableEmptyView: enableEmptyView)
           case .urlError:
@@ -85,17 +87,16 @@ struct CredentialEditAssistantMode: View {
         timer.fireIn(0.125) { withAnimation(.spring) { commonScene = .waiting } }
       }
     }
-    .onOpenURL { url in
+    .onOpenURLWhenUnlocked { url in
       timer.invalidate()
 
       if let queryParams = url.queryParameters, let appID = queryParams["appID"], let appSecret = queryParams["appSecret"] {
-        var newDraft = draftCredential
-        newDraft.apiAppID = appID
-        newDraft.apiAppSecret = appSecret
-        if newDraft.validationStatus != .invalid {
+        var newDraft = draft
+        newDraft.setApp(id: appID, secret: appSecret)
+        if newDraft.account.validationStatus != .invalid {
           doThisAfter(0.3) {
             withAnimation(.spring) {
-              draftCredential = newDraft
+              draft = newDraft
               scene = .credsCaptured
               commonScene = nil
             }

@@ -19,6 +19,7 @@ struct SubredditInfo: View {
 
   @State private var loadFailed = false
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
   var body: some View {
     List {
       Group {
@@ -92,20 +93,21 @@ struct SubredditInfo: View {
 
   private func load() async {
     loadFailed = false
-    await subreddit.loadIfNeeded()
+    await subreddit.loadIfNeeded(account: account?.credential)
     loadFailed = subreddit.data == nil
   }
 }
 
 private struct FavoriteButton: View {
   @FetchRequest(sortDescriptors: [], animation: .default) private var subs: FetchedResults<CachedSub>
+  @Environment(\.screenAccount) private var account
   var subreddit: Subreddit
 
   var body: some View {
     let favorite = UserCollectionsStore.shared.isLocallyFavorited(subreddit)
-      || subs.membership(fullname: subreddit.data?.name, credentialID: RedditCredentialsManager.profile.authorizationID?.credentialID).favorite
+      || subs.membership(fullname: subreddit.data?.name, credentialID: account?.id).favorite
     Button {
-      subreddit.favoriteToggle()
+      subreddit.favoriteToggle(account: account?.credential)
     } label: {
       Label("Favorites", systemImage: favorite ? "star.fill" : "star")
         .foregroundStyle(.blue)

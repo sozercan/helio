@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct SubredditMyPostsTab: View {
@@ -9,20 +8,15 @@ struct SubredditMyPostsTab: View {
   }
 
   @State private var state = LoadState.loading
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var account
 
   private struct LoadKey: Hashable {
     let feed: Feed
-    let authorization: RedditCredential.AuthorizationID?
-    let userName: String?
-  }
-
-  private var credential: RedditCredential? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
+    let account: ScreenAccount?
   }
 
   private var loadKey: LoadKey {
-    LoadKey(feed: subreddit.feed, authorization: credential?.authorizationID, userName: credential?.userName)
+    LoadKey(feed: subreddit.feed, account: account)
   }
 
   var body: some View {
@@ -64,21 +58,20 @@ struct SubredditMyPostsTab: View {
   }
 
   private func load() async {
-    let key = loadKey
-    guard let credential, let userName = key.userName, !userName.isEmpty else {
+    guard let credential = account?.credential, let userName = credential.userName else {
       state = .signedOut
       return
     }
     state = .loading
     let search = RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "author:\(userName)"), sort: .new, limit: 25)
-    let result = await RedditAPI.shared.searchInSubreddit(subreddit.feed, search, altCredential: credential)
-    guard !Task.isCancelled, key == loadKey else { return }
-    guard let (children, _) = result, let children else {
+    let result = await RedditAPI.shared.searchInSubreddit(subreddit.feed, search, account: credential)
+    guard !Task.isCancelled, ScreenAccount.selected?.id == credential.id else { return }
+    guard case let .success(page) = result else {
       withAnimation { state = .failed }
       return
     }
-    let posts = children.compactMap { child -> Post? in
-      guard case let .first(data) = child.data else { return nil }
+    let posts = page.items.compactMap { item -> Post? in
+      guard case let .first(data) = item else { return nil }
       return Post(data: data, sub: subreddit, fetchLinkMetadata: false)
     }
     withAnimation { state = .loaded(posts) }

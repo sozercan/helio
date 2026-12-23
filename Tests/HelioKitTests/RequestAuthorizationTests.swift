@@ -1,4 +1,3 @@
-import Alamofire
 import Foundation
 import Synchronization
 import Testing
@@ -9,19 +8,17 @@ struct RequestAuthorizationTests {
     RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-\(name)-access-token", refreshToken: "placeholder-\(name)-grant", expiration: 3600, lastRefresh: Date())
   }
 
-  @Test func aRetryUsesTheOriginallySelectedAccount() async {
-    let selected = Mutex(account("first"))
-    let second = account("second")
+  @Test func aRetryUsesTheSameAccount() async {
+    let first = account("first")
     let headers = Mutex<[String?]>([])
-    let api = RedditAPI(currentAccount: { selected.withLock { $0 } })
-    let result: Result<String, AFError> = await api._doRequest { requestHeaders in
+    let api = RedditAPI()
+    let result: Result<String, RequestFailure> = await api._doRequest(account: first) { requestHeaders in
       let count = headers.withLock { values in
         values.append(requestHeaders["Authorization"])
         return values.count
       }
       if count == 1 {
-        selected.withLock { $0 = second }
-        return .failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 503)))
+        return .failure(.status(503))
       }
       return .success("ok")
     }
@@ -30,44 +27,15 @@ struct RequestAuthorizationTests {
     #expect(observed1 == ["Bearer placeholder-first-access-token", "Bearer placeholder-first-access-token"])
   }
 
-  @Test func absentSelectionIsResolvedOnceAndNeverFallsBackLater() async {
-    let reads = Mutex(0)
+  @Test func publicRequestsDoNotSendAnAccount() async {
     let requests = Mutex(0)
-    let later = account("later")
-    let api = RedditAPI(currentAccount: {
-      let count = reads.withLock { $0 += 1
-        return $0
-      }
-      return count == 1 ? nil : later
-    })
-    let result: Result<String, AFError> = await api._doRequest { _ in
-      requests.withLock { $0 += 1 }
-      return .success("unexpected")
-    }
-    if case .success = result {
-      Issue.record("No authorization unexpectedly reached request dispatch")
-    }
-    let observed2 = reads.withLock { $0 }
-    #expect(observed2 == 1)
-    let observed3 = requests.withLock { $0 }
-    #expect(observed3 == 0)
-  }
-
-  @Test func publicRequestsDoNotResolveOrSendAnAccount() async {
-    let reads = Mutex(0)
-    let requests = Mutex(0)
-    let credential = account("unused")
-    let api = RedditAPI(currentAccount: { reads.withLock { $0 += 1 }
-      return credential
-    })
-    let result: Result<String, AFError> = await api._doRequest(authenticated: false) { headers in
+    let api = RedditAPI()
+    let result: Result<String, RequestFailure> = await api._doRequest(account: nil) { headers in
       #expect(headers["Authorization"] == nil)
       requests.withLock { $0 += 1 }
       return .success("ok")
     }
     #expect((try? result.get()) == "ok")
-    let observed4 = reads.withLock { $0 }
-    #expect(observed4 == 0)
     let observed5 = requests.withLock { $0 }
     #expect(observed5 == 1)
   }
@@ -105,11 +73,10 @@ struct RequestAuthorizationTests {
     let gate = Gate()
     let credential = account("first")
     let requests = Mutex(0)
-    let api = RedditAPI(currentAccount: { await gate.hold()
-      return credential
-    })
+    let api = RedditAPI()
     let task = Task {
-      let result: Result<String, AFError> = await api._doRequest { _ in
+      await gate.hold()
+      let result: Result<String, RequestFailure> = await api._doRequest(account: credential) { _ in
         requests.withLock { $0 += 1 }
         return .success("unexpected")
       }
@@ -127,12 +94,12 @@ struct RequestAuthorizationTests {
     let gate = Gate()
     let credential = account("first")
     let requests = Mutex(0)
-    let api = RedditAPI(currentAccount: { credential })
+    let api = RedditAPI()
     let task = Task {
-      let result: Result<String, AFError> = await api._doRequest { _ in
+      let result: Result<String, RequestFailure> = await api._doRequest(account: credential) { _ in
         requests.withLock { $0 += 1 }
         await gate.hold()
-        return .failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 503)))
+        return .failure(.status(503))
       }
       return result
     }

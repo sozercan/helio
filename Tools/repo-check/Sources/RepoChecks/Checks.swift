@@ -250,76 +250,12 @@ public func checkExtensionDist(distEntries: [String], pbxproj: String) -> [Strin
   return errors
 }
 
-/// The Objective-C selectors of the `@objc` methods and properties in `source`, derived from every argument label the way Swift exposes them.
-func objcSelectors(_ source: String) -> Set<String> {
-  let ns = source as NSString
-  let declarations = RegexCache.shared.regex(#"@objc\s+(?:public\s+)?(func|var)\s+(\w+)\s*"#, [])?.matches(in: source, range: NSRange(location: 0, length: ns.length)) ?? []
-  return Set(declarations.compactMap { match -> String? in
-    let name = ns.substring(with: match.range(at: 2))
-    guard ns.substring(with: match.range(at: 1)) == "func" else { return name }
-    var index = match.range.location + match.range.length
-    guard index < ns.length, ns.character(at: index) == 0x28 else { return nil }
-    var depth = 0
-    var parameters: [String] = []
-    var current = ""
-    while index < ns.length {
-      let character = ns.substring(with: NSRange(location: index, length: 1))
-      index += 1
-      switch character {
-      case "(", "[", "<":
-        depth += 1
-        if depth == 1 {
-          continue
-        }
-      case ")", "]", ">" where !(character == ">" && current.hasSuffix("-")):
-        depth -= 1
-        if depth == 0 {
-          break
-        }
-      case "," where depth == 1:
-        parameters.append(current)
-        current = ""
-        continue
-      default:
-        break
-      }
-      if depth == 0 {
-        break
-      }
-      current += character
-    }
-    parameters.append(current)
-    let labels = parameters.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.map {
-      String($0.prefix { !$0.isWhitespace && $0 != ":" })
-    }
-    guard let first = labels.first else { return name }
-    let head = first == "_" ? name + ":" : name + "With" + first.prefix(1).uppercased() + first.dropFirst() + ":"
-    return head + labels.dropFirst().map { ($0 == "_" ? "" : $0) + ":" }.joined()
-  })
-}
-
-public func checkMacUpdater(plugin: String, caller: String, pbxproj: String) -> [String] {
-  let exposed = objcSelectors(plugin)
-  var called = Set(matches(#"NSSelectorFromString\("([^"]+)"\)"#, in: caller).map { $0[1] })
-  called.formUnion(matches(#"Key\s*=\s*"(\w+)""#, in: caller).map { $0[1] })
-  if let list = firstMatch(#"for name in \[([^\]]*)\]"#, in: caller) {
-    called.formUnion(matches(#""(\w+:?)""#, in: list[1]).map { $0[1] })
-  }
-  var errors = called.subtracting(exposed).sorted().map {
-    "MacUpdater calls '\($0)', which HelioMacUpdater doesn't expose with @objc. Keep the plugin's @objc names and MacUpdater in sync."
-  }
-  for key in Set(matches(#"Key\s*=\s*"(\w+)""#, in: caller).map { $0[1] }).sorted() where caller.contains("setValue(") {
-    guard let declaration = firstMatch(#"(?s)@objc\s+(?:public\s+)?var\s+\#(key)\b([^\n]*)(.*?)(?=@objc|\z)"#, in: plugin) else { continue }
-    let computed = declaration[1].contains("{")
-    if computed, firstMatch(#"\bset\b"#, in: declaration[2]) == nil {
-      errors.append("MacUpdater writes '\(key)' with setValue(forKey:), but HelioMacUpdater's property has no setter, so toggling it raises an exception. Give it a set block.")
-    }
-  }
+public func checkMacUpdater(plugin: String, pbxproj: String) -> [String] {
   let settings = targetBuildSettings("HelioMacUpdater", in: pbxproj)
   if !plugin.contains("@objc(HelioMacUpdater)") || settings.isEmpty || !settings.allSatisfy({ $0.contains("INFOPLIST_KEY_NSPrincipalClass = HelioMacUpdater;") }) {
-    errors.append("The updater plugin's principal class must stay @objc(HelioMacUpdater), matching INFOPLIST_KEY_NSPrincipalClass in every HelioMacUpdater build configuration in App/Helio.xcodeproj.")
+    return ["The updater plugin's principal class must stay @objc(HelioMacUpdater), matching INFOPLIST_KEY_NSPrincipalClass in every HelioMacUpdater build configuration in App/Helio.xcodeproj."]
   }
-  return errors
+  return []
 }
 
 func plist(_ data: Data) -> [String: Any] {

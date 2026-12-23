@@ -18,6 +18,8 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
     let hapticCapability = CHHapticEngine.capabilitiesForHardware()
     supportsHaptics = hapticCapability.supportsHaptics
     InboxNotifier.shared.start()
+    AppLockCover.shared.start()
+    AppCoordinator.shared.observeLifecycle()
 
     return true
   }
@@ -40,7 +42,7 @@ class CustomSceneDelegate: UIResponder, UIWindowSceneDelegate {
       completionHandler(false)
       return
     }
-    action.perform(on: (WindowState.state(for: windowScene) ?? WindowState.active).nav)
+    AppLock.shared.whenUnlocked { action.perform(on: (WindowState.state(for: windowScene) ?? WindowState.active).nav) }
     completionHandler(true)
   }
 }

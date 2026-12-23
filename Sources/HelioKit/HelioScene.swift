@@ -1,5 +1,4 @@
 import CoreData
-import Nuke
 import SwiftUI
 import WhatsNewKit
 
@@ -19,34 +18,24 @@ public struct HelioScene: Scene {
         .trackContentTextScale()
         .environment(\.managedObjectContext, persistenceController.container.viewContext)
         .environment(\.primaryBGContext, persistenceController.primaryBGContext)
-        .environment(
-          \.whatsNew,
-          WhatsNewEnvironment(currentVersion: .current(), whatsNewCollection: getCurrentChangelog()),
-        )
-        .task { configureImagePipeline() }
-      #if targetEnvironment(macCatalyst)
-        .task { MacUpdater.shared.start() }
-      #endif
     }
     .commands { NavCommands() }
   }
-}
-
-@MainActor private var imagePipelineConfigured = false
-
-@MainActor private func configureImagePipeline() {
-  guard !imagePipelineConfigured else { return }
-  imagePipelineConfigured = true
-  ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300))
 }
 
 private struct WindowRoot: View {
   let route: WindowRoute?
   @State private var window = WindowState.claim()
 
+  private static let whatsNew = WhatsNewEnvironment(currentVersion: .current(), whatsNewCollection: getCurrentChangelog())
+  private static let nothingNew = WhatsNewEnvironment(currentVersion: .current(), whatsNewCollection: [])
+
   var body: some View {
     AppContent(window: window)
       .windowState(window)
+      .environment(\.whatsNew, AppCoordinator.shared.isHost(window) ? Self.whatsNew : Self.nothingNew)
+      .onAppear { AppCoordinator.shared.windowOpened(window) }
+      .task { AppCoordinator.shared.start() }
       .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
       .task(id: route) { window.open(route) }
   }

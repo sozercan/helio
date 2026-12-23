@@ -123,7 +123,7 @@ final class RecentlyReadStore: @unchecked Sendable {
     subreddit: String,
     title: String,
     author: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     now: Date = Date(),
     expectedClearGeneration: UInt64? = nil,
   ) {
@@ -165,7 +165,7 @@ final class RecentlyReadStore: @unchecked Sendable {
 
   func remove(
     postID: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     now: Date = Date(),
     expectedClearGeneration: UInt64? = nil,
     onlyIfNotNewerThan: Date? = nil,
@@ -254,12 +254,12 @@ struct RecentlyReadView: View {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   @Environment(\.useTheme) private var theme
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var account
   @State private var store = RecentlyReadStore.shared
   @State private var query = ""
 
   private var accountID: UUID? {
-    generalDefSettings.redditCredentialSelectedID
+    account?.id
   }
 
   private var entries: [RecentlyReadEntry] {

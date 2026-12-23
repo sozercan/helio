@@ -18,7 +18,7 @@ struct SubListingSortOptionTests {
     let community = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
     let byName = Subreddit(name: "EXAMPLE")
     #expect(settings.initialSort(for: community.feed) == .new)
-    let manager = FeedItemsManager(sorting: .hot) { _, _, _, _, _ in nil }
+    let manager = FeedItemsManager(sorting: .hot) { _, _, _, _, _ in .failed }
     manager.selectSort(.top(.week), for: community.feed)
     #expect(manager.query.sorting == .top(.week))
     #expect(Defaults[.SubredditFeedDefSettings].initialSort(for: byName.feed) == .top(.week))

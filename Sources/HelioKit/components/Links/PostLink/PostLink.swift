@@ -58,7 +58,7 @@ extension View {
       }
       .overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: seen, badge: false), alignment: .topTrailing)
       .geometryGroup()
-      .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
+      .modifier(JoinsVoteSync(post: post))
       .contentShape(Rectangle())
       .opacity(fadeReadPosts && seen ? theme.unseenFadeOpacity : 1)
       .overlay {

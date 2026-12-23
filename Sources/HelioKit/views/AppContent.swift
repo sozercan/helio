@@ -4,15 +4,11 @@ import SwiftUI
 struct AppContent: View {
   let window: WindowState
   @Environment(\.scenePhase) var scenePhase
-  @Environment(\.managedObjectContext) private var managedObjectContext
 
   @Default(.GeneralDefSettings) private var generalDefSettings
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
 
-  let biometrics = Biometrics()
-  @State private var isAuthenticating = false
-  @State private var lockBlur: Int = 0
   @State private var restartAlert = false
 
   var body: some View {
@@ -22,14 +18,12 @@ struct AppContent: View {
     }
     .whatsNewSheet()
     .logOutConfirmation()
+    .environment(\.screenAccount, ScreenAccount(RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)))
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()
-    .onAppear {
-      Defaults[.ThemesDefSettings].themesPresets = Defaults[.ThemesDefSettings].themesPresets.filter { $0.id != "default" }
-    }
     .onChange(of: InMemoryTheme.shared.currentTheme, initial: false) { old, new in
-      restartAlert = new.general.needsRestart(from: old.general)
+      restartAlert = new.general.needsRestart(from: old.general) && WindowState.current === window
     }
     .alert("Restart required", isPresented: $restartAlert) {
       Button("Gotcha!", role: .cancel) {
@@ -39,33 +33,10 @@ struct AppContent: View {
       Text("This theme changes a few settings (like the visuals of tab/nav bars) that requires an app restart to take effect.")
     }
     .onChange(of: scenePhase) { _, newPhase in
-      if Biometrics.supportsAppLock, generalDefSettings.useAuth {
-        if !isAuthenticating, newPhase == .active, lockBlur != 0 {
-          isAuthenticating = true
-          biometrics.authenticateUser { success in
-            isAuthenticating = false
-            if success {
-              lockBlur = 0
-            }
-          }
-        } else if newPhase != .active {
-          lockBlur = 50
-        }
-      } else {
-        lockBlur = 0
-        isAuthenticating = false
-      }
-
-      switch newPhase {
-      case .active:
+      if newPhase == .active {
         window.performPendingQuickAction()
-      case .background:
-        QuickAction.updateShortcutItems(context: managedObjectContext)
-      default:
-        break
       }
     }
-    .blur(radius: CGFloat(lockBlur))
     .preferredColorScheme(appearanceDefSettings.colorScheme.colorScheme)
   }
 }

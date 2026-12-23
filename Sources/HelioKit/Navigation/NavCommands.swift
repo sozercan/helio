@@ -2,8 +2,12 @@ import Defaults
 import SwiftUI
 
 struct NavCommands: Commands {
-  @FocusedValue(\.windowState) private var window
+  @FocusedValue(\.windowState) private var focusedWindow
   @Default(.GeneralDefSettings) private var generalDefSettings
+
+  private var window: WindowState? {
+    AppLock.shared.state == .unlocked ? focusedWindow : nil
+  }
 
   private func screenAction(_ id: ScreenAction.ID) -> ScreenAction? {
     guard let window, !covered, let action = window.commandTargets.action(id) else { return nil }
@@ -116,15 +120,15 @@ struct NavCommands: Commands {
 
       let post = covered ? nil : window?.commandTargets.openPost
       Button(post?.post?.data?.likes == true ? "Remove Upvote" : "Upvote", systemImage: "arrow.up") {
-        if let post = post?.post, !isCovered() {
-          Task { _ = await post.vote(.up) }
+        if let vote = post?.vote, !isCovered() {
+          Task { _ = await vote(.up) }
         }
       }
       .keyboardShortcut("u", modifiers: [.command, .shift])
       .disabled(post?.post?.data == nil || post?.post?.data?.archived == true)
       Button(post?.post?.data?.likes == false ? "Remove Downvote" : "Downvote", systemImage: "arrow.down") {
-        if let post = post?.post, !isCovered() {
-          Task { _ = await post.vote(.down) }
+        if let vote = post?.vote, !isCovered() {
+          Task { _ = await vote(.down) }
         }
       }
       .keyboardShortcut("d", modifiers: [.command, .shift])

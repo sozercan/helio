@@ -28,7 +28,6 @@ actor RedditInfoLoader {
   typealias Fetch = @Sendable (_ fullnames: [String], _ subredditNames: [String], _ account: RedditCredential) async -> [Thing]?
 
   private let fetch: Fetch
-  private let currentAccount: @Sendable () async -> RedditCredential?
   private let authorizationIsCurrent: @Sendable (RedditCredential) async -> Bool
   private var cache: [Key: (thing: Thing, date: Date)] = [:]
   private var pending: Set<Key> = []
@@ -37,47 +36,43 @@ actor RedditInfoLoader {
   private var inFlight: [Key: Task<Void, Never>] = [:]
 
   init(
-    currentAccount: @escaping @Sendable () async -> RedditCredential? = {
-      await MainActor.run { RedditCredentialsManager.shared.selectedCredential }
-    },
     authorizationIsCurrent: @escaping @Sendable (RedditCredential) async -> Bool = { account in
       await MainActor.run { RedditCredentialsManager.shared.credentials.contains { $0.authorizationID == account.authorizationID } }
     },
     fetch: @escaping Fetch = { fullnames, names, account in
-      await RedditAPI.shared.fetchInfoThings(fullnames: fullnames, subredditNames: names, account: account)
+      try? await RedditAPI.shared.fetchInfoThings(fullnames: fullnames, subredditNames: names, account: account).get()
     },
   ) {
-    self.currentAccount = currentAccount
     self.authorizationIsCurrent = authorizationIsCurrent
     self.fetch = fetch
   }
 
-  func post(_ id: ThingID) async -> PostData? {
-    if case let .post(data) = await thing(.thing(id)) {
+  func post(_ id: ThingID, account: RedditCredential) async -> PostData? {
+    if case let .post(data) = await thing(.thing(id), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func comment(_ id: ThingID) async -> CommentData? {
-    if case let .comment(data) = await thing(.thing(id)) {
+  func comment(_ id: ThingID, account: RedditCredential) async -> CommentData? {
+    if case let .comment(data) = await thing(.thing(id), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func subreddit(_ name: SubredditName) async -> SubredditData? {
-    if case let .subreddit(data) = await thing(.subredditName(name)) {
+  func subreddit(_ name: SubredditName, account: RedditCredential) async -> SubredditData? {
+    if case let .subreddit(data) = await thing(.subredditName(name), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func thing(_ target: Target) async -> Thing? {
-    guard let account = await currentAccount(), let authorization = account.authorizationID else { return nil }
+  func thing(_ target: Target, account: RedditCredential) async -> Thing? {
+    guard let authorization = account.authorizationID else { return nil }
     let key = Key(account: authorization, target: target)
     if let cached = cache[key], Date().timeIntervalSince(cached.date) < Self.maxAge {
       guard await authorizationIsCurrent(account) else {
@@ -165,7 +160,7 @@ actor RedditInfoLoader {
 }
 
 extension RedditAPI {
-  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> [RedditInfoLoader.Thing]? {
+  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> Result<[RedditInfoLoader.Thing], RequestFailure> {
     let params = subredditNames.isEmpty ? FetchInfoThingsPayload(id: fullnames.joined(separator: ",")) : FetchInfoThingsPayload(sr_name: subredditNames.joined(separator: ","))
     switch await self.doRequest(
       "\(RedditAPI.redditApiURLBase)/api/info.json",
@@ -173,14 +168,14 @@ extension RedditAPI {
       params: params,
       paramsLocation: .queryString,
       decodable: InfoListing.self,
-      altCredential: account,
+      account: account,
       webSessionAuth: .cookie(),
     ) {
     case let .success(listing):
-      return listing.data?.children?.compactMap(\.thing)
+      return listing.data?.children.map { .success($0.compactMap(\.thing)) } ?? .failure(.unreadable)
     case let .failure(error):
-      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
-      return nil
+      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: \(error.logKind, privacy: .public)")
+      return .failure(error)
     }
   }
 

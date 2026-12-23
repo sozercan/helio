@@ -45,8 +45,8 @@ final class HiddenContent {
     currentAuthorization().flatMap { states[$0] } ?? AccountState()
   }
 
-  func override(for fullname: String) -> Bool? {
-    current.overrides[fullname]
+  func override(for fullname: String, account: RedditCredential.AuthorizationID?) -> Bool? {
+    account.flatMap { states[$0]?.overrides[fullname] }
   }
 
   func setHidden(_ hidden: Bool, fullname: String, for authorization: RedditCredential.AuthorizationID) {
@@ -58,7 +58,8 @@ final class HiddenContent {
     saveBlockedAuthors(blockedAuthors)
   }
 
-  func forgetBlocks(for credentialID: UUID) {
+  func forget(_ credentialID: UUID) {
+    states = states.filter { $0.key.credentialID != credentialID }
     guard blockedAuthors.removeValue(forKey: credentialID.uuidString) != nil else { return }
     saveBlockedAuthors(blockedAuthors)
   }
@@ -80,17 +81,17 @@ final class HiddenContent {
 
 @MainActor
 extension Post {
-  var isHiddenByUser: Bool {
+  func isHidden(for account: RedditCredential.AuthorizationID?) -> Bool {
     guard let data else { return false }
-    return HiddenContent.shared.override(for: data.name) ?? data.hidden
+    return HiddenContent.shared.override(for: data.name, account: account) ?? data.hidden
   }
 
-  func toggleHidden() async -> Bool {
-    guard let fullname = data?.name, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return false }
-    let hide = !isHiddenByUser
+  func toggleHidden(account: RedditCredential?) async -> Bool {
+    guard let fullname = data?.name, let account, let authorization = account.authorizationID else { return false }
+    let hide = !isHidden(for: authorization)
     guard HiddenContent.shared.begin(fullname, for: authorization) else { return false }
     defer { HiddenContent.shared.end(fullname, for: authorization) }
-    guard await RedditAPI.shared.setHidden(hide, fullname: fullname, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return false }
+    guard await RedditAPI.shared.setHidden(hide, fullname: fullname, account: account), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return false }
     HiddenContent.shared.setHidden(hide, fullname: fullname, for: authorization)
     return true
   }

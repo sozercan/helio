@@ -49,7 +49,6 @@ final class SpotlightSync {
 
   private var generation = 0
   private var tail: Task<Void, Never>?
-  private var saveObserver: NSObjectProtocol?
   private var pendingRefresh: Task<Void, Never>?
 
   nonisolated static func touchesSubscriptions(_ note: Notification) -> Bool {
@@ -60,8 +59,7 @@ final class SpotlightSync {
   }
 
   func observeSubscriptionChanges() {
-    guard saveObserver == nil else { return }
-    saveObserver = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: nil) { note in
+    NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: nil) { note in
       guard Defaults[.indexSubredditsInSpotlight], Self.touchesSubscriptions(note) else { return }
       Task { @MainActor in
         SpotlightSync.shared.scheduleRefresh()
@@ -90,7 +88,7 @@ final class SpotlightSync {
   }
 
   func refreshFromStore(manager: RedditCredentialsManager = .shared, context: NSManagedObjectContext = PersistenceController.shared.container.viewContext) {
-    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.validationStatus == .authorized else {
+    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.isSignedIn else {
       update(nil)
       return
     }

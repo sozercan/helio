@@ -11,13 +11,13 @@ final class PostCommentsPrefetch {
     let sort: CommentSortOption
   }
 
-  typealias Response = RedditAPI.FetchPostCommentsResponse
-  typealias Fetch = @Sendable (_ subreddit: String?, _ request: Request, _ credential: RedditCredential) async -> Response?
+  typealias Response = Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>
+  typealias Fetch = @Sendable (_ subreddit: String?, _ request: Request, _ credential: RedditCredential) async -> Response
 
   static let lifetime: TimeInterval = 10
 
   private struct Pending {
-    let task: Task<Response?, Never>
+    let task: Task<Response, Never>
     let started: Date
   }
 
@@ -29,7 +29,7 @@ final class PostCommentsPrefetch {
 
   init(
     fetch: @escaping Fetch = { subreddit, request, credential in
-      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort, altCredential: credential)
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort, account: credential)
     },
     credential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     now: @escaping () -> Date = { .now },
@@ -41,8 +41,8 @@ final class PostCommentsPrefetch {
     self.sleep = sleep
   }
 
-  func request(postID: String, commentID: ThingID?, sort: CommentSortOption) -> Request {
-    Request(account: credential()?.authorizationID, postID: postID, commentID: commentID, sort: sort)
+  func request(account: RedditCredential.AuthorizationID?, postID: String, commentID: ThingID?, sort: CommentSortOption) -> Request {
+    Request(account: account, postID: postID, commentID: commentID, sort: sort)
   }
 
   func start(for dest: Router.NavDest) {
@@ -82,7 +82,7 @@ final class PostCommentsPrefetch {
     pending[request] = nil
   }
 
-  func take(_ request: Request) -> Task<Response?, Never>? {
+  func take(_ request: Request) -> Task<Response, Never>? {
     guard let entry = pending.removeValue(forKey: request) else { return nil }
     guard now().timeIntervalSince(entry.started) < Self.lifetime else {
       entry.task.cancel()

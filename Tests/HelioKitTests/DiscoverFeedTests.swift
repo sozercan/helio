@@ -34,7 +34,7 @@ struct DiscoverFeedTests {
       hideFilteredContent: true,
       contentFilter: { ContentFilter(ContentFilterDefSettings(hideNSFW: hideNSFW)) },
       currentCredential: { Self.testCredential },
-      fetchFn: { _, _, _, _, _ in (rows, nil) },
+      fetchFn: { _, _, _, _, _ in .page(rows, nil) },
     )
     await manager.reload()
     #expect(names(manager.entities) == ["placeholder_a", "placeholder_nsfw"])

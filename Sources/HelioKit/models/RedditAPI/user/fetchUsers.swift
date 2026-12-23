@@ -6,9 +6,9 @@ import NukeUI
 import SwiftUI
 
 extension RedditAPI {
-  func fetchUsers(_ ids: [String]) async -> MultipleUsersDictionary? {
+  func fetchUsers(_ ids: [String], account: RedditCredential) async -> MultipleUsersDictionary? {
     let payload = FetchUsersByIDPayload(ids: String(ids.joined(separator: ",")))
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/user_data_by_account_ids", method: .get, params: payload, paramsLocation: .queryString, decodable: MultipleUsersDictionary.self) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/user_data_by_account_ids", method: .get, params: payload, paramsLocation: .queryString, decodable: MultipleUsersDictionary.self, account: account) {
     case let .success(data):
       return data
     case let .failure(error):

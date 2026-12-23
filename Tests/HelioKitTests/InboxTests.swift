@@ -37,13 +37,13 @@ struct InboxTests {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [InboxRequestProtocol.self]
     let credential = credential
-    return RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+    return RedditAPI(session: Session(configuration: configuration))
   }
 
   @Test(arguments: InboxFolder.allCases)
   func requestsEachFolder(_ folder: InboxFolder) async throws {
     let api = api(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#)
-    _ = await api.fetchInbox(folder: folder, limit: 10, altCredential: credential)
+    _ = await api.fetchInbox(folder: folder, limit: 10, account: credential)
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
     #expect(request.url?.path == "/message/\(folder.rawValue).json")
@@ -52,13 +52,13 @@ struct InboxTests {
 
   @Test func reportsRedditsComposeError() async {
     let api = api(body: #"{"json":{"errors":[["USER_DOESNT_EXIST","that user doesn't exist","to"]]}}"#)
-    let result = await api.composeMessage(to: "nobody", subject: "Hi", text: "Hello", altCredential: credential)
+    let result = await api.composeMessage(to: "nobody", subject: "Hi", text: "Hello", account: credential)
     #expect(result == .rejected("that user doesn't exist"))
   }
 
   @Test func sendsAComposedMessage() async throws {
     let api = api(body: #"{"json":{"errors":[]}}"#)
-    let result = await api.composeMessage(to: "someone", subject: "Hi", text: "Hello", altCredential: credential)
+    let result = await api.composeMessage(to: "someone", subject: "Hi", text: "Hello", account: credential)
     #expect(result == .sent)
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     #expect(request.url?.path == "/api/compose")
@@ -67,7 +67,7 @@ struct InboxTests {
 
   @Test(arguments: ["{}", ""]) func marksEveryMessageRead(body: String) async throws {
     let api = api(body: body)
-    #expect(await api.readAllMessages(altCredential: credential))
+    #expect(await api.readAllMessages(account: credential))
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     #expect(request.url?.path == "/api/read_all_messages")
     #expect(request.httpMethod == "POST")
@@ -82,7 +82,7 @@ struct InboxTests {
   @Test func clearsTheUnreadCountAfterReadingTheInbox() async throws {
     let credential = credential
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":4}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(profile.unreadCount == 4)
     profile.markInboxRead(for: nil)
@@ -98,7 +98,7 @@ struct InboxTests {
     var resume: CheckedContinuation<UserData?, Never>?
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       await withCheckedContinuation { resume = $0 }
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     let load = profile.reload()
     while resume == nil {
       await Task.yield()
@@ -116,7 +116,7 @@ struct InboxTests {
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       calls += 1
       return nil
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(calls == 1)
     profile.reloadIfStale()
@@ -132,7 +132,7 @@ struct InboxTests {
     let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in
       calls += 1
       return data
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     #expect(calls == 1)
     profile.reloadIfStale(now: Date().addingTimeInterval(4 * 60))
@@ -151,7 +151,7 @@ struct InboxTests {
   @Test func adjustsTheUnreadCountForTheLoadedAccountOnly() async throws {
     let credential = credential
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":1}"#.utf8))
-    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, persistUserName: { _, _ in })
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in data }, confirmUser: { _, _ in })
     await profile.refresh()
     profile.adjustUnread(by: -1, for: credential.authorizationID)
     profile.adjustUnread(by: -1, for: credential.authorizationID)
@@ -174,7 +174,7 @@ struct InboxTests {
         return first
       }
       return await withCheckedContinuation { resume = $0 }
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     profile.markInboxRead(for: credential.authorizationID)
     let load = profile.reload()
@@ -213,7 +213,7 @@ struct InboxTests {
         return await withCheckedContinuation { resume = $0 }
       }
       return afterToggle
-    }, persistUserName: { _, _ in })
+    }, confirmUser: { _, _ in })
     await profile.refresh()
     let load = profile.reload()
     while resume == nil {

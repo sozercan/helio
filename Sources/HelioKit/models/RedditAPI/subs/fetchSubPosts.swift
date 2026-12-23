@@ -7,25 +7,14 @@ extension RedditAPI {
     showAll && !isWebSession && feed.community != nil ? "all" : nil
   }
 
-  func fetchSubPosts(_ feed: Feed, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, sort: SubListingSortOption = .best, after: String? = nil, showAll: Bool = false, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
-    let account = if let altCredential {
-      altCredential
-    } else {
-      await captureAccount()
-    }
-    guard let account, let path = feed.path(userName: account.userName) else { return nil }
+  func fetchSubPosts(_ feed: Feed, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, sort: SubListingSortOption = .best, after: String? = nil, showAll: Bool = false, account: RedditCredential) async -> PageResult<Either<PostData, CommentData>> {
+    guard let path = feed.path(userName: account.userName) else { return .failure(.notSignedIn) }
     let showParam = Self.resolvedShowParameter(feed: feed, showAll: showAll, isWebSession: account.isWebSession)
     let params = FetchSubPostsPayload(limit: limit, after: after, show: showParam)
 
     let urlString = "\(RedditAPI.redditApiURLBase)\(path)\(Self.listingEndpoint(sort))".replacingOccurrences(of: " ", with: "%20")
 
-    switch await self.doRequest(urlString, method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<PostData, CommentData>>.self, altCredential: account) {
-    case let .success(data):
-      return (data.data?.children, data.data?.after)
-    case let .failure(error):
-      print(error)
-      return nil
-    }
+    return await fetchPage(urlString, params: params, account: account)
   }
 
   static func listingEndpoint(_ sort: SubListingSortOption) -> String {

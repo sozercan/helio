@@ -32,7 +32,7 @@ struct StoragePanel: View {
           } label: {
             Label("Export Settings", systemImage: "square.and.arrow.up")
           }
-          .id("Export Settings")
+          .settingID(.exportSettings)
           .fileExporter(isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "HelioSettings-" + Date().ISO8601Format()) { result in
             switch result {
             case .success: backupMessage = String(localized: "Settings exported.")
@@ -45,7 +45,7 @@ struct StoragePanel: View {
           } label: {
             Label("Import Settings", systemImage: "square.and.arrow.down")
           }
-          .id("Import Settings")
+          .settingID(.importSettings)
         }
         .fileImporter(isPresented: $doImport, allowedContentTypes: [.json]) { result in
           do {
@@ -79,7 +79,7 @@ struct StoragePanel: View {
           } label: {
             Label("Clear Cache (\(totalCacheSize))", systemImage: "trash")
           }
-          .id("Clear Cache")
+          .settingID(.clearCache)
           .task {
             await calculateTotalCacheSize()
           }
@@ -91,7 +91,7 @@ struct StoragePanel: View {
             Label("Clear read history", systemImage: "eye.slash")
               .foregroundStyle(.red)
           }
-          .id("Clear read history")
+          .settingID(.clearReadHistory)
 
           WListButton {
             showClearFavoritesAlert = true
@@ -99,7 +99,7 @@ struct StoragePanel: View {
             Label("Clear \(userCollections.likedButNotSubbed.count) Local Favorites", systemImage: "heart.slash.fill")
               .foregroundStyle(.red)
           }
-          .id("Local Favorites")
+          .settingID(.localFavorites)
         }
         Section {
           WListButton {
@@ -108,7 +108,7 @@ struct StoragePanel: View {
             Label("Reset preferences", systemImage: "trash")
               .foregroundStyle(.red)
           }
-          .id("Reset preferences")
+          .settingID(.resetPreferences)
         }
       }
       .themedListSection()

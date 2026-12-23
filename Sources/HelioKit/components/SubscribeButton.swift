@@ -8,10 +8,10 @@ struct SubscribeButton: View {
   var isSmall: Bool = false
   @State var loading = false
   @GestureState var pressing = false
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
-    let authorization = RedditCredentialsManager.profile.authorizationID
-    let subscribed = subs.membership(fullname: subreddit.data?.name, credentialID: authorization?.credentialID).subscribed
+    let subscribed = subs.membership(fullname: subreddit.data?.name, credentialID: account?.id).subscribed
     if let _ = subreddit.data {
       HStack {
         Group {
@@ -52,12 +52,12 @@ struct SubscribeButton: View {
       .brightness(pressing ? -0.1 : 0)
       .contentShape(Rectangle())
       .onTapGesture {
-        guard !loading, let authorization else { return }
+        guard !loading, let account else { return }
         withAnimation(spring) {
           loading = true
         }
         doThisAfter(0.3) {
-          subreddit.subscribeToggle(expectedAuthorization: authorization) {
+          subreddit.subscribeToggle(account: account.credential) {
             withAnimation(spring) {
               loading = false
             }

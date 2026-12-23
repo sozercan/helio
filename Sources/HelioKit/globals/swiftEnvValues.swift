@@ -30,8 +30,8 @@ private struct IsInSidebarKey: EnvironmentKey {
   static let defaultValue = false
 }
 
-private struct BrighterBGKey: EnvironmentKey {
-  static let defaultValue = false
+private struct ThemeSurfaceKey: EnvironmentKey {
+  static let defaultValue = ThemeSurface.window
 }
 
 private struct PrimaryBGContextKey: EnvironmentKey {
@@ -76,9 +76,9 @@ extension EnvironmentValues {
     set { self[EnableSwipeAnywhereKey.self] = newValue }
   }
 
-  var brighterBG: Bool {
-    get { self[BrighterBGKey.self] }
-    set { self[BrighterBGKey.self] = newValue }
+  var themeSurface: ThemeSurface {
+    get { self[ThemeSurfaceKey.self] }
+    set { self[ThemeSurfaceKey.self] = newValue }
   }
 
   var isInSidebar: Bool {

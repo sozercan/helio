@@ -26,6 +26,7 @@ struct PostLinkCompactThumbPlaceholder: View, Equatable {
 struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.screenAccount) private var account
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
     lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.forceNSFW == rhs.forceNSFW
   }
@@ -72,7 +73,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @ViewBuilder
   func votesPiece() -> some View {
     if let data = post.data, defSettings.showVotesCluster {
-      VotesCluster(votesKit: data.votesKit, voteAction: post.vote, vertical: true, showUpVoteRatio: defSettings.showUpVoteRatio)
+      VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, vertical: true, showUpVoteRatio: defSettings.showUpVoteRatio)
     }
   }
 

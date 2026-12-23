@@ -28,7 +28,7 @@ struct AppearanceDefSettings: Equatable, Hashable, Codable, Defaults.Serializabl
   var themeStoreTint: Bool = true
   var colorScheme: AppColorScheme = .system
 
-  func showsDarkBackground(themeID: String) -> Bool {
-    colorScheme != .light && ThemePreset.all.first(where: { $0.id == themeID })?.followsDarkBackground == true
+  func showsDarkBackground(themeID: ThemeID) -> Bool {
+    colorScheme != .light && ThemePreset.with(themeID)?.followsDarkBackground == true
   }
 }

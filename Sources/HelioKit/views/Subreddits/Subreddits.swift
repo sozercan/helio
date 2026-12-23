@@ -33,6 +33,7 @@ struct Subreddits: View, Equatable {
   @State private var searchText: String = ""
   @State private var searchPresented = false
   @State private var namingMulti = false
+  @Environment(\.screenAccount) private var account
   @FocusState private var searchFocused: Bool
 
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
@@ -195,7 +196,7 @@ struct Subreddits: View, Equatable {
               }
               .onDelete { offsets in
                 for offset in offsets {
-                  favorites[offset].subreddit().favoriteToggle()
+                  favorites[offset].subreddit().favoriteToggle(account: account?.credential)
                 }
               }
             }
@@ -233,7 +234,7 @@ struct Subreddits: View, Equatable {
     .listStyle(.sidebar)
     .scrollDismissesKeyboard(.immediately)
     .loader(!loaded && subreddits.isEmpty)
-    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: RedditCredentialsManager.shared.selectedCredential?.userName == nil ? nil : { namingMulti = true })
+    .subsSearchAndEdit($searchText, isPresented: $searchPresented, focused: $searchFocused, newMulti: account?.user == nil ? nil : { namingMulti = true })
     .newMultiAlerts(isPresented: $namingMulti)
     .commandTarget(CommandTargets.Target(kind: .subs, refresh: { Task { await refresh() } }, focusSearch: {
       searchPresented = true
@@ -255,17 +256,18 @@ struct Subreddits: View, Equatable {
   }
 
   private func refresh() async {
+    guard let credential = account?.credential else { return }
     Task(priority: .utility) {
-      _ = await RedditAPI.shared.fetchMyMultis()
+      _ = await RedditAPI.shared.fetchMyMultis(account: credential)
     }
-    _ = await RedditAPI.shared.fetchSubsAndSyncCoreData()
+    _ = await RedditAPI.shared.fetchSubsAndSyncCoreData(account: credential)
   }
 
   func deleteFromList(at offsets: IndexSet, in subs: [CachedSub]) {
     for i in offsets where subs.indices.contains(i) {
       let sub = subs[i]
       Task(priority: .background) {
-        Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true)
+        Subreddit(data: SubredditData(entity: sub)).subscribeToggle(optimistic: true, account: account?.credential)
       }
     }
   }

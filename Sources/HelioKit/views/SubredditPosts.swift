@@ -10,14 +10,11 @@ struct SubredditPosts: View, Equatable {
 
   @Environment(\.useTheme) private var selectedTheme
   @State private var submitting = false
+  @Environment(\.screenAccount) private var account
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    guard sorting != nil || !subreddit.feed.isSorted else { return nil }
-    if let result = await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities = result.0 {
-      return (entities, result.1)
-    }
-    return nil
+  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
   }
 
   static func acceptsPosts(_ subreddit: Subreddit) -> Bool {
@@ -40,7 +37,7 @@ struct SubredditPosts: View, Equatable {
     let feed = subreddit.feed
     RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], stateOwner: subreddit)
       .sheet(isPresented: $submitting) {
-        SubmitPostSheet(subreddit: subreddit.name?.name ?? "")
+        SubmitPostSheet(subreddit: subreddit.name?.name ?? "", account: account)
       }
   }
 }

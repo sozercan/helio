@@ -29,8 +29,7 @@ final class GlobalSearch {
 
   enum Trigger { case edit, submit, refresh }
 
-  typealias Page = (entities: [RedditEntityType], after: String?)
-  typealias Fetch = @MainActor (Query, String?, FeedItemsManager.FetchContext) async -> Page?
+  typealias Fetch = @MainActor (Query, String?, FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType>
 
   private(set) lazy var manager = FeedItemsManager(
     sorting: nil,
@@ -39,8 +38,12 @@ final class GlobalSearch {
     contentFilter: contentFilter,
     currentCredential: currentCredential,
     fetchFn: { [weak self] after, _, _, _, context in
-      guard let self, let page = await self.fetch(self.active, after, context) else { return nil }
-      return (page.entities, page.after == after ? nil : page.after)
+      guard let self else { return .failure(.cancelled) }
+      return await self.fetch(self.active, after, context).map { page in
+        var page = page
+        page.after = page.after == after ? nil : page.after
+        return page
+      }
     },
   )
   let subreddit = Subreddit(.all)
@@ -65,22 +68,18 @@ final class GlobalSearch {
     self.fetch = fetch ?? { [subreddit] query, after, context in
       switch query.type {
       case .subreddit:
-        guard let page = await directoryAPI.searchSubreddits(query.text, after: after, limit: context.limit, altCredential: context.credential) else { return nil }
-        return (page.communities.map { .subreddit(Subreddit(data: $0)) }, page.after)
+        await directoryAPI.searchSubreddits(query.text, after: after, limit: context.limit, account: context.credential).map { $0.compactMap { .subreddit(Subreddit(data: $0)) } }
       case .user:
-        guard let page = await directoryAPI.searchUsers(query.text, after: after, limit: context.limit, altCredential: context.credential) else { return nil }
-        context.visibility.tally.add(page.unavailable)
-        return (page.users.map { .user(User(data: $0)) }, page.after)
+        await directoryAPI.searchUsers(query.text, after: after, limit: context.limit, account: context.credential).map { $0.compactMap { .user(User(data: $0)) } }
       case .post:
-        guard let (entities, next) = await subreddit.fetchPosts(after: after, search: FeedQuery(text: query.text), searchSort: query.sorting, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility, layoutScope: .standard), let entities else { return nil }
-        let posts = entities.filter { entity in
-          if case .post = entity {
-            return true
+        await subreddit.fetchPosts(after: after, search: FeedQuery(text: query.text), searchSort: query.sorting, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility, layoutScope: .standard).map { page in
+          page.compactMap { entity in
+            if case .post = entity {
+              return entity
+            }
+            return nil
           }
-          return false
         }
-        context.visibility.tally.add(entities.count - posts.count)
-        return (posts, next)
       }
     }
   }

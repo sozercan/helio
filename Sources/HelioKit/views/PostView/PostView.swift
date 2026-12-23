@@ -16,7 +16,6 @@ struct PostView: View, Equatable {
   @Default(.PostPageDefSettings) private var defSettings
   @Default(.CommentsSectionDefSettings) var commentsSectionDefSettings
   @Default(.CommentLinkDefSettings) private var commentLinkDefSettings
-  @Default(.GeneralDefSettings) private var generalDefSettings
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.globalLoaderStart) private var globalLoaderStart
   @Environment(\.globalLoaderDismiss) private var globalLoaderDismiss
@@ -87,7 +86,7 @@ struct PostView: View, Equatable {
     #else
       let startHidden = true
     #endif
-    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID?.rowID ?? "")", owner: post) { PostSession(sort: sort, hideElements: startHidden) })
+    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(account: .selected, sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID?.rowID ?? "")", owner: post) { PostSession(account: .selected, sort: sort, hideElements: startHidden) })
   }
 
   static func initialSort(for post: Post) -> CommentSortOption {
@@ -96,18 +95,30 @@ struct PostView: View, Equatable {
     return defSettings.perPostSort ? (defSettings.postSorts[post.id] ?? preferred) : preferred
   }
 
-  func asyncFetch(full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil, takesPrefetch: Bool = false) async {
+  func asyncFetch(refreshing: Bool = false, full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil, takesPrefetch: Bool = false) async {
     let request = commentsLoad.begin()
-    let commentID = ignoreSpecificComment ? nil : highlightID
-    let prefetch = PostCommentsPrefetch.shared
-    let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(postID: post.id, commentID: commentID, sort: sort)) : nil
-    let result = await post.refreshPost(commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
-    guard commentsLoad.isCurrent(request) else { return }
-    guard let result, let newComments = result.0 else {
-      commentsLoad.finish(failed: true)
+    let opened = session.account
+    let account = refreshing || opened?.credential == nil ? ScreenAccount.selected : opened
+    let full = full || account != opened
+    guard let credential = account?.credential else {
+      commentsLoad.finish(.notSignedIn)
       return
     }
-    commentsLoad.finish(failed: false)
+    let commentID = ignoreSpecificComment ? nil : highlightID
+    let prefetch = PostCommentsPrefetch.shared
+    let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
+    let result = await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    guard commentsLoad.isCurrent(request) else { return }
+    let newComments: [Comment]
+    switch result {
+    case let .success(comments):
+      newComments = comments
+    case let .failure(failure):
+      commentsLoad.finish(failure)
+      return
+    }
+    commentsLoad.finish()
+    session.account = account
     newComments.forEach { $0.parentHelio = comments }
     comments = newComments
     Task(priority: .utility) {
@@ -143,6 +154,10 @@ struct PostView: View, Equatable {
 
   func updatePost() {
     Task(priority: .userInitiated) { await asyncFetch() }
+  }
+
+  private func refresh() {
+    Task(priority: .userInitiated) { await asyncFetch(refreshing: true) }
   }
 
   var body: some View {
@@ -202,7 +217,7 @@ struct PostView: View, Equatable {
       .environment(\.defaultMinListRowHeight, 1)
       .listStyle(.plain)
       .refreshable {
-        await asyncFetch()
+        await asyncFetch(refreshing: true)
       }
       .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
       .environment(\.revealComment, commentRevealer)
@@ -284,13 +299,13 @@ struct PostView: View, Equatable {
 
         Task(priority: .utility) {
           if post.helioData?.layoutScope == .feed(subreddit.feed) {
-            await subreddit.loadIfNeeded()
+            await subreddit.loadIfNeeded(account: session.account?.credential)
           }
         }
       }
-      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
+      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: refresh, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, vote: { [session] action in await post.vote(action, account: session.account?.credential) }, actions: actions), updatingWith: ObjectIdentifier(post))
       .sheet(isPresented: $showReplyModal) {
-        ReplyModalPost(post: post, updateComments: {
+        ReplyModalPost(post: post, account: session.account, updateComments: {
           ignoreSpecificComment = true
           updatePost()
         })
@@ -306,6 +321,7 @@ struct PostView: View, Equatable {
         .allowsHitTesting(false)
       }
     }
+    .environment(\.screenAccount, session.account)
   }
 
   private var actions: [ScreenAction] {
@@ -390,7 +406,7 @@ struct PostView: View, Equatable {
     let inlineActions = !defSettings.floatingActions
     let showSkipper = commentsSectionDefSettings.commentSkipper
     let skipperOnLeft = !inlineActions || commentLinkDefSettings.jumpNextCommentButtonLeft
-    let activeUsername = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.userName
+    let activeUsername = session.account?.user?.name
     if showSkipper || !inlineActions {
       GlassEffectContainer(spacing: 12) {
         HStack(spacing: 12) {
@@ -446,6 +462,7 @@ struct PostView: View, Equatable {
 @MainActor
 @Observable
 final class PostSession {
+  var account: ScreenAccount?
   var sort: CommentSortOption
   let commentsLoad = CommentsLoad()
   var comments: [Comment] = []
@@ -459,7 +476,8 @@ final class PostSession {
   @ObservationIgnored private var savedRowIDs: Set<String> = []
   @ObservationIgnored private(set) var scrolled = false
 
-  init(sort: CommentSortOption, hideElements: Bool = true) {
+  init(account: ScreenAccount?, sort: CommentSortOption, hideElements: Bool = true) {
+    self.account = account
     self.sort = sort
     self.hideElements = hideElements
   }
@@ -507,15 +525,15 @@ final class PostSession {
 final class CommentsLoad {
   private(set) var started = false
   private(set) var loaded = false
-  private(set) var failed = false
+  private(set) var failure: RequestFailure?
   @ObservationIgnored private var generation = 0
 
   func begin() -> Int {
     started = true
-    if failed {
+    if failure != nil {
       loaded = false
     }
-    failed = false
+    failure = nil
     generation += 1
     return generation
   }
@@ -524,8 +542,8 @@ final class CommentsLoad {
     request == generation
   }
 
-  func finish(failed: Bool = false) {
-    self.failed = failed
+  func finish(_ failure: RequestFailure? = nil) {
+    self.failure = failure
     loaded = true
   }
 }

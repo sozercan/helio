@@ -13,10 +13,10 @@ struct GeneralPanel: View {
       Group {
         Section("App") {
           Toggle("Haptic feedback", isOn: $behavior.haptics)
-            .id("Haptic feedback")
+            .settingID(.hapticFeedback)
           if Biometrics.supportsAppLock {
             Toggle("Lock Helio With \(Biometrics().biometricType())", isOn: $general.useAuth)
-              .id("Lock Helio")
+              .settingID(.appLock)
           }
         }
 
@@ -27,9 +27,9 @@ struct GeneralPanel: View {
             Text("Use default browser")
             Text("Some links may open in an installed app.")
           }
-          .id("Use default browser")
+          .settingID(.defaultBrowser)
           Toggle("Open YouTube externally", isOn: $behavior.openYoutubeApp)
-            .id("Open YouTube externally")
+            .settingID(.openYouTubeExternally)
           WSNavigationLink(.setting(.webExtensions), String(localized: "Web extensions"))
         }
 
@@ -38,7 +38,7 @@ struct GeneralPanel: View {
             Defaults[.indexSubredditsInSpotlight] = enabled
             SpotlightSync.shared.refreshFromStore()
           }))
-          .id("Show subscriptions in Spotlight")
+          .settingID(.showSubscriptionsInSpotlight)
         } footer: {
           Text("Lets you find your subscribed subreddits from Spotlight search. The index stays on this device.")
         }

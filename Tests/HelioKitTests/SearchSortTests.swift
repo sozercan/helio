@@ -44,7 +44,7 @@ struct SearchSortTests {
 
   @MainActor
   @Test func searchingInAFeedUsesTheDefaultSearchSortAndLeavesTheFeedsSortAlone() {
-    let manager = FeedItemsManager(sorting: .rising, defaultSearchSort: { .top(.year) }, fetchFn: { _, _, _, _, _ in nil })
+    let manager = FeedItemsManager(sorting: .rising, defaultSearchSort: { .top(.year) }, fetchFn: { _, _, _, _, _ in .failed })
     #expect(manager.query.search == nil)
     manager.searchQuery.setNow("cats")
     #expect(manager.query.search == FeedQuery(text: "cats"))
@@ -58,7 +58,7 @@ struct SearchSortTests {
 
   @MainActor
   @Test func filteringByFlairKeepsTheOrderClosestToTheFeeds() {
-    let manager = FeedItemsManager(sorting: .top(.week), defaultSearchSort: { .new }, fetchFn: { _, _, _, _, _ in nil })
+    let manager = FeedItemsManager(sorting: .top(.week), defaultSearchSort: { .new }, fetchFn: { _, _, _, _, _ in .failed })
     manager.selectedFilter = ShallowCachedFilter(subID: "apple", text: "News", rawType: "flair")
     #expect(manager.query.search == FeedQuery(flair: "News"))
     #expect(manager.query.searchSort == .top(.week))

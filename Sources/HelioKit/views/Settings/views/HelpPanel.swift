@@ -23,7 +23,7 @@ struct HelpPanel: View {
           WSListButton(String(localized: "Report a Bug"), icon: "ladybug") {
             openURL(URL(string: "https://github.com/sozercan/helio/issues")!)
           }
-          .id("Report a Bug")
+          .settingID(.reportBug)
           WListButton {
             exportRedactedDiagnostics()
           } label: {
@@ -35,7 +35,7 @@ struct HelpPanel: View {
               }
             }
           }
-          .id("Export Redacted Diagnostics")
+          .settingID(.exportDiagnostics)
           .disabled(exportingDiagnostics)
         }
       }

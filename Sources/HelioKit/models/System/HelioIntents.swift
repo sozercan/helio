@@ -20,7 +20,7 @@ public struct OpenSubredditIntent: AppIntent {
   @MainActor
   public func perform() async throws -> some IntentResult {
     guard let subreddit = SubredditName(name) else { return .result() }
-    WindowState.active.nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(.init(named: subreddit)))), true)
+    AppLock.shared.whenUnlocked { WindowState.active.nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(.init(named: subreddit)))), true) }
     return .result()
   }
 }
@@ -34,9 +34,11 @@ public struct OpenInboxIntent: AppIntent {
 
   @MainActor
   public func perform() async throws -> some IntentResult {
-    let nav = WindowState.active.nav
-    nav[.inbox].fullPath = []
-    nav.activeTab = .inbox
+    AppLock.shared.whenUnlocked {
+      let nav = WindowState.active.nav
+      nav[.inbox].fullPath = []
+      nav.activeTab = .inbox
+    }
     return .result()
   }
 }
@@ -50,7 +52,7 @@ public struct SearchRedditIntent: AppIntent {
 
   @MainActor
   public func perform() async throws -> some IntentResult {
-    QuickAction.search.perform()
+    AppLock.shared.whenUnlocked { QuickAction.search.perform() }
     return .result()
   }
 }

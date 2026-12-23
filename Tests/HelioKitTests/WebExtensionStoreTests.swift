@@ -26,13 +26,23 @@ struct WebExtensionStoreTests {
     #expect(ext.name == "Blocker")
     #expect(ext.version == "1.2")
     #expect(ext.isEnabled)
-    #expect(store.changedSinceLaunch)
     try FileManager.default.removeItem(at: source)
     #expect(store.enabledFolders.map(\.id) == [ext.id])
 
     let reopened = WebExtensionStore(directory: root.appending(path: "store"))
     #expect(reopened.extensions == [ext])
-    #expect(!reopened.changedSinceLaunch)
+  }
+
+  @Test func onlyADifferenceFromWhatIsLoadedNeedsARelaunch() {
+    func needsRelaunch(_ enabled: Set<String>, atStart: Set<String>?, loaded: Set<String>) -> Bool {
+      WebExtensionRuntime.needsRelaunch(enabled: enabled, enabledAtStart: atStart, loaded: loaded)
+    }
+    #expect(needsRelaunch([], atStart: ["a"], loaded: ["a"]))
+    #expect(!needsRelaunch(["a"], atStart: ["a"], loaded: ["a"]))
+    #expect(needsRelaunch(["a", "b"], atStart: ["a"], loaded: ["a"]))
+    #expect(!needsRelaunch(["broken"], atStart: ["broken"], loaded: []))
+    #expect(!needsRelaunch([], atStart: ["broken"], loaded: []))
+    #expect(!needsRelaunch(["a"], atStart: nil, loaded: []))
   }
 
   @Test func aFolderWithoutAManifestIsRefused() throws {

@@ -3,32 +3,18 @@ import Testing
 @testable import HelioKit
 
 struct SubmitPostTests {
-  private func submission(_ kind: RedditAPI.SubmitKind, title: String = "A title", url: String = "") -> RedditAPI.Submission {
-    RedditAPI.Submission(subreddit: "swift", kind: kind, title: title, text: "body", url: url)
+  private func body(_ kind: RedditAPI.SubmitKind, title: String = "A title", url: String = "", image: Data? = nil) -> RedditAPI.Submission.Body? {
+    PostForm(kind: kind, title: title, text: "body", url: url).submission(to: "swift", image: image)?.body
   }
 
   @Test func requiresATitleAndWhatTheKindNeeds() {
-    #expect(SubmitPostSheet.canPost(submission(.text), hasImage: false))
-    #expect(!SubmitPostSheet.canPost(submission(.text, title: "   "), hasImage: false))
-    #expect(!SubmitPostSheet.canPost(submission(.text, title: String(repeating: "a", count: 301)), hasImage: false))
-    #expect(!SubmitPostSheet.canPost(submission(.link, url: "not a url"), hasImage: false))
-    #expect(SubmitPostSheet.canPost(submission(.link, url: "https://example.com"), hasImage: false))
-    #expect(!SubmitPostSheet.canPost(submission(.image), hasImage: false))
-    #expect(SubmitPostSheet.canPost(submission(.image), hasImage: true))
-  }
-
-  @Test func sendsOnlyTheFieldsForTheChosenKind() {
-    let text = RedditAPI.SubmitPayload(submission(.text, url: "https://ignored.example"))
-    #expect(text.kind == "self")
-    #expect(text.text == "body")
-    #expect(text.url == nil)
-    let link = RedditAPI.SubmitPayload(submission(.link, url: " https://example.com "))
-    #expect(link.kind == "link")
-    #expect(link.text == nil)
-    #expect(link.url == "https://example.com")
-    let image = RedditAPI.SubmitPayload(submission(.image), mediaURL: "https://reddit-uploaded-media.s3-accelerate.amazonaws.com/key")
-    #expect(image.kind == "image")
-    #expect(image.url == "https://reddit-uploaded-media.s3-accelerate.amazonaws.com/key")
+    #expect(body(.text, url: "https://ignored.example") == .text("body"))
+    #expect(body(.text, title: "   ") == nil)
+    #expect(body(.text, title: String(repeating: "a", count: 301)) == nil)
+    #expect(body(.link, url: "not a url") == nil)
+    #expect(body(.link, url: " https://example.com ") == .link("https://example.com"))
+    #expect(body(.image) == nil)
+    #expect(body(.image, image: Data([1])) == .image(Data([1])))
   }
 
   @Test func buildsTheUploadedMediaURLFromTheLease() throws {
