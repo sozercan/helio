@@ -1,5 +1,4 @@
 import CoreData
-import Defaults
 import PhotosUI
 import SwiftUI
 
@@ -9,7 +8,7 @@ struct SubmitPostSheet: View {
 
   @Environment(\.dismiss) private var dismiss
   @Environment(\.managedObjectContext) private var viewContext
-  @State private var submission: RedditAPI.Submission
+  @State private var form = PostForm()
   @State private var flairs: [RedditAPI.LinkFlair] = []
   @State private var photo: PhotosPickerItem?
   @State private var imageData: Data?
@@ -20,24 +19,13 @@ struct SubmitPostSheet: View {
   @State private var account: ScreenAccount?
   @State private var offerRecovery = false
 
-  static let titleLimit = 300
-
   init(subreddit: String, account: ScreenAccount?) {
     self.subreddit = subreddit
     _account = State(initialValue: account)
-    _submission = State(initialValue: RedditAPI.Submission(subreddit: subreddit, kind: .text, title: ""))
   }
 
-  static func canPost(_ submission: RedditAPI.Submission, hasImage: Bool) -> Bool {
-    let title = submission.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !title.isEmpty, title.count <= titleLimit else { return false }
-    switch submission.kind {
-    case .text: return true
-    case .link:
-      let url = URL(string: submission.url.trimmingCharacters(in: .whitespacesAndNewlines))
-      return url?.scheme == "https" || url?.scheme == "http"
-    case .image: return hasImage
-    }
+  private var submission: RedditAPI.Submission? {
+    form.submission(to: subreddit, image: imageData)
   }
 
   var body: some View {
@@ -45,28 +33,28 @@ struct SubmitPostSheet: View {
       Form {
         account?.label
         Section {
-          Picker("Type", selection: $submission.kind) {
+          Picker("Type", selection: $form.kind) {
             ForEach(RedditAPI.SubmitKind.allCases) { kind in
               Label(kind.title, systemImage: kind.systemImage).tag(kind)
             }
           }
           .pickerStyle(.segmented)
-          TextField("Title", text: $submission.title, axis: .vertical)
-          if submission.title.count > Self.titleLimit {
-            Text("Titles can be up to \(Self.titleLimit) characters.")
+          TextField("Title", text: $form.title, axis: .vertical)
+          if form.title.count > PostForm.titleLimit {
+            Text("Titles can be up to \(PostForm.titleLimit) characters.")
               .font(.footnote)
               .foregroundStyle(.red)
           }
         }
 
-        switch submission.kind {
+        switch form.kind {
         case .text:
           Section {
-            MDEditor(text: $submission.text)
+            MDEditor(text: $form.text)
           }
         case .link:
           Section {
-            TextField("https://", text: $submission.url)
+            TextField("https://", text: $form.url)
               .keyboardType(.URL)
               .textInputAutocapitalization(.never)
               .autocorrectionDisabled()
@@ -91,9 +79,8 @@ struct SubmitPostSheet: View {
 
         Section {
           if !flairs.isEmpty {
-            Picker("Flair", selection: Binding(get: { submission.flairID }, set: { id in
-              submission.flairID = id
-              submission.flairText = flairs.first { $0.id == id }?.text
+            Picker("Flair", selection: Binding(get: { form.flair?.id }, set: { id in
+              form.flair = flairs.first { $0.id == id }
             })) {
               Text("None").tag(String?.none)
               ForEach(flairs) { flair in
@@ -101,9 +88,9 @@ struct SubmitPostSheet: View {
               }
             }
           }
-          Toggle("NSFW", isOn: $submission.nsfw)
-          Toggle("Spoiler", isOn: $submission.spoiler)
-          Toggle("Send replies to my inbox", isOn: $submission.sendReplies)
+          Toggle("NSFW", isOn: $form.nsfw)
+          Toggle("Spoiler", isOn: $form.spoiler)
+          Toggle("Send replies to my inbox", isOn: $form.sendReplies)
         }
 
         if let error {
@@ -125,7 +112,7 @@ struct SubmitPostSheet: View {
             ProgressView()
           } else {
             Button("Post") { Task { await post() } }
-              .disabled(account?.credential == nil || !Self.canPost(submission, hasImage: imageData != nil))
+              .disabled(account?.credential == nil || submission == nil)
           }
         }
       }
@@ -147,7 +134,7 @@ struct SubmitPostSheet: View {
       guard !Task.isCancelled else { return }
       imageData = prepared
     }
-    .task(id: submission) {
+    .task(id: form) {
       try? await Task.sleep(for: .milliseconds(500))
       guard !Task.isCancelled, !posted else { return }
       saveDraft()
@@ -186,74 +173,44 @@ struct SubmitPostSheet: View {
 
   private func loadDraft(recover: Bool = false) {
     guard let account, account.credential != nil, draft == nil else { return }
+    PostDraft.adoptSavedOptions(in: viewContext)
     guard let saved = storedDraft() ?? (recover ? storedDraft(legacy: true) : nil) else {
       offerRecovery = storedDraft(legacy: true) != nil
       return
     }
     saved.subredditName = account.draftKeys(for: subreddit.lowercased()).first
     draft = saved
-    submission.title = saved.title ?? ""
-    submission.text = saved.text ?? ""
-    submission.url = saved.url ?? ""
-    submission.flairID = saved.flairID
-    submission.flairText = saved.flairText
-    if let id = saved.uuid?.uuidString, let options = Defaults[.postDraftOptions][id] {
-      submission.kind = RedditAPI.SubmitKind(rawValue: options.kind) ?? .text
-      submission.nsfw = options.nsfw
-      submission.spoiler = options.spoiler
-      submission.sendReplies = options.sendReplies
-    } else if !(saved.url ?? "").isEmpty, (saved.text ?? "").isEmpty {
-      submission.kind = .link
-    }
+    form = saved.form
   }
 
   private func saveDraft() {
     guard let key = account?.draftKeys(for: subreddit.lowercased()).first else { return }
-    let isEmpty = submission.title.isEmpty && submission.text.isEmpty && submission.url.isEmpty
-    if isEmpty {
+    if form.isEmpty {
       deleteDraft()
       return
     }
     let target = draft.flatMap { $0.isDeleted ? nil : $0 } ?? storedDraft() ?? PostDraft(context: viewContext)
     target.uuid = target.uuid ?? UUID()
     target.subredditName = key
-    target.title = submission.title
-    target.text = submission.text
-    target.url = submission.url
-    target.flairID = submission.flairID
-    target.flairText = submission.flairText
+    target.form = form
     target.timestamp = Date()
-    if let id = target.uuid?.uuidString {
-      Defaults[.postDraftOptions][id] = PostDraftOptions(kind: submission.kind.rawValue, nsfw: submission.nsfw, spoiler: submission.spoiler, sendReplies: submission.sendReplies)
-    }
     draft = target
     try? viewContext.save()
   }
 
   private func deleteDraft() {
     guard let draft else { return }
-    if let id = draft.uuid?.uuidString {
-      Defaults[.postDraftOptions][id] = nil
-    }
     viewContext.delete(draft)
     self.draft = nil
     try? viewContext.save()
   }
 
   private func post() async {
-    guard let credential = account?.credential else { return }
+    guard let credential = account?.credential, let submission else { return }
     posting = true
     error = nil
     defer { posting = false }
-    var mediaURL: String?
-    if submission.kind == .image {
-      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData, account: credential) else {
-        error = String(localized: "Couldn't upload the photo. Try again.")
-        return
-      }
-      mediaURL = uploaded
-    }
-    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL, account: credential) {
+    switch await RedditAPI.shared.submit(submission, account: credential) {
     case let .posted(id, url):
       finish(postID: id ?? url.flatMap { getPostId(from: $0.absoluteString) })
     case let .processing(socket):
@@ -267,19 +224,10 @@ struct SubmitPostSheet: View {
       }
     case let .rejected(message):
       error = message
+    case .uploadFailed:
+      error = String(localized: "Couldn't upload the photo. Try again.")
     case .failed:
       error = String(localized: "Couldn't confirm the post. Check your profile before trying again.")
     }
   }
-}
-
-struct PostDraftOptions: Codable, Hashable, Defaults.Serializable {
-  var kind: String
-  var nsfw: Bool
-  var spoiler: Bool
-  var sendReplies: Bool
-}
-
-extension Defaults.Keys {
-  static let postDraftOptions = Key<[String: PostDraftOptions]>("postDraftOptions", default: [:])
 }

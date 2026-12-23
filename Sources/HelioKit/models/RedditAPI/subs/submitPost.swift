@@ -30,13 +30,16 @@ extension RedditAPI {
   }
 
   struct Submission: Equatable {
+    enum Body: Equatable {
+      case text(String)
+      case link(String)
+      case image(Data)
+    }
+
     var subreddit: String
-    var kind: SubmitKind
     var title: String
-    var text = ""
-    var url = ""
-    var flairID: String?
-    var flairText: String?
+    var body: Body
+    var flair: LinkFlair?
     var nsfw = false
     var spoiler = false
     var sendReplies = true
@@ -46,13 +49,13 @@ extension RedditAPI {
     case posted(id: String?, url: URL?)
     case processing(URL)
     case rejected(String)
+    case uploadFailed
     case failed
   }
 
   struct LinkFlair: Decodable, Identifiable, Hashable {
     let id: String
     let text: String?
-    let text_editable: Bool?
   }
 
   func fetchLinkFlairs(_ subreddit: String, account: RedditCredential) async -> [LinkFlair]? {
@@ -77,18 +80,14 @@ extension RedditAPI {
     var resubmit = true
     var raw_json = 1
 
-    init(_ submission: Submission, mediaURL: String? = nil) {
+    fileprivate init(_ submission: Submission, kind: SubmitKind, text: String? = nil, url: String? = nil) {
       sr = submission.subreddit
-      kind = submission.kind.rawValue
-      title = submission.title.trimmingCharacters(in: .whitespacesAndNewlines)
-      text = submission.kind == .text ? submission.text : nil
-      url = switch submission.kind {
-      case .text: nil
-      case .link: submission.url.trimmingCharacters(in: .whitespacesAndNewlines)
-      case .image: mediaURL
-      }
-      flair_id = submission.flairID
-      flair_text = submission.flairText
+      self.kind = kind.rawValue
+      title = submission.title
+      self.text = text
+      self.url = url
+      flair_id = submission.flair?.id
+      flair_text = submission.flair?.text
       nsfw = submission.nsfw
       spoiler = submission.spoiler
       sendreplies = submission.sendReplies
@@ -114,8 +113,18 @@ extension RedditAPI {
     }
   }
 
-  func submit(_ submission: Submission, mediaURL: String? = nil, account: RedditCredential) async -> SubmitResult {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: SubmitPayload(submission, mediaURL: mediaURL), decodable: SubmitResponse.self, account: account, attempt: Self.withoutTransientRetries) {
+  func submit(_ submission: Submission, account: RedditCredential) async -> SubmitResult {
+    let payload: SubmitPayload
+    switch submission.body {
+    case let .text(text):
+      payload = SubmitPayload(submission, kind: .text, text: text)
+    case let .link(url):
+      payload = SubmitPayload(submission, kind: .link, url: url)
+    case let .image(data):
+      guard let url = await uploadImage(data, account: account) else { return .uploadFailed }
+      payload = SubmitPayload(submission, kind: .image, url: url)
+    }
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: payload, decodable: SubmitResponse.self, account: account, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)

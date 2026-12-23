@@ -153,7 +153,7 @@ struct PostActionsTests {
     _ = await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: credential)
     #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
     PostActionsProtocol.requests.withLock { $0 = [] }
-    _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), account: credential)
+    _ = await api.submit(RedditAPI.Submission(subreddit: "swift", title: "Hi", body: .text("")), account: credential)
     #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
   }
 
@@ -174,7 +174,7 @@ struct PostActionsTests {
       PostActionsProtocol.requests.withLock { $0 = [] }
       _ = await api.report("t3_abc", reason: "Spam", subreddit: nil, account: account)
       _ = await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: account)
-      _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), account: account)
+      _ = await api.submit(RedditAPI.Submission(subreddit: "swift", title: "Hi", body: .text("")), account: account)
       _ = await api.fetchMoreReplies(comments: ["c1"], moreID: "m1", postFullname: "t3_abc", account: account)
       _ = await api.vote(.up, id: "t3_abc", account: account)
       _ = await api.save(true, id: "t3_abc", account: account)
@@ -183,6 +183,36 @@ struct PostActionsTests {
       #expect(Set(sent.compactMap { $0.url?.path }).count == 6)
       #expect(sent.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(token)" })
     }
+  }
+
+  @Test func sendsOnlyTheFieldsForTheKindOfPost() async throws {
+    let api = api()
+    func send(_ body: RedditAPI.Submission.Body) async throws -> String {
+      _ = await api.submit(.init(subreddit: "swift", title: "Hi", body: body), account: credential)
+      return try lastRequest().form
+    }
+    let text = try await send(.text("body"))
+    #expect(text.contains("kind=self"))
+    #expect(text.contains("&text=body"))
+    #expect(!text.contains("&url="))
+    let link = try await send(.link("https://example.com"))
+    #expect(link.contains("kind=link"))
+    #expect(link.contains("&url=https%3A//example.com"))
+    #expect(!link.contains("&text="))
+  }
+
+  @Test func anImagePostGoesOutOnlyAfterItsUpload() async throws {
+    let submission = RedditAPI.Submission(subreddit: "swift", title: "Hi", body: .image(Data("image".utf8)))
+    #expect(await api().submit(submission, account: credential) == .uploadFailed)
+    #expect(PostActionsProtocol.requests.withLock { $0 }.compactMap { $0.url?.path } == ["/api/media/asset.json"])
+
+    let lease = #"{"args":{"action":"//reddit-uploaded-media.s3-accelerate.amazonaws.com","fields":[{"name":"key","value":"key"}]}}"#
+    _ = await api(body: lease).submit(submission, account: credential)
+    #expect(PostActionsProtocol.requests.withLock { $0 }.count == 3)
+    let sent = try lastRequest()
+    #expect(sent.path == "/api/submit")
+    #expect(sent.form.contains("kind=image"))
+    #expect(sent.form.contains("&url=https%3A//reddit-uploaded-media.s3-accelerate.amazonaws.com/key"))
   }
 
   @Test func anEmptyAnswerToAWriteIsASuccess() async {
