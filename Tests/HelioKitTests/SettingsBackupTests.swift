@@ -28,6 +28,7 @@ struct SettingsBackupTests {
       Defaults[behavior].haptics = false
       Defaults[behavior].openLinksInDefaultBrowser = true
       defaults.set(Data("sample".utf8), forKey: "Helio.ReadingSessionSnapshots.v1")
+      defaults.set(Data("sample".utf8), forKey: "Helio.WindowReadingSessions.v1")
       defaults.set(["private"], forKey: "searchHistory")
       defaults.set("private", forKey: Defaults.Keys.GeneralDefSettings.name)
       #expect(collections.importEntries(from: ["filteredSubreddits": ["example"]]))
@@ -35,6 +36,7 @@ struct SettingsBackupTests {
       let json = try #require(try JSONSerialization.jsonObject(with: backup.data) as? [String: Any])
       let settings = try #require(json["settings"] as? [String: Any])
       #expect(settings["Helio.ReadingSessionSnapshots.v1"] == nil)
+      #expect(settings["Helio.WindowReadingSessions.v1"] == nil)
       #expect(settings["searchHistory"] == nil)
       #expect(settings[Defaults.Keys.GeneralDefSettings.name] == nil)
       Defaults[dark] = .dim

@@ -122,7 +122,7 @@ struct AccountOwnersTests {
       for account in [account, other] {
         Defaults[.GeneralDefSettings].redditCredentialSelectedID = account.id
         RecentlyReadStore.shared.record(postID: "placeholder", subreddit: "example", title: "Title", author: "author", accountID: account.id)
-        ReadingSessionStore.save(feedName: "example", accountID: account.id)
+        ReadingSessionStore.save(ReadingSessionSnapshot(accountID: account.id, feedName: "example", savedAt: Date()), window: "closed window")
         nav[.posts].onFeedVisit?("example", true)
         try HiddenContent.shared.blocked("blocked", for: #require(account.authorizationID))
         try HiddenContent.shared.setHidden(true, fullname: "t3_placeholder", for: #require(account.authorizationID))
@@ -134,16 +134,16 @@ struct AccountOwnersTests {
       AccountOwners.forgetState(of: account)
 
       #expect(RecentlyReadStore.shared.entries(for: account.id).isEmpty)
-      #expect(ReadingSessionStore.load(accountID: account.id) == nil)
-      #expect(nav.currentFeedName(for: account.id) == nil)
+      #expect(ReadingSessionStore.load(accountID: account.id, window: "closed window") == nil)
+      #expect(nav.readingSession(for: account.id) == nil)
       #expect(!HiddenContent.shared.states.keys.contains(authorization))
       #expect(Defaults[.blockedAuthors][account.id.uuidString] == nil)
       #expect(Defaults[.subsSyncedAt][account.id.uuidString] == nil)
       #expect(!Defaults[.InboxNotificationDefSettings].baselinedAccounts.contains(InboxNotificationPlan.baselineKey(for: authorization)))
 
       #expect(RecentlyReadStore.shared.entries(for: other.id).count == 1)
-      #expect(ReadingSessionStore.load(accountID: other.id)?.feedName == "example")
-      #expect(nav.currentFeedName(for: other.id) == "example")
+      #expect(ReadingSessionStore.windowSession(accountID: other.id, window: "closed window")?.feedName == "example")
+      #expect(nav.readingSession(for: other.id)?.feedName == "example")
       #expect(HiddenContent.shared.states.keys.contains(otherAuthorization))
       #expect(Defaults[.blockedAuthors][other.id.uuidString] == ["blocked"])
       #expect(Defaults[.subsSyncedAt][other.id.uuidString] != nil)

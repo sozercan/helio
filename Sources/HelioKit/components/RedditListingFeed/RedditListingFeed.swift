@@ -389,10 +389,9 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         if phase == .idle, oldPhase != .idle {
           itemsManager.saveScrollAnchor()
           if Defaults[.BehaviorDefSettings].restoreReadingSession,
-             let feedName = sessionFeedName,
-             let accountID = RedditCredentialsManager.selectedAccountID
+             let feedName = sessionFeedName
           {
-            ReadingSessionStore.updateScrollAnchor(itemsManager.scrollAnchorID, forFeed: feedName, accountID: accountID)
+            nav.saveScrollAnchor(itemsManager.scrollAnchorID, in: feedName)
           }
         }
       }
@@ -460,7 +459,7 @@ extension RedditListingFeed {
     guard Defaults[.BehaviorDefSettings].restoreReadingSession,
           let feedName = sessionFeedName,
           let accountID = RedditCredentialsManager.selectedAccountID,
-          let snapshot = ReadingSessionStore.load(accountID: accountID),
+          let snapshot = nav.readingSession(for: accountID),
           snapshot.feedName == feedName,
           let anchor = snapshot.scrollAnchorID,
           !anchor.isEmpty

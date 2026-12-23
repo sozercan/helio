@@ -8,6 +8,7 @@ struct SubredditsStack: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.windowMetrics) private var windowMetrics
+  @Environment(\.nav) private var nav
   @Environment(\.screenAccount) private var account
   private final class FrameBox {
     var frame: CGRect = .zero
@@ -41,6 +42,9 @@ struct SubredditsStack: View {
       lastFrame.frame = newFrame
       updateLayout(for: newFrame, sizeClass: horizontalSizeClass, division: windowMetrics.divisionFrame)
       chooseLaunchFeed(in: newFrame)
+    }
+    .onChange(of: nav.sceneID) {
+      chooseLaunchFeed(in: lastFrame.frame)
     }
     .onChange(of: horizontalSizeClass) { _, newSizeClass in
       if lastFrame.frame.width > 0 {
@@ -192,11 +196,11 @@ struct SubredditsStack: View {
 
   private func chooseLaunchFeed(in frame: CGRect) {
     let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
-    guard !loaded, layout.measured else { return }
+    guard !loaded, nav.sceneID != nil, layout.measured else { return }
     let savedSnapshot: ReadingSessionSnapshot? = if behaviorDefSettings.restoreReadingSession,
                                                     let accountID = account?.id
     {
-      ReadingSessionStore.load(accountID: accountID)
+      nav.readingSession(for: accountID)
     } else {
       nil
     }

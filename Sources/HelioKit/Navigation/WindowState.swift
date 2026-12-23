@@ -11,7 +11,8 @@ final class WindowState {
   let moderation = ModerationFeedback()
 
   private(set) weak var window: UIWindow?
-  private var preparedBeforeWindow: Bool
+  private var ignoresFirstRoute: Bool
+  private var routeBeforeScene: Route??
 
   private static var all: [Weak] = []
   private static var latest = Weak()
@@ -22,7 +23,7 @@ final class WindowState {
   }
 
   init(preparedBeforeWindow: Bool = false, app: AppCoordinator = .shared) {
-    self.preparedBeforeWindow = preparedBeforeWindow
+    ignoresFirstRoute = preparedBeforeWindow
     Self.all.append(Weak(state: self))
     nav.appSheet = { [weak self] in
       MainActor.assumeIsolated {
@@ -74,12 +75,25 @@ final class WindowState {
   }
 
   func open(_ route: Route?) {
-    guard let route else { return }
-    if preparedBeforeWindow {
-      preparedBeforeWindow = false
+    guard nav.sceneID != nil else {
+      routeBeforeScene = route
       return
     }
-    nav.open(route)
+    let ignored = ignoresFirstRoute
+    ignoresFirstRoute = false
+    if let route, !ignored {
+      nav.open(route)
+    }
+  }
+
+  func connect(sceneID: String) {
+    if nav.attach(sceneID: sceneID) {
+      ignoresFirstRoute = true
+    }
+    if let route = routeBeforeScene {
+      routeBeforeScene = nil
+      open(route)
+    }
   }
 
   func performPendingQuickAction() {
@@ -98,6 +112,9 @@ final class WindowState {
     nav.window = window
     commandTargets.window = window
     if let window {
+      if let session = window.windowScene?.session {
+        connect(sceneID: session.persistentIdentifier)
+      }
       if window.isKeyWindow || Self.latest.state?.window == nil {
         activate()
       }

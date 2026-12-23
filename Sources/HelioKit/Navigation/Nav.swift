@@ -45,8 +45,9 @@ class Nav: Identifiable, Equatable {
   }
 
   @ObservationIgnored weak var window: UIWindow?
+  private(set) var sceneID: String?
 
-  @ObservationIgnored private var lastVisitedFeedByAccount: [UUID: (tab: TabIdentifier, feedName: String)] = [:]
+  @ObservationIgnored private var readingSessions: [UUID: ReadingSessionSnapshot] = [:]
   @ObservationIgnored private var lastVisitedFeedByTab: [TabIdentifier: (accountID: UUID, feedName: String)] = [:]
 
   private static func newRouterForTab(_ tab: TabIdentifier, _ id: UUID) -> Router {
@@ -185,32 +186,53 @@ class Nav: Identifiable, Equatable {
     if !isExplicitSelection, lastVisitedFeedByTab[tab]?.accountID != accountID {
       return
     }
-    lastVisitedFeedByAccount[accountID] = (tab, feedName)
     lastVisitedFeedByTab[tab] = (accountID, feedName)
-    guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
-    let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
-    ReadingSessionStore.save(feedName: feedName, accountID: accountID, openPost: openPost)
+    let previous = readingSession(for: accountID)
+    keep(ReadingSessionSnapshot(
+      accountID: accountID,
+      feedName: feedName,
+      savedAt: Date(),
+      openPost: ReadingSessionStore.latestPostReference(in: self[tab].fullPath),
+      scrollAnchorID: previous?.feedName == feedName ? previous?.scrollAnchorID : nil,
+    ))
   }
 
-  func forgetVisitedFeeds(for accountID: UUID) {
-    lastVisitedFeedByAccount.removeValue(forKey: accountID)
-    lastVisitedFeedByTab = lastVisitedFeedByTab.filter { $0.value.accountID != accountID }
-  }
-
-  func currentFeedName(for accountID: UUID?) -> String? {
-    guard let accountID else { return nil }
-    return lastVisitedFeedByAccount[accountID]?.feedName
-  }
-
-  func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: PostRef?)? {
-    guard let accountID, let entry = lastVisitedFeedByAccount[accountID] else { return nil }
-    let tabEntry = lastVisitedFeedByTab[entry.tab]
-    let openPost: PostRef? = if tabEntry?.accountID == accountID, tabEntry?.feedName == entry.feedName {
-      ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
-    } else {
-      nil
+  private func keep(_ session: ReadingSessionSnapshot) {
+    readingSessions[session.accountID] = session
+    if Defaults[.BehaviorDefSettings].restoreReadingSession {
+      ReadingSessionStore.save(session, window: sceneID)
     }
-    return (entry.feedName, openPost)
+  }
+
+  func attach(sceneID: String) -> Bool {
+    guard self.sceneID != sceneID else { return false }
+    self.sceneID = sceneID
+    guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return false }
+    let hasSavedPlace = RedditCredentialsManager.selectedAccountID.flatMap { ReadingSessionStore.windowSession(accountID: $0, window: sceneID) } != nil
+    saveReadingSessions()
+    return hasSavedPlace
+  }
+
+  func readingSession(for accountID: UUID) -> ReadingSessionSnapshot? {
+    if let session = readingSessions[accountID] {
+      return session
+    }
+    return Defaults[.BehaviorDefSettings].restoreReadingSession ? ReadingSessionStore.load(accountID: accountID, window: sceneID) : nil
+  }
+
+  func saveReadingSessions() {
+    readingSessions.values.forEach(keep)
+  }
+
+  func saveScrollAnchor(_ anchorID: String?, in feedName: String) {
+    guard let accountID = RedditCredentialsManager.selectedAccountID, var session = readingSession(for: accountID), session.feedName == feedName else { return }
+    session.scrollAnchorID = anchorID
+    keep(session)
+  }
+
+  func forgetReadingSession(for accountID: UUID) {
+    readingSessions[accountID] = nil
+    lastVisitedFeedByTab = lastVisitedFeedByTab.filter { $0.value.accountID != accountID }
   }
 
   func navigateTo(_ tab: TabIdentifier, _ dest: NavEntry, _ reset: Bool = true) {

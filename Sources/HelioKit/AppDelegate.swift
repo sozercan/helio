@@ -34,6 +34,10 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
 
     return sceneConfiguration
   }
+
+  public func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+    ReadingSessionStore.clear(windows: sceneSessions.map(\.persistentIdentifier))
+  }
 }
 
 class CustomSceneDelegate: UIResponder, UIWindowSceneDelegate {

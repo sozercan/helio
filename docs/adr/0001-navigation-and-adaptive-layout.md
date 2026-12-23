@@ -103,6 +103,10 @@ Helio runs across iPhone, iPad, iPhone Duo (folded and unfolded postures), and M
 - **Actions that finish later stay in their window**: a share sheet presents from the window it was started in, swipe and context-menu actions pass their window’s composer directly to the command, and a Home Screen quick action waits for the scene session it arrived with.
 - **A screen's state lives in its navigation entry** (`Sources/HelioKit/Navigation/NavEntry.swift`): changing layout (folding, rotating, resizing) rebuilds the posts tab's views, and each new view finds its models in the same entry. Nothing is matched up again, so two windows, or the same post twice in one path, never swap state. The state belongs to one `SubredditsStack`: when that view is rebuilt for another account, its screens start over.
 - **Opening windows** (`Route`): "Open in New Window" on posts and subreddits calls `openWindow(value:)` with a `Route`, so scene restoration saves only ids. A post opens on its subreddit's feed with the post beside or on top of it. External URLs prefer an existing window (`handlesExternalEvents(preferring: ["*"])`) instead of creating one per link.
+- **Reading sessions belong to windows** (`Sources/HelioKit/Navigation/ReadingSessionAndDuoDivider.swift`, `Sources/HelioKit/Navigation/Nav.swift`):
+  - Each window saves its own place per account, keyed by its scene session's identifier. `UserDefaults` holds them rather than scene storage, so that logging out also forgets the account's place in windows that are closed at the time. The app deletes a window's places when the system discards its session.
+  - The place saved last in any window is also kept under the key older versions used. A window with no place of its own starts from it: a new window, or the first launch after updating.
+  - A window's scene is unknown while its views are first laid out, so the launch feed and the window's opening route both wait for `Nav.sceneID`. A window that has a saved place returns to it instead of to the route it was opened with.
 
 ## Consequences
 

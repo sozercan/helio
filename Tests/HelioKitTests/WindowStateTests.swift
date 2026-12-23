@@ -20,6 +20,7 @@ struct WindowStateTests {
     window.nav[.inbox].fullPath = []
     window.nav.activeTab = .inbox
     window.open(.post(PostRef(postID: "abc123", subreddit: "apple")))
+    window.connect(sceneID: "window")
     #expect(window.nav.activeTab == .inbox)
     #expect(window.nav[.posts].fullPath.isEmpty)
     window.open(.feed(Feed(named: "apple")))
@@ -30,6 +31,7 @@ struct WindowStateTests {
   @Test func aNewWindowOpensItsRoute() {
     let window = WindowState()
     window.open(.feed(Feed(named: "apple")))
+    window.connect(sceneID: "window")
     #expect(window.nav[.posts].fullPath == [.feed(Subreddit(name: "apple"))])
   }
 

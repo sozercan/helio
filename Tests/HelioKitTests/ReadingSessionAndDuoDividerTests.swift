@@ -3,24 +3,6 @@ import Testing
 @testable import HelioKit
 
 struct ReadingSessionAndDuoDividerTests {
-  @Test func readingSessionRoundTripsPerAccountAndClears() throws {
-    let suiteName = "helio.test.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
-
-    let accountA = UUID()
-    let accountB = UUID()
-    ReadingSessionStore.save(feedName: "swift", accountID: accountA, defaults: defaults)
-    ReadingSessionStore.save(feedName: "feed:all", accountID: accountB, defaults: defaults)
-
-    #expect(ReadingSessionStore.load(accountID: accountA, defaults: defaults)?.feedName == "swift")
-    #expect(ReadingSessionStore.load(accountID: accountB, defaults: defaults)?.feedName == "feed:all")
-
-    ReadingSessionStore.clearAll(defaults: defaults)
-    #expect(ReadingSessionStore.load(accountID: accountA, defaults: defaults) == nil)
-    #expect(ReadingSessionStore.load(accountID: accountB, defaults: defaults) == nil)
-  }
-
   @Test func readingSessionTracksLatestFeedIncludingMultiAndPreservesOrdinarySubredditOnCacheMiss() throws {
     let multiData = try JSONDecoder().decode(
       MultiData.self,
@@ -34,13 +16,7 @@ struct ReadingSessionAndDuoDividerTests {
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "multi:/user/alice/m/tech/")
 
-    let suiteName = "helio.test.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: suiteName))
-    defer { defaults.removePersistentDomain(forName: suiteName) }
     let accountID = UUID()
-    ReadingSessionStore.saveCurrentFeed(in: path, accountID: accountID, defaults: defaults)
-    #expect(ReadingSessionStore.load(accountID: accountID, defaults: defaults)?.feedName == "multi:/user/alice/m/tech/")
-
     let restoredMulti = ReadingSessionStore.destination(
       forSavedFeedName: "multi:/user/alice/m/tech/",
       accountID: accountID,
