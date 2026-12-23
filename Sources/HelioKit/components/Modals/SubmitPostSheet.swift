@@ -119,7 +119,7 @@ struct SubmitPostSheet: View {
       }
       .interactiveDismissDisabled(posting)
     }
-    .commandTarget(CommandTargets.Target(kind: .modal, place: .posts(.feed)))
+    .coversWindow()
     .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
     .task {
       loadDraft()

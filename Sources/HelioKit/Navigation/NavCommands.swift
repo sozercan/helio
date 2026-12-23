@@ -2,36 +2,30 @@ import Defaults
 import SwiftUI
 
 struct NavCommands: Commands {
-  @FocusedValue(\.windowState) private var focusedWindow
+  @FocusedValue(\.commandWindow) private var focusedWindow
   @Default(.GeneralDefSettings) private var generalDefSettings
 
-  private var window: WindowState? {
+  private var window: CommandWindow? {
     AppLock.shared.state == .unlocked ? focusedWindow : nil
   }
 
   private func screenAction(_ id: ScreenAction.ID) -> ScreenAction? {
-    guard let window, !covered, let action = window.commandTargets.action(id) else { return nil }
-    return action.guarded { !window.commandTargets.isCovered(nav: window.nav) }
-  }
-
-  private var covered: Bool {
-    guard let window else { return true }
-    return window.commandTargets.isCoveredObservably(nav: window.nav)
-  }
-
-  private func isCovered() -> Bool {
-    guard let window else { return true }
-    return window.commandTargets.isCovered(nav: window.nav)
+    window?.action { $0.commandTargets.action(id) }
   }
 
   private func accountsAction() -> ScreenAction? {
-    guard let window, !covered else { return nil }
-    let action = ScreenAction.switchAccount(
-      selectedID: generalDefSettings.redditCredentialSelectedID,
-      addAccount: { [weak nav = window.nav] in nav?.present(.editingCredential(.init())) },
-      logOut: { [weak logOut = window.logOut] in logOut?.ask($0) },
-    )
-    return action?.guarded { !isCovered() }
+    window?.action { window in
+      ScreenAction.switchAccount(
+        selectedID: generalDefSettings.redditCredentialSelectedID,
+        addAccount: { [weak nav = window.nav] in nav?.present(.editingCredential(.init())) },
+        logOut: { [weak logOut = window.logOut] in logOut?.ask($0) },
+      )
+    }
+  }
+
+  private func command(_ title: LocalizedStringKey, systemImage: String, when available: (WindowState) -> Bool = { _ in true }, perform: @escaping (WindowState) -> Void) -> some View {
+    Button(title, systemImage: systemImage) { window?.perform(perform) }
+      .disabled(window?.read(available) != true)
   }
 
   private func actionMenu(_ action: ScreenAction?, title: String, placeholder: ScreenAction? = nil) -> some View {
@@ -55,31 +49,20 @@ struct NavCommands: Commands {
     #endif
 
     CommandGroup(replacing: .appSettings) {
-      Button("Settings…", systemImage: "gearshape") { window?.nav.activeTab = .settings }
+      command("Settings…", systemImage: "gearshape") { $0.nav.activeTab = .settings }
         .keyboardShortcut(",")
-        .disabled(window == nil)
       actionMenu(accountsAction(), title: "Accounts")
     }
 
     CommandGroup(after: .pasteboard) {
       Divider()
-      Button("Find…", systemImage: "magnifyingglass") {
-        if let window {
-          window.commandTargets.find(nav: window.nav)
-        }
-      }
-      .keyboardShortcut("f")
-      .disabled(covered || window?.commandTargets.canFind() != true)
+      command("Find…", systemImage: "magnifyingglass", when: { $0.commandTargets.canFind() }, perform: { $0.commandTargets.find(nav: $0.nav) })
+        .keyboardShortcut("f")
     }
 
     CommandGroup(before: .toolbar) {
-      Button("Refresh", systemImage: "arrow.clockwise") {
-        if let window {
-          window.commandTargets.refresh(nav: window.nav)
-        }
-      }
-      .keyboardShortcut("r")
-      .disabled(window.map { !$0.commandTargets.canRefresh(nav: $0.nav) } ?? true)
+      command("Refresh", systemImage: "arrow.clockwise", when: { $0.commandTargets.canRefresh }, perform: { $0.commandTargets.refresh() })
+        .keyboardShortcut("r")
 
       Divider()
       actionMenu(screenAction(.sortPosts), title: "Sort Posts", placeholder: .sortPosts(SubListingSortOption?.none) { _ in })
@@ -88,20 +71,19 @@ struct NavCommands: Commands {
     }
 
     CommandMenu("Go") {
-      Button("Posts", systemImage: "doc.text.image") { window?.nav.activeTab = .posts }
+      command("Posts", systemImage: "doc.text.image") { $0.nav.activeTab = .posts }
         .keyboardShortcut("1")
-      Button("Inbox", systemImage: "bell") { window?.nav.activeTab = .inbox }
+      command("Inbox", systemImage: "bell") { $0.nav.activeTab = .inbox }
         .keyboardShortcut("2")
-      Button("Me", systemImage: "person") { window?.nav.activeTab = .me }
+      command("Me", systemImage: "person") { $0.nav.activeTab = .me }
         .keyboardShortcut("3")
-      Button("Search", systemImage: "magnifyingglass") { window?.nav.activeTab = .search }
+      command("Search", systemImage: "magnifyingglass") { $0.nav.activeTab = .search }
         .keyboardShortcut("4")
 
       Divider()
 
-      Button("Back", systemImage: "chevron.backward") { window?.nav.back() }
+      command("Back", systemImage: "chevron.backward", when: { $0.nav.activeRouter.canGoBack }, perform: { $0.nav.back() })
         .keyboardShortcut("[")
-        .disabled(window?.nav.activeRouter.canGoBack != true)
 
       let info = screenAction(.subredditInfo)
       Button(info?.title ?? "About Subreddit", systemImage: "info.circle") { info?.perform() }
@@ -109,48 +91,27 @@ struct NavCommands: Commands {
     }
 
     CommandMenu("Post") {
-      Button("Previous Post", systemImage: "chevron.up") { openAdjacentPost(-1) }
+      command("Previous Post", systemImage: "chevron.up", when: { $0.commandTargets.canOpenAdjacentPost(-1, nav: $0.nav) }, perform: { $0.commandTargets.openAdjacentPost(-1, nav: $0.nav) })
         .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-        .disabled(!canOpenAdjacentPost(-1))
-      Button("Next Post", systemImage: "chevron.down") { openAdjacentPost(1) }
+      command("Next Post", systemImage: "chevron.down", when: { $0.commandTargets.canOpenAdjacentPost(1, nav: $0.nav) }, perform: { $0.commandTargets.openAdjacentPost(1, nav: $0.nav) })
         .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-        .disabled(!canOpenAdjacentPost(1))
 
       Divider()
 
-      let post = covered ? nil : window?.commandTargets.openPost
-      Button(post?.post?.data?.likes == true ? "Remove Upvote" : "Upvote", systemImage: "arrow.up") {
-        if let vote = post?.vote, !isCovered() {
-          Task { _ = await vote(.up) }
-        }
-      }
-      .keyboardShortcut("u", modifiers: [.command, .shift])
-      .disabled(post?.post?.data == nil || post?.post?.data?.archived == true)
-      Button(post?.post?.data?.likes == false ? "Remove Downvote" : "Downvote", systemImage: "arrow.down") {
-        if let vote = post?.vote, !isCovered() {
-          Task { _ = await vote(.down) }
-        }
-      }
-      .keyboardShortcut("d", modifiers: [.command, .shift])
-      .disabled(post?.post?.data == nil || post?.post?.data?.archived == true)
-      Button("Reply", systemImage: "arrowshape.turn.up.left") {
-        if !isCovered() {
-          post?.reply?()
-        }
-      }
-      .keyboardShortcut("r", modifiers: [.command, .shift])
-      .disabled(post?.reply == nil || post?.post?.data?.acceptsReplies != true)
+      let post = window?.read(\.commandTargets.openPost)
+      let data = post?.post?.data
+      command(data?.likes == true ? "Remove Upvote" : "Upvote", systemImage: "arrow.up", when: { _ in data != nil && data?.archived != true }, perform: { _ in vote(.up, on: post) })
+        .keyboardShortcut("u", modifiers: [.command, .shift])
+      command(data?.likes == false ? "Remove Downvote" : "Downvote", systemImage: "arrow.down", when: { _ in data != nil && data?.archived != true }, perform: { _ in vote(.down, on: post) })
+        .keyboardShortcut("d", modifiers: [.command, .shift])
+      command("Reply", systemImage: "arrowshape.turn.up.left", when: { _ in post?.reply != nil && data?.acceptsReplies == true }, perform: { _ in post?.reply?() })
+        .keyboardShortcut("r", modifiers: [.command, .shift])
     }
   }
 
-  private func canOpenAdjacentPost(_ offset: Int) -> Bool {
-    guard let window else { return false }
-    return window.commandTargets.canOpenAdjacentPost(offset, nav: window.nav)
-  }
-
-  private func openAdjacentPost(_ offset: Int) {
-    if let window {
-      window.commandTargets.openAdjacentPost(offset, nav: window.nav)
+  private func vote(_ action: RedditAPI.VoteAction, on post: CommandTargets.Target?) {
+    if let vote = post?.vote {
+      Task { _ = await vote(action) }
     }
   }
 }

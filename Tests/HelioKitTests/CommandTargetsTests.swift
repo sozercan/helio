@@ -31,22 +31,22 @@ struct CommandTargetsTests {
     _ = targets.register(.init(kind: .subs, place: .posts(.feed), refresh: { refreshed.append("subs") }))
     let feed = targets.register(.init(kind: .feed, place: .posts(.feed), refresh: { refreshed.append("feed") }))
     let post = targets.register(.init(kind: .post, place: .posts(.post), refresh: { refreshed.append("post") }))
-    targets.refresh(nav: Nav())
+    targets.refresh()
     targets.unregister(post)
-    targets.refresh(nav: Nav())
+    targets.refresh()
     targets.unregister(feed)
-    targets.refresh(nav: Nav())
+    targets.refresh()
     #expect(refreshed == ["post", "feed", "subs"])
   }
 
   @Test func refreshIsUnavailableWithNothingToRefresh() {
     let targets = CommandTargets()
-    #expect(!targets.canRefresh(nav: Nav()))
+    #expect(!targets.canRefresh)
     let search = targets.register(.init(kind: .search, place: .tab(.search), focusSearch: {}))
-    #expect(!targets.canRefresh(nav: Nav()))
+    #expect(!targets.canRefresh)
     targets.unregister(search)
     _ = targets.register(.init(kind: .feed, place: .tab(.me), refresh: {}))
-    #expect(targets.canRefresh(nav: Nav()))
+    #expect(targets.canRefresh)
   }
 
   @Test func findFocusesTheSearchFieldShownLast() {
@@ -74,22 +74,6 @@ struct CommandTargetsTests {
     targets.unregister(b)
     targets.unregister(a)
     #expect(targets.openPost == nil)
-  }
-
-  @Test func aLightboxCoversTheScreensLikeAModal() {
-    let targets = CommandTargets()
-    _ = targets.register(.init(kind: .feed, place: .tab(.me), refresh: {}))
-    let reply = targets.register(.init(kind: .modal, place: .posts(.feed)))
-    #expect(targets.showsModal)
-    #expect(!targets.showsLightbox)
-    targets.unregister(reply)
-    let lightbox = targets.register(.init(kind: .lightbox, place: .posts(.feed)))
-    #expect(targets.showsModal)
-    #expect(targets.showsLightbox)
-    #expect(!targets.canRefresh(nav: Nav()))
-    targets.unregister(lightbox)
-    #expect(!targets.showsLightbox)
-    #expect(targets.canRefresh(nav: Nav()))
   }
 }
 
@@ -256,14 +240,16 @@ struct AdjacentPostTests {
 
   @Test func aReplyStartedWhileThePageLoadsKeepsItsPost() async {
     let targets = CommandTargets()
+    let nav = Nav()
     var loaded = feed
     _ = targets.register(.init(kind: .feed, place: .posts(.feed), posts: { loaded }, canLoadMore: { true }, loadMore: {
       loaded.append(Post(id: "d", subreddit: "apple"))
-      _ = targets.register(.init(kind: .modal, place: .posts(.feed)))
+      _ = nav.cover.add(.sheet)
     }))
-    let router = router(open: 2, columns: false)
-    await targets.openAdjacentPost(1, in: router)?.value
-    #expect(router.postColumn.first?.route.post?.id.bareID == feed[2].id)
+    nav[.posts].fullPath = [home, .post(feed[2])]
+    await targets.openAdjacentPost(1, nav: nav)?.value
+    #expect(loaded.count == 4)
+    #expect(nav[.posts].postColumn.first?.route.post?.id.bareID == feed[2].id)
   }
 
   @Test func aScreenOpenedOverThePostWhileThePageLoadsStays() async {
@@ -307,30 +293,15 @@ struct AdjacentPostTests {
   }
 }
 
-struct ModalTests {
-  @Test func aModalSuspendsThePostCommands() {
-    let targets = CommandTargets()
-    _ = targets.register(.init(kind: .post, place: .posts(.post), post: Post(id: "a", subreddit: "apple")))
-    #expect(!targets.showsModal)
-    let reply = targets.register(.init(kind: .modal, place: .posts(.feed)))
-    #expect(targets.showsModal)
-    #expect(targets.isCovered(nav: Nav()))
-    #expect(targets.openPost?.post != nil)
-    #expect(!targets.canRefresh(nav: Nav()))
-    targets.unregister(reply)
-    #expect(!targets.showsModal)
-  }
-}
-
 struct CommandTargetUpdateTests {
   @Test func anUpdatedTargetChangesWhatTheCommandsCanDo() {
     let targets = CommandTargets()
     let search = targets.register(.init(kind: .search, place: .tab(.search), focusSearch: {}))
-    #expect(!targets.canRefresh(nav: Nav()))
+    #expect(!targets.canRefresh)
     targets.update(search, to: .init(kind: .search, place: .tab(.search), refresh: {}, focusSearch: {}))
-    #expect(targets.canRefresh(nav: Nav()))
+    #expect(targets.canRefresh)
     targets.update(search, to: .init(kind: .search, place: .tab(.search), focusSearch: {}))
-    #expect(!targets.canRefresh(nav: Nav()))
+    #expect(!targets.canRefresh)
   }
 }
 

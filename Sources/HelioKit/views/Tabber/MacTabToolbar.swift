@@ -50,13 +50,18 @@
 
     @objc private func tabPicked(_ sender: NSToolbarItemGroup) {
       guard Self.tabs.indices.contains(sender.selectedIndex) else { return }
+      guard !nav.cover.blocksCommands else {
+        select(nav.activeTab)
+        return
+      }
       nav.activeTab = Self.tabs[sender.selectedIndex]
     }
 
     private func observeActions() {
       withObservationTracking {
         _ = targets.targets
-        _ = nav.presentingSheet
+        _ = nav.cover.isShown
+        _ = nav.cover.showsViewer
       } onChange: { [weak self] in
         Task { @MainActor in
           self?.syncItems()
@@ -68,7 +73,7 @@
 
     private func itemIdentifiers() -> [NSToolbarItem.Identifier] {
       actions = [:]
-      guard !targets.showsLightbox else { return [] }
+      guard !nav.cover.showsViewer else { return [] }
       func items(_ place: NavPlace) -> [NSToolbarItem.Identifier] {
         targets.actions(at: place).map { action in
           let id = NSToolbarItem.Identifier("helio.\(place.tab == .posts ? "\(place.column)" : "screen").\(action.id.rawValue)")
@@ -105,16 +110,12 @@
         }
         configured[key] = action
         item.autovalidates = false
-        let enabled = !screensCovered
+        let enabled = !nav.cover.isShown
         if item.isEnabled != enabled {
           item.isEnabled = enabled
         }
       }
       shown = configured
-    }
-
-    private var screensCovered: Bool {
-      targets.showsModal || nav.presentingSheet != nil
     }
 
     private func configure(_ item: NSToolbarItem, for action: ScreenAction) {
@@ -151,12 +152,12 @@
 
     private func choose(_ path: [Int], in id: NSToolbarItem.Identifier) {
       guard case let .menu(entries)? = actions[id]?.content, let entry = ScreenAction.Entry.at(path, in: entries),
-            case let .choice(_, _, _, select) = entry else { return }
+            case let .choice(_, _, _, select) = entry, !nav.cover.blocksCommands else { return }
       select()
     }
 
     @objc private func actionPicked(_ sender: NSToolbarItem) {
-      guard !screensCovered else { return }
+      guard !nav.cover.blocksCommands else { return }
       actions[sender.itemIdentifier]?.perform()
     }
 

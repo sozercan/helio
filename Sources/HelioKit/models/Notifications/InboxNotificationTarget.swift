@@ -53,7 +53,7 @@ struct InboxRoute {
 
 extension WindowState {
   var isInboxReplyBlocked: Bool {
-    replies.subject != nil || commandTargets.isCoveredObservably(nav: nav)
+    replies.subject != nil || nav.cover.isShown
   }
 
   func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {

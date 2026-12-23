@@ -366,7 +366,7 @@ struct LightBoxImage: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .lightbox, place: .posts(.feed)))
+    .coversWindow(.viewer)
     .transition(.opacity)
   }
 }

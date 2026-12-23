@@ -45,6 +45,7 @@ class Nav: Identifiable, Equatable {
   }
 
   @ObservationIgnored weak var window: UIWindow?
+  let cover = WindowCover()
   private(set) var sceneID: String?
 
   @ObservationIgnored private var readingSessions: [UUID: ReadingSessionSnapshot] = [:]
@@ -163,6 +164,7 @@ class Nav: Identifiable, Equatable {
     for (tab, router) in routers {
       observeFeedNavigation(on: router, tab: tab)
     }
+    cover.nav = self
   }
 
   private func observeFeedNavigation(on router: Router, tab: TabIdentifier) {

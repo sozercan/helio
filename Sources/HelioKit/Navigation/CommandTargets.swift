@@ -2,10 +2,8 @@ import SwiftUI
 
 @Observable
 final class CommandTargets {
-  @ObservationIgnored weak var window: UIWindow?
-
   struct Target {
-    enum Kind { case feed, post, subs, search, profile, web, modal, lightbox }
+    enum Kind { case feed, post, subs, search, profile, web }
 
     var kind: Kind
     var place: NavPlace
@@ -69,12 +67,11 @@ final class CommandTargets {
     targets.last { $0.target.refresh != nil }?.target
   }
 
-  func canRefresh(nav: Nav) -> Bool {
-    refreshTarget != nil && !isCoveredObservably(nav: nav)
+  var canRefresh: Bool {
+    refreshTarget != nil
   }
 
-  func refresh(nav: Nav) {
-    guard refreshTarget != nil, !isCovered(nav: nav) else { return }
+  func refresh() {
     refreshTarget?.refresh?()
   }
 
@@ -91,7 +88,6 @@ final class CommandTargets {
   }
 
   func find(nav: Nav) {
-    guard !isCovered(nav: nav) else { return }
     if let focus = targets.last(where: { $0.target.focusSearch != nil })?.target.focusSearch {
       focus()
     } else {
@@ -118,39 +114,8 @@ final class CommandTargets {
     return nil
   }
 
-  func isCovered(nav: Nav) -> Bool {
-    isCoveredObservably(nav: nav) || windowPresentsSomething()
-  }
-
-  func isCoveredObservably(nav: Nav) -> Bool {
-    nav.presentingSheet != nil || showsModal
-  }
-
-  func windowPresentsSomething() -> Bool {
-    guard Thread.isMainThread else { return false }
-    return MainActor.assumeIsolated {
-      var presented = window?.rootViewController?.presentedViewController
-      while let controller = presented {
-        if !(controller is UISearchController) {
-          return true
-        }
-        presented = controller.presentedViewController
-      }
-      return false
-    }
-  }
-
-  var showsModal: Bool {
-    targets.contains { $0.target.kind == .modal || $0.target.kind == .lightbox }
-  }
-
-  var showsLightbox: Bool {
-    targets.contains { $0.target.kind == .lightbox }
-  }
-
   func canOpenAdjacentPost(_ offset: Int, nav: Nav) -> Bool {
-    guard nav.activeTab == .posts, !isCoveredObservably(nav: nav) else { return false }
-    return canOpenAdjacentPost(offset, in: nav[.posts])
+    nav.activeTab == .posts && canOpenAdjacentPost(offset, in: nav[.posts])
   }
 
   func canOpenAdjacentPost(_ offset: Int, in router: Router) -> Bool {
@@ -168,9 +133,10 @@ final class CommandTargets {
     return index + offset >= posts.count
   }
 
-  func openAdjacentPost(_ offset: Int, nav: Nav) {
-    guard canOpenAdjacentPost(offset, nav: nav), !isCovered(nav: nav) else { return }
-    openAdjacentPost(offset, in: nav[.posts]) { nav.activeTab == .posts && nav.presentingSheet == nil }
+  @discardableResult
+  func openAdjacentPost(_ offset: Int, nav: Nav) -> Task<Void, Never>? {
+    guard canOpenAdjacentPost(offset, nav: nav) else { return nil }
+    return openAdjacentPost(offset, in: nav[.posts]) { nav.activeTab == .posts && !nav.cover.blocksCommands }
   }
 
   @discardableResult
@@ -184,7 +150,7 @@ final class CommandTargets {
     return Task { @MainActor in
       for _ in 0 ..< Self.maxPagesPerStep {
         await loadMore()
-        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path, !showsModal, !windowPresentsSomething() else { return }
+        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path else { return }
         if adjacentPost(offset, in: router) != nil {
           openLoadedPost(offset, in: router)
           return

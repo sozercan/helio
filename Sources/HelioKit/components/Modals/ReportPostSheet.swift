@@ -88,7 +88,7 @@ struct ReportPostSheet: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal, place: .posts(.feed)))
+    .coversWindow()
     .task {
       guard let subreddit = (post.data?.subreddit).flatMap({ SubredditName($0) }), let credential = account?.credential, let rules = await RedditAPI.shared.fetchSubRules(subreddit, account: credential) else { return }
       subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
@@ -189,7 +189,7 @@ struct CrosspostSheet: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal, place: .posts(.feed)))
+    .coversWindow()
     .onAppear {
       if title.isEmpty {
         title = post.data?.title ?? ""

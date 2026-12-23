@@ -135,10 +135,10 @@ struct InboxNotificationTargetTests {
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
       #expect(window.replies.subject == subject)
 
-      let modal = window.commandTargets.register(.init(kind: .modal, place: .posts(.feed)))
+      let modal = window.nav.cover.add(.sheet)
       window.replies.subject = nil
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
-      window.commandTargets.unregister(modal)
+      window.nav.cover.remove(modal)
       #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
       #expect(other.replies.subject == elsewhere)

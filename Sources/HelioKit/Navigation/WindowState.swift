@@ -110,7 +110,6 @@ final class WindowState {
     guard self.window !== window else { return }
     self.window = window
     nav.window = window
-    commandTargets.window = window
     if let window {
       if let session = window.windowScene?.session {
         connect(sceneID: session.persistentIdentifier)
@@ -257,14 +256,14 @@ extension EnvironmentValues {
   }
 }
 
-private struct WindowStateFocusedValueKey: FocusedValueKey {
-  typealias Value = WindowState
+private struct CommandWindowKey: FocusedValueKey {
+  typealias Value = CommandWindow
 }
 
 extension FocusedValues {
-  var windowState: WindowState? {
-    get { self[WindowStateFocusedValueKey.self] }
-    set { self[WindowStateFocusedValueKey.self] = newValue }
+  var commandWindow: CommandWindow? {
+    get { self[CommandWindowKey.self] }
+    set { self[CommandWindowKey.self] = newValue }
   }
 }
 
@@ -276,7 +275,7 @@ extension View {
       .environment(\.replyModal, state.replies)
       .environment(\.logOutConfirmation, state.logOut)
       .environment(\.moderationFeedback, state.moderation)
-      .focusedSceneValue(\.windowState, state)
+      .focusedSceneValue(\.commandWindow, CommandWindow(state))
       .background(WindowStateAttacher(state: state))
   }
 }

@@ -276,7 +276,7 @@ struct ReplyModal<Content: View>: View {
       .navigationTitle(title)
     }
     .interactiveDismissDisabled(loading)
-    .commandTarget(CommandTargets.Target(kind: .modal, place: .posts(.feed)))
+    .coversWindow()
     .if(!selectedTheme.general.modalsBG.blurry) { $0.presentationBackground(selectedTheme.general.modalsBG.color()) }
     .presentationDetents([.large, .fraction(0.75), .medium, collapsedPresentation], selection: $selection)
     .presentationBackgroundInteraction(.enabled)
