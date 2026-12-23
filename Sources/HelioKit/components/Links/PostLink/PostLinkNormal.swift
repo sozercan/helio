@@ -60,27 +60,23 @@ struct PostLinkNormal: View, Equatable, Identifiable {
         MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, media: extractedMedia, veil: veil, compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
           .allowsHitTesting(extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false))
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
-
-        if case let .repost(repost) = extractedMedia {
-          if let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-            PostLink(
-              id: repost.id,
-              controller: controller,
-              theme: theme,
-              showSub: true,
-              secondary: true,
-              compactPerSubreddit: false,
-              contentWidth: contentWidth,
-              defSettings: defSettings,
-              veil: veil,
-            )
-            .background(Color.primary.opacity(0.05))
-            .cornerRadius(theme.theme.mediaCornerRadius)
-            .environment(\.contextPost, repost)
-            .environment(\.contextSubreddit, repostSub)
-            .environment(\.contextPostHelioData, repostHelioData)
-          }
-        }
+      } else if let original = helioData.crosspostOriginal, let originalHelioData = original.helioData, let originalSub = originalHelioData.subreddit {
+        PostLink(
+          id: original.id,
+          controller: controller,
+          theme: theme,
+          showSub: true,
+          secondary: true,
+          compactPerSubreddit: false,
+          contentWidth: contentWidth,
+          defSettings: defSettings,
+          veil: veil,
+        )
+        .background(Color.primary.opacity(0.05))
+        .cornerRadius(theme.theme.mediaCornerRadius)
+        .environment(\.contextPost, original)
+        .environment(\.contextSubreddit, originalSub)
+        .environment(\.contextPostHelioData, originalHelioData)
       }
     }
   }

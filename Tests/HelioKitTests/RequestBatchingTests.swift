@@ -372,19 +372,16 @@ extension AvatarLoaderTests {
     let parent = post("placeholder-parent", author: "t2_placeholder-parent")
     let crosspost = post("placeholder-crosspost", author: "t2_placeholder-crosspost")
     let other = post("placeholder-other", author: "t2_placeholder-parent")
-    let normalCrosspost = post("placeholder-normal-crosspost", author: "t2_placeholder-crosspost")
     let nested = post("placeholder-nested", author: "t2_placeholder-nested")
-    parent.helioData?.extractedMedia = .repost(crosspost)
-    parent.helioData?.extractedMediaForcedNormal = .repost(normalCrosspost)
-    crosspost.helioData?.extractedMedia = .repost(nested)
-    other.helioData?.extractedMedia = .repost(crosspost)
+    parent.helioData?.crosspostOriginal = crosspost
+    crosspost.helioData?.crosspostOriginal = nested
+    other.helioData?.crosspostOriginal = crosspost
     let subjects = Post.avatarSubjects(for: [parent, other])
-    #expect(subjects.count == 5)
+    #expect(subjects.count == 4)
     #expect(subjects[0] === parent)
     #expect(subjects[1] === other)
     #expect(subjects[2] === crosspost)
-    #expect(subjects[3] === normalCrosspost)
-    #expect(subjects[4] === nested)
+    #expect(subjects[3] === nested)
     let calls = Calls()
     let loader = AvatarLoader { ids in
       calls.record(ids)
@@ -401,7 +398,7 @@ extension AvatarLoaderTests {
   @Test func relayoutRebindsLoadedEmbeddedAvatarsButFreshPagesWaitForTheirBatch() throws {
     let parent = Post(id: "placeholder-parent")
     let embedded = Post(id: "placeholder-embedded")
-    parent.helioData?.extractedMediaForcedNormal = .repost(embedded)
+    parent.helioData?.crosspostOriginal = embedded
     #expect(!parent.shouldUpdateAvatarFamily(fetchAvatar: false))
     #expect(parent.shouldUpdateAvatarFamily(fetchAvatar: true))
     embedded.helioData?.avatarImageRequest = try ImageRequest(url: #require(URL(string: "https://example.com/avatar.png")))

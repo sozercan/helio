@@ -17,16 +17,14 @@ struct MediaExtractorTests {
     try mediaExtractor(compact: false, contentWidth: 400, postData(overrides))
   }
 
-  @Test func showsCrosspostsAsTheOriginalPostEvenWithVideoMedia() throws {
+  @Test func aCrosspostHasNoMediaOfItsOwnEvenWithVideoMedia() throws {
     let original = try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData))
     let result = try extract([
       "url": "https://v.redd.it/abc123",
       "preview": ["reddit_video_preview": ["hls_url": "https://v.redd.it/abc123/HLSPlaylist.m3u8", "width": 640, "height": 360]],
       "crosspost_parent_list": [original],
     ])
-    guard case .repost = result else { Issue.record("expected repost, got \(String(describing: result))")
-      return
-    }
+    #expect(result == nil)
   }
 
   @Test func sizesASingleImageToItsWidthAndOneOfUnknownSizeToFillItsSquare() throws {
@@ -368,9 +366,8 @@ struct DeferredLinkPreviewTests {
     original["url"] = "https://example.com/original-\(UUID().uuidString)"
     original["domain"] = "example.com"
     let data = try postData(["url": "https://example.com/outer", "crosspost_parent_list": [original]])
-    guard case let .repost(embedded) = mediaExtractor(compact: false, contentWidth: 400, data, fetchLinkMetadata: false),
-          case let .link(model) = embedded.helioData?.extractedMedia
-    else {
+    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    guard case let .link(model) = post.helioData?.crosspostOriginal?.helioData?.extractedMedia else {
       Issue.record("expected a crosspost of a link")
       return
     }

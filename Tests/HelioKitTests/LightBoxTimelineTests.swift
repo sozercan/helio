@@ -65,6 +65,18 @@ struct LightBoxTimelineTests {
     #expect(feed.revealed == ["a"])
   }
 
+  @Test func goesOnToTheImagesOfCrossposts() throws {
+    let first = try post("a")
+    let original = try post("o")
+    var data = try #require(try post("x").data)
+    data.crosspost_parent_list = try [#require(original.data)]
+    let crosspost = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    let timeline = try LightBoxTimeline.around(first.helioData, in: Feed([first, crosspost]), own: own(first), start: 0)
+    #expect(timeline.pages.map(\.post.title) == ["Post a", "Post x"])
+    #expect(timeline.pages.last?.media.image?.url.absoluteString == "https://i.redd.it/o.jpg")
+    #expect(timeline.pages.last?.post.entity === crosspost)
+  }
+
   @Test func goesOnToTheFeedsVideosToo() throws {
     let image = try post("a")
     let video = try post("v", image: false, video: true)

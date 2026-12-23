@@ -127,6 +127,7 @@ extension Post {
 
       self.helioData?.extractedMedia = extractedMedia
       self.helioData?.extractedMediaForcedNormal = extractedMediaForcedNormal
+      self.helioData?.crosspostOriginal = Self.crosspostOriginal(of: data, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
 
       self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize)
       self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
@@ -153,6 +154,11 @@ extension Post {
     }
   }
 
+  static func crosspostOriginal(of data: PostData, contentWidth: Double, theme: HelioTheme, fetchLinkMetadata: Bool) -> Post? {
+    guard !data.is_self, let original = data.crosspostOriginal else { return nil }
+    return Post(data: original, contentWidth: contentWidth, secondary: true, theme: theme, fetchAvatar: false, fetchLinkMetadata: fetchLinkMetadata)
+  }
+
   static func extractFlairData(data: PostData, uncolored: PostLinkTheme.TitleFlair? = nil) -> PrependTag? {
     if let flair = data.link_flair_text, let cleansed = flairWithoutEmojis(str: flair), !cleansed.joined().isEmpty {
       if let bgColor = data.link_flair_background_color, !bgColor.isEmpty {
@@ -170,10 +176,8 @@ extension Post {
     var index = 0
     while index < subjects.count {
       let post = subjects[index]
-      for media in [post.helioData?.extractedMedia, post.helioData?.extractedMediaForcedNormal] {
-        if case let .repost(repost) = media, included.insert(ObjectIdentifier(repost)).inserted {
-          subjects.append(repost)
-        }
+      if let original = post.helioData?.crosspostOriginal, included.insert(ObjectIdentifier(original)).inserted {
+        subjects.append(original)
       }
       index += 1
     }

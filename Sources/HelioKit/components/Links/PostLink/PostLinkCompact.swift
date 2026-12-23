@@ -74,17 +74,20 @@ struct PostLinkCompact: View, Equatable, Identifiable {
 
   @ViewBuilder
   func mediaPiece() -> some View {
-    if let extractedMedia = post.helioData?.extractedMedia {
-      if case let .repost(repost) = extractedMedia, let repostData = repost.data, let url = RedditURLType.post(id: repost.id, subreddit: repostData.subreddit).webURL {
-        let thumbSize = scaledCompactModeThumbSize()
-        PreviewLink(url: url, compact: true, previewModel: .shared(url, compact: true))
-          .veiled(veil, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
-      } else {
-        mediaComponentCall()
-      }
+    if let originalURL {
+      let thumbSize = scaledCompactModeThumbSize()
+      PreviewLink(url: originalURL, compact: true, previewModel: .shared(originalURL, compact: true))
+        .veiled(veil, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
+    } else if post.helioData?.extractedMedia != nil {
+      mediaComponentCall()
     } else if defSettings.compactMode.showPlaceholderThumbnail {
       PostLinkCompactThumbPlaceholder(theme: theme.theme.compactSelftextPostLinkPlaceholderImg).equatable()
     }
+  }
+
+  private var originalURL: URL? {
+    guard let original = post.helioData?.crosspostOriginal?.data else { return nil }
+    return RedditURLType.post(id: original.id, subreddit: original.subreddit).webURL
   }
 
   private var mediaBelowTitle: Bool {
@@ -108,12 +111,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
               PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && (data.helioSeen ?? false), dimmedColor: theme.theme.badge.statsText.color)
                 .postTitleAccessibility(post: post, data: data, secondary: secondary, open: openPost)
 
-              if let extractedMedia = post.helioData?.extractedMedia {
-                if case let .repost(repost) = extractedMedia, let repostData = repost.data, let url = RedditURLType.post(id: repost.id, subreddit: repostData.subreddit).webURL {
-                  OnlyURL(url: url)
-                }
-                mediaComponentCall(showURLInstead: true)
+              if let originalURL {
+                OnlyURL(url: originalURL)
               }
+              mediaComponentCall(showURLInstead: true)
             }
 
             if mediaBelowTitle {

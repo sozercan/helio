@@ -88,20 +88,22 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height), let pageMedia = layout.media {
-                  let extractedMedia = youTubePlayer.owning(pageMedia)
-                  let feedTheme = selectedTheme.postLinks.theme
-                  let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
-                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, media: extractedMedia, veil: mediaVeil, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
-                    .environment(\.lightBoxPostEntity, post)
+                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height) {
+                  if let pageMedia = layout.media {
+                    let extractedMedia = youTubePlayer.owning(pageMedia)
+                    let feedTheme = selectedTheme.postLinks.theme
+                    let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
+                    MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, media: extractedMedia, veil: mediaVeil, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                      .environment(\.lightBoxPostEntity, post)
+                  }
 
-                  if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
+                  if let original = layout.crosspostOriginal, let originalHelioData = original.helioData, let originalSub = originalHelioData.subreddit {
+                    PostLink(id: original.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: originalHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
-                      .environment(\.contextPost, repost)
-                      .environment(\.contextSubreddit, repostSub)
-                      .environment(\.contextPostHelioData, repostHelioData)
+                      .environment(\.contextPost, original)
+                      .environment(\.contextSubreddit, originalSub)
+                      .environment(\.contextPostHelioData, originalHelioData)
                   }
                 }
 
@@ -146,7 +148,7 @@ struct PostContent: View, Equatable {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .multilineTextAlignment(.leading)
-    .relayoutPosts({ pageOwnedCrosspost.map { [$0] } ?? [] }, contentWidth: contentWidth, theme: selectedTheme, secondary: true)
+    .relayoutPosts({ [post.helioData?.pageLayout?.crosspostOriginal].compactMap(\.self) }, contentWidth: contentWidth, theme: selectedTheme, secondary: true)
     .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
     .task(id: "\(OnDeviceTranslation.targetLanguageCode())|\(hasHiddenSpoiler ? "1" : "0")|\(translationSource)") {
       guard !hasHiddenSpoiler else {
@@ -161,11 +163,6 @@ struct PostContent: View, Equatable {
       guard !Task.isCancelled else { return }
       shouldOfferInlineTranslation = offer
     }
-  }
-
-  private var pageOwnedCrosspost: Post? {
-    guard case let .repost(embedded) = post.helioData?.pageLayout?.media else { return nil }
-    return embedded
   }
 }
 

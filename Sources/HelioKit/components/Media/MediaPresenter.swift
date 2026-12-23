@@ -49,16 +49,9 @@ struct MediaPresenter: View, Equatable {
   let contentWidth: CGFloat
   let maxMediaHeightScreenPercentage: CGFloat
 
-  private var shownVeil: Sensitivity? {
-    if case .repost = media {
-      return nil
-    }
-    return showURLInstead ? nil : veil
-  }
-
   var body: some View {
     content
-      .veiled(shownVeil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
+      .veiled(showURLInstead ? nil : veil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
   }
 
   @ViewBuilder
@@ -104,8 +97,6 @@ struct MediaPresenter: View, Equatable {
         RedditMediaPost(entity: link.entity)
           .task { helioData.resolveDeferredMedia() }
       }
-    default:
-      EmptyView()
     }
   }
 }

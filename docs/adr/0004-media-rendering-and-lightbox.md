@@ -16,7 +16,8 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
 
 - **Extraction precedence and crossposts**:
   - The post page builds its own embedded crosspost `Post` at the page's width (`Post.pageLayout`) and shows it as a secondary card under the title, so a crosspost's original is visible when the post is opened and the feed's card beside it keeps its own layout. The card renders the original in the layout it was measured for (compact when compact mode applies to it), and the page layout is rebuilt when a refresh brings a new embedded `Post`, since `Post` equality compares ids only. A size-only change rebuilds the original but carries over the page-owned copy's data, so a save or vote made on the card survives rotation, and the page relays the original out (as secondary) when text size or compact mode changes.
-  - `mediaExtractor` branch order is load-bearing. Crosspost extraction must run before generic URL/media checks because a crosspost's own fields often carry a bare `v.redd.it` URL without playable `media` metadata; the original post provides the playable media.
+  - `mediaExtractor` branch order is load-bearing.
+  - A crosspost is not a kind of media. Its original is its own `Post` (`PostHelioData.crosspostOriginal`), and `mediaExtractor` finds no media for the crosspost itself, because its fields often carry a bare `v.redd.it` URL without playable `media` metadata.
   - Embedded crossposts pass `fetchAvatar: false` because the outer post or page owns avatar registration for the entire embedded tree.
 - **Deferred network fetches**: When `fetchLinkMetadata` is `false`, link previews do not download their target pages and linked Reddit posts, comments, users, and subreddits are deferred (`PostHelioData.deferredMedia`) until actually shown, preventing off-screen rows from issuing network requests.
 - **YouTube oEmbed tolerance**: Reddit's YouTube oEmbed payloads frequently omit thumbnail, author, and dimension fields, so extraction requires only the video ID.
@@ -84,6 +85,7 @@ Implemented in `Sources/HelioKit/components/LightBoxImage/LightBoxImage.swift`, 
 - **Window-level presentation and sheet boundary**: `LightBoxPresenter` is hosted above the window's tab view so rotating or resizing (which rebuilds feed rows) does not dismiss an open lightbox. Inside sheets, `lightBoxPresenter` is `nil` because a presenter hosted above the tabs cannot cover a presented sheet.
 - **Feed timeline, privacy, and read-state deduplication**:
   - `LightBoxTimeline.around` builds a swipe-through timeline from neighboring feed posts and falls back to the opened post's own media when outside a feed or viewing a crosspost's original.
+  - A crosspost in the feed adds its original's images and videos to the timeline under the crosspost's own title, votes and comments.
   - Posts whose media is blurred, as NSFW or as a spoiler, are excluded from swipe-through timelines and appear only when opened directly.
   - `LightBoxPost` carries a `key` to distinguish posts so paging within a multi-image gallery does not re-mark the same post read.
   - `FeedRevealRequest` carries a unique `UUID` token so repeated scroll-to-post requests for the same `postID` still trigger change observers.

@@ -10,6 +10,7 @@ class PostHelioData: Hashable {
   var permaURL: URL?
   var extractedMedia: MediaExtractedType?
   var extractedMediaForcedNormal: MediaExtractedType?
+  var crosspostOriginal: Post?
   var _strongSubreddit: Subreddit?
   weak var _weakSubreddit: Subreddit?
   var subreddit: Subreddit? {

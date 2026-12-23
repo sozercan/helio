@@ -146,7 +146,6 @@ enum MediaExtractedType: Equatable {
   case imgs([ImgExtracted])
   case yt(YTMediaExtracted)
   case streamable(StreamableExtracted)
-  case repost(Post)
   case linked(RedditLink)
 }
 
@@ -272,11 +271,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
 }
 
 func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
-  guard !data.is_self else { return nil }
-
-  if let postEmbed = data.crosspost_parent_list?.first {
-    return .repost(Post(data: postEmbed, contentWidth: contentWidth, secondary: true, theme: theme, fetchAvatar: false, fetchLinkMetadata: fetchLinkMetadata))
-  }
+  guard !data.is_self, data.crosspostOriginal == nil else { return nil }
 
   let contentWidth = contentWidth - ((theme?.postLinks.theme.innerPadding.horizontal ?? 0) * 2) - ((theme?.postLinks.theme.outerHPadding ?? 0) * 2)
 

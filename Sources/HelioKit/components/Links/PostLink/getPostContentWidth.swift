@@ -73,6 +73,8 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     let compact = compact ?? CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[subId ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
     let showAuthorOnPostLinks = CachedDefaults[.PostLinkDefSettings].showAuthor
     let extractedMedia = compact ? helioData?.extractedMedia : helioData?.extractedMediaForcedNormal
+    let crosspostOriginal = helioData?.crosspostOriginal
+    let theresMedia = extractedMedia != nil || crosspostOriginal != nil
     let compactImgSize = scaledCompactModeThumbSize()
     let theme = selectedTheme.postLinks.theme
     let postGeneralSpacing = theme.verticalElementsSpacing + theme.linespacing
@@ -91,19 +93,21 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 
     var urlTagHeight: Double? = nil
     if compact {
-      ACC_mediaSize = extractedMedia != nil || showSelfPostThumbnails ? compactMediaSize : .zero
+      ACC_mediaSize = theresMedia || showSelfPostThumbnails ? compactMediaSize : .zero
     } else {
       if let extractedMedia {
         ACC_mediaSize = fullMediaSize(extractedMedia, contentWidth: contentWidth, mediaWidth: mediaWidth, windowHeight: windowHeight)
+      } else if let crosspostOriginal {
+        ACC_mediaSize = crosspostOriginal.helioData?.postDimensions.size ?? .zero
       }
     }
 
-    if let extractedMedia {
-      switch extractedMedia {
-      case .link, .linked, .repost:
+    switch extractedMedia {
+    case .link, .linked:
+      urlTagHeight = OnlyURL.height
+    default:
+      if crosspostOriginal != nil {
         urlTagHeight = OnlyURL.height
-      default:
-        break
       }
     }
 
@@ -148,7 +152,6 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 
     let theresTitle = true
     let theresSelftext = !compact && !(data.selftext?.isEmpty ?? true)
-    let theresMedia = extractedMedia != nil
     let theresSubDivider = !compact && theme.showDivider
     let theresBadge = true
     let elements = [theresTitle, theresSelftext, !compact && theresMedia, theresSubDivider, theresBadge]
@@ -198,8 +201,6 @@ private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, m
     return CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
   case .linked:
     return CGSize(width: contentWidth, height: RedditMediaPost.height)
-  case let .repost(repost):
-    return repost.helioData?.postDimensions.size ?? .zero
   }
 }
 

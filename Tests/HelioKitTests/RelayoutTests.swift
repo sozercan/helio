@@ -77,14 +77,10 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(before) = post.helioData?.extractedMedia else { Issue.record("expected a repost")
-      return
-    }
+    let before = try #require(post.helioData?.crosspostOriginal)
 
     post.relayout(contentWidth: 900, theme: theme)
-    guard case let .repost(after) = post.helioData?.extractedMedia else { Issue.record("expected a repost")
-      return
-    }
+    let after = try #require(post.helioData?.crosspostOriginal)
     #expect(after === before)
     #expect(after.helioData?.layoutWidth == 900)
   }
@@ -96,14 +92,10 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(before) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let before = try #require(post.pageLayout(contentWidth: 900, theme: theme)?.crosspostOriginal)
 
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(after) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let after = try #require(post.pageLayout(contentWidth: 900, theme: theme)?.crosspostOriginal)
     #expect(after !== before)
   }
 
@@ -114,14 +106,10 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(original) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let original = try #require(post.pageLayout(contentWidth: 900, theme: theme)?.crosspostOriginal)
     original.data?.saved = true
 
-    guard case let .repost(resized) = post.pageLayout(contentWidth: 700, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let resized = try #require(post.pageLayout(contentWidth: 700, theme: theme)?.crosspostOriginal)
     #expect(resized.data?.saved == true)
   }
 
@@ -273,10 +261,8 @@ struct RelayoutTests {
     let crosspostData = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: outerJSON))
     let crosspost = Post(data: crosspostData, contentWidth: 500, theme: theme, fetchAvatar: false)
 
-    guard case let .repost(embedded) = crosspost.helioData?.extractedMedia else {
-      Issue.record("expected crosspost to extract as .repost")
-      return
-    }
+    #expect(crosspost.helioData?.extractedMedia == nil)
+    let embedded = try #require(crosspost.helioData?.crosspostOriginal)
     #expect(embedded.helioData?.layoutWidth == 500)
     let initialWidth = embedded.helioData?.postDimensions.mediaSize?.width
 

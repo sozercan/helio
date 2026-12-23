@@ -65,11 +65,7 @@ extension Post {
         helioData.extractedMediaForcedNormal = helioData.extractedMediaForcedNormal?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
     }
-    for media in [helioData.extractedMedia, helioData.extractedMediaForcedNormal] {
-      if case let .repost(embedded) = media {
-        embedded.relayout(contentWidth: contentWidth, theme: theme, secondary: true, windowHeight: windowHeight)
-      }
-    }
+    helioData.crosspostOriginal?.relayout(contentWidth: contentWidth, theme: theme, secondary: true, windowHeight: windowHeight)
     if titleChanged {
       helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: titleStyle.flair, dynamicTypeSize: textSize)
     }
@@ -90,11 +86,12 @@ struct PostPageLayout {
     let windowHeight: Double
     let theme: HelioTheme
     let source: MediaExtractedType?
-    let repostInstance: ObjectIdentifier?
+    let original: ObjectIdentifier?
   }
 
   let key: Key
   let media: MediaExtractedType?
+  let crosspostOriginal: Post?
   let mediaSize: CGSize?
 }
 
@@ -102,28 +99,17 @@ extension Post {
   func pageLayout(contentWidth: Double, theme: HelioTheme, windowHeight: Double = .screenH) -> PostPageLayout? {
     guard let helioData, let data, contentWidth > 0 else { return nil }
     let source = helioData.extractedMediaForcedNormal
-    let repostInstance: ObjectIdentifier? = if case let .repost(embedded) = source {
-      ObjectIdentifier(embedded)
-    } else {
-      nil
-    }
-    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source, repostInstance: repostInstance)
+    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source, original: helioData.crosspostOriginal.map(ObjectIdentifier.init))
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
-    let rebuild: Bool = if case .repost = source {
-      true
-    } else {
-      source?.dependsOnWidth == true
-    }
-    let media = rebuild ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
-    if case let .repost(rebuilt) = media, let previous = helioData.pageLayout, previous.key.repostInstance == repostInstance,
-       case let .repost(pageOwned) = previous.media, pageOwned.id == rebuilt.id
-    {
-      rebuilt.data = pageOwned.data
+    let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
+    let original = Self.crosspostOriginal(of: data, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+    if let original, let previous = helioData.pageLayout, previous.key.original == key.original, let pageOwned = previous.crosspostOriginal, pageOwned.id == original.id {
+      original.data = pageOwned.data
     }
     let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false, windowHeight: windowHeight)
-    let layout = PostPageLayout(key: key, media: media, mediaSize: dimensions.mediaSize)
+    let layout = PostPageLayout(key: key, media: media, crosspostOriginal: original, mediaSize: dimensions.mediaSize)
     helioData.pageLayout = layout
     return layout
   }
