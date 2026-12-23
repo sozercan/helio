@@ -14,7 +14,7 @@ struct CredentialAuthorizationTests {
   @Test func tokenRenewalDoesNotChangeAuthorizationIdentity() throws {
     var account = credential()
     let authorization = try #require(account.authorizationID)
-    account.accessToken = token("placeholder-new-access-token")
+    account.replaceToken(token("placeholder-new-access-token"))
     #expect(account.authorizationID == authorization)
   }
 
@@ -34,8 +34,8 @@ struct CredentialAuthorizationTests {
   @Test(arguments: [false, true]) func oldRefreshCannotChangeAReplacedAuthorization(rejected: Bool) throws {
     var account = credential()
     let authorization = try #require(account.authorizationID)
-    account.refreshToken = "placeholder-replacement-refresh-token"
-    account.accessToken = token("placeholder-replacement-access-token")
+    account.replaceGrant("placeholder-replacement-refresh-token")
+    account.replaceToken(token("placeholder-replacement-access-token"))
     let before = account
     let updated = account.updateAccessToken(rejected ? nil : token("placeholder-stale-access-token"), for: authorization)
     #expect(!updated)
@@ -45,7 +45,7 @@ struct CredentialAuthorizationTests {
   @Test func aRemovedAuthorizationCannotBeRestoredByRefresh() throws {
     var account = credential()
     let authorization = try #require(account.authorizationID)
-    account.clearIdentity()
+    account.signOut()
     let updated = account.updateAccessToken(token("placeholder-stale-access-token"), for: authorization)
     #expect(!updated)
     #expect(account.authorizationID == nil)
@@ -55,7 +55,7 @@ struct CredentialAuthorizationTests {
   @Test func rejectingTheCurrentAuthorizationClearsItsIdentity() throws {
     var account = credential()
     let authorization = try #require(account.authorizationID)
-    account.accessToken = token("placeholder-access-token")
+    account.replaceToken(token("placeholder-access-token"))
     account.userName = "placeholder-user"
     let updated = account.updateAccessToken(nil, for: authorization)
     #expect(updated)

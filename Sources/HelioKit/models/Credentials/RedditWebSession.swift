@@ -195,28 +195,18 @@ enum RedditWebSession {
     case failed
   }
 
-  static func signIn(_ credential: RedditCredential, cookies: String, userAgent: String) async -> SignInResult {
-    var signedIn = credential
-    signedIn.apiAppID = ""
-    signedIn.apiAppSecret = ""
-    signedIn.clearIdentity()
-    signedIn.signInMethod = .webSession
-    signedIn.webSessionCookies = cookies
-    signedIn.userAgent = userAgent
-
-    let token: RedditCredential.AccessToken
-    let renewedCookies: String
+  static func signIn(id: UUID, cookies: String, userAgent: String) async -> SignInResult {
+    var session: RedditCredential.WebSession
     switch await mintToken(cookies: cookies, userAgent: userAgent) {
     case let .token(minted, cookies):
-      token = minted
-      renewedCookies = cookies
+      session = .init(cookies: cookies, accessToken: minted)
     case .signedOut:
       return .signedOut
     case .failed:
       return .failed
     }
-    signedIn.accessToken = token
-    signedIn.webSessionCookies = renewedCookies
+    var signedIn = RedditCredential(id: id, signIn: .webSession(session))
+    signedIn.userAgent = userAgent
     let me = await RedditAPI.shared.doRequest("\(RedditAPI.redditApiURLBase)/api/v1/me", method: .get, decodable: UserData.self, altCredential: signedIn, saveToken: false)
     guard case let .success(me) = me else { return .failed }
     signedIn.setProfile(from: me)

@@ -63,11 +63,11 @@ class Nav: Identifiable, Equatable {
     case posts, inbox, me, search, settings
   }
 
-  enum PresentingSheet: Codable, Hashable, Identifiable, Equatable {
+  enum PresentingSheet: Hashable, Identifiable {
     case onboarding
     case whatsNew
     case redditSignIn(RedditCredential?)
-    case editingCredential(RedditCredential)
+    case editingCredential(CredentialDraft)
     case selectText(String)
     case translateText(String)
     case report(Post)
@@ -78,7 +78,7 @@ class Nav: Identifiable, Equatable {
     var id: String {
       var newID = ""
       switch self {
-      case let .editingCredential(cred): newID = cred.id.uuidString
+      case let .editingCredential(draft): newID = draft.id.uuidString
       case .onboarding: newID = "onboarding"
       case .whatsNew: newID = "whats-new"
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"

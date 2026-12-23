@@ -320,7 +320,7 @@ struct FeedItemsManagerTests {
     let manager = FeedItemsManager(sorting: nil, currentCredential: { account }, fetchFn: fetch.fetch)
     let old = Task { await manager.reload() }
     await fetch.waitForRequests(1)
-    account.refreshToken = "placeholder-replacement-grant"
+    account.replaceGrant("placeholder-replacement-grant")
     fetch.complete(0, with: fails ? nil : ([post("old", read: false)], "old-cursor"))
     await old.value
     #expect(manager.entities.isEmpty)
@@ -337,7 +337,7 @@ struct FeedItemsManagerTests {
     await fetch.waitForRequests(1)
     fetch.complete(0, with: ([post("same", read: false), post("old", read: false)], "old-cursor"))
     await first.value
-    account.refreshToken = "placeholder-replacement-grant"
+    account.replaceGrant("placeholder-replacement-grant")
     let next = Task { await manager.loadMore() }
     await fetch.waitForRequests(2)
     #expect(fetch.requests[1].after == nil)
@@ -662,7 +662,7 @@ extension FeedItemsManagerTests {
     await fetch.waitForRequests(1)
     fetch.complete(0, with: ([post("first", read: false)], "p2"))
     await first.value
-    account.accessToken = .init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date())
+    account.replaceToken(.init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date()))
     let next = Task { await manager.loadMore() }
     await fetch.waitForRequests(2)
     #expect(fetch.requests[1].after == "p2")

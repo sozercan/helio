@@ -68,7 +68,7 @@ final class RedditCredentialsManager {
   @ObservationIgnored private var unsaved: Set<UUID> = []
   @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
   var validCredentials: [RedditCredential] {
-    credentials.filter { $0.validationStatus == .authorized }
+    credentials.filter(\.isSignedIn)
   }
 
   var selectedCredential: RedditCredential? {
@@ -76,12 +76,13 @@ final class RedditCredentialsManager {
   }
 
   func selectedCredential(id: UUID?) -> RedditCredential? {
-    credentials.first { $0.id == id } ?? credentials.first
+    credentials.first { $0.id == id } ?? credentials.first(where: \.isSignedIn) ?? credentials.first
   }
 
-  var selectionIsSaved: Bool {
-    let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    return credentials.contains { $0.id == id }
+  private func repairSelection() {
+    if let selected = selectedCredential, selected.id != Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+      Defaults[.GeneralDefSettings].redditCredentialSelectedID = selected.id
+    }
   }
 
   @discardableResult
@@ -179,7 +180,7 @@ final class RedditCredentialsManager {
 
     var importedCredential: RedditCredential? = nil
     if oldApiAppID != nil || oldApiAppSecret != nil || oldRefreshToken != nil {
-      importedCredential = .init(apiAppID: oldApiAppID ?? "", apiAppSecret: oldApiAppSecret ?? "", refreshToken: oldRefreshToken)
+      importedCredential = RedditCredential(signIn: .init(app: .init(id: oldApiAppID ?? "", secret: oldApiAppSecret ?? ""), refreshToken: oldRefreshToken))
     }
 
     if let importedCredential {
@@ -211,6 +212,9 @@ final class RedditCredentialsManager {
 
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
     liveInstalled.publish(credentials)
+    if !savedAccountsAreUnreadable {
+      repairSelection()
+    }
   }
 
   static let subsSyncInterval: TimeInterval = 60 * 60
@@ -237,6 +241,7 @@ final class RedditCredentialsManager {
     let index = credentials.firstIndex { $0.id == cred.id }
     guard index != nil || forceCreate else { return }
     let previousAuthorization = selectedCredential?.authorizationID
+    let hadSelection = credentials.contains { $0.id == Defaults[.GeneralDefSettings].redditCredentialSelectedID }
     if persistence != nil, Defaults[.GeneralDefSettings].onboardingState != .dismissed {
       Defaults[.GeneralDefSettings].onboardingState = .dismissed
       for window in WindowState.windows {
@@ -250,7 +255,7 @@ final class RedditCredentialsManager {
       updated.append(cred)
     }
     publishCredentials(updated)
-    if !selectionIsSaved {
+    if !hadSelection {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
     }
     persist(cred) { try $0.save($1) }
@@ -259,38 +264,9 @@ final class RedditCredentialsManager {
     }
   }
 
-  func updateCred(_ id: UUID, _ change: (inout RedditCredential) -> Bool) {
-    guard let index = credentials.firstIndex(where: { $0.id == id }) else { return }
-    var current = credentials[index]
-    guard change(&current), current != credentials[index] else { return }
-    let previousAuthorization = selectedCredential?.authorizationID
-    var updated = credentials
-    updated[index] = current
-    publishCredentials(updated)
-    persist(current) { try $0.save($1) }
-    if previousAuthorization != selectedCredential?.authorizationID {
-      updateMe()
-    }
-  }
-
-  func saveDraft(_ draft: RedditCredential, openedAs original: RedditCredential) {
-    var draft = draft
-    if let authorization = original.authorizationID,
-       draft.authorizationID == authorization,
-       let current = credentials.first(where: { $0.id == draft.id }),
-       current.authorizationID == authorization,
-       draft.userName == original.userName
-    {
-      draft.userName = current.userName
-    }
-    if let current = credentials.first(where: { $0.id == draft.id }),
-       current.isWebSession, draft.isWebSession, draft.webSessionCookies == original.webSessionCookies
-    {
-      draft.webSessionCookies = current.webSessionCookies
-      draft.accessToken = current.accessToken
-      draft.webSessionID = current.webSessionID
-    }
-    saveCred(draft, forceCreate: true)
+  func saveDraft(_ draft: CredentialDraft) {
+    guard draft.hasChanges else { return }
+    saveCred(draft.account)
   }
 
   func updateWebAccessToken(_ token: RedditCredential.AccessToken?, cookies: String?, renewedFrom: String, for authorization: RedditCredential.AuthorizationID) {
@@ -325,9 +301,7 @@ final class RedditCredentialsManager {
       publishCredentials(credentials.filter { $0.id != cred.id })
     }
     HiddenContent.shared.forgetBlocks(for: cred.id)
-    if !selectionIsSaved, let fallback = credentials.first {
-      Defaults[.GeneralDefSettings].redditCredentialSelectedID = fallback.id
-    }
+    repairSelection()
     store("delete") { try $0.delete(cred.id.uuidString) }
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()

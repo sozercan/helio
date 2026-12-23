@@ -46,9 +46,7 @@ struct RedditWebLoginView: View {
             Button("Sign in as u/\(expectedUserName ?? "?")", systemImage: "arrow.clockwise", action: startOver)
               .buttonStyle(.action)
             Button("Add u/\(signedIn.userName ?? "?") as another account") {
-              var added = signedIn
-              added.id = UUID()
-              save(added)
+              save(signedIn.withID(UUID()))
             }
             .buttonStyle(.actionOutlined)
           }
@@ -78,7 +76,7 @@ struct RedditWebLoginView: View {
   @MainActor
   private func finish(cookies: String, userAgent: String) async -> Bool {
     phase = .finishing
-    switch await RedditWebSession.signIn(credential, cookies: cookies, userAgent: userAgent) {
+    switch await RedditWebSession.signIn(id: credential.id, cookies: cookies, userAgent: userAgent) {
     case .signedOut:
       phase = .browsing
       return false
@@ -95,16 +93,17 @@ struct RedditWebLoginView: View {
   }
 
   private func save(_ signedIn: RedditCredential) {
+    let manager = RedditCredentialsManager.shared
     var saved = signedIn
-    if let existing = RedditCredentialsManager.shared.credentials.first(where: {
+    if let existing = manager.credentials.first(where: {
       $0.id != signedIn.id && $0.isWebSession && $0.userName?.lowercased() == signedIn.userName?.lowercased()
     }) {
-      saved.id = existing.id
+      saved = signedIn.withID(existing.id)
     }
     let selectedID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    saved.save()
+    manager.saveCred(saved)
     if selectedID == nil || selectedID == saved.id {
-      RedditCredentialsManager.shared.updateMe()
+      manager.updateMe()
     }
     nav.present(nil)
   }

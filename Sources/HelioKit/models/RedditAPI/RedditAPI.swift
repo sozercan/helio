@@ -96,7 +96,7 @@ class RedditAPI {
     } else {
       credential
     }
-    guard let cookies = current.webSessionCookies, !cookies.isEmpty else { return nil }
+    guard let cookies = current.webSessionCookies else { return nil }
     return (cookies, current.userAgent)
   }
 
@@ -402,42 +402,30 @@ class RedditAPI {
     }
   }
 
-  func injectFirstAccessTokenInto(_ credential: inout RedditCredential, authCode: String) async -> Bool {
-    if !credential.apiAppID.isEmpty {
-      let headers = await fetchRequestHeaders(includeAuth: false)
-      var code = authCode
-      if code.hasSuffix("#_") {
-        code = "\(code.dropLast(2))"
+  func signIn(app: RedditCredential.APIApp, id: UUID, authCode: String) async -> RedditCredential? {
+    guard !app.id.isEmpty else { return nil }
+    let headers = await fetchRequestHeaders(includeAuth: false)
+    let code = authCode.hasSuffix("#_") ? String(authCode.dropLast(2)) : authCode
+    let response = await AF.request(
+      "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
+      method: .post,
+      parameters: GetAccessTokenPayload(code: code),
+      encoder: URLEncodedFormParameterEncoder(destination: .httpBody),
+      headers: headers,
+    )
+    .authenticate(username: app.id, password: app.secret, persistence: .none)
+    .serializingDecodable(GetAccessTokenResponse.self).response
+    switch response.result {
+    case let .success(data):
+      let token = RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date())
+      var account = RedditCredential(id: id, signIn: .init(app: app, refreshToken: data.refresh_token, accessToken: token))
+      if let me = await fetchMe(altCredential: account, saveToken: false) {
+        account.setProfile(from: me)
       }
-      let payload = GetAccessTokenPayload(code: code)
-      let response = await AF.request(
-        "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
-        method: .post,
-        parameters: payload,
-        encoder: URLEncodedFormParameterEncoder(destination: .httpBody),
-        headers: headers,
-      )
-      .authenticate(username: credential.apiAppID, password: credential.apiAppSecret, persistence: .none)
-      .serializingDecodable(GetAccessTokenResponse.self).response
-      switch response.result {
-      case let .success(data):
-        let newAcessToken = RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date())
-        credential.refreshToken = data.refresh_token
-        credential.accessToken = newAcessToken
-        if let meData = await self.fetchMe(altCredential: credential, saveToken: false) {
-          credential.userName = meData.name
-          if let avatar = (meData.subreddit?.icon_img ?? meData.icon_img ?? meData.snoovatar_img), let rootAvatar = rootURL(avatar)?.absoluteString {
-            credential.profilePicture = rootAvatar
-          }
-          return true
-        }
-        return true
-      case let .failure(error):
-        print(error)
-        return false
-      }
+      return account
+    case .failure:
+      return nil
     }
-    return false
   }
 
   enum AuthorizationResult { case code(String), cancelled, failed }

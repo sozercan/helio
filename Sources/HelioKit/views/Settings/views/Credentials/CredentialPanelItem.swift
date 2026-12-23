@@ -7,15 +7,16 @@ struct CredentialPanelItem: View {
   @State private var deleteAlertOpened = false
   var body: some View {
     let statusMeta = cred.validationStatus.getMeta()
+    let appID = cred.apiApp?.id ?? ""
 
     WListButton(showArrow: true) {
-      nav.present(.editingCredential(cred))
+      nav.present(.editingCredential(CredentialDraft(cred)))
     } label: {
       HStack {
         Label {
-          Text(cred.userName ?? (cred.isWebSession ? "Reddit account" : cred.apiAppID.isEmpty ? "Empty credential" : cred.apiAppID))
+          Text(cred.userName ?? (cred.isWebSession ? "Reddit account" : appID.isEmpty ? "Empty credential" : appID))
             .lineLimit(1)
-            .fontSize(cred.userName == nil && !cred.apiAppID.isEmpty ? 15 : 17, .regular, design: cred.userName == nil && !cred.apiAppID.isEmpty ? .monospaced : .default)
+            .fontSize(cred.userName == nil && !appID.isEmpty ? 15 : 17, .regular, design: cred.userName == nil && !appID.isEmpty ? .monospaced : .default)
             .opacity(cred.userName == nil ? 0.75 : 1)
         } icon: {
           if let profilePicture = cred.profilePicture, let url = URL(string: profilePicture) {
@@ -41,7 +42,7 @@ struct CredentialPanelItem: View {
               .background(RR(4, Color.accentColor))
           }
 
-          if cred.validationStatus != .authorized {
+          if !cred.isSignedIn {
             StillLottieView(statusMeta.lottieIcon, color: statusMeta.color)
           }
         }
@@ -53,7 +54,7 @@ struct CredentialPanelItem: View {
           UIPasteboard.general.string = accessToken
         }
       }
-      if cred.renewalKey != nil {
+      if cred.isSignedIn {
         Button("Refresh access token", systemImage: "arrow.clockwise") {
           Task(priority: .background) { _ = await cred.getUpToDateToken(forceRenew: true) }
         }

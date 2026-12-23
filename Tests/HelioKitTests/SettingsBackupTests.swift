@@ -151,7 +151,7 @@ struct DraftAndCacheTests {
     let context = container.viewContext
     var credential = RedditCredential(apiAppID: "example", refreshToken: "placeholder", userName: "example")
     let author = try #require(ComposerAccount(credential))
-    credential.id = UUID()
+    credential = credential.withID(UUID())
     let other = try #require(ComposerAccount(credential))
     let keys = author.draftKeys(for: "ExampleSub")
     for key in keys + other.draftKeys(for: "ExampleSub") + ["ExampleSub"] {
@@ -174,11 +174,11 @@ struct DraftAndCacheTests {
     first.userName = "example"
     let author = try #require(ComposerAccount(first))
     var other = first
-    other.id = UUID()
+    other = other.withID(UUID())
     let otherAccount = try #require(ComposerAccount(other))
     var replaced = first
     replaced.userName = "another"
-    replaced.refreshToken = "different-placeholder"
+    replaced.replaceGrant("different-placeholder")
     let replacement = try #require(ComposerAccount(replaced))
     for destination in ["example", "t3_example", "t1_example", "edit:t1_example"] {
       let keys = Set(author.draftKeys(for: destination))

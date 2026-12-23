@@ -87,7 +87,6 @@ struct InboxNotificationTargetTests {
     window.activate()
     InboxNotifier.openNotification(.message("t4_abc"), account: notified.id, authorization: InboxNotificationPlan.baselineKey(for: auth), in: manager)
     window.open(.subreddit("example"))
-    autoSelectCredentialIfNil(manager: manager)
     #expect(manager.selectedCredential?.id == notified.id)
     #expect(window.nav.activeTab == .inbox)
     #expect(window.nav.inboxRoute.authorization == auth)

@@ -106,7 +106,7 @@ struct CredentialStoreMutationTests {
     withSelection(account.id) {
       manager.saveCred(edited, forceCreate: false)
       manager.updateAccessToken(token(), for: authorization)
-      edited.accessToken = token()
+      edited.replaceToken(token())
       #expect(manager.credentials == [edited])
     }
   }
@@ -116,8 +116,8 @@ struct CredentialStoreMutationTests {
     let authorization = try #require(account.authorizationID)
     let manager = RedditCredentialsManager(credentials: [account])
     var replacement = account
-    replacement.refreshToken = "placeholder-replacement-grant"
-    replacement.accessToken = token("placeholder-replacement-token")
+    replacement.replaceGrant("placeholder-replacement-grant")
+    replacement.replaceToken(token("placeholder-replacement-token"))
     replacement.userName = "placeholder-replacement-user"
 
     withSelection(account.id) {
@@ -165,7 +165,7 @@ struct CredentialStoreMutationTests {
     manager.backfillUserName("placeholder-later-name", for: authorization)
     #expect(manager.credentials[0].userName == "placeholder-migrated-user")
     var replacement = account
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     manager.saveCred(replacement)
     manager.backfillUserName("placeholder-stale-name", for: authorization)
     #expect(manager.credentials[0].userName == nil)
@@ -176,19 +176,6 @@ struct CredentialStoreMutationTests {
     let manager = RedditCredentialsManager(credentials: [], reloadSelectedProfile: {})
     withSelection(UUID()) {
       manager.saveCred(account)
-      #expect(Defaults[.GeneralDefSettings].redditCredentialSelectedID == account.id)
-    }
-  }
-
-  @Test func launchReplacesASelectionThatIsNoLongerSaved() {
-    let account = credential()
-    let manager = RedditCredentialsManager(credentials: [account], reloadSelectedProfile: {})
-    withSelection(UUID()) {
-      autoSelectCredentialIfNil(manager: manager)
-      #expect(Defaults[.GeneralDefSettings].redditCredentialSelectedID == account.id)
-    }
-    withSelection(account.id) {
-      autoSelectCredentialIfNil(manager: RedditCredentialsManager(credentials: [account, credential("placeholder-other-grant")], reloadSelectedProfile: {}))
       #expect(Defaults[.GeneralDefSettings].redditCredentialSelectedID == account.id)
     }
   }
@@ -293,7 +280,7 @@ struct CredentialStoreMutationTests {
     #expect(store.profile.state == .ready)
 
     var replacement = account
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     withSelection(account.id) { store.manager.saveCred(replacement) }
     #expect(store.profile.user == nil)
     #expect(store.profile.state == .loading)
@@ -320,7 +307,7 @@ struct CredentialStoreMutationTests {
       changes.withLock { $0 += 1 }
     }
     var replacement = account
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     withSelection(account.id) { store.manager.saveCred(replacement) }
     let observed = changes.withLock { $0 }
     #expect(observed == 1)
@@ -358,7 +345,7 @@ struct CredentialStoreMutationTests {
     case .reject: store.manager.updateAccessToken(nil, for: authorization)
     case .saveCleared:
       var cleared = account
-      cleared.clearIdentity()
+      cleared.signOut()
       withSelection(account.id) { store.manager.saveCred(cleared, forceCreate: false) }
     }
     #expect(store.profile.user == nil)
@@ -402,7 +389,7 @@ extension CredentialStoreMutationTests {
     #expect(manager.selectedCredential(id: second.id) == second)
     withSelection(second.id) { #expect(manager.selectedCredential == manager.selectedCredential(id: second.id)) }
     var replacement = first
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     withSelection(first.id) { manager.saveCred(replacement) }
     #expect(manager.selectedCredential(id: first.id)?.authorizationID == replacement.authorizationID)
     #expect(manager.selectedCredential(id: first.id)?.authorizationID != first.authorizationID)
@@ -412,10 +399,7 @@ extension CredentialStoreMutationTests {
 
 extension CredentialStoreMutationTests {
   private func webCredential() -> RedditCredential {
-    var account = RedditCredential(userName: "placeholder-web-user")
-    account.signInMethod = .webSession
-    account.webSessionCookies = "reddit_session=placeholder-original-session"
-    return account
+    .web("reddit_session=placeholder-original-session", userName: "placeholder-web-user")
   }
 
   @Test func conditionalWebReplacementInvalidatesTheOldGrantBeforeReturning() throws {
@@ -425,33 +409,15 @@ extension CredentialStoreMutationTests {
     let manager = RedditCredentialsManager(credentials: [account], reloadSelectedProfile: { reloads += 1 })
     withSelection(account.id) {
       expectObservableMutation(manager) {
-        manager.updateCred(account.id) {
-          $0.webSessionCookies = "reddit_session=placeholder-replacement-session"
-          return true
-        }
+        var replacement = account
+        replacement.replaceCookies("reddit_session=placeholder-replacement-session")
+        manager.saveCred(replacement)
       }
       #expect(!manager.containsAuthorization(original))
       #expect(manager.selectedCredential?.authorizationID != original)
       #expect(reloads == 1)
       manager.updateWebAccessToken(token(), cookies: account.webSessionCookies, renewedFrom: account.webSessionCookies!, for: original)
       #expect(manager.selectedCredential?.accessToken == nil)
-    }
-  }
-
-  @Test func savingAnUntouchedWebDraftKeepsTheRotatedSession() throws {
-    let account = webCredential()
-    let authorization = try #require(account.authorizationID)
-    let manager = RedditCredentialsManager(credentials: [account])
-    var draft = account
-    draft.userAgent = "placeholder-edited-agent"
-    withSelection(account.id) {
-      manager.updateWebAccessToken(token(), cookies: "reddit_session=placeholder-renewed-session", renewedFrom: account.webSessionCookies!, for: authorization)
-      manager.saveDraft(draft, openedAs: account)
-      #expect(manager.selectedCredential?.webSessionCookies == "reddit_session=placeholder-renewed-session")
-      #expect(manager.selectedCredential?.accessToken == token())
-      #expect(manager.selectedCredential?.authorizationID == authorization)
-      #expect(manager.selectedCredential?.userAgent == draft.userAgent)
-      #expect(manager.containsAuthorization(authorization))
     }
   }
 
@@ -463,7 +429,7 @@ extension CredentialStoreMutationTests {
     withSelection(account.id) {
       manager.updateWebAccessToken(nil, cookies: nil, renewedFrom: account.webSessionCookies!, for: authorization)
       #expect(!manager.containsAuthorization(authorization))
-      #expect(manager.selectedCredential?.signInMethod == .webSession)
+      #expect(manager.selectedCredential?.signIn == .signedOut(.webSession))
       #expect(manager.selectedCredential?.userName == account.userName)
       #expect(reloads == 1)
       manager.updateWebAccessToken(token(), cookies: account.webSessionCookies, renewedFrom: account.webSessionCookies!, for: authorization)
@@ -476,53 +442,16 @@ extension CredentialStoreMutationTests {
     let authorization = try #require(account.authorizationID)
     let manager = RedditCredentialsManager(credentials: [account])
     withSelection(account.id) {
-      manager.saveDraft(account, openedAs: account)
+      manager.saveDraft(CredentialDraft(account))
       if wipe {
         manager.wipeAllCredentials()
       } else {
         manager.deleteCred(account)
       }
-      manager.updateCred(account.id) { $0.userAgent = "placeholder-stale-agent"
-        return true
-      }
+      manager.saveCred(account, forceCreate: false)
       manager.updateWebAccessToken(token(), cookies: account.webSessionCookies, renewedFrom: account.webSessionCookies!, for: authorization)
       #expect(manager.credentials.isEmpty)
       #expect(!manager.containsAuthorization(authorization))
-    }
-  }
-}
-
-extension CredentialStoreMutationTests {
-  @Test(arguments: [false, true]) func savingAMigratedDraftKeepsBackfilledNameUnlessExplicitlyEdited(editsName: Bool) throws {
-    let original = credential()
-    let authorization = try #require(original.authorizationID)
-    let manager = RedditCredentialsManager(credentials: [original])
-    var draft = original
-    draft.userAgent = "placeholder-edited-agent"
-    if editsName {
-      draft.userName = "placeholder-explicit-name"
-    }
-    withSelection(original.id) {
-      manager.backfillUserName("placeholder-profile-name", for: authorization)
-      manager.saveDraft(draft, openedAs: original)
-      #expect(manager.selectedCredential?.userName == (editsName ? "placeholder-explicit-name" : "placeholder-profile-name"))
-      #expect(manager.selectedCredential?.authorizationID == authorization)
-      #expect(manager.selectedCredential?.userAgent == draft.userAgent)
-    }
-  }
-
-  @Test func draftNameMergeDoesNotCrossAnAuthorizationReplacement() {
-    let original = credential()
-    var replacement = original
-    replacement.refreshToken = "placeholder-replacement-grant"
-    replacement.userName = "placeholder-replacement-name"
-    let manager = RedditCredentialsManager(credentials: [replacement])
-    var draft = original
-    draft.userAgent = "placeholder-edited-agent"
-    withSelection(original.id) {
-      manager.saveDraft(draft, openedAs: original)
-      #expect(manager.selectedCredential?.userName == nil)
-      #expect(manager.selectedCredential?.authorizationID == original.authorizationID)
     }
   }
 }

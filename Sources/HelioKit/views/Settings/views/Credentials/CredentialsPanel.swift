@@ -26,7 +26,7 @@ struct CredentialsPanel: View {
           }
           .id("Sign in with Reddit")
           Button("Use an Existing API Key", systemImage: "key") {
-            nav.present(.editingCredential(.init()))
+            nav.present(.editingCredential(CredentialDraft()))
           }
           .id("Use an Existing API Key")
         }

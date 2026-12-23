@@ -7,19 +7,55 @@ import KeychainAccess
 import os
 import SwiftUI
 
-struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
+struct RedditCredential: Identifiable, Hashable, Sendable {
   static func defaultUserAgent(userName: String? = nil) -> String {
     "ios:com.sertacozercan.helio:v1.6.0 (by /u/\(userName ?? "UnknownUser"))"
+  }
+
+  struct APIApp: Hashable, Sendable {
+    var id = ""
+    var secret = ""
+  }
+
+  struct APIKey: Hashable, Sendable {
+    let app: APIApp
+    let refreshToken: String
+    var accessToken: AccessToken?
+  }
+
+  struct WebSession: Hashable, Sendable {
+    var id = UUID()
+    var cookies: String
+    var accessToken: AccessToken?
+  }
+
+  enum SignIn: Hashable, Sendable {
+    case apiKey(APIKey)
+    case webSession(WebSession)
+    case signedOut(SignedOut)
+
+    init(app: APIApp, refreshToken: String?, accessToken: AccessToken? = nil) {
+      if let refreshToken, !refreshToken.isEmpty, !app.id.isEmpty {
+        self = .apiKey(APIKey(app: app, refreshToken: refreshToken, accessToken: accessToken))
+      } else {
+        self = .signedOut(.apiKey(app))
+      }
+    }
+  }
+
+  enum SignedOut: Hashable, Sendable {
+    case apiKey(APIApp)
+    case webSession
   }
 
   struct AuthorizationID: Hashable, Sendable {
     let credentialID: UUID
     let grantID: Data
 
-    fileprivate init(_ credential: RedditCredential, refreshToken: String) {
-      credentialID = credential.id
+    fileprivate init(credentialID: UUID, _ grant: String...) {
+      self.credentialID = credentialID
       var bytes = Data()
-      for value in [credential.signInMethod.rawValue, credential.apiAppID, credential.apiAppSecret, refreshToken] {
+      for value in grant {
         bytes.append(contentsOf: "\(value.utf8.count):".utf8)
         bytes.append(contentsOf: value.utf8)
       }
@@ -27,21 +63,74 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
     }
   }
 
+  let id: UUID
+  private(set) var signIn: SignIn
+
   var authorizationID: AuthorizationID? {
-    guard let renewalKey, !renewalKey.isEmpty else { return nil }
-    return AuthorizationID(self, refreshToken: isWebSession ? webSessionID.uuidString : renewalKey)
+    switch signIn {
+    case let .apiKey(key): AuthorizationID(credentialID: id, "apiKey", key.app.id, key.app.secret, key.refreshToken)
+    case let .webSession(session): AuthorizationID(credentialID: id, "webSession", "", "", session.id.uuidString)
+    case .signedOut: nil
+    }
+  }
+
+  var isSignedIn: Bool {
+    if case .signedOut = signIn {
+      return false
+    }
+    return true
+  }
+
+  var isWebSession: Bool {
+    switch signIn {
+    case .webSession, .signedOut(.webSession): true
+    case .apiKey, .signedOut(.apiKey): false
+    }
+  }
+
+  var apiApp: APIApp? {
+    switch signIn {
+    case let .apiKey(key): key.app
+    case let .signedOut(.apiKey(app)): app
+    case .webSession, .signedOut(.webSession): nil
+    }
+  }
+
+  var refreshToken: String? {
+    if case let .apiKey(key) = signIn {
+      return key.refreshToken
+    }
+    return nil
+  }
+
+  var webSessionCookies: String? {
+    if case let .webSession(session) = signIn {
+      return session.cookies
+    }
+    return nil
+  }
+
+  var accessToken: AccessToken? {
+    switch signIn {
+    case let .apiKey(key): key.accessToken
+    case let .webSession(session): session.accessToken
+    case .signedOut: nil
+    }
   }
 
   @discardableResult
   mutating func updateAccessToken(_ token: AccessToken?, for authorization: AuthorizationID) -> Bool {
-    guard !isWebSession, authorizationID == authorization else { return false }
+    guard case var .apiKey(key) = signIn, authorizationID == authorization else { return false }
     if let token {
-      if let current = accessToken, current.lastRefresh > token.lastRefresh {
+      if let current = key.accessToken, current.lastRefresh > token.lastRefresh {
         return false
       }
-      accessToken = token
+      key.accessToken = token
+      signIn = .apiKey(key)
     } else {
-      clearIdentity()
+      signIn = .signedOut(.apiKey(key.app))
+      userName = nil
+      profilePicture = nil
     }
     return true
   }
@@ -55,63 +144,22 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
 
   @discardableResult
   mutating func updateWebAccessToken(_ token: AccessToken?, cookies: String?, renewedFrom: String, for authorization: AuthorizationID) -> Bool {
-    guard isWebSession, authorizationID == authorization, webSessionCookies == renewedFrom else { return false }
-    if let token, let current = accessToken, current.lastRefresh > token.lastRefresh {
+    guard case var .webSession(session) = signIn, authorizationID == authorization, session.cookies == renewedFrom else { return false }
+    guard let token, let cookies, !cookies.isEmpty else {
+      signIn = .signedOut(.webSession)
+      return true
+    }
+    if let current = session.accessToken, current.lastRefresh > token.lastRefresh {
       return false
     }
-    let sessionID = webSessionID
-    accessToken = token
-    webSessionCookies = token == nil ? nil : cookies
-    webSessionID = sessionID
+    session.accessToken = token
+    session.cookies = cookies
+    signIn = .webSession(session)
     return true
   }
 
-  enum CodingKeys: String, CodingKey { case id, apiAppID, apiAppSecret, accessToken, refreshToken, userName, profilePicture, _userAgent, signInMethod, webSessionCookies, webSessionID }
-
-  enum SignInMethod: String, Codable, Sendable { case apiKey, webSession }
-
-  var id: UUID
-  var signInMethod: SignInMethod = .apiKey
-  var webSessionID = UUID()
-  var webSessionCookies: String? = nil {
-    willSet {
-      if webSessionCookies != newValue {
-        webSessionID = UUID()
-      }
-    }
-  }
-
-  var isWebSession: Bool {
-    signInMethod == .webSession
-  }
-
-  var renewalKey: String? {
-    switch signInMethod {
-    case .apiKey: apiAppID.isEmpty ? nil : refreshToken
-    case .webSession: webSessionCookies
-    }
-  }
-
-  var apiAppID: String {
-    willSet {
-      if apiAppID != newValue {
-        clearIdentity()
-      }
-    }
-  }
-
-  var apiAppSecret: String {
-    willSet {
-      if apiAppSecret != newValue {
-        clearIdentity()
-      }
-    }
-  }
-
-  var accessToken: AccessToken? = nil
-  var refreshToken: String? = nil
-  var userName: String? = nil
-  var _userAgent: String? = nil
+  var userName: String?
+  var _userAgent: String?
   var userAgent: String {
     get {
       _userAgent ?? RedditCredential.defaultUserAgent(userName: userName)
@@ -121,84 +169,33 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
     }
   }
 
-  var profilePicture: String? = nil
+  var profilePicture: String?
   @MainActor
   func isInKeychain() -> Bool {
     RedditCredentialsManager.shared.credentials.contains { $0.id == self.id }
   }
 
   var validationStatus: CredentialValidationState {
-    if isWebSession {
-      return webSessionCookies == nil ? .valid : .authorized
+    guard case let .signedOut(signedOut) = signIn else { return .authorized }
+    switch signedOut {
+    case .webSession: return .valid
+    case let .apiKey(app) where app.id.count == 22: return .valid
+    case let .apiKey(app) where app.id.count > 10: return .maybeValid
+    case let .apiKey(app): return app.id.isEmpty ? .empty : .invalid
     }
-
-    var newRedditAPIPairState: CredentialValidationState = .empty
-
-    if self.apiAppID.count == 22 {
-      newRedditAPIPairState = .valid
-    } else if self.apiAppID.count > 10 {
-      newRedditAPIPairState = .maybeValid
-    } else if !self.apiAppID.isEmpty {
-      newRedditAPIPairState = .invalid
-    }
-
-    guard self.refreshToken != nil else { return newRedditAPIPairState }
-    return .authorized
   }
 
-  init(apiAppID: String = "", apiAppSecret: String = "", accessToken: String? = nil, refreshToken: String? = nil, expiration: Int? = nil, lastRefresh: Date? = nil, userName: String? = nil, profilePicture: String? = nil) {
-    self.id = UUID()
-    self.apiAppID = apiAppID
-    self.apiAppSecret = apiAppSecret
-    if let accessToken, let expiration, let lastRefresh {
-      let newAccessToken = AccessToken(token: accessToken, expiration: expiration, lastRefresh: lastRefresh)
-      self.accessToken = newAccessToken
-    }
-    self.refreshToken = refreshToken
+  init(id: UUID = UUID(), signIn: SignIn = .signedOut(.apiKey(APIApp())), userName: String? = nil, profilePicture: String? = nil) {
+    self.id = id
+    self.signIn = signIn
     self.userName = userName
     self.profilePicture = profilePicture
   }
 
-  init(from decoder: Decoder) throws {
-    let values = try decoder.container(keyedBy: CodingKeys.self)
-    id = try values.decode(UUID.self, forKey: .id)
-    apiAppID = try values.decode(String.self, forKey: .apiAppID)
-    apiAppSecret = try values.decode(String.self, forKey: .apiAppSecret)
-    accessToken = try values.decodeIfPresent(AccessToken.self, forKey: .accessToken)
-    refreshToken = try values.decodeIfPresent(String.self, forKey: .refreshToken)
-    userName = try values.decodeIfPresent(String.self, forKey: .userName)
-    profilePicture = try values.decodeIfPresent(String.self, forKey: .profilePicture)
-    _userAgent = try values.decodeIfPresent(String.self, forKey: ._userAgent)
-    signInMethod = try values.decodeIfPresent(SignInMethod.self, forKey: .signInMethod) ?? .apiKey
-    webSessionCookies = try values.decodeIfPresent(String.self, forKey: .webSessionCookies)
-    webSessionID = try values.decodeIfPresent(UUID.self, forKey: .webSessionID) ?? id
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-
-    try container.encode(id, forKey: .id)
-    try container.encode(apiAppID, forKey: .apiAppID)
-    try container.encode(apiAppSecret, forKey: .apiAppSecret)
-    try container.encodeIfPresent(accessToken, forKey: .accessToken)
-    try container.encodeIfPresent(refreshToken, forKey: .refreshToken)
-    try container.encodeIfPresent(userName, forKey: .userName)
-    try container.encodeIfPresent(profilePicture, forKey: .profilePicture)
-    try container.encodeIfPresent(_userAgent, forKey: ._userAgent)
-    try container.encode(signInMethod, forKey: .signInMethod)
-    try container.encodeIfPresent(webSessionCookies, forKey: .webSessionCookies)
-    try container.encode(webSessionID, forKey: .webSessionID)
-  }
-
-  mutating func clearIdentity() {
-    accessToken = nil
-    refreshToken = nil
-    userName = nil
-    profilePicture = nil
-    _userAgent = nil
-    signInMethod = .apiKey
-    webSessionCookies = nil
-    webSessionID = UUID()
+  func withID(_ id: UUID) -> RedditCredential {
+    var copy = RedditCredential(id: id, signIn: signIn, userName: userName, profilePicture: profilePicture)
+    copy._userAgent = _userAgent
+    return copy
   }
 
   mutating func setProfile(from me: UserData) {
@@ -206,11 +203,6 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
     if let avatar = me.subreddit?.icon_img ?? me.icon_img ?? me.snoovatar_img, let rootAvatar = rootURL(avatar)?.absoluteString {
       profilePicture = rootAvatar
     }
-  }
-
-  @MainActor
-  func save(_ forceCreate: Bool = true) {
-    RedditCredentialsManager.shared.saveCred(self, forceCreate: forceCreate)
   }
 
   private func reusableAccessToken(forceRenew: Bool, rejectedToken: String?) -> AccessToken? {
@@ -232,65 +224,48 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
     } else {
       self
     }
-    guard let refreshToken = current.renewalKey else { return nil }
     if let accessToken = current.reusableAccessToken(forceRenew: forceRenew, rejectedToken: rejectedToken) {
       return accessToken
     }
     let outcome = await AccessTokenRefresher.shared.refresh(for: authorization, forceRenew: forceRenew, rejected: rejectedToken) {
-      if current.isWebSession {
-        switch await RedditWebSession.mintToken(cookies: refreshToken, userAgent: current.userAgent) {
-        case let .token(token, cookies): return .webSessionToken(token, cookies: cookies)
-        case .signedOut: return .rejected
-        case .failed: return .failed
-        }
-      }
-      return await fetchNewToken()
+      await current.renewSignIn()
     }
     if saveToken {
-      switch outcome {
-      case let .token(token): await RedditCredentialsManager.shared.updateAccessToken(token, for: authorization)
-      case let .webSessionToken(token, cookies):
-        await RedditCredentialsManager.shared.updateWebAccessToken(token, cookies: cookies, renewedFrom: refreshToken, for: authorization)
-      case .rejected:
-        await MainActor.run {
-          guard let saved = RedditCredentialsManager.getById(id),
-                saved.authorizationID == authorization, saved.accessToken == current.accessToken
-          else { return }
-          if current.isWebSession {
-            RedditCredentialsManager.shared.updateWebAccessToken(nil, cookies: nil, renewedFrom: refreshToken, for: authorization)
-          } else {
-            RedditCredentialsManager.shared.updateAccessToken(nil, for: authorization)
-          }
-        }
-      case .failed: break
-      }
+      await current.save(outcome, for: authorization)
     }
     return outcome.accessToken
+  }
 
-    func fetchNewToken() async -> AccessTokenRefresher.Outcome {
-      let payload = RedditAPI.RefreshAccessTokenPayload(refresh_token: refreshToken)
-      let result = await RedditAPI.shared._doRequest(authenticated: false) { headers in
-        await AF.request(
-          "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
-          method: .post,
-          parameters: payload,
-          encoder: URLEncodedFormParameterEncoder(destination: .httpBody),
-          headers: headers,
-        )
-        .authenticate(username: apiAppID, password: apiAppSecret, persistence: .none)
-        .validate()
-        .serializingDecodable(RedditAPI.RefreshAccessTokenResponse.self).response.result
+  private func renewSignIn() async -> AccessTokenRefresher.Outcome {
+    switch signIn {
+    case .signedOut: .failed
+    case let .apiKey(key): await key.fetchNewToken()
+    case let .webSession(session):
+      switch await RedditWebSession.mintToken(cookies: session.cookies, userAgent: userAgent) {
+      case let .token(token, cookies): .webSessionToken(token, cookies: cookies)
+      case .signedOut: .rejected
+      case .failed: .failed
       }
+    }
+  }
 
-      switch result {
-      case let .success(data):
-        let newAccessToken = RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date())
-        return .token(newAccessToken)
-      case let .failure(error):
-        Logger(subsystem: "com.sertacozercan.helio", category: "Authentication")
-          .error("Access-token refresh failed (status \(error.responseCode ?? 0))")
-        return error.responseCode == 401 ? .rejected : .failed
+  @MainActor
+  private func save(_ outcome: AccessTokenRefresher.Outcome, for authorization: AuthorizationID) {
+    let manager = RedditCredentialsManager.shared
+    switch outcome {
+    case let .token(token): manager.updateAccessToken(token, for: authorization)
+    case let .webSessionToken(token, cookies):
+      if let webSessionCookies {
+        manager.updateWebAccessToken(token, cookies: cookies, renewedFrom: webSessionCookies, for: authorization)
       }
+    case .rejected:
+      guard let saved = RedditCredentialsManager.getById(id), saved.authorizationID == authorization, saved.accessToken == accessToken else { return }
+      if let webSessionCookies {
+        manager.updateWebAccessToken(nil, cookies: nil, renewedFrom: webSessionCookies, for: authorization)
+      } else {
+        manager.updateAccessToken(nil, for: authorization)
+      }
+    case .failed: break
     }
   }
 
@@ -320,6 +295,76 @@ struct RedditCredential: Identifiable, Equatable, Hashable, Codable, Sendable {
       let lottieIcon: String
       let label: String
       let description: String
+    }
+  }
+}
+
+private extension RedditCredential.APIKey {
+  func fetchNewToken() async -> AccessTokenRefresher.Outcome {
+    let payload = RedditAPI.RefreshAccessTokenPayload(refresh_token: refreshToken)
+    let result = await RedditAPI.shared._doRequest(authenticated: false) { headers in
+      await AF.request(
+        "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
+        method: .post,
+        parameters: payload,
+        encoder: URLEncodedFormParameterEncoder(destination: .httpBody),
+        headers: headers,
+      )
+      .authenticate(username: app.id, password: app.secret, persistence: .none)
+      .validate()
+      .serializingDecodable(RedditAPI.RefreshAccessTokenResponse.self).response.result
+    }
+
+    switch result {
+    case let .success(data):
+      return .token(RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date()))
+    case let .failure(error):
+      Logger(subsystem: "com.sertacozercan.helio", category: "Authentication")
+        .error("Access-token refresh failed (status \(error.responseCode ?? 0))")
+      return error.responseCode == 401 ? .rejected : .failed
+    }
+  }
+}
+
+extension RedditCredential: Codable {
+  private enum StoredSignIn: String, Codable { case apiKey, webSession }
+
+  private enum CodingKeys: String, CodingKey { case id, apiAppID, apiAppSecret, accessToken, refreshToken, userName, profilePicture, _userAgent, signInMethod, webSessionCookies, webSessionID }
+
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    id = try values.decode(UUID.self, forKey: .id)
+    let app = try APIApp(id: values.decode(String.self, forKey: .apiAppID), secret: values.decode(String.self, forKey: .apiAppSecret))
+    let accessToken = try values.decodeIfPresent(AccessToken.self, forKey: .accessToken)
+    switch try values.decodeIfPresent(StoredSignIn.self, forKey: .signInMethod) ?? .apiKey {
+    case .apiKey:
+      signIn = try SignIn(app: app, refreshToken: values.decodeIfPresent(String.self, forKey: .refreshToken), accessToken: accessToken)
+    case .webSession:
+      if let cookies = try values.decodeIfPresent(String.self, forKey: .webSessionCookies), !cookies.isEmpty {
+        signIn = try .webSession(WebSession(id: values.decodeIfPresent(UUID.self, forKey: .webSessionID) ?? id, cookies: cookies, accessToken: accessToken))
+      } else {
+        signIn = .signedOut(.webSession)
+      }
+    }
+    userName = try values.decodeIfPresent(String.self, forKey: .userName)
+    profilePicture = try values.decodeIfPresent(String.self, forKey: .profilePicture)
+    _userAgent = try values.decodeIfPresent(String.self, forKey: ._userAgent)
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(apiApp?.id ?? "", forKey: .apiAppID)
+    try container.encode(apiApp?.secret ?? "", forKey: .apiAppSecret)
+    try container.encodeIfPresent(accessToken, forKey: .accessToken)
+    try container.encodeIfPresent(refreshToken, forKey: .refreshToken)
+    try container.encodeIfPresent(userName, forKey: .userName)
+    try container.encodeIfPresent(profilePicture, forKey: .profilePicture)
+    try container.encodeIfPresent(_userAgent, forKey: ._userAgent)
+    try container.encode(isWebSession ? StoredSignIn.webSession : .apiKey, forKey: .signInMethod)
+    try container.encodeIfPresent(webSessionCookies, forKey: .webSessionCookies)
+    if case let .webSession(session) = signIn {
+      try container.encode(session.id, forKey: .webSessionID)
     }
   }
 }

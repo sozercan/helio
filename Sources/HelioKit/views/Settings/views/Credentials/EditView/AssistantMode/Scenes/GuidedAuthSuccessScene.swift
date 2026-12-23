@@ -23,7 +23,7 @@ struct GuidedAuthSuccessScene: View {
     .init(relativeTime: 0.1, intensity: 0.9, sharpness: 1),
   ]
 
-  let draftCredential: RedditCredential
+  let draft: CredentialDraft
   var body: some View {
     VStack(spacing: 40) {
       VStack(spacing: 8) {
@@ -36,7 +36,7 @@ struct GuidedAuthSuccessScene: View {
       VStack(spacing: 16) {
         HelioButton {
           Hap.shared.playSequence(Self.saveButtonSequence)
-          draftCredential.save()
+          RedditCredentialsManager.shared.saveDraft(draft)
           nav.present(nil)
         } label: {
           Label("Save and let's rock!", systemImage: "balloon.fill")

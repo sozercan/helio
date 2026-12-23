@@ -86,8 +86,7 @@ final class CommandTargets {
     if targets.contains(where: { $0.target.focusSearch != nil }) {
       return true
     }
-    guard let credential, credential.validationStatus == .authorized else { return false }
-    return !(credential.isWebSession && credential.webSessionCookies == nil)
+    return credential?.isSignedIn == true
   }
 
   func find(nav: Nav) {

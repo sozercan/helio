@@ -14,7 +14,7 @@ struct GlobalDestinationsProvider<C: View>: View {
         GeometryReader { geo in
           Group {
             switch data {
-            case let .editingCredential(cred): CredentialEditStack(credential: cred).id("editing-credential-view-\(cred.id)")
+            case let .editingCredential(draft): CredentialEditStack(draft: draft).id("editing-credential-view-\(draft.id)")
             case .onboarding: Onboarding().interactiveDismissDisabled(true)
             case .whatsNew:
               if let release = getCurrentChangelog().first {

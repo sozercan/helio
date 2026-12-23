@@ -111,7 +111,7 @@ struct RedditInfoLoaderTests {
     let first = RedditCredential(apiAppID: "first", refreshToken: "placeholder-first-grant"), second = RedditCredential(apiAppID: "second", refreshToken: "placeholder-second-grant")
     let selected = Mutex(first)
     let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { _ in true }, fetch: { fullnames, _, account in
-      calls.record(fullnames.map { "\(account.apiAppID):\($0)" })
+      calls.record(fullnames.map { "\(account.apiApp?.id ?? ""):\($0)" })
       return fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
     })
     _ = await loader.post("t3_a")
@@ -237,7 +237,7 @@ struct AccessTokenRefresherTests {
   @Test func duplicateCredentialRecordsShareTheirOAuthGrant() async throws {
     let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-shared-grant")
     var duplicate = first
-    duplicate.id = UUID()
+    duplicate = duplicate.withID(UUID())
     let firstID = try #require(first.authorizationID), duplicateID = try #require(duplicate.authorizationID)
     #expect(firstID != duplicateID)
     let calls = Calls()
@@ -257,8 +257,7 @@ struct AccessTokenRefresherTests {
   @Test func differentClientsNeverShareARefreshTokenCache() async throws {
     let first = RedditCredential(apiAppID: "placeholder-first-client", refreshToken: "placeholder-shared-grant")
     var replacement = first
-    replacement.apiAppID = "placeholder-second-client"
-    replacement.refreshToken = "placeholder-shared-grant"
+    replacement.replaceGrant("placeholder-shared-grant", appID: "placeholder-second-client")
     let firstID = try #require(first.authorizationID), replacementID = try #require(replacement.authorizationID)
     let calls = Calls()
     let refresher = AccessTokenRefresher()

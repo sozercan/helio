@@ -91,7 +91,7 @@ final class SpotlightSync {
   }
 
   func refreshFromStore(manager: RedditCredentialsManager = .shared, context: NSManagedObjectContext = PersistenceController.shared.container.viewContext) {
-    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.validationStatus == .authorized else {
+    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.isSignedIn else {
       update(nil)
       return
     }

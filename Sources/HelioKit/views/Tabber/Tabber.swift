@@ -114,7 +114,6 @@ struct Tabber: View {
     .globalLoaderProvider()
     .refetchMeListener()
     .task(priority: .userInitiated) {
-      autoSelectCredentialIfNil()
       checkForOnboardingStatus(nav: nav)
       if RedditCredentialsManager.shared.selectedCredential != nil {
         RedditCredentialsManager.shared.updateMe()

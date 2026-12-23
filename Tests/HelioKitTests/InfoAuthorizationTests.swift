@@ -27,7 +27,7 @@ struct InfoAuthorizationTests {
       return [.post(candidate.refreshToken == "placeholder-first-grant" ? old : new)]
     })
     let first = await loader.post("t3_a")
-    selected.withLock { $0.refreshToken = "placeholder-replacement-grant" }
+    selected.withLock { $0.replaceGrant("placeholder-replacement-grant") }
     let second = await loader.post("t3_a")
     #expect(first?.likes == true)
     #expect(second?.likes == false)
@@ -44,7 +44,7 @@ struct InfoAuthorizationTests {
       return [.post(data)]
     })
     _ = await loader.post("t3_a")
-    selected.withLock { $0.accessToken = .init(token: "placeholder-new-access-token", expiration: 3600, lastRefresh: Date()) }
+    selected.withLock { $0.replaceToken(.init(token: "placeholder-new-access-token", expiration: 3600, lastRefresh: Date())) }
     _ = await loader.post("t3_a")
     let observed2 = calls.withLock { $0 }
     #expect(observed2 == 1)
