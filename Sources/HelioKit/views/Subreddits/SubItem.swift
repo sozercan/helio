@@ -20,24 +20,20 @@ struct SubItemButton: View, Equatable {
 
 struct SubItem: View, Equatable {
   static func == (lhs: SubItem, rhs: SubItem) -> Bool {
-    lhs.sub == rhs.sub && lhs.sub.data?.user_is_subscriber == rhs.sub.data?.user_is_subscriber && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
+    lhs.sub == rhs.sub && lhs.membership == rhs.membership && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
   }
 
   var isActive: Bool
   var inSidebar: Bool
   var sub: Subreddit
-  var cachedSub: CachedSub
+  var membership: Membership
   var open: () -> Void
   @Environment(\.backgroundProminence) private var prominence
   @Environment(\.useTheme) private var theme
 
-  func favoriteToggle() {
-    sub.favoriteToggle(entity: cachedSub)
-  }
-
   var body: some View {
     if let data = sub.data {
-      let favorite = cachedSub.user_has_favorited
+      let favorite = membership.favorite
       let name = data.display_name ?? sub.id
       HStack {
         Label {
@@ -48,7 +44,7 @@ struct SubItem: View, Equatable {
 
         Spacer()
 
-        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star.fill", action: favoriteToggle)
+        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: "star.fill", action: sub.favoriteToggle)
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .foregroundStyle(starColor(favorite: favorite))
@@ -66,12 +62,12 @@ struct SubItem: View, Equatable {
       .contextMenu {
         Button("Open", systemImage: "arrow.forward", action: open)
         OpenInNewWindowButton(route: .subreddit(name))
-        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: favoriteToggle)
+        Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: sub.favoriteToggle)
         Button("Share", systemImage: "square.and.arrow.up") {
           ShareUtils.shareItem(item: "https://reddit.com/r/\(name)")
         }
         Divider()
-        if data.user_is_subscriber == true {
+        if membership.subscribed {
           Button("Unsubscribe", systemImage: "minus.circle", role: .destructive) {
             sub.subscribeToggle(optimistic: true)
           }
@@ -82,7 +78,7 @@ struct SubItem: View, Equatable {
         }
       }
       .accessibilityValue(favorite ? "Favorite" : "")
-      .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", favoriteToggle)
+      .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", sub.favoriteToggle)
     } else {
       Text("Error")
     }

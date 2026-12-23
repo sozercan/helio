@@ -43,6 +43,12 @@ struct Subreddits: View, Equatable {
     let enabled: Bool
   }
 
+  private let userCollections = UserCollectionsStore.shared
+
+  private var favorites: [FavoriteSubreddit] {
+    FavoriteSubreddit.list(joined: subreddits, local: userCollections.likedButNotSubbed)
+  }
+
   private var subscribedNames: [String] {
     subreddits.compactMap(\.display_name)
   }
@@ -88,13 +94,19 @@ struct Subreddits: View, Equatable {
 
   private func favoriteRowShows(_ dest: Router.NavDest) -> Bool {
     guard searchText.isEmpty, let name = dest.feed?.community else { return false }
-    return subreddits.contains { $0.user_has_favorited && $0.display_name.flatMap { SubredditName($0) } == name }
+    return favorites.contains { $0.name == name }
   }
 
-  private func subItem(_ cachedSub: CachedSub, inFavorites: Bool = false, selected: RowSelection?) -> some View {
+  private func subItem(_ cachedSub: CachedSub, selected: RowSelection?) -> some View {
     let sub = Subreddit(data: SubredditData(entity: cachedSub))
+    var membership = cachedSub.membership
+    membership.favorite = membership.favorite || userCollections.isLocallyFavorited(sub)
+    return subItem(sub, membership: membership, selected: selected)
+  }
+
+  private func subItem(_ sub: Subreddit, membership: Membership, inFavorites: Bool = false, selected: RowSelection?) -> some View {
     let row = RowSelection(dest: .reddit(.subFeed(sub)), inFavorites: inFavorites)
-    return SubItem(isActive: row == selected, inSidebar: inSidebar, sub: sub, cachedSub: cachedSub) {
+    return SubItem(isActive: row == selected, inSidebar: inSidebar, sub: sub, membership: membership) {
       selection.wrappedValue = row
     }
     .tag(row)
@@ -174,15 +186,18 @@ struct Subreddits: View, Equatable {
           }
 
         } else {
-          let favs = subreddits.filter(\.user_has_favorited)
-          if !favs.isEmpty {
+          let favorites = favorites
+          if !favorites.isEmpty {
             Section("Favorites") {
-              let favs = Array(favs.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
-              ForEach(favs, id: \.self.element) { _, cachedSub in
-                subItem(cachedSub, inFavorites: true, selected: selectedRow)
-                  .id("\(cachedSub.uuid ?? "")-fav")
+              ForEach(favorites) { favorite in
+                subItem(favorite.subreddit(), membership: favorite.membership, inFavorites: true, selected: selectedRow)
+                  .id("\(favorite.name.key)-fav")
               }
-              .onDelete(perform: deleteFromFavorites)
+              .onDelete { offsets in
+                for offset in offsets {
+                  favorites[offset].subreddit().favoriteToggle()
+                }
+              }
             }
           }
 
@@ -244,14 +259,6 @@ struct Subreddits: View, Equatable {
       _ = await RedditAPI.shared.fetchMyMultis()
     }
     _ = await RedditAPI.shared.fetchSubsAndSyncCoreData()
-  }
-
-  func deleteFromFavorites(at offsets: IndexSet) {
-    for i in offsets {
-      Task(priority: .background) {
-        Subreddit(data: SubredditData(entity: subreddits.filter(\.user_has_favorited).sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") })[i])).subscribeToggle(optimistic: true)
-      }
-    }
   }
 
   func deleteFromList(at offsets: IndexSet, in subs: [CachedSub]) {

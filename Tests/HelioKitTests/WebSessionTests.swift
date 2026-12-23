@@ -225,7 +225,7 @@ struct WebSessionRoutingTests {
     let profile = try #require(fetched.first)
     #expect(await lists.setSubscription(true, subreddit: profile))
     #expect(await lists.replaceSubscriptions(with: fetched))
-    #expect(await lists.isSubscribed(fullname: "t5_profile") == true)
+    #expect(await lists.membership(fullname: "t5_profile")?.subscribed == true)
     let listed = try context.performAndWait {
       let request = CachedSub.fetchRequest()
       request.predicate = CachedSub.joinedCommunities(credentialID: account.id)

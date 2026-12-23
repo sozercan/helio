@@ -1,4 +1,3 @@
-import AlertToast
 import SwiftDate
 import SwiftUI
 
@@ -19,11 +18,8 @@ struct SubredditInfo: View {
   @State private var selectedTab: SubInfoTabs = .info
 
   @State private var loadFailed = false
-  @State private var addedToFavs = false
-  private let userCollections = UserCollectionsStore.shared
   @Environment(\.useTheme) private var theme
   var body: some View {
-    let isliked = userCollections.isLocallyFavorited(subreddit)
     List {
       Group {
         if let data = subreddit.data {
@@ -54,22 +50,7 @@ struct SubredditInfo: View {
           .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
           .toolbar {
             ToolbarItem {
-              Button {
-                Task {
-                  if !data.user_has_favorited! {
-                    let liked = subreddit.localFavoriteToggle()
-                    if liked {
-                      addedToFavs.toggle()
-                    }
-                  } else {
-                    subreddit.favoriteToggle()
-                  }
-                }
-              } label: {
-                Label("Favorites", systemImage: (isliked || data.user_has_favorited!) ? "star.fill" : "star")
-                  .foregroundColor(.blue)
-                  .labelStyle(.iconOnly)
-              }
+              FavoriteButton(subreddit: subreddit)
             }
           }
 
@@ -113,5 +94,22 @@ struct SubredditInfo: View {
     loadFailed = false
     await subreddit.loadIfNeeded()
     loadFailed = subreddit.data == nil
+  }
+}
+
+private struct FavoriteButton: View {
+  @FetchRequest(sortDescriptors: [], animation: .default) private var subs: FetchedResults<CachedSub>
+  var subreddit: Subreddit
+
+  var body: some View {
+    let favorite = UserCollectionsStore.shared.isLocallyFavorited(subreddit)
+      || subs.membership(fullname: subreddit.data?.name, credentialID: RedditCredentialsManager.profile.authorizationID?.credentialID).favorite
+    Button {
+      subreddit.favoriteToggle()
+    } label: {
+      Label("Favorites", systemImage: favorite ? "star.fill" : "star")
+        .foregroundStyle(.blue)
+        .labelStyle(.iconOnly)
+    }
   }
 }

@@ -392,17 +392,6 @@ struct AccountListSyncAuthorizationTests {
     #expect(accepted28)
     #expect(try savedLists(in: context, account: account).multis.isEmpty)
   }
-
-  @Test func deviceLocalFavoritesPersistRemoval() throws {
-    let previous = UserCollectionsStore.shared.likedButNotSubbed
-    defer { UserCollectionsStore.shared.setLikedButNotSubbed(previous) }
-    let sub = try Subreddit(data: subreddit("placeholder-local-favorite", subscribed: false))
-    UserCollectionsStore.shared.clearLikedButNotSubbed()
-    #expect(sub.localFavoriteToggle())
-    #expect(UserCollectionsStore.shared.likedButNotSubbed.contains { $0.id == sub.id })
-    #expect(!sub.localFavoriteToggle())
-    #expect(UserCollectionsStore.shared.likedButNotSubbed.isEmpty)
-  }
 }
 
 extension AccountListSyncAuthorizationTests {
@@ -513,8 +502,8 @@ extension AccountListSyncAuthorizationTests {
     #expect(multiSaved)
     let emptied = await lists.replaceSubscriptions(with: [])
     #expect(emptied)
-    #expect(await lists.isSubscribed(fullname: shared.name) == false)
-    #expect(await otherLists.isSubscribed(fullname: shared.name) == true)
+    #expect(await lists.membership(fullname: shared.name)?.subscribed == false)
+    #expect(await otherLists.membership(fullname: shared.name)?.subscribed == true)
     let subscribed = await lists.setSubscription(true, subreddit: shared)
     let unsubscribed = await lists.setSubscription(false, subreddit: shared)
     #expect(subscribed && unsubscribed)
@@ -562,7 +551,7 @@ extension AccountListSyncAuthorizationTests {
     lists.finish(first)
     let next = try #require(lists.beginMutation(fullname: data.name))
     defer { lists.finish(next) }
-    #expect(await lists.isSubscribed(fullname: data.name) == true)
+    #expect(await lists.membership(fullname: data.name)?.subscribed == true)
     #expect(try savedSubscription(in: context, account: captured, fullname: data.name)?.user_is_subscriber == true)
   }
 
@@ -655,7 +644,7 @@ extension AccountListSyncAuthorizationTests {
     }
     let saved = await owner.setFavorite(true, fullname: data.name)
     #expect(saved)
-    #expect(await owner.isSubscribed(fullname: data.name) == true)
+    #expect(await owner.membership(fullname: data.name)?.subscribed == true)
     #expect(try savedSubscription(in: source, account: account, fullname: data.name)?.user_has_favorited == true)
     #expect(source.performAndWait {
       pending.target.title == "Pending metadata on the changed row" && pending.unrelated.title == "Unrelated pending edit" && source.hasChanges

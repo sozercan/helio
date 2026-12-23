@@ -33,45 +33,22 @@ extension Subreddit {
   }
 
   @MainActor
-  func localFavoriteToggle() -> Bool {
-    UserCollectionsStore.shared.toggleLocalFavorite(self)
-  }
-
-  @MainActor
-  func favoriteToggle(entity: CachedSub? = nil) {
-    guard let entity, let name = data?.display_name,
-          let credential = RedditCredentialsManager.shared.selectedCredential,
-          let context = entity.managedObjectContext
-    else { return }
-    let snapshot = context.performAndWait {
-      (credentialID: entity.helioCredentialID, fullname: entity.uuid, favorited: entity.user_has_favorited)
+  func favoriteToggle() {
+    guard let persistence = RedditCredentialsManager.shared.selectedCredential.flatMap({ AccountListPersistence(account: $0) }) else {
+      UserCollectionsStore.shared.toggleLocalFavorite(self)
+      return
     }
-    guard snapshot.credentialID == credential.id, let fullname = snapshot.fullname,
-          let persistence = AccountListPersistence(account: credential)
-    else { return }
-    let previous = snapshot.favorited
-    let requested = !previous
-    guard let ticket = persistence.beginMutation(fullname: fullname) else { return }
     Task(priority: .userInitiated) {
-      defer { persistence.finish(ticket) }
-      guard await persistence.setFavorite(requested, fullname: fullname, expecting: previous), persistence.isCurrent(ticket) else { return }
-      if RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID {
-        withAnimation { self.data?.user_has_favorited = requested }
-      }
-      let result = await RedditAPI.shared.doRequest(
-        "\(RedditAPI.redditApiURLBase)/api/favorite", method: .post,
-        params: RedditAPI.FavoritePayload(make_favorite: requested, sr_name: name),
-        paramsLocation: .queryString, altCredential: persistence.credential,
-      )
-      if case .failure = result,
-         persistence.isCurrent(ticket),
-         await persistence.setFavorite(previous, fullname: fullname, expecting: requested),
-         RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID,
-         self.data?.user_has_favorited == requested
-      {
-        withAnimation {
-          self.data?.user_has_favorited = previous
+      await persistence.toggleFavorite(self) { favorite, name in
+        let result = await RedditAPI.shared.doRequest(
+          "\(RedditAPI.redditApiURLBase)/api/favorite", method: .post,
+          params: RedditAPI.FavoritePayload(make_favorite: favorite, sr_name: name),
+          paramsLocation: .queryString, altCredential: persistence.credential,
+        )
+        if case .failure = result {
+          return false
         }
+        return true
       }
     }
   }
@@ -88,7 +65,7 @@ extension Subreddit {
       defer { persistence.finish(ticket)
         cb?()
       }
-      guard let previous = await persistence.isSubscribed(fullname: data.name), persistence.isCurrent(ticket) else { return }
+      guard let previous = await persistence.membership(fullname: data.name)?.subscribed, persistence.isCurrent(ticket) else { return }
       let requested = !previous
       var rollback: AccountListPersistence.SubscriptionRollback?
       if optimistic {

@@ -11,7 +11,7 @@ struct SubscribeButton: View {
 
   var body: some View {
     let authorization = RedditCredentialsManager.profile.authorizationID
-    let subscribed = subs.contains(where: { $0.helioCredentialID == authorization?.credentialID && $0.user_is_subscriber && $0.name == subreddit.data?.name })
+    let subscribed = subs.membership(fullname: subreddit.data?.name, credentialID: authorization?.credentialID).subscribed
     if let _ = subreddit.data {
       HStack {
         Group {
