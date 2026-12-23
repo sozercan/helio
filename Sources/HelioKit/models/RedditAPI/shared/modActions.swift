@@ -77,23 +77,15 @@ extension RedditAPI {
 
     let data: Body?
 
-    var items: [Item] {
-      data?.children?.compactMap(\.item) ?? []
-    }
-
-    var skipped: Int {
-      (data?.children?.count ?? 0) - items.count
+    var page: Page<Item>? {
+      guard let children = data?.children else { return nil }
+      let items = children.compactMap(\.item)
+      return Page(items: items, after: data?.after, skipped: children.count - items.count)
     }
   }
 
-  func fetchModQueue(after: String?, limit: Int, account: RedditCredential, skipped: ((Int) -> Void)? = nil) async -> ([ModQueueListing.Item]?, String?)? {
-    let params = FetchSubPostsPayload(limit: limit, after: after)
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/mod/about/modqueue.json", method: .get, params: params, paramsLocation: .queryString, decodable: ModQueueListing.self, account: account) {
-    case let .success(listing):
-      skipped?(listing.skipped)
-      return (listing.items, listing.data?.after)
-    case .failure:
-      return nil
-    }
+  func fetchModQueue(after: String?, limit: Int, account: RedditCredential) async -> PageResult<ModQueueListing.Item> {
+    await doRequest("\(RedditAPI.redditApiURLBase)/r/mod/about/modqueue.json", method: .get, params: FetchSubPostsPayload(limit: limit, after: after), paramsLocation: .queryString, decodable: ModQueueListing.self, account: account)
+      .flatMap { $0.page.map { .success($0) } ?? .failure(.unreadable) }
   }
 }

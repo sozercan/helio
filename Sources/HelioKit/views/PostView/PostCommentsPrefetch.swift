@@ -11,13 +11,13 @@ final class PostCommentsPrefetch {
     let sort: CommentSortOption
   }
 
-  typealias Response = RedditAPI.FetchPostCommentsResponse
-  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request, _ credential: RedditCredential) async -> Response?
+  typealias Response = Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>
+  typealias Fetch = @Sendable (_ subreddit: String, _ request: Request, _ credential: RedditCredential) async -> Response
 
   static let lifetime: TimeInterval = 10
 
   private struct Pending {
-    let task: Task<Response?, Never>
+    let task: Task<Response, Never>
     let started: Date
   }
 
@@ -83,7 +83,7 @@ final class PostCommentsPrefetch {
     pending[request] = nil
   }
 
-  func take(_ request: Request) -> Task<Response?, Never>? {
+  func take(_ request: Request) -> Task<Response, Never>? {
     guard let entry = pending.removeValue(forKey: request) else { return nil }
     guard now().timeIntervalSince(entry.started) < Self.lifetime else {
       entry.task.cancel()

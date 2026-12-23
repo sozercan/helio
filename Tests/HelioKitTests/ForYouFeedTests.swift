@@ -128,16 +128,16 @@ struct ForYouFeedTests {
   @Test func loadsThePageWithTheWebSessionThenThePostsInFeedOrder() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(), info: [postJSON("c"), postJSON("a"), postJSON("b", hidden: true)]), routeHealth: WebSessionRouteHealth())
-    let result = try #require(await api.fetchForYouPosts(after: "t3_z", account: account))
+    let result = try #require(await api.fetchForYouPosts(after: "t3_z", account: account).value)
 
-    let ids = result.0?.compactMap { child -> String? in
-      if case let .first(post) = child.data {
+    let ids = result.items.compactMap { child -> String? in
+      if case let .first(post) = child {
         return post.id
       }
       return nil
     }
     #expect(ids == ["a", "c"])
-    #expect(result.1 == "t3_c")
+    #expect(result.after == "t3_c")
 
     let requests = ForYouProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
@@ -161,32 +161,31 @@ struct ForYouFeedTests {
   @Test func aPageOfOnlyHiddenPostsCountsThemAsHidden() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(), info: [postJSON("a", hidden: true), postJSON("b", hidden: true), postJSON("c", hidden: true)]), routeHealth: WebSessionRouteHealth())
-    let visibility = PostVisibility()
-    let result = try #require(await api.fetchForYouPosts(account: account, visibility: visibility))
-    #expect(result.0?.isEmpty == true)
-    #expect(result.1 == "t3_c")
-    #expect(visibility.tally.count == 3)
+    let result = try #require(await api.fetchForYouPosts(account: account).value)
+    #expect(result.items.isEmpty)
+    #expect(result.after == "t3_c")
+    #expect(result.leftOut == 3)
   }
 
   @Test func anEmptyPostLookupFailsInsteadOfEndingTheFeed() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(), info: []), routeHealth: WebSessionRouteHealth())
-    #expect(await api.fetchForYouPosts(account: account) == nil)
+    #expect(await api.fetchForYouPosts(account: account).failure == .unreadable)
   }
 
   @Test func theLastPageHasNoCursor() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(hasMore: false), info: [postJSON("a")]), routeHealth: WebSessionRouteHealth())
-    let result = try #require(await api.fetchForYouPosts(account: account))
-    #expect(result.0?.count == 1)
-    #expect(result.1 == nil)
+    let result = try #require(await api.fetchForYouPosts(account: account).value)
+    #expect(result.items.count == 1)
+    #expect(result.after == nil)
   }
 
   @Test func aSignedOutPageFailsInsteadOfShowingGenericPosts() async throws {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: Self.page(signedIn: false), info: [postJSON("a")]), routeHealth: WebSessionRouteHealth())
     let result = await api.fetchForYouPosts(account: account)
-    #expect(result == nil)
+    #expect(result.failure == .unreadable)
     let requests = ForYouProtocol.requests.withLock { $0 }
     #expect(requests.count == 1)
   }
@@ -195,7 +194,7 @@ struct ForYouFeedTests {
     let account = webAccount()
     let api = try RedditAPI(session: session(html: "<div user-logged-in></div>", info: []), routeHealth: WebSessionRouteHealth())
     let result = await api.fetchForYouPosts(account: account)
-    #expect(result == nil)
+    #expect(result.failure == .unreadable)
     let requests = ForYouProtocol.requests.withLock { $0 }
     #expect(requests.count == 1)
   }
@@ -204,7 +203,7 @@ struct ForYouFeedTests {
     let account = apiKeyAccount()
     let api = try RedditAPI(session: session(html: Self.page(), info: []), routeHealth: WebSessionRouteHealth())
     let result = await api.fetchForYouPosts(account: account)
-    #expect(result == nil)
+    #expect(result.failure == .notSignedIn)
     #expect(!RedditAPI.supportsForYou(account))
     #expect(RedditAPI.supportsForYou(webAccount()))
     let requests = ForYouProtocol.requests.withLock { $0 }

@@ -35,7 +35,7 @@ extension RedditAPI {
       return await persistence.replaceMultis(with: data.compactMap(\.data), snapshot: snapshot)
     case let .failure(error):
       Logger(subsystem: "com.sertacozercan.helio", category: "AccountListSync")
-        .error("Failed to fetch multis: \(error.localizedDescription)")
+        .error("Failed to fetch multis: \(error.logKind, privacy: .public)")
       return false
     }
   }

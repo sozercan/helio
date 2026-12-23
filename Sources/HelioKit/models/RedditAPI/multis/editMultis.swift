@@ -36,19 +36,13 @@ extension RedditAPI {
     } else {
       await doRequest(url, method: method, params: [String: String](), account: account)
     }
-    let succeeded = Self.multiRequestSucceeded(result)
-    if !succeeded, case let .failure(error) = result {
-      Logger(subsystem: "com.sertacozercan.helio", category: "Multis")
-        .error("Multireddit \(method.rawValue, privacy: .public) request failed with status \(error.responseCode ?? -1, privacy: .public): \(error.localizedDescription, privacy: .public)")
-    }
-    return succeeded
-  }
-
-  static func multiRequestSucceeded(_ result: Result<String, AFError>) -> Bool {
     switch result {
-    case .success: true
-    case .failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)): true
-    case .failure: false
+    case .success:
+      return true
+    case let .failure(error):
+      Logger(subsystem: "com.sertacozercan.helio", category: "Multis")
+        .error("Multireddit \(method.rawValue, privacy: .public) request failed: \(error.logKind, privacy: .public)")
+      return false
     }
   }
 
@@ -155,7 +149,7 @@ extension RedditAPI {
   func fetchWikiPage(_ subreddit: String, page: String = "index", account: RedditCredential) async -> WikiResult {
     switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/wiki/\(page).json?raw_json=1", method: .get, decodable: WikiPageResponse.self, account: account) {
     case let .success(response): Self.wikiResult(content: response.data?.content_md, statusCode: nil)
-    case let .failure(error): Self.wikiResult(content: nil, statusCode: error.responseCode)
+    case let .failure(error): Self.wikiResult(content: nil, statusCode: error.statusCode)
     }
   }
 

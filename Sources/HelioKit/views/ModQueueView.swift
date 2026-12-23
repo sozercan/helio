@@ -99,16 +99,15 @@ final class ModerationFeedback {
 struct ModQueueView: View {
   @Environment(\.useTheme) private var selectedTheme
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    let tally = context.visibility.tally
-    guard let (items, next) = await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, account: context.credential, skipped: { tally.add($0) }), let items else { return nil }
-    let entities: [RedditEntityType] = items.map { item in
-      switch item {
-      case let .post(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))
-      case let .comment(comment): .comment(Comment(data: comment))
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, account: context.credential).map { page in
+      page.compactMap { item in
+        switch item {
+        case let .post(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))
+        case let .comment(comment): .comment(Comment(data: comment))
+        }
       }
     }
-    return (entities, next)
   }
 
   var body: some View {

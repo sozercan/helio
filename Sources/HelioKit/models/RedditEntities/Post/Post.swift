@@ -513,16 +513,20 @@ extension Post {
     sort: CommentSortOption = .confidence,
     subreddit: String? = nil,
     full: Bool = true,
-    prefetched: Task<RedditAPI.FetchPostCommentsResponse?, Never>? = nil,
+    prefetched: Task<Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>, Never>? = nil,
     appliesDetails: @MainActor @escaping () -> Bool = { true },
-  ) async -> ([Comment]?, String?)? {
-    guard let subreddit = data?.subreddit ?? subreddit else { return nil }
+  ) async -> Result<[Comment], RequestFailure> {
+    guard let subreddit = data?.subreddit ?? subreddit else { return .failure(.unreadable) }
     let fetched = if let prefetched {
       await prefetched.value
     } else {
       await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort, account: account)
     }
-    guard let response = fetched else { return nil }
+    let response: RedditAPI.FetchPostCommentsResponse
+    switch fetched {
+    case let .success(answer): response = answer
+    case let .failure(failure): return .failure(failure)
+    }
 
     if full, let actualData = response.post {
       await MainActor.run {
@@ -555,9 +559,9 @@ extension Post {
       Task(priority: .background) { [weak self] in
         await self?.saveSeenComments(comments: data)
       }
-      return (comments, data.after)
+      return .success(comments)
     }
-    return nil
+    return .failure(.unreadable)
   }
 
   private static func prewarmCommentMarkdown(_ roots: [Comment], limit: Int = 40) {
@@ -586,7 +590,7 @@ extension Post {
         }
       }
       let success = await RedditAPI.shared.save(!prev, id: data.name, account: account)
-      if !(success ?? false) {
+      if !success {
         await MainActor.run {
           withAnimation {
             self.data?.saved = prev
@@ -599,8 +603,8 @@ extension Post {
     return false
   }
 
-  func vote(_ action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool? {
-    guard let account else { return nil }
+  func vote(_ action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
+    guard let account else { return false }
     let oldLikes = data?.likes
     let oldUps = data?.ups ?? 0
     var newAction = action
@@ -618,7 +622,7 @@ extension Post {
       return vote
     }
     let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
-    if result == true {
+    if result {
       PostVoteSync.shared.confirm(vote, for: id)
     } else {
       await MainActor.run {

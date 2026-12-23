@@ -24,23 +24,24 @@ extension User {
     contentWidth: Double = .screenW,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
     account: RedditCredential,
-  ) async -> ([Either<Post, Comment>]?, String?)? {
+  ) async -> PageResult<Either<Post, Comment>> {
     let name = data?.name ?? data?.id ?? id
-    if let overviewDataResult = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, account: account), let overviewData = overviewDataResult.0 {
+    let result = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, account: account)
+    if case .success = result {
       await MainActor.run {
         self.loading = false
       }
-
-      return (overviewData.map {
+    }
+    return result.map { page in
+      page.compactMap {
         switch $0 {
         case let .first(postData):
           .first(Post(data: postData, contentWidth: contentWidth))
         case let .second(commentData):
           .second(Comment(data: commentData))
         }
-      }, overviewDataResult.1)
+      }
     }
-    return nil
   }
 
   func setFriend(_ isFriend: Bool, account: RedditCredential) async -> Bool {

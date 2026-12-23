@@ -10,7 +10,7 @@ struct GlobalSearchTests {
     var requests: [GlobalSearch.Query] = []
     let search = GlobalSearch(currentCredential: { Self.account }, fetch: { query, _, _ in
       requests.append(query)
-      return ([], nil)
+      return .page([], nil)
     })
     let query = GlobalSearch.Query(text: "swift", type: .post)
     search.run(.init(text: "s"))
@@ -35,9 +35,9 @@ struct GlobalSearchTests {
           pending = continuation
           signal.yield(())
         }
-        return ([.subreddit(Subreddit(id: "old"))], nil)
+        return .page([.subreddit(Subreddit(id: "old"))], nil)
       }
-      return ([.user(User(id: "new"))], nil)
+      return .page([.user(User(id: "new"))], nil)
     })
     let old = search.run(.init(text: "same"), trigger: .submit)
     _ = await iterator.next()
@@ -64,10 +64,10 @@ struct GlobalSearchTests {
       guard let cursor else {
         let hidden = Post(id: "hidden")
         hidden.data = PostData.fixture(id: "hidden", title: "Spoiler")
-        return ([.post(hidden)], "next")
+        return .page([.post(hidden)], "next")
       }
       #expect(cursor == "next")
-      return ([.post(Post(id: "visible"))], nil)
+      return .page([.post(Post(id: "visible"))], nil)
     })
     await search.run(.init(text: "test", type: .post), trigger: .submit)?.value
     #expect(cursors == [nil, "next"])
@@ -80,16 +80,16 @@ struct GlobalSearchTests {
     let filter = ContentFilter(ContentFilterDefSettings(keywords: ["spoiler"]))
     let search = GlobalSearch(currentCredential: { Self.account }, contentFilter: { filter }, fetch: { _, _, context in
       requests += 1
-      guard requests > 1 else { return nil }
+      guard requests > 1 else { return .failed }
       let hidden = Post(id: "hidden")
       hidden.data = PostData.fixture(id: "hidden", title: "Spoiler")
       let visible = Post(id: "visible")
       visible.data = PostData.fixture(id: "visible", title: "Visible")
       #expect(context.visibility.hides(PostData.fixture(id: "hidden", title: "Spoiler")))
-      return ([.post(hidden), .post(visible)], nil)
+      return .page([.post(hidden), .post(visible)], nil)
     })
     await search.run(.init(text: "test", type: .post), trigger: .submit)?.value
-    #expect(search.manager.displayMode == .error(.reload))
+    #expect(search.manager.displayMode == .error(.reload, .network(nil)))
     await search.manager.retry()
     #expect(search.posts.map(\.id) == ["visible"])
     #expect(search.manager.displayMode == .endOfFeed)
@@ -100,7 +100,7 @@ struct GlobalSearchTests {
     var requested = false
     let search = GlobalSearch(currentCredential: { account }, fetch: { _, _, _ in
       requested = true
-      return ([], nil)
+      return .page([], nil)
     })
     let pending = search.run(.init(text: "test"), trigger: .submit)
     account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "other-placeholder-grant")
@@ -114,21 +114,21 @@ struct GlobalSearchTests {
       calls.append(cursor)
       #expect(query.type == .post)
       if query.sorting == .new {
-        return ([.post(Post(id: "latest"))], nil)
+        return .page([.post(Post(id: "latest"))], nil)
       }
       #expect(query.sorting == .top(.week))
       if cursor == nil {
-        return ([.post(Post(id: "first"))], "next")
+        return .page([.post(Post(id: "first"))], "next")
       }
       if calls.count == 2 {
-        return nil
+        return .failed
       }
-      return ([.post(Post(id: "first")), .post(Post(id: "second"))], "next")
+      return .page([.post(Post(id: "first")), .post(Post(id: "second"))], "next")
     })
     let query = GlobalSearch.Query(text: "test", type: .post, sorting: .top(.week))
     await search.run(query, trigger: .submit)?.value
     await search.manager.loadMore()
-    #expect(search.manager.displayMode == .error(.page))
+    #expect(search.manager.displayMode == .error(.page, .network(nil)))
     #expect(search.posts.map(\.id) == ["first"])
     await search.manager.retry()
     #expect(search.posts.map(\.id) == ["first", "second"])
@@ -140,13 +140,12 @@ struct GlobalSearchTests {
 
   @Test func filteredPagesCanContinueWithoutVisibleRows() async {
     var calls = 0
-    let search = GlobalSearch(currentCredential: { Self.account }, fetch: { _, _, context in
+    let search = GlobalSearch(currentCredential: { Self.account }, fetch: { _, _, _ in
       calls += 1
       if calls <= 6 {
-        context.visibility.tally.add(1)
-        return ([], "cursor-\(calls)")
+        return .success(Page(items: [], after: "cursor-\(calls)", leftOut: 1))
       }
-      return ([.user(User(id: "visible"))], nil)
+      return .page([.user(User(id: "visible"))], nil)
     })
     await search.run(.init(text: "sample", type: .user), trigger: .submit)?.value
     #expect(search.manager.displayMode == .onlyHiddenPosts)

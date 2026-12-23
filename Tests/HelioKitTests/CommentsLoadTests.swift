@@ -19,16 +19,16 @@ struct CommentsLoadTests {
   @Test func failedLoadReportsFailureAndResetsSpinnerOnRetry() {
     let load = CommentsLoad()
     _ = load.begin()
-    load.finish(failed: true)
+    load.finish(.refused)
     #expect(load.loaded)
-    #expect(load.failed)
+    #expect(load.failure == .refused)
 
     _ = load.begin()
     #expect(!load.loaded)
-    #expect(!load.failed)
+    #expect(load.failure == nil)
 
-    load.finish(failed: false)
+    load.finish()
     #expect(load.loaded)
-    #expect(!load.failed)
+    #expect(load.failure == nil)
   }
 }

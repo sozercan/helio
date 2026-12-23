@@ -342,16 +342,10 @@ struct AccessTokenRefresherTests {
 
 struct RetryPolicyTests {
   @Test func retriesOnlyFailuresThatCanSucceedLater() {
-    func status(_ code: Int) -> AFError {
-      .responseValidationFailed(reason: .unacceptableStatusCode(code: code))
-    }
-    #expect(RedditAPI.isTransient(status(503)))
-    #expect(RedditAPI.isTransient(.sessionTaskFailed(error: URLError(.networkConnectionLost))))
-    #expect(!RedditAPI.isTransient(status(404)))
-    #expect(!RedditAPI.isTransient(status(403)))
-    #expect(!RedditAPI.isTransient(status(429)))
-    #expect(!RedditAPI.isTransient(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)))
-    #expect(!RedditAPI.isTransient(.explicitlyCancelled))
+    #expect(RequestFailure.status(503).isTransient)
+    #expect(RequestFailure.network(.networkConnectionLost).isTransient)
+    let permanent: [RequestFailure] = [.status(404), .status(403), .refused, .rateLimited(until: nil), .unreadable, .cancelled, .network(.cancelled)]
+    #expect(permanent.allSatisfy { !$0.isTransient })
   }
 }
 

@@ -98,7 +98,7 @@ struct UserProfileAndFriendsTests {
   func fetchUserOverviewTargetsEachSectionEndpoint(section: UserListingSection) async throws {
     let api = makeAPI()
     let result = await api.fetchUserOverview("placeholder_me", section: section, "t3_after", limit: 20, account: account("placeholder_me"))
-    #expect(result != nil)
+    #expect(result.value != nil)
     let request = try #require(UserProfileRequestProtocol.requests.withLock { $0.first })
     let expectedPath = section == .friends ? "/r/friends.json" : "/user/placeholder_me/\(section.endpointSegment).json"
     #expect(request.url?.path == expectedPath)

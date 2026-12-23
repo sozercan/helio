@@ -45,7 +45,7 @@ struct PostCommentsPrefetchTests {
     let account = account
     return PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { account }, now: now, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
   }
 
@@ -121,7 +121,7 @@ struct PostCommentsPrefetchTests {
     var selected = account
     let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { selected }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
     let sort = PostView.initialSort(for: opened)
@@ -140,7 +140,7 @@ struct PostCommentsPrefetchTests {
     let account = account
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
       await signalWhenCancelled(signal)
-      return nil
+      return .failed
     }, credential: { account }, sleep: { _ in })
     let opened = post()
     prefetch.start(for: .reddit(.post(opened)))
@@ -155,7 +155,7 @@ struct PostCommentsPrefetchTests {
     var now = Date(timeIntervalSince1970: 0)
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
       await signalWhenCancelled(signal)
-      return nil
+      return .failed
     }, credential: { account }, now: { now }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
     prefetch.start(for: .reddit(.post(opened)))
@@ -169,7 +169,7 @@ struct PostCommentsPrefetchTests {
     let requests = Requests()
     let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { nil })
     prefetch.start(for: .reddit(.post(post())))
     prefetch.start(for: .reddit(.post(post("p2"))))

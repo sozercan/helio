@@ -185,6 +185,17 @@ struct PostActionsTests {
     }
   }
 
+  @Test func anEmptyAnswerToAWriteIsASuccess() async {
+    let api = api(body: "")
+    #expect(await api.deleteMulti(path: "/user/placeholder/m/example", account: credential))
+    #expect(await api.readAllMessages(account: credential))
+    #expect(await api.save(true, id: "t3_abc", account: credential))
+    #expect(PostActionsProtocol.requests.withLock { $0 }.count == 3)
+
+    PostActionsProtocol.status.withLock { $0 = 403 }
+    #expect(await !api.deleteMulti(path: "/user/placeholder/m/example", account: credential))
+  }
+
   @Test func treatsACrosspostWithoutAPostAsUnconfirmed() async {
     let api = api(body: #"{"json":{"errors":[]}}"#)
     #expect(await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: credential) == .failed)
@@ -207,7 +218,7 @@ struct PostActionsTests {
       moderationApplies: { false },
       hidesUnhidden: { true },
       currentCredential: { credential },
-      fetchFn: { _, _, _, _, _ in ([entity("a"), entity("b")], nil) },
+      fetchFn: { _, _, _, _, _ in .page([entity("a"), entity("b")], nil) },
     )
     await manager.reload()
     #expect(manager.entities.count == 1)

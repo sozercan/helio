@@ -101,7 +101,7 @@ struct PostView: View, Equatable {
     let account = refreshing || opened?.credential == nil ? ScreenAccount.selected : opened
     let full = full || account != opened
     guard let credential = account?.credential else {
-      commentsLoad.finish(failed: true)
+      commentsLoad.finish(.notSignedIn)
       return
     }
     let commentID = ignoreSpecificComment ? nil : highlightID
@@ -109,11 +109,15 @@ struct PostView: View, Equatable {
     let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
     let result = await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.data?.display_name ?? subreddit.id, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     guard commentsLoad.isCurrent(request) else { return }
-    guard let result, let newComments = result.0 else {
-      commentsLoad.finish(failed: true)
+    let newComments: [Comment]
+    switch result {
+    case let .success(comments):
+      newComments = comments
+    case let .failure(failure):
+      commentsLoad.finish(failure)
       return
     }
-    commentsLoad.finish(failed: false)
+    commentsLoad.finish()
     session.account = account
     newComments.forEach { $0.parentHelio = comments }
     comments = newComments
@@ -520,15 +524,15 @@ final class PostSession {
 final class CommentsLoad {
   private(set) var started = false
   private(set) var loaded = false
-  private(set) var failed = false
+  private(set) var failure: RequestFailure?
   @ObservationIgnored private var generation = 0
 
   func begin() -> Int {
     started = true
-    if failed {
+    if failure != nil {
       loaded = false
     }
-    failed = false
+    failure = nil
     generation += 1
     return generation
   }
@@ -537,8 +541,8 @@ final class CommentsLoad {
     request == generation
   }
 
-  func finish(failed: Bool = false) {
-    self.failed = failed
+  func finish(_ failure: RequestFailure? = nil) {
+    self.failure = failure
     loaded = true
   }
 }

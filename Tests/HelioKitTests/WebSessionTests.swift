@@ -212,13 +212,13 @@ struct WebSessionRoutingTests {
 
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
       let result = await api.fetchSubPosts("/r/all", limit: 10, sort: .hot, account: account)
-      #expect(result != nil)
+      #expect(result.value != nil)
     }
     #expect(health.isCoolingDown(account: account.id, authorization: account.authorizationID, pattern: "/r/all/*", route: .oauthBearer))
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
     let afterCooldown = await api.fetchSubPosts("/r/all", limit: 10, sort: .hot, account: account)
-    #expect(afterCooldown != nil)
+    #expect(afterCooldown.value != nil)
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 1)
     #expect(requests.first?.value(forHTTPHeaderField: "Authorization") == nil)
@@ -278,8 +278,8 @@ struct WebSessionRoutingTests {
     let api = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":"next"}}"#))
     let subs = await api.searchSubreddits("term", after: "previous", limit: 15, account: account)
     let users = await api.searchUsers("term", after: "previous", limit: 15, account: account)
-    #expect(subs?.after == "next")
-    #expect(users?.after == "next")
+    #expect(subs.value?.after == "next")
+    #expect(users.value?.after == "next")
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
     for request in requests {
@@ -302,7 +302,7 @@ struct WebSessionRoutingTests {
     }
     let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let result = await api.searchSubreddits("swift", account: account)
-    #expect(result != nil)
+    #expect(result.value != nil)
 
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
@@ -323,8 +323,8 @@ struct WebSessionRoutingTests {
     }
     let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let result = await api.fetchPopularSubreddits(after: "t5_prev", limit: 25, account: account)
-    #expect(result?.0.map(\.display_name) == ["placeholder_sub"])
-    #expect(result?.1 == "t5_next")
+    #expect(result.value?.items.map(\.display_name) == ["placeholder_sub"])
+    #expect(result.value?.after == "t5_next")
 
     let requests = WebSessionRoutingProtocol.requests.withLock { $0 }
     #expect(requests.count == 2)
@@ -351,12 +351,12 @@ struct WebSessionRoutingTests {
 
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
       let denied = await api.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot, account: account)
-      #expect(denied == nil)
+      #expect(denied.value == nil)
     }
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
     let publicResult = await api.fetchSubPosts("/r/swift", limit: 10, sort: .hot, account: account)
-    #expect(publicResult != nil)
+    #expect(publicResult.value != nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
 
     for route in [WebSessionRoute.oauthBearer, .oauthCookie] {
@@ -366,11 +366,11 @@ struct WebSessionRoutingTests {
     }
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
       let deniedSearch = await api.searchInSubreddit("privateonly", RedditAPI.AdvancedPostsSearch(subreddit: "privateonly", flairs: nil, searchQuery: "test", sortOption: .best), account: account)
-      #expect(deniedSearch == nil)
+      #expect(deniedSearch.value == nil)
     }
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
     let publicSearch = await api.searchInSubreddit("swift", RedditAPI.AdvancedPostsSearch(subreddit: "swift", flairs: nil, searchQuery: "test", sortOption: .best), account: account)
-    #expect(publicSearch != nil)
+    #expect(publicSearch.value != nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
   }
 
@@ -406,7 +406,7 @@ struct WebSessionRoutingTests {
 
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
     let suppressed = await api.fetchSubPosts("/r/all", limit: 10, sort: .hot, account: account)
-    #expect(suppressed == nil)
+    #expect(suppressed.value == nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.isEmpty })
 
     time.withLock { $0 += WebSessionRouteHealth.baseCooldown + 1 }

@@ -41,22 +41,19 @@ struct UserView: View {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let overviewDataResult = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential), let overviewData = overviewDataResult.0 {
-      Task { await user.redditAPI.updateOverviewSubjectsWithAvatar(subjects: overviewData, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
-
-      let newData: [RedditEntityType]? = overviewData.compactMap {
-        if case let .first(post) = $0 {
-          return .post(post)
-        } else if case let .second(comment) = $0 {
-          return .comment(comment)
-        }
-        return nil
-      }
-
-      return (newData, overviewDataResult.1)
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    let result = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
+    if case let .success(page) = result {
+      Task { await user.redditAPI.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
     }
-    return nil
+    return result.map { page in
+      page.compactMap { item in
+        switch item {
+        case let .first(post): .post(post)
+        case let .second(comment): .comment(comment)
+        }
+      }
+    }
   }
 
   private func toggleSection(_ section: UserListingSection) {

@@ -2,13 +2,13 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func vote(_ action: VoteAction, id: String, account: RedditCredential) async -> Bool? {
+  func vote(_ action: VoteAction, id: String, account: RedditCredential) async -> Bool {
     let params = VotePayload(dir: action.rawValue, id: id)
     switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/vote?raw_json=1", method: .post, params: params, account: account) {
     case .success:
       return true
     case .failure:
-      return nil
+      return false
     }
   }
 

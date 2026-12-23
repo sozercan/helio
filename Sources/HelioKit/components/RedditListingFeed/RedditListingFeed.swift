@@ -126,50 +126,12 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     base.withBlurNSFW(effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: base.blurNSFW))
   }
 
-  @ViewBuilder
-  private var feedErrorSection: some View {
-    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName, authorization: account?.authorization) }
+  private func feedErrorSection(_ failure: RequestFailure) -> some View {
     Section {
-      VStack(spacing: 10) {
-        if let warning = gatedWarning {
-          Label("Content Warning", systemImage: "exclamationmark.triangle.fill")
-            .font(.headline)
-            .foregroundStyle(.orange)
-          Text(warning.message)
-            .multilineTextAlignment(.center)
-            .font(.subheadline)
-          HStack(spacing: 12) {
-            if let webURL = warning.webURL {
-              Button("Open on Reddit", systemImage: "safari") {
-                nav.openWebFallback(webURL, from: navColumn, source: .contentWarning)
-              }
-              .buttonStyle(.actionSecondary)
-            }
-            Button("Reload", systemImage: "arrow.clockwise") {
-              Task { await itemsManager.retry() }
-            }
-            .buttonStyle(.actionSecondary)
-          }
-        } else {
-          if let limitedUntil = account.flatMap({ RedditRateLimit.shared.limitedUntil(account: $0.id, authorization: $0.authorization, host: nil) }) {
-            Text(RedditRateLimit.retryText(until: limitedUntil))
-              .multilineTextAlignment(.center)
-          } else if let suspension = RedditCredentialsManager.profile.suspensionMessage {
-            Text(suspension)
-              .multilineTextAlignment(.center)
-          } else {
-            Text("There was an error")
-          }
-
-          Button("Manually reload", systemImage: "arrow.clockwise") {
-            Task { await itemsManager.retry() }
-          }
-          .buttonStyle(.actionSecondary)
-        }
+      RequestFailureView(failure: failure, text: "There was an error", retryTitle: "Manually reload") {
+        Task { await itemsManager.retry() }
       }
       .frame(maxWidth: .infinity)
-      .compositingGroup()
-      .opacity(gatedWarning != nil ? 1 : 0.5)
       .id("error-load-more-manual")
     }
   }
@@ -314,8 +276,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
               }
             }
 
-            if itemsManager.displayMode.isError {
-              feedErrorSection
+            if case let .error(_, failure) = itemsManager.displayMode {
+              feedErrorSection(failure)
             }
           }
 

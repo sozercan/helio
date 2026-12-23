@@ -40,7 +40,7 @@ actor RedditInfoLoader {
       await MainActor.run { RedditCredentialsManager.shared.credentials.contains { $0.authorizationID == account.authorizationID } }
     },
     fetch: @escaping Fetch = { fullnames, names, account in
-      await RedditAPI.shared.fetchInfoThings(fullnames: fullnames, subredditNames: names, account: account)
+      try? await RedditAPI.shared.fetchInfoThings(fullnames: fullnames, subredditNames: names, account: account).get()
     },
   ) {
     self.authorizationIsCurrent = authorizationIsCurrent
@@ -160,7 +160,7 @@ actor RedditInfoLoader {
 }
 
 extension RedditAPI {
-  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> [RedditInfoLoader.Thing]? {
+  func fetchInfoThings(fullnames: [String], subredditNames: [String], account: RedditCredential) async -> Result<[RedditInfoLoader.Thing], RequestFailure> {
     let params = subredditNames.isEmpty ? FetchInfoThingsPayload(id: fullnames.joined(separator: ",")) : FetchInfoThingsPayload(sr_name: subredditNames.joined(separator: ","))
     switch await self.doRequest(
       "\(RedditAPI.redditApiURLBase)/api/info.json",
@@ -172,10 +172,10 @@ extension RedditAPI {
       webSessionAuth: .cookie(),
     ) {
     case let .success(listing):
-      return listing.data?.children?.compactMap(\.thing)
+      return listing.data?.children.map { .success($0.compactMap(\.thing)) } ?? .failure(.unreadable)
     case let .failure(error):
-      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: status \(error.responseCode ?? -1, privacy: .public) \(error.logKind, privacy: .public)")
-      return nil
+      Logger(subsystem: "com.sertacozercan.helio", category: "RedditInfo").error("/api/info failed: \(error.logKind, privacy: .public)")
+      return .failure(error)
     }
   }
 

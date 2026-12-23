@@ -39,21 +39,15 @@ struct FeedRequestTests {
     return Session(configuration: configuration)
   }
 
-  @Test(arguments: [false, true]) func savedUsesOneAccountForItsURLAndAuthorization(legacyFetch: Bool) async throws {
+  @Test func savedUsesOneAccountForItsURLAndAuthorization() async throws {
     let first = account("placeholder_first")
     let api = RedditAPI(session: session())
-    if legacyFetch {
-      let result = await api.fetchSavedPosts(savedKeyword, account: first)
-      #expect(result != nil)
-    } else {
-      let result = await api.fetchSubPosts(savedKeyword, limit: 15, account: first)
-      #expect(result != nil)
-    }
+    let result = await api.fetchSubPosts(savedKeyword, limit: 15, account: first)
+    #expect(result.value != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
     #expect(requests.count == 1)
-    let expectedPath = legacyFetch ? "/user/placeholder_first/saved" : "/user/placeholder_first/saved/best.json"
-    #expect(request.url?.path == expectedPath)
+    #expect(request.url?.path == "/user/placeholder_first/saved/best.json")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer placeholder-placeholder_first-access-token")
   }
 
@@ -61,9 +55,7 @@ struct FeedRequestTests {
     let credential = account(name)
     let api = RedditAPI(session: session())
     let feed = await api.fetchSubPosts(savedKeyword, account: credential)
-    let saved = await api.fetchSavedPosts(savedKeyword, account: credential)
-    #expect(feed == nil)
-    #expect(saved == nil)
+    #expect(feed.value == nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.isEmpty)
   }
@@ -77,7 +69,7 @@ struct FeedRequestTests {
     await profile.refresh()
     let api = RedditAPI(session: session())
     let result = try await api.fetchSubPosts(savedKeyword, account: #require(manager.selectedCredential))
-    #expect(result != nil)
+    #expect(result.value != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
     #expect(request.url?.path == "/user/placeholder_migrated/saved/best.json")

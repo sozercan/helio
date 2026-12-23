@@ -17,7 +17,7 @@ final class CommandTargets {
     var loadMore: (() async -> Void)?
     var post: Post?
     var reply: (() -> Void)?
-    var vote: ((RedditAPI.VoteAction) async -> Bool?)?
+    var vote: ((RedditAPI.VoteAction) async -> Bool)?
     var actions: [ScreenAction] = []
 
     func revealing(with proxy: ScrollViewProxy) -> Target {

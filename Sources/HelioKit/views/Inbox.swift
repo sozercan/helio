@@ -21,30 +21,31 @@ struct Inbox: View {
 
   private func fetcher(_ routeID: UUID) -> FeedItemsManager.ItemsFetchFn {
     { after, _, _, _, context in
-      guard routeID == nav.inboxRoute.id else { return nil }
+      guard routeID == nav.inboxRoute.id else { return .failure(.cancelled) }
       return await fetchPage(after, context: context)
     }
   }
 
-  private func fetchPage(_ after: String?, context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
+  private func fetchPage(_ after: String?, context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
     let route = nav.inboxRoute
     let folder = route.folder
     let lookingForMessage = after == nil && route.message != nil && context.credential.authorizationID == route.authorization
     let result = await RedditAPI.shared.fetchInbox(folder: folder, after: after ?? "", limit: lookingForMessage ? InboxNotifier.pageLimit : context.limit, account: context.credential)
-    guard !Task.isCancelled, nav.inboxRoute.id == route.id, let result, let entities = result.0 else { return nil }
+    guard !Task.isCancelled, nav.inboxRoute.id == route.id else { return .failure(.cancelled) }
+    guard case let .success(page) = result else { return result.map { $0.compactMap { _ in nil } } }
     if lookingForMessage {
-      nav.inboxRoute.resolveMessage(from: entities, requestID: route.id, authorization: context.credential.authorizationID)
+      nav.inboxRoute.resolveMessage(from: page.items, requestID: route.id, authorization: context.credential.authorizationID)
       presentPendingReply()
     }
     if after == nil, folder.marksRead {
       RedditCredentialsManager.profile.markInboxRead(for: context.credential.authorizationID)
     }
     let fetchedAt = Date()
-    return (entities.map { data in
+    return .success(page.compactMap { data in
       var data = data
       data.helioFetchedAt = fetchedAt
-      return RedditEntityType.message(Message(data: data))
-    }, result.1)
+      return .message(Message(data: data))
+    })
   }
 
   private func presentPendingReply() {

@@ -13,12 +13,8 @@ struct SubredditPosts: View, Equatable {
   @Environment(\.screenAccount) private var account
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    guard sorting != nil || Self.unsortedFeedIDs.contains(subreddit.id) else { return nil }
-    if let result = await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, searchText: searchQuery, contentWidth: context.contentWidth, flair: flair, limit: context.limit, account: context.credential, visibility: context.visibility), let entities = result.0 {
-      return (entities, result.1)
-    }
-    return nil
+  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, searchText: searchQuery, contentWidth: context.contentWidth, flair: flair, limit: context.limit, account: context.credential, visibility: context.visibility)
   }
 
   static let unsortedFeedIDs: Set = [forYouKeyword, discoverKeyword]

@@ -240,7 +240,7 @@ extension Comment {
         }
       }
       let success = await RedditAPI.shared.save(!prev, id: fullname, account: account)
-      if !(success ?? false) {
+      if !success {
         await MainActor.run {
           withAnimation {
             self.data?.saved = prev
@@ -253,8 +253,8 @@ extension Comment {
     return false
   }
 
-  func vote(action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool? {
-    guard let account else { return nil }
+  func vote(action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
+    guard let account else { return false }
     let oldLikes = data?.likes
     let oldUps = data?.ups ?? 0
     var newAction = action
@@ -266,7 +266,7 @@ extension Comment {
       }
     }
     let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
-    if result == nil || !result! {
+    if !result {
       await MainActor.run { [oldLikes] in
         withAnimation {
           data?.likes = oldLikes
@@ -290,10 +290,10 @@ extension Comment {
     return result
   }
 
-  func del(account: RedditCredential?) async -> Bool? {
+  func del(account: RedditCredential?) async -> Bool {
     if let account, let name = data?.name {
       let result = await RedditAPI.shared.delete(fullname: name, account: account)
-      if result ?? false, let parentHelio = self.parentHelio {
+      if result, let parentHelio = self.parentHelio {
         let newParent = parentHelio.filter { $0.id != id }
         await MainActor.run {
           withAnimation {
@@ -303,7 +303,7 @@ extension Comment {
       }
       return result
     }
-    return nil
+    return false
   }
 }
 

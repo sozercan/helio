@@ -217,59 +217,49 @@ extension Subreddit {
     }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility()) async -> PageResult<RedditEntityType> {
     if id == discoverKeyword {
-      guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, account: account) else { return nil }
-      let entities = Self.discoverEntities(subs)
-      visibility.tally.add(subs.count - entities.count)
-      return (entities, next)
+      return await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, account: account).map { page in
+        page.compactMap { Self.discoverEntities([$0]).first }
+      }
     }
     let showAll = Defaults[.SubredditFeedDefSettings].showHiddenEnabled(for: settingsLookupKeys)
-    let response = if id == forYouKeyword {
-      await RedditAPI.shared.fetchForYouPosts(after: after, account: account, visibility: visibility)
+    let result = if id == forYouKeyword {
+      await RedditAPI.shared.fetchForYouPosts(after: after, account: account)
     } else if flair == nil, searchText == nil {
       await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, showAll: showAll, account: account)
     } else {
       await RedditAPI.shared.searchInSubreddit(data?.url ?? (id == "home" ? nil : id), RedditAPI.AdvancedPostsSearch(after: after, subreddit: data?.url ?? (id == "home" ? "" : id), flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), account: account)
     }
-    if let response, let data = response.0 {
-      var isMixed = false
-      let datas = data.compactMap {
-        if case .second = $0.data {
-          isMixed = true
+    let entities: PageResult<RedditEntityType> = result.map { page in
+      let visible = page.compactMap { item -> Either<PostData, CommentData>? in
+        if case let .first(post) = item, visibility.hides(post) {
+          return nil
         }
-        return $0.data
+        return item
       }
-      var entities = [RedditEntityType]()
-      if isMixed {
-        let hidden = datas.filter {
-          if case let .first(postData) = $0 {
-            return visibility.hides(postData)
-          }
-          return false
-        }.count
-        visibility.tally.add(hidden)
-        entities = datas.compactMap {
-          switch $0 {
-          case let .first(postData):
-            visibility.hides(postData) ? nil : .post(.init(data: postData, contentWidth: contentWidth))
-          case let .second(commentData):
-            .comment(.init(data: commentData))
-          }
-        }
-      } else {
-        entities = Post.initMultiple(datas: visibility.visible(data.compactMap {
-          if case let .first(postData) = $0.data {
-            return postData
+      return visible.mapItems { items -> [RedditEntityType] in
+        let posts = items.compactMap { item -> PostData? in
+          if case let .first(post) = item {
+            return post
           }
           return nil
-        }), sub: self, contentWidth: contentWidth).map { .post($0) }
+        }
+        guard posts.count < items.count else {
+          return Post.initMultiple(datas: posts, sub: self, contentWidth: contentWidth).map { .post($0) }
+        }
+        return items.map { item -> RedditEntityType in
+          switch item {
+          case let .first(post): .post(Post(data: post, contentWidth: contentWidth))
+          case let .second(comment): .comment(Comment(data: comment))
+          }
+        }
       }
-
-      Task(priority: .utility) { [entities] in await cacheFlairsFromPosts(entities) }
-      return (entities, response.1)
     }
-    return nil
+    if case let .success(page) = entities {
+      Task(priority: .utility) { await cacheFlairsFromPosts(page.items) }
+    }
+    return entities
   }
 }
 

@@ -1,4 +1,3 @@
-import Alamofire
 import Foundation
 import Synchronization
 import Testing
@@ -13,13 +12,13 @@ struct RequestAuthorizationTests {
     let first = account("first")
     let headers = Mutex<[String?]>([])
     let api = RedditAPI()
-    let result: Result<String, AFError> = await api._doRequest(account: first) { requestHeaders in
+    let result: Result<String, RequestFailure> = await api._doRequest(account: first) { requestHeaders in
       let count = headers.withLock { values in
         values.append(requestHeaders["Authorization"])
         return values.count
       }
       if count == 1 {
-        return .failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 503)))
+        return .failure(.status(503))
       }
       return .success("ok")
     }
@@ -31,7 +30,7 @@ struct RequestAuthorizationTests {
   @Test func publicRequestsDoNotSendAnAccount() async {
     let requests = Mutex(0)
     let api = RedditAPI()
-    let result: Result<String, AFError> = await api._doRequest(account: nil) { headers in
+    let result: Result<String, RequestFailure> = await api._doRequest(account: nil) { headers in
       #expect(headers["Authorization"] == nil)
       requests.withLock { $0 += 1 }
       return .success("ok")
@@ -77,7 +76,7 @@ struct RequestAuthorizationTests {
     let api = RedditAPI()
     let task = Task {
       await gate.hold()
-      let result: Result<String, AFError> = await api._doRequest(account: credential) { _ in
+      let result: Result<String, RequestFailure> = await api._doRequest(account: credential) { _ in
         requests.withLock { $0 += 1 }
         return .success("unexpected")
       }
@@ -97,10 +96,10 @@ struct RequestAuthorizationTests {
     let requests = Mutex(0)
     let api = RedditAPI()
     let task = Task {
-      let result: Result<String, AFError> = await api._doRequest(account: credential) { _ in
+      let result: Result<String, RequestFailure> = await api._doRequest(account: credential) { _ in
         requests.withLock { $0 += 1 }
         await gate.hold()
-        return .failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 503)))
+        return .failure(.status(503))
       }
       return result
     }

@@ -21,7 +21,7 @@ extension Message {
           data?.new = !old
         }
       }
-      let result = await old ? ((RedditAPI.shared.readMessage(fullname, account: account)) ?? false) : ((RedditAPI.shared.unreadMessage(fullname, account: account)) ?? false)
+      let result = await old ? RedditAPI.shared.readMessage(fullname, account: account) : RedditAPI.shared.unreadMessage(fullname, account: account)
       await MainActor.run {
         if result {
           RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: account.authorizationID)

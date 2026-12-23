@@ -62,7 +62,7 @@ enum RedditWebSession {
       if let fields = response.response?.headers.dictionary, let url = response.request?.url {
         setCookies = HTTPCookie.cookies(withResponseHeaderFields: fields, for: url)
       }
-      return response.result
+      return response.result.mapError(RequestFailure.init)
     }
 
     switch result {
@@ -79,11 +79,11 @@ enum RedditWebSession {
                       cookies: merging(cookies, with: setCookies))
       }
     case let .failure(error):
-      if error.responseCode == 401 {
+      if error == .status(401) {
         logger.notice("Token service refused the web session (401)")
         return .signedOut
       }
-      logger.error("Web session token request failed: \(error.localizedDescription, privacy: .public)")
+      logger.error("Web session token request failed: \(error.logKind, privacy: .public)")
       return .failed
     }
   }

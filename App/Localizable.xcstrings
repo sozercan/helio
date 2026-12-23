@@ -1651,6 +1651,28 @@
         }
       }
     },
+    "Couldn't sign in to Reddit. Try again, or sign in again in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung bei Reddit fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich in den Einstellungen neu an."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion à Reddit impossible. Réessayez ou reconnectez-vous dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile accedere a Reddit. Riprova o accedi di nuovo in Impostazioni."
+          }
+        }
+      }
+    },
     "Couldn’t export settings. Try again." : {
       "localizations" : {
         "de" : {
@@ -8174,6 +8196,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reddit sta ancora elaborando la foto. Controlla il tuo profilo tra un minuto prima di pubblicare di nuovo."
+          }
+        }
+      }
+    },
+    "Reddit says this isn't available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laut Reddit ist dies nicht verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit indique que ce contenu n’est pas disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit segnala che questo contenuto non è disponibile."
           }
         }
       }

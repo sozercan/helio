@@ -316,7 +316,7 @@ private extension RedditCredential.APIKey {
       )
       .authenticate(username: app.id, password: app.secret, persistence: .none)
       .validate()
-      .serializingDecodable(RedditAPI.RefreshAccessTokenResponse.self).response.result
+      .serializingDecodable(RedditAPI.RefreshAccessTokenResponse.self).response.result.mapError(RequestFailure.init)
     }
 
     switch result {
@@ -324,8 +324,8 @@ private extension RedditCredential.APIKey {
       return .token(RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date()))
     case let .failure(error):
       Logger(subsystem: "com.sertacozercan.helio", category: "Authentication")
-        .error("Access-token refresh failed (status \(error.responseCode ?? 0))")
-      return error.responseCode == 401 ? .rejected : .failed
+        .error("Access-token refresh failed: \(error.logKind, privacy: .public)")
+      return error == .status(401) ? .rejected : .failed
     }
   }
 }

@@ -1,4 +1,3 @@
-import Alamofire
 import Defaults
 import Foundation
 import os
@@ -90,32 +89,18 @@ extension RedditAPI {
     _ after: String? = nil,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
     account: RedditCredential,
-  ) async -> ([Either<PostData, CommentData>]?, String?)? {
-    guard let path = section.endpointPath(for: userName) else {
-      return nil
+  ) async -> PageResult<Either<PostData, CommentData>> {
+    guard let path = section.endpointPath(for: userName) else { return .failure(.unreadable) }
+    let result: PageResult<Either<PostData, CommentData>> = await fetchPage("\(RedditAPI.redditApiURLBase)\(path)", params: UserListingPayload(limit: limit, after: after), account: account)
+    if case let .failure(error) = result {
+      userOverviewLogger.error("Failed to fetch user listing \(section.rawValue, privacy: .public): \(error.logKind, privacy: .public)")
     }
-    let endpoint = "\(RedditAPI.redditApiURLBase)\(path)"
-    guard var urlComponents = URLComponents(string: endpoint) else {
-      userOverviewLogger.error("Unable to create a valid URL for user listing section \(section.rawValue, privacy: .public)")
-      return nil
-    }
+    return result
+  }
 
-    urlComponents.queryItems = [URLQueryItem(name: "limit", value: "\(limit)")]
-    if let after {
-      urlComponents.queryItems?.append(URLQueryItem(name: "after", value: after))
-    }
-
-    guard let requestURL = urlComponents.url else {
-      userOverviewLogger.error("Unable to create a valid URL for user listing section \(section.rawValue, privacy: .public)")
-      return nil
-    }
-
-    switch await self.doRequest(requestURL.absoluteString, method: .get, decodable: Listing<Either<PostData, CommentData>>.self, account: account) {
-    case let .success(data):
-      return (data.data?.children?.map(\.data).compactMap(\.self), data.data?.after)
-    case let .failure(error):
-      userOverviewLogger.error("Failed to fetch user listing \(section.rawValue, privacy: .public): \(String(describing: error), privacy: .private)")
-      return nil
-    }
+  private struct UserListingPayload: Encodable {
+    let limit: Int
+    let after: String?
+    let raw_json = 1
   }
 }

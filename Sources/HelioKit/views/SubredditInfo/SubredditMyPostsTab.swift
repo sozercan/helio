@@ -67,12 +67,12 @@ struct SubredditMyPostsTab: View {
     let search = RedditAPI.AdvancedPostsSearch(subreddit: name, flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
     let result = await RedditAPI.shared.searchInSubreddit(name, search, account: credential)
     guard !Task.isCancelled, ScreenAccount.selected?.id == credential.id else { return }
-    guard let (children, _) = result, let children else {
+    guard case let .success(page) = result else {
       withAnimation { state = .failed }
       return
     }
-    let posts = children.compactMap { child -> Post? in
-      guard case let .first(data) = child.data else { return nil }
+    let posts = page.items.compactMap { item -> Post? in
+      guard case let .first(data) = item else { return nil }
       return Post(data: data, sub: subreddit, fetchLinkMetadata: false)
     }
     withAnimation { state = .loaded(posts) }
