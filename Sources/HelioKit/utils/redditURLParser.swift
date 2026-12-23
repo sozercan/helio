@@ -118,9 +118,10 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
     }
     if pathComponents.count >= 4, pathComponents[2].lowercased() == "comments" {
       let postID = pathComponents[3]
+      let profile = SubredditName(profileOf: pathComponents[1]).name
       return pathComponents.count >= 6
-        ? .comment(id: pathComponents[5], postID: postID, subreddit: "u_\(pathComponents[1])")
-        : .post(id: postID, subreddit: "u_\(pathComponents[1])")
+        ? .comment(id: pathComponents[5], postID: postID, subreddit: profile)
+        : .post(id: postID, subreddit: profile)
     }
     return .user(username: pathComponents[1])
   default:

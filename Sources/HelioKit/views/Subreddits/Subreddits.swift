@@ -23,7 +23,7 @@ struct Subreddits: View, Equatable {
     self._firstDestination = firstDestination
     self.loaded = loaded
     self.inSidebar = inSidebar
-    self._subreddits = FetchRequest<CachedSub>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: NSPredicate(format: "helioCredentialID == %@", currentCredentialID as CVarArg), animation: .default)
+    self._subreddits = FetchRequest<CachedSub>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: CachedSub.joinedCommunities(credentialID: currentCredentialID), animation: .default)
     self._multis = FetchRequest<CachedMulti>(sortDescriptors: [NSSortDescriptor(key: "display_name", ascending: true)], predicate: NSPredicate(format: "helioCredentialID == %@", currentCredentialID as CVarArg), animation: .default)
   }
 
@@ -44,7 +44,7 @@ struct Subreddits: View, Equatable {
   }
 
   private var subscribedNames: [String] {
-    subreddits.filter(\.user_is_subscriber).compactMap(\.display_name)
+    subreddits.compactMap(\.display_name)
   }
 
   @Environment(\.useTheme) private var selectedTheme
@@ -54,7 +54,7 @@ struct Subreddits: View, Equatable {
   }
 
   private func groupedSections() -> [(letter: String, subs: [CachedSub])] {
-    let grouped = Dictionary(grouping: subreddits.filter(\.user_is_subscriber)) { sub in
+    let grouped = Dictionary(grouping: subreddits) { sub in
       String((sub.display_name?.first ?? "a")).uppercased()
     }
     return grouped.keys.sorted().map { letter in
@@ -88,7 +88,7 @@ struct Subreddits: View, Equatable {
 
   private func favoriteRowShows(_ dest: Router.NavDest) -> Bool {
     guard searchText.isEmpty, let name = dest.feed?.community else { return false }
-    return subreddits.contains { $0.user_has_favorited && $0.user_is_subscriber && $0.display_name.flatMap { SubredditName($0) } == name }
+    return subreddits.contains { $0.user_has_favorited && $0.display_name.flatMap { SubredditName($0) } == name }
   }
 
   private func subItem(_ cachedSub: CachedSub, inFavorites: Bool = false, selected: RowSelection?) -> some View {
@@ -174,7 +174,7 @@ struct Subreddits: View, Equatable {
           }
 
         } else {
-          let favs = subreddits.filter { $0.user_has_favorited && $0.user_is_subscriber }
+          let favs = subreddits.filter(\.user_has_favorited)
           if !favs.isEmpty {
             Section("Favorites") {
               let favs = Array(favs.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
@@ -188,7 +188,7 @@ struct Subreddits: View, Equatable {
 
           if appearanceDefSettings.disableAlphabetLettersSectionsInSubsList {
             Section("Subs") {
-              let subs = Array(subreddits.filter(\.user_is_subscriber).sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
+              let subs = Array(subreddits.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
               ForEach(subs, id: \.self.element) { _, cachedSub in
                 subItem(cachedSub, selected: selectedRow)
               }
@@ -249,7 +249,7 @@ struct Subreddits: View, Equatable {
   func deleteFromFavorites(at offsets: IndexSet) {
     for i in offsets {
       Task(priority: .background) {
-        Subreddit(data: SubredditData(entity: subreddits.filter { $0.user_has_favorited && $0.user_is_subscriber }.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") })[i])).subscribeToggle(optimistic: true)
+        Subreddit(data: SubredditData(entity: subreddits.filter(\.user_has_favorited).sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") })[i])).subscribeToggle(optimistic: true)
       }
     }
   }

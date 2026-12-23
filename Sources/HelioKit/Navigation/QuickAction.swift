@@ -81,7 +81,7 @@ enum QuickAction: Equatable {
     var favorites: [String] = []
     if let credentialID = Defaults[.GeneralDefSettings].redditCredentialSelectedID {
       let request = CachedSub.fetchRequest()
-      request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_has_favorited == YES AND user_is_subscriber == YES", credentialID as CVarArg)
+      request.predicate = CachedSub.joinedCommunities(credentialID: credentialID, favoritesOnly: true)
       request.sortDescriptors = [NSSortDescriptor(key: "display_name", ascending: true, selector: #selector(NSString.caseInsensitiveCompare(_:)))]
       favorites = ((try? context.fetch(request)) ?? []).compactMap(\.display_name)
     }

@@ -21,7 +21,7 @@ extension RedditAPI {
       }
       var newAccumulatedSubs = accumulatedSubs ?? []
       if let fetchedSubs = data.data?.children {
-        newAccumulatedSubs += fetchedSubs.filter { $0.data?.subreddit_type != "user" }
+        newAccumulatedSubs += fetchedSubs
       }
 
       if let dataAfter = data.data?.after, !dataAfter.isEmpty {

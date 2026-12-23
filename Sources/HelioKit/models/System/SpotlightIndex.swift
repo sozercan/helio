@@ -95,7 +95,7 @@ final class SpotlightSync {
       return
     }
     let request = CachedSub.fetchRequest()
-    request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_is_subscriber == YES", credential.id as CVarArg)
+    request.predicate = CachedSub.joinedCommunities(credentialID: credential.id)
     let names = ((try? context.fetch(request)) ?? []).compactMap(\.display_name)
     update(names)
   }

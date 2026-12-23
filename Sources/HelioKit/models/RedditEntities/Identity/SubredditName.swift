@@ -4,6 +4,12 @@ struct SubredditName: Hashable, Sendable, CustomStringConvertible {
   let name: String
   let key: String
 
+  static let profilePrefix = "u_"
+
+  init(profileOf user: String) {
+    self.init(verbatim: Self.profilePrefix + user)
+  }
+
   init(verbatim name: String) {
     self.name = name
     self.key = name.lowercased()

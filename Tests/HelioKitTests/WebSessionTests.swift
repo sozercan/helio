@@ -215,6 +215,25 @@ struct WebSessionRoutingTests {
     #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
   }
 
+  @Test @MainActor func aFollowedProfileCanStillBeUnfollowedAfterASync() async throws {
+    let account = apiAccount()
+    let body = #"{"kind":"Listing","data":{"children":[{"kind":"t5","data":{"id":"profile","name":"t5_profile","display_name":"u_placeholder","url":"/user/placeholder/","public_description":"","subreddit_type":"user"}},{"kind":"t5","data":{"id":"swift","name":"t5_swift","display_name":"swift","url":"/r/swift/","public_description":"","subreddit_type":"public"}}],"after":null}}"#
+    let api = RedditAPI(session: session(body: body), currentAccount: { account })
+    let context = try AccountListSyncAuthorizationTests().context()
+    let lists = try #require(AccountListPersistence(account: account, credentialsManager: RedditCredentialsManager(credentials: [account]), context: context))
+    let fetched = try #require(await api.fetchAllSubs(account: account)).compactMap(\.data)
+    let profile = try #require(fetched.first)
+    #expect(await lists.setSubscription(true, subreddit: profile))
+    #expect(await lists.replaceSubscriptions(with: fetched))
+    #expect(await lists.isSubscribed(fullname: "t5_profile") == true)
+    let listed = try context.performAndWait {
+      let request = CachedSub.fetchRequest()
+      request.predicate = CachedSub.joinedCommunities(credentialID: account.id)
+      return try context.fetch(request).compactMap(\.display_name)
+    }
+    #expect(listed == ["swift"])
+  }
+
   @Test func cookieRequest401DoesNotRetryAsBearerRenewal() async {
     let account = webAccount()
     let api = RedditAPI(session: session(body: "[]", statusCode: 401), routeHealth: WebSessionRouteHealth(), currentAccount: { account })
