@@ -26,7 +26,7 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
   var pressed = false
   var shiny: Gradient?
   var shadowStyle: ShadowStyle?
-  @Environment(\.brighterBG) private var brighter
+  @Environment(\.themeSurface) private var surface
   @Environment(\.isInSidebar) private var isInSidebar
   @Environment(\.windowMetrics) private var windowMetrics
   var body: some View {
@@ -44,7 +44,7 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
           }
         }
       }
-      shape.fill(isWideLayout && isInSidebar && !brighter ? .clear : theme.color(brighter: !theme.blurry && brighter, brighterRatio: 0.075))
+      shape.fill(isWideLayout && isInSidebar && surface == .window ? .clear : theme.color(theme.blurry ? .base : surface.row))
       shape.fill(Color.primary.opacity(pressed || marksActive ? 0.1 : 0))
         .animation(active ? nil : .default.speed(2), value: active)
     }

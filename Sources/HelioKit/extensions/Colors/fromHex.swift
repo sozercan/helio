@@ -4,26 +4,8 @@ import UIKit
 
 extension UIColor {
   convenience init(hex: String, alpha: Double = 1) {
-    let trimHex = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-    let dropHash = String(trimHex.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
-    let hexString = trimHex.starts(with: "#") ? dropHash : trimHex
-    let ui64 = UInt64(hexString, radix: 16)
-    let value = ui64 != nil ? Int(ui64!) : 0
-    var components = (
-      R: CGFloat((value >> 16) & 0xFF) / 255,
-      G: CGFloat((value >> 08) & 0xFF) / 255,
-      B: CGFloat((value >> 00) & 0xFF) / 255,
-      a: CGFloat(alpha),
-    )
-    if String(hexString).count == 8 {
-      components = (
-        R: CGFloat((value >> 24) & 0xFF) / 255,
-        G: CGFloat((value >> 16) & 0xFF) / 255,
-        B: CGFloat((value >> 08) & 0xFF) / 255,
-        a: CGFloat((value >> 00) & 0xFF) / 255,
-      )
-    }
-    self.init(red: components.R, green: components.G, blue: components.B, alpha: components.a)
+    let channels = HexColor.channels(hex)
+    self.init(red: channels[0], green: channels[1], blue: channels[2], alpha: channels.count == 4 ? channels[3] : alpha)
   }
 }
 

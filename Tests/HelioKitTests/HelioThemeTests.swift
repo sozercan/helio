@@ -26,6 +26,23 @@ struct HelioThemeTests {
     #expect(changedBack == defaultTheme)
   }
 
+  @Test func aPartialPartKeepsTheDefaultsOfItsRole() throws {
+    let data = Data(#"""
+    {"metadata":{"name":"Partial"},"comments":{"theme":{"badge":{"spacing":3,"statsText":{"size":20}}}},
+     "postLinks":{"divider":{"thickness":2}},"general":{"accentColor":{"light":{"hex":"112233","alpha":1},"dark":{"hex":"445566","alpha":1}}}}
+    """#.utf8)
+    let theme = try JSONDecoder().decode(HelioTheme.self, from: data)
+    var expected = defaultTheme
+    expected.comments.theme.badge.spacing = 3
+    expected.comments.theme.badge.statsText.size = 20
+    expected.comments.theme.badge.newCommentsText = nil
+    expected.postLinks.divider.thickness = 2
+    expected.general.accentColor = .init(light: .init(hex: "112233"), dark: .init(hex: "445566"))
+    #expect(theme.comments == expected.comments)
+    #expect(theme.postLinks == expected.postLinks)
+    #expect(theme.general == expected.general)
+  }
+
   @Test func legacyThemesKeepDefaultsAndOmitAbsentOptionalFields() throws {
     let data = Data(#"{"metadata":{"name":"Saved"},"id":"saved","postLinks":{"theme":{"cornerRadius":11}}}"#.utf8)
     let theme = try JSONDecoder().decode(HelioTheme.self, from: data)

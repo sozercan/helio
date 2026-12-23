@@ -1,12 +1,12 @@
 import Foundation
 
-struct CommentsSectionTheme: Codable, Hashable {
+struct CommentsSectionTheme: ThemePart {
   @Boxed var theme: CommentTheme
   var spacing: CGFloat
   @Boxed var divider: LineTheme
 }
 
-struct CommentTheme: Codable, Hashable {
+struct CommentTheme: ThemePart {
   var innerPadding: ThemePadding
   var outerHPadding: CGFloat
   var repliesSpacing: CGFloat
@@ -30,36 +30,34 @@ struct CommentTheme: Codable, Hashable {
 }
 
 extension CommentsSectionTheme {
-  init(from decoder: Decoder) throws {
-    let t = defaultTheme.comments
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.theme = try container.decodeIfPresent(CommentTheme.self, forKey: .theme) ?? t.theme
-    self.spacing = try container.decodeIfPresent(CGFloat.self, forKey: .spacing) ?? t.spacing
-    self.divider = try container.decodeIfPresent(LineTheme.self, forKey: .divider) ?? t.divider
+    self.theme = try container.decode(.theme, over: base.theme)
+    self.spacing = try container.decode(.spacing, over: base.spacing)
+    self.divider = try container.decode(.divider, over: base.divider)
   }
 }
 
 extension CommentTheme {
-  init(from decoder: Decoder) throws {
-    let t = defaultTheme.comments.theme
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.innerPadding = try container.decodeIfPresent(ThemePadding.self, forKey: .innerPadding) ?? t.innerPadding
-    self.outerHPadding = try container.decodeIfPresent(CGFloat.self, forKey: .outerHPadding) ?? t.outerHPadding
-    self.repliesSpacing = try container.decodeIfPresent(CGFloat.self, forKey: .repliesSpacing) ?? t.repliesSpacing
-    self.indentCurve = try container.decodeIfPresent(CGFloat.self, forKey: .indentCurve) ?? t.indentCurve
-    self.indentColor = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .indentColor) ?? t.indentColor
-    self.indentColors = try container.decodeIfPresent([ColorSchemes<ThemeColor>].self, forKey: .indentColors) ?? t.indentColors
-    self.cornerRadius = try container.decodeIfPresent(CGFloat.self, forKey: .cornerRadius) ?? t.cornerRadius
-    self.badge = try container.decodeIfPresent(BadgeTheme.self, forKey: .badge) ?? t.badge
-    self.bodyText = try container.decodeIfPresent(ThemeText.self, forKey: .bodyText) ?? t.bodyText
-    self.quoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .quoteText) ?? t.quoteText
+    self.innerPadding = try container.decode(.innerPadding, over: base.innerPadding)
+    self.outerHPadding = try container.decode(.outerHPadding, over: base.outerHPadding)
+    self.repliesSpacing = try container.decode(.repliesSpacing, over: base.repliesSpacing)
+    self.indentCurve = try container.decode(.indentCurve, over: base.indentCurve)
+    self.indentColor = try container.decode(.indentColor, over: base.indentColor)
+    self.indentColors = try container.decode(.indentColors, over: base.indentColors)
+    self.cornerRadius = try container.decode(.cornerRadius, over: base.cornerRadius)
+    self.badge = try container.decode(.badge, over: base.badge)
+    self.bodyText = try container.decode(.bodyText, over: base.bodyText)
+    self.quoteText = try container.decode(.quoteText, over: base.quoteText)
     self.linkText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .linkText)
-    self.bodyAuthorSpacing = try container.decodeIfPresent(CGFloat.self, forKey: .bodyAuthorSpacing) ?? t.bodyAuthorSpacing
-    self.linespacing = try container.decodeIfPresent(CGFloat.self, forKey: .linespacing) ?? t.linespacing
-    self.bg = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .bg) ?? t.bg
-    self.loadMoreInnerPadding = try container.decodeIfPresent(ThemePadding.self, forKey: .loadMoreInnerPadding) ?? t.loadMoreInnerPadding
-    self.loadMoreText = try container.decodeIfPresent(ThemeText.self, forKey: .loadMoreText) ?? t.loadMoreText
-    self.loadMoreBackground = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .loadMoreBackground) ?? t.loadMoreBackground
-    self.unseenDot = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .unseenDot) ?? t.unseenDot
+    self.bodyAuthorSpacing = try container.decode(.bodyAuthorSpacing, over: base.bodyAuthorSpacing)
+    self.linespacing = try container.decode(.linespacing, over: base.linespacing)
+    self.bg = try container.decode(.bg, over: base.bg)
+    self.loadMoreInnerPadding = try container.decode(.loadMoreInnerPadding, over: base.loadMoreInnerPadding)
+    self.loadMoreText = try container.decode(.loadMoreText, over: base.loadMoreText)
+    self.loadMoreBackground = try container.decode(.loadMoreBackground, over: base.loadMoreBackground)
+    self.unseenDot = try container.decode(.unseenDot, over: base.unseenDot)
   }
 }

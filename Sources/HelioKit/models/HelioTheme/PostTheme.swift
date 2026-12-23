@@ -1,6 +1,6 @@
 import Foundation
 
-struct PostTheme: Codable, Hashable {
+struct PostTheme: ThemePart {
   var padding: ThemePadding
   var spacing: CGFloat
   @Boxed var badge: BadgeTheme
@@ -14,18 +14,17 @@ struct PostTheme: Codable, Hashable {
 }
 
 extension PostTheme {
-  init(from decoder: Decoder) throws {
-    let t = defaultTheme.posts
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.padding = try container.decodeIfPresent(ThemePadding.self, forKey: .padding) ?? t.padding
-    self.spacing = try container.decodeIfPresent(CGFloat.self, forKey: .spacing) ?? t.spacing
-    self.badge = try container.decodeIfPresent(BadgeTheme.self, forKey: .badge) ?? t.badge
-    self.bg = try container.decodeIfPresent(ThemeBG.self, forKey: .bg) ?? t.bg
-    self.commentsDistance = try container.decodeIfPresent(CGFloat.self, forKey: .commentsDistance) ?? t.commentsDistance
-    self.titleText = try container.decodeIfPresent(ThemeText.self, forKey: .titleText) ?? t.titleText
-    self.bodyText = try container.decodeIfPresent(ThemeText.self, forKey: .bodyText) ?? t.bodyText
-    self.quoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .quoteText) ?? t.quoteText
+    self.padding = try container.decode(.padding, over: base.padding)
+    self.spacing = try container.decode(.spacing, over: base.spacing)
+    self.badge = try container.decode(.badge, over: base.badge)
+    self.bg = try container.decode(.bg, over: base.bg)
+    self.commentsDistance = try container.decode(.commentsDistance, over: base.commentsDistance)
+    self.titleText = try container.decode(.titleText, over: base.titleText)
+    self.bodyText = try container.decode(.bodyText, over: base.bodyText)
+    self.quoteText = try container.decode(.quoteText, over: base.quoteText)
     self.linkText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .linkText)
-    self.linespacing = try container.decodeIfPresent(CGFloat.self, forKey: .linespacing) ?? t.linespacing
+    self.linespacing = try container.decode(.linespacing, over: base.linespacing)
   }
 }

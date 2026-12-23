@@ -3,11 +3,10 @@ import SwiftUI
 struct ThemedListBGModifier: ViewModifier {
   var bg: ThemeBG
   var disable = false
-  var forceNonBrighter = false
   var keepSystemBackground = false
 
   @Environment(\.colorScheme) private var cs
-  @Environment(\.brighterBG) private var brighter
+  @Environment(\.themeSurface) private var surface
   @State private var uiImage: UIImage?
 
   func updateImg(_ bg: ThemeBG, _ cs: ColorScheme) {
@@ -15,7 +14,6 @@ struct ThemedListBGModifier: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    let actuallyBrighter = brighter && !forceNonBrighter
     content
       .scrollContentBackground(disable && keepSystemBackground ? .automatic : .hidden)
       .onAppear {
@@ -32,9 +30,9 @@ struct ThemedListBGModifier: ViewModifier {
           GeometryReader { geo in
             Image(uiImage: uiImage)
               .antialiased(true).resizable().scaledToFill()
-              .saturation(!actuallyBrighter ? 1 : 0.75)
-              .contrast(!actuallyBrighter ? 1 : 0.6)
-              .brightness(!actuallyBrighter ? 0 : cs == .dark ? 0.25 : 0)
+              .saturation(surface == .window ? 1 : 0.75)
+              .contrast(surface == .window ? 1 : 0.6)
+              .brightness(surface == .sheet && cs == .dark ? 0.25 : 0)
               .frame(width: geo.size.width, height: geo.size.height)
           }.edgesIgnoringSafeArea(.all).allowsHitTesting(false)
         }
@@ -42,7 +40,7 @@ struct ThemedListBGModifier: ViewModifier {
       .background {
         if !disable, uiImage == nil {
           GeometryReader { geo in
-            returnColor(bg: bg, brighter: actuallyBrighter)
+            returnColor(bg: bg, tone: surface.page)
               .frame(width: geo.size.width, height: geo.size.height)
           }.edgesIgnoringSafeArea(.all).allowsHitTesting(false)
         }
@@ -51,15 +49,15 @@ struct ThemedListBGModifier: ViewModifier {
 }
 
 extension View {
-  func themedListBG(_ bg: ThemeBG, disable: Bool = false, forceNonBrighter: Bool = false, keepSystemBackground: Bool = false) -> some View {
-    self.modifier(ThemedListBGModifier(bg: bg, disable: disable, forceNonBrighter: forceNonBrighter, keepSystemBackground: keepSystemBackground))
+  func themedListBG(_ bg: ThemeBG, disable: Bool = false, keepSystemBackground: Bool = false) -> some View {
+    self.modifier(ThemedListBGModifier(bg: bg, disable: disable, keepSystemBackground: keepSystemBackground))
   }
 }
 
-private func returnColor(bg: ThemeBG, brighter: Bool) -> Color {
+private func returnColor(bg: ThemeBG, tone: ThemeTone) -> Color {
   switch bg {
   case let .color(color):
-    color(brighter: brighter)
+    color(tone)
   default:
     Color.clear
   }

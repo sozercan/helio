@@ -23,6 +23,20 @@ struct ThemePresetTests {
     ThemePreset.all.flatMap { preset in DarkBackground.allCases.map { (preset, preset.theme($0)) } }
   }
 
+  @Test func sheetsLiftOnlyDarkColors() {
+    let grey = ColorSchemes<ThemeColor>(light: .init(hex: "20252F"), dark: .init(hex: "20252F"))
+    func resolved(_ tone: ThemeTone, _ style: UIUserInterfaceStyle) -> UIColor {
+      grey.uiColor(tone).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+    }
+    #expect(resolved(ThemeSurface.sheet.page, .light) == resolved(.base, .light))
+    #expect(resolved(ThemeSurface.window.page, .dark) == resolved(.base, .dark))
+    #expect(HexColor.elevated("20252F", ThemeSurface.sheet.page) == "3C414B")
+    #expect(HexColor.elevated("20252F", ThemeSurface.sheet.row) == "333842")
+    #expect(HexColor.elevated("#20252F80", ThemeSurface.sheet.row) == "33384280")
+    #expect(HexColor.elevated("1C1C1E", .elevatedPage) == "2C2C2E")
+    #expect(HexColor.elevated("000000", .elevatedRow) == "1C1C1E")
+  }
+
   @Test func presetsHaveDistinctIDsAndDefaultComesFirst() {
     let ids = ThemePreset.all.map(\.id)
     #expect(Set(ids).count == ids.count)
@@ -116,7 +130,7 @@ struct ThemePresetTests {
         #expect(contrast(newComments.light, cell.light) >= 4.5, "\(preset.id) new comments light")
         #expect(contrast(newComments.dark, cell.dark) >= 4.5, "\(preset.id) \(dark) new comments")
       }
-      let elevatedRow = ThemeColor(hex: HexColor.elevated(theme.lists.foreground.color.dark.hex))
+      let elevatedRow = ThemeColor(hex: HexColor.elevated(theme.lists.foreground.color.dark.hex, .elevatedRow))
       #expect(contrast(feed.statsText.color.dark, elevatedRow) >= 4.5, "\(preset.id) \(dark) secondary text on a sheet row")
       let onAccent = theme.general.onAccentColor
       #expect(contrast(onAccent.light, theme.general.accentColor.light) >= 3, "\(preset.id) label on light accent")

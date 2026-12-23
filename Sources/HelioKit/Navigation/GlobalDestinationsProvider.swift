@@ -32,7 +32,7 @@ struct GlobalDestinationsProvider<C: View>: View {
           .environment(\.sheetHeight, geo.size.height)
         }
         .coordinateSpace(name: "sheet")
-        .environment(\.brighterBG, true)
+        .environment(\.themeSurface, .sheet)
       }
   }
 }

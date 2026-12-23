@@ -96,11 +96,11 @@ struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
       metadata: container.decode(HelioThemeMeta.self, forKey: .metadata),
       id: .imported(container.decodeIfPresent(UUID.self, forKey: .importID) ?? ThemeID.derived(fromFileID: fileID)),
       fileID: fileID,
-      postLinks: container.decodeIfPresent(SubPostsListTheme.self, forKey: .postLinks) ?? defaultTheme.postLinks,
-      posts: container.decodeIfPresent(PostTheme.self, forKey: .posts) ?? defaultTheme.posts,
-      comments: container.decodeIfPresent(CommentsSectionTheme.self, forKey: .comments) ?? defaultTheme.comments,
-      lists: container.decodeIfPresent(ListsTheme.self, forKey: .lists) ?? defaultTheme.lists,
-      general: container.decodeIfPresent(GeneralTheme.self, forKey: .general) ?? defaultTheme.general,
+      postLinks: container.decode(.postLinks, over: defaultTheme.postLinks),
+      posts: container.decode(.posts, over: defaultTheme.posts),
+      comments: container.decode(.comments, over: defaultTheme.comments),
+      lists: container.decode(.lists, over: defaultTheme.lists),
+      general: container.decode(.general, over: defaultTheme.general),
     )
   }
 }

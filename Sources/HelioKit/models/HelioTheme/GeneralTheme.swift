@@ -1,6 +1,6 @@
 import Foundation
 
-struct GeneralTheme: Codable, Hashable, Equatable {
+struct GeneralTheme: ThemePart {
   var navPanelBG: ThemeForegroundBG
   var tabBarBG: ThemeForegroundBG
   var floatingPanelsBG: ThemeForegroundBG
@@ -16,5 +16,16 @@ struct GeneralTheme: Codable, Hashable, Equatable {
 
   func needsRestart(from other: GeneralTheme) -> Bool {
     navPanelBG != other.navPanelBG || tabBarBG != other.tabBarBG
+  }
+}
+
+extension GeneralTheme {
+  init(from decoder: Decoder, over base: Self) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.navPanelBG = try container.decode(.navPanelBG, over: base.navPanelBG)
+    self.tabBarBG = try container.decode(.tabBarBG, over: base.tabBarBG)
+    self.floatingPanelsBG = try container.decode(.floatingPanelsBG, over: base.floatingPanelsBG)
+    self.modalsBG = try container.decode(.modalsBG, over: base.modalsBG)
+    self.accentColor = try container.decode(.accentColor, over: base.accentColor)
   }
 }

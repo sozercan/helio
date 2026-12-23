@@ -2,8 +2,6 @@ import Defaults
 import Foundation
 import SwiftUI
 
-let defaultAvatarTheme = AvatarTheme(size: 30, cornerRadius: 15, visible: true)
-
 private func scheme(_ light: String, _ dark: String) -> ColorSchemes<ThemeColor> {
   .init(light: .init(hex: light), dark: .init(hex: dark))
 }
@@ -72,8 +70,6 @@ extension Color {
 
 private let clearColor: ColorSchemes<ThemeColor> = .init(light: .init(hex: "ffffff", alpha: 0), dark: .init(hex: "ffffff", alpha: 0))
 let defaultThemeDividerColor = scheme("CCCCCC", "323740")
-
-let badgeTheme: BadgeTheme = defaultTheme.postLinks.theme.badge
 
 enum DarkBackground: String, Codable, CaseIterable, Identifiable, Defaults.Serializable {
   case dim, black, pureBlack
