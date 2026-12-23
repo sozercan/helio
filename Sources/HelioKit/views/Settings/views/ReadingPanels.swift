@@ -9,7 +9,6 @@ struct FeedsPanel: View {
   @Default(.PostLinkDefSettings) private var post
   @Default(.PostPageDefSettings) private var page
   @Default(.SubredditFeedDefSettings) private var feed
-  @Default(.GeneralDefSettings) private var general
 
   var body: some View {
     List {
@@ -28,7 +27,7 @@ struct FeedsPanel: View {
             .id("Restore reading session")
             .onChange(of: behavior.restoreReadingSession) { _, enabled in
               if enabled {
-                if let accountID = general.redditCredentialSelectedID,
+                if let accountID = RedditCredentialsManager.selectedAccountID,
                    let snapshot = nav.currentSessionSnapshot(for: accountID)
                 {
                   ReadingSessionStore.save(feedName: snapshot.feedName, accountID: accountID, openPost: snapshot.openPost)

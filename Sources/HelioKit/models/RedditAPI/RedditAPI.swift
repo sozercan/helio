@@ -16,24 +16,12 @@ class RedditAPI {
   static let routeLogger = Logger(subsystem: "com.sertacozercan.helio", category: "WebSessionRoute")
   static let appRedirectURI: String = "https://sozercan.github.io/helio/auth-success"
 
-  private let currentAccount: @Sendable () async -> RedditCredential?
   let session: Session
   private let routeHealth: WebSessionRouteHealth
 
-  init(
-    session: Session = AF,
-    routeHealth: WebSessionRouteHealth = .shared,
-    currentAccount: @escaping @Sendable () async -> RedditCredential? = {
-      await RedditCredentialsManager.selectedInstalled()
-    },
-  ) {
+  init(session: Session = AF, routeHealth: WebSessionRouteHealth = .shared) {
     self.session = session
     self.routeHealth = routeHealth
-    self.currentAccount = currentAccount
-  }
-
-  func captureAccount() async -> RedditCredential? {
-    await currentAccount()
   }
 
   enum WebSessionAuth {
@@ -53,8 +41,7 @@ class RedditAPI {
 
   func fetchRequestHeaders(
     force: Bool = false,
-    includeAuth: Bool = true,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential?,
     saveToken: Bool = true,
     rejectedToken: String? = nil,
     webSessionAuth: WebSessionAuth = .bearer,
@@ -63,20 +50,15 @@ class RedditAPI {
     var headers: HTTPHeaders = [
       "User-Agent": RedditCredential.defaultUserAgent(),
     ]
-    if includeAuth {
-      var credential = altCredential
-      if credential == nil {
-        credential = await currentAccount()
-      }
-      guard let selectedCredential = credential else { return nil }
-      if selectedCredential.isWebSession, case .cookie = webSessionAuth {
-        guard let session = await currentWebSession(for: selectedCredential) else { return nil }
+    if let account {
+      if account.isWebSession, case .cookie = webSessionAuth {
+        guard let session = await currentWebSession(for: account) else { return nil }
         headers["Cookie"] = session.cookies
         headers["Referer"] = Self.originReferer(for: requestURL)
         headers["User-Agent"] = session.userAgent
-      } else if let accessToken = await selectedCredential.getUpToDateToken(forceRenew: force, saveToken: saveToken, rejectedToken: rejectedToken) {
+      } else if let accessToken = await account.getUpToDateToken(forceRenew: force, saveToken: saveToken, rejectedToken: rejectedToken) {
         headers["Authorization"] = "Bearer \(accessToken.token)"
-        headers["User-Agent"] = selectedCredential.userAgent
+        headers["User-Agent"] = account.userAgent
       } else {
         return nil
       }
@@ -100,9 +82,8 @@ class RedditAPI {
     return (cookies, current.userAgent)
   }
 
-  static func resolveURL(_ url: String, for credential: RedditCredential?, webSessionAuth: WebSessionAuth) -> String {
+  static func resolveURL(_ url: String, for credential: RedditCredential, webSessionAuth: WebSessionAuth) -> String {
     guard
-      let credential,
       credential.isWebSession,
       case let .cookie(host?) = webSessionAuth,
       var components = URLComponents(string: url)
@@ -121,16 +102,6 @@ class RedditAPI {
     return "\(scheme)://\(host)/"
   }
 
-  @MainActor
-  static func accountID(_ altCredential: RedditCredential? = nil) -> UUID? {
-    (altCredential ?? RedditCredentialsManager.shared.selectedCredential)?.id
-  }
-
-  @MainActor
-  static func accountAuthorization(_ altCredential: RedditCredential? = nil) -> RedditCredential.AuthorizationID? {
-    (altCredential ?? RedditCredentialsManager.shared.selectedCredential)?.authorizationID
-  }
-
   private let reqModifier: Session.RequestModifier = { urlReq in
     urlReq.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
     urlReq.httpShouldHandleCookies = false
@@ -144,12 +115,12 @@ class RedditAPI {
   private func recordOutcome<D>(
     _ response: DataResponse<D, AFError>,
     requestURL: String,
-    account: UUID?,
-    authorization: RedditCredential.AuthorizationID?,
-    sessionCookie: Bool,
+    account: RedditCredential,
+    routeAuth: WebSessionAuth,
   ) -> AttemptOutcome<D> {
-    let result = RedditRateLimit.shared.recording(response, account: account, authorization: authorization)
-    if sessionCookie, case .success = result, WebSessionRouteHealth.isSignedOutListing(response.data) {
+    let authorization = account.authorizationID
+    let result = RedditRateLimit.shared.recording(response, account: account.id, authorization: authorization)
+    if account.isWebSession, routeAuth.isCookie, case .success = result, WebSessionRouteHealth.isSignedOutListing(response.data) {
       Self.routeLogger.info("\(WebSessionRoutePlanner.logLabel(forPattern: WebSessionRoutePlanner.patternKey(for: requestURL)), privacy: .public) answered signed out by \(URLComponents(string: requestURL)?.host ?? "?", privacy: .public)")
       return AttemptOutcome(result: .failure(.responseValidationFailed(reason: .customValidationFailed(error: SignedOutAnswer()))), isRouteRefusal: true)
     }
@@ -170,33 +141,25 @@ class RedditAPI {
 
   func doRequest<D: Decodable>(
     _ url: String,
-    authenticated: Bool = true,
     method: HTTPMethod,
     params: (some Encodable)? = nil,
     paramsLocation: URLEncodedFormParameterEncoder.Destination = .httpBody,
     decodable: D.Type,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
     attempt: Int = 0,
     saveToken: Bool = true,
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<D, AFError> {
-    var credential = altCredential
-    if authenticated, credential == nil {
-      credential = await currentAccount()
-    }
-    guard !authenticated || credential != nil else { return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound)) }
-    let account = credential?.id
-    let authorization = credential?.authorizationID
-    return await executeWithWebSessionFallback(
+    await executeWithWebSessionFallback(
       url: url,
       method: method,
-      credential: authenticated ? credential : nil,
+      credential: account,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
       var lastRefusal = false
-      let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
-        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization, sessionCookie: credential?.isWebSession == true && routeAuth.isCookie)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, routeAuth: routeAuth)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
       }
@@ -206,31 +169,23 @@ class RedditAPI {
 
   func doRequest<D: Decodable>(
     _ url: String,
-    authenticated: Bool = true,
     method: HTTPMethod,
     decodable: D.Type,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
     attempt: Int = 0,
     saveToken: Bool = true,
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<D, AFError> {
-    var credential = altCredential
-    if authenticated, credential == nil {
-      credential = await currentAccount()
-    }
-    guard !authenticated || credential != nil else { return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound)) }
-    let account = credential?.id
-    let authorization = credential?.authorizationID
-    return await executeWithWebSessionFallback(
+    await executeWithWebSessionFallback(
       url: url,
       method: method,
-      credential: authenticated ? credential : nil,
+      credential: account,
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
       var lastRefusal = false
-      let result = await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
+      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
         let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
-        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, authorization: authorization, sessionCookie: credential?.isWebSession == true && routeAuth.isCookie)
+        let outcome = await recordOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, routeAuth: routeAuth)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
       }
@@ -241,12 +196,11 @@ class RedditAPI {
   private func executeWithWebSessionFallback<D>(
     url: String,
     method: HTTPMethod,
-    credential: RedditCredential?,
+    credential: RedditCredential,
     defaultAuth: WebSessionAuth,
     perform: (String, WebSessionAuth) async -> AttemptOutcome<D>,
   ) async -> Result<D, AFError> {
     guard
-      let credential,
       credential.isWebSession,
       WebSessionRoutePlanner.isFallbackEligible(method: method, url: url)
     else {
@@ -297,58 +251,41 @@ class RedditAPI {
 
   func doRequest(
     _ url: String,
-    authenticated: Bool = true,
     method: HTTPMethod,
     params: some Encodable,
     paramsLocation: URLEncodedFormParameterEncoder.Destination = .httpBody,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
     attempt: Int = 0,
     saveToken: Bool = true,
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<String, AFError> {
-    var credential = altCredential
-    if authenticated, credential == nil {
-      credential = await currentAccount()
-    }
-    guard !authenticated || credential != nil else { return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound)) }
-    let account = credential?.id
-    let authorization = credential?.authorizationID
-    let resolvedURL = Self.resolveURL(url, for: credential, webSessionAuth: webSessionAuth)
-    return await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
+    let resolvedURL = Self.resolveURL(url, for: account, webSessionAuth: webSessionAuth)
+    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
       let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
-      return await RedditRateLimit.shared.recording(req.serializingString().response, account: account, authorization: authorization)
+      return await RedditRateLimit.shared.recording(req.serializingString().response, account: account.id, authorization: account.authorizationID)
     }
   }
 
   func doJSONRequest(
     _ url: String,
-    authenticated: Bool = true,
     method: HTTPMethod,
     body: some Encodable,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
     attempt: Int = 0,
     saveToken: Bool = true,
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<String, AFError> {
-    var credential = altCredential
-    if authenticated, credential == nil {
-      credential = await currentAccount()
-    }
-    guard !authenticated || credential != nil else { return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound)) }
-    let account = credential?.id
-    let authorization = credential?.authorizationID
-    let resolvedURL = Self.resolveURL(url, for: credential, webSessionAuth: webSessionAuth)
-    return await self._doRequest(attempt: attempt, authenticated: authenticated, altCredential: credential, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
+    let resolvedURL = Self.resolveURL(url, for: account, webSessionAuth: webSessionAuth)
+    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
       let req = session.request(resolvedURL, method: method, parameters: body, encoder: JSONParameterEncoder.default, headers: headers, requestModifier: reqModifier).validate()
-      return await RedditRateLimit.shared.recording(req.serializingString().response, account: account, authorization: authorization)
+      return await RedditRateLimit.shared.recording(req.serializingString().response, account: account.id, authorization: account.authorizationID)
     }
   }
 
   func _doRequest<D: Decodable>(
     attempt: Int = 0,
     forceAuth: Bool = false,
-    authenticated: Bool = true,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential?,
     saveToken: Bool = true,
     rejectedToken: String? = nil,
     renewedToken: Bool = false,
@@ -357,30 +294,24 @@ class RedditAPI {
     req: (HTTPHeaders) async -> Result<D, AFError>,
   ) async -> Result<D, AFError> {
     guard !Task.isCancelled else { return .failure(.explicitlyCancelled) }
-    var credential = altCredential
-    if authenticated, credential == nil {
-      credential = await currentAccount()
-    }
-    guard !Task.isCancelled else { return .failure(.explicitlyCancelled) }
-    if authenticated, RedditRateLimit.shared.limitedUntil(account: credential?.id, authorization: credential?.authorizationID, host: RedditRateLimit.host(of: requestURL)) != nil {
+    if let account, RedditRateLimit.shared.limitedUntil(account: account.id, authorization: account.authorizationID, host: RedditRateLimit.host(of: requestURL)) != nil {
       return .failure(RedditRateLimit.limitedError)
     }
-    guard
-      !authenticated || credential != nil,
-      let headers = await fetchRequestHeaders(force: forceAuth, includeAuth: authenticated, altCredential: credential, saveToken: saveToken, rejectedToken: rejectedToken, webSessionAuth: webSessionAuth, requestURL: requestURL)
-    else { return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound)) }
+    guard let headers = await fetchRequestHeaders(force: forceAuth, account: account, saveToken: saveToken, rejectedToken: rejectedToken, webSessionAuth: webSessionAuth, requestURL: requestURL) else {
+      return .failure(.serverTrustEvaluationFailed(reason: .noPublicKeysFound))
+    }
     guard !Task.isCancelled else { return .failure(.explicitlyCancelled) }
 
     let result = await req(headers)
     guard case let .failure(error) = result, !Task.isCancelled else { return result }
-    if authenticated, !renewedToken, error.responseCode == 401, let auth = headers["Authorization"] {
+    if account != nil, !renewedToken, error.responseCode == 401, let auth = headers["Authorization"] {
       let rejected = String(auth.dropFirst("Bearer ".count))
-      return await self._doRequest(attempt: attempt, forceAuth: true, authenticated: authenticated, altCredential: credential, saveToken: saveToken,
+      return await self._doRequest(attempt: attempt, forceAuth: true, account: account, saveToken: saveToken,
                                    rejectedToken: rejected, renewedToken: true, webSessionAuth: webSessionAuth, requestURL: requestURL, req: req)
     }
     if attempt < Self.maxRetries, Self.isTransient(error) {
       try? await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
-      return await self._doRequest(attempt: attempt + 1, authenticated: authenticated, altCredential: credential, saveToken: saveToken,
+      return await self._doRequest(attempt: attempt + 1, account: account, saveToken: saveToken,
                                    rejectedToken: rejectedToken, renewedToken: renewedToken, webSessionAuth: webSessionAuth, requestURL: requestURL, req: req)
     }
     return result
@@ -404,7 +335,7 @@ class RedditAPI {
 
   func signIn(app: RedditCredential.APIApp, id: UUID, authCode: String) async -> RedditCredential? {
     guard !app.id.isEmpty else { return nil }
-    let headers = await fetchRequestHeaders(includeAuth: false)
+    let headers = await fetchRequestHeaders(account: nil)
     let code = authCode.hasSuffix("#_") ? String(authCode.dropLast(2)) : authCode
     let response = await AF.request(
       "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
@@ -419,7 +350,7 @@ class RedditAPI {
     case let .success(data):
       let token = RedditCredential.AccessToken(token: data.access_token, expiration: data.expires_in, lastRefresh: Date())
       var account = RedditCredential(id: id, signIn: .init(app: app, refreshToken: data.refresh_token, accessToken: token))
-      guard let me = await fetchMe(altCredential: account, saveToken: false) else { return nil }
+      guard let me = await fetchMe(account: account, saveToken: false) else { return nil }
       account.setProfile(from: me)
       return account
     case .failure:

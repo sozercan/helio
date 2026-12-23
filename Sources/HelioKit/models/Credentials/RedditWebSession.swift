@@ -43,7 +43,7 @@ enum RedditWebSession {
 
   private static func requestToken(cookies: String, userAgent: String) async -> MintResult {
     var setCookies: [HTTPCookie] = []
-    let result = await RedditAPI.shared._doRequest(authenticated: false) { _ in
+    let result = await RedditAPI.shared._doRequest(account: nil) { _ in
       var headers: HTTPHeaders = ["User-Agent": userAgent, "Cookie": cookies]
       headers.add(.authorization(username: clientID, password: ""))
       let response = await AF.request(
@@ -207,7 +207,7 @@ enum RedditWebSession {
     }
     var signedIn = RedditCredential(id: id, signIn: .webSession(session))
     signedIn.userAgent = userAgent
-    let me = await RedditAPI.shared.doRequest("\(RedditAPI.redditApiURLBase)/api/v1/me", method: .get, decodable: UserData.self, altCredential: signedIn, saveToken: false)
+    let me = await RedditAPI.shared.doRequest("\(RedditAPI.redditApiURLBase)/api/v1/me", method: .get, decodable: UserData.self, account: signedIn, saveToken: false)
     guard case let .success(me) = me else { return .failed }
     signedIn.setProfile(from: me)
     return .signedIn(signedIn)

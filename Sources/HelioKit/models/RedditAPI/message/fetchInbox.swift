@@ -47,9 +47,9 @@ enum InboxFolder: String, CaseIterable, Identifiable, Hashable {
 }
 
 extension RedditAPI {
-  func fetchInbox(folder: InboxFolder = .all, after: String = "", limit: Int, markRead: Bool? = nil, altCredential: RedditCredential? = nil) async -> ([MessageData]?, String?)? {
+  func fetchInbox(folder: InboxFolder = .all, after: String = "", limit: Int, markRead: Bool? = nil, account: RedditCredential) async -> ([MessageData]?, String?)? {
     let params = FetchInboxPayload(mark: markRead ?? folder.marksRead ? "true" : "false", after: after, limit: limit)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/\(folder.rawValue).json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/\(folder.rawValue).json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, account: account) {
     case let .success(data):
       return (data.data?.children?.map(\.data).compactMap(\.self), data.data?.after)
     case let .failure(error):
@@ -64,9 +64,9 @@ extension RedditAPI {
     let skipped: Int
   }
 
-  func fetchUnreadPage(after: String = "", limit: Int, altCredential: RedditCredential? = nil) async -> InboxPage? {
+  func fetchUnreadPage(after: String = "", limit: Int, account: RedditCredential) async -> InboxPage? {
     let params = FetchInboxPayload(mark: "false", after: after, limit: limit)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/unread.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, altCredential: altCredential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/message/unread.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<MessageData>.self, account: account) {
     case let .success(data):
       guard let listing = data.data, let children = listing.children else { return nil }
       let messages = children.compactMap(\.data)

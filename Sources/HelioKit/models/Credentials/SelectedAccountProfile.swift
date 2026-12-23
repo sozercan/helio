@@ -16,7 +16,7 @@ final class SelectedAccountProfile {
 
   init(
     currentAccount: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
-    fetch: @escaping @MainActor (RedditCredential) async -> UserData? = { await RedditAPI.shared.fetchMe(altCredential: $0) },
+    fetch: @escaping @MainActor (RedditCredential) async -> UserData? = { await RedditAPI.shared.fetchMe(account: $0) },
     confirmUser: @escaping @MainActor (RedditUser, RedditCredential.AuthorizationID) -> Void = { RedditCredentialsManager.shared.confirmUser($0, for: $1) },
   ) {
     self.currentAccount = currentAccount

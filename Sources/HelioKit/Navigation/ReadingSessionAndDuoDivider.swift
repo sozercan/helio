@@ -161,7 +161,7 @@ enum ReadingSessionStore {
 
   static func destination(
     forSavedFeedName savedName: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     resolveSubreddit: (String) -> Subreddit = { resolveOrdinarySubreddit(named: $0) },
     resolveMulti: (String, UUID?) -> Multi? = { cachedMulti(path: $0, accountID: $1) },
   ) -> Router.NavDest? {

@@ -100,7 +100,7 @@ struct RedditWebLoginView: View {
     }) {
       saved = signedIn.withID(existing.id)
     }
-    let selectedID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    let selectedID = RedditCredentialsManager.selectedAccountID
     manager.saveCred(saved)
     if selectedID == nil || selectedID == saved.id {
       manager.updateMe()

@@ -3,6 +3,7 @@ import SwiftUI
 struct SubredditInfoTab: View {
   var subreddit: Subreddit
   @State var loading = true
+  @Environment(\.screenAccount) private var account
   var body: some View {
     if let data = subreddit.data {
       HStack {
@@ -14,7 +15,7 @@ struct SubredditInfoTab: View {
       .onAppear {
         if loading {
           Task(priority: .userInitiated) {
-            await subreddit.refreshSubreddit()
+            await subreddit.refreshSubreddit(account: account?.credential)
             loading = false
           }
         }

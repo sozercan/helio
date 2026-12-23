@@ -55,8 +55,8 @@ extension RedditAPI {
     let text_editable: Bool?
   }
 
-  func fetchLinkFlairs(_ subreddit: String, altCredential: RedditCredential? = nil) async -> [LinkFlair]? {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/api/link_flair_v2", method: .get, decodable: [LinkFlair].self, altCredential: altCredential) {
+  func fetchLinkFlairs(_ subreddit: String, account: RedditCredential) async -> [LinkFlair]? {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/r/\(subreddit)/api/link_flair_v2", method: .get, decodable: [LinkFlair].self, account: account) {
     case let .success(flairs): flairs
     case .failure: nil
     }
@@ -114,8 +114,8 @@ extension RedditAPI {
     }
   }
 
-  func submit(_ submission: Submission, mediaURL: String? = nil, altCredential: RedditCredential? = nil) async -> SubmitResult {
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: SubmitPayload(submission, mediaURL: mediaURL), decodable: SubmitResponse.self, altCredential: altCredential, attempt: Self.withoutTransientRetries) {
+  func submit(_ submission: Submission, mediaURL: String? = nil, account: RedditCredential) async -> SubmitResult {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/api/submit", method: .post, params: SubmitPayload(submission, mediaURL: mediaURL), decodable: SubmitResponse.self, account: account, attempt: Self.withoutTransientRetries) {
     case let .success(response):
       if let message = response.errorMessage {
         return .rejected(message)
@@ -234,12 +234,12 @@ extension RedditAPI {
     return PreparedUploadImage(data: jpeg, filename: "image.jpg", mimeType: "image/jpeg")
   }
 
-  func uploadImage(_ data: Data, altCredential: RedditCredential? = nil) async -> String? {
+  func uploadImage(_ data: Data, account: RedditCredential) async -> String? {
     let isGIF = OriginalMediaFormat.detectedUTType(for: data) == .gif
     let filename = isGIF ? "image.gif" : "image.jpg"
     let mimeType = isGIF ? "image/gif" : "image/jpeg"
     let payload = MediaLeasePayload(filepath: filename, mimetype: mimeType)
-    guard case let .success(lease) = await doRequest("\(RedditAPI.redditApiURLBase)/api/media/asset.json", method: .post, params: payload, decodable: MediaLease.self, altCredential: altCredential),
+    guard case let .success(lease) = await doRequest("\(RedditAPI.redditApiURLBase)/api/media/asset.json", method: .post, params: payload, decodable: MediaLease.self, account: account),
           let uploadURL = lease.uploadURL, let mediaURL = lease.mediaURL, Self.isRedditUploadHost(uploadURL)
     else { return nil }
     let response = await session.upload(multipartFormData: { form in

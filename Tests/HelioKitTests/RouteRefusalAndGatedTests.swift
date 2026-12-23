@@ -74,8 +74,8 @@ struct RouteRefusalAndGatedTests {
         body: Data(#"{"reason":"private","message":"Forbidden","error":403}"#.utf8),
       )
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    let result = await api.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot)
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    let result = await api.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot, account: account)
     #expect(result == nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
   }
@@ -94,8 +94,8 @@ struct RouteRefusalAndGatedTests {
       }
       return .init(statusCode: 200, contentType: "application/json", body: emptyListing)
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    let result = await api.fetchSubPosts("/r/swift", limit: 10, sort: .hot)
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    let result = await api.fetchSubPosts("/r/swift", limit: 10, sort: .hot, account: account)
     #expect(result != nil)
     let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
     #expect(hosts == ["oauth.reddit.com", "oauth.reddit.com", "www.reddit.com"])
@@ -110,7 +110,7 @@ struct RouteRefusalAndGatedTests {
       }
       return .init(statusCode: 200, contentType: "application/json", body: info)
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
     #expect(things != nil)
     let urls = RouteRefusalProtocol.requests.withLock { $0.compactMap(\.url) }
@@ -140,7 +140,7 @@ struct RouteRefusalAndGatedTests {
     let session = makeSession { request in
       .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: request.url?.host == "oauth.reddit.com" ? "" : "placeholder-modhash"))
     }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
     #expect(things != nil)
     let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
@@ -150,7 +150,7 @@ struct RouteRefusalAndGatedTests {
   @Test func signedOutEverywhereFailsInsteadOfShowingSignedOutContent() async {
     let account = webAccount()
     let session = makeSession { _ in .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: "")) }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
     #expect(things == nil)
     let hosts = RouteRefusalProtocol.requests.withLock { $0.compactMap { $0.url?.host } }
@@ -160,7 +160,7 @@ struct RouteRefusalAndGatedTests {
   @Test func bearerRequestsDontJudgeTheModhash() async {
     let account = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-access-token", refreshToken: "placeholder-grant", expiration: 3600, lastRefresh: Date(), userName: "placeholder_user")
     let session = makeSession { _ in .init(statusCode: 200, contentType: "application/json", body: Self.listing(modhash: "")) }
-    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
     let things = await api.fetchInfoThings(fullnames: ["t3_placeholder"], subredditNames: [], account: account)
     #expect(things != nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
@@ -226,15 +226,15 @@ struct RouteRefusalAndGatedTests {
         body: Data(#"{"reason":"private","message":"Forbidden","error":403}"#.utf8),
       )
     }
-    let api1 = RedditAPI(session: jsonWithHTMLHeader, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    #expect(await api1.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot) == nil)
+    let api1 = RedditAPI(session: jsonWithHTMLHeader, routeHealth: WebSessionRouteHealth())
+    #expect(await api1.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot, account: account) == nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
 
     let bodyless403 = makeSession { _ in
       .init(statusCode: 403, contentType: "text/plain", body: Data())
     }
-    let api2 = RedditAPI(session: bodyless403, routeHealth: WebSessionRouteHealth(), currentAccount: { account })
-    #expect(await api2.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot) == nil)
+    let api2 = RedditAPI(session: bodyless403, routeHealth: WebSessionRouteHealth())
+    #expect(await api2.fetchSubPosts("/r/privateonly", limit: 10, sort: .hot, account: account) == nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
   }
 
@@ -248,8 +248,8 @@ struct RouteRefusalAndGatedTests {
     let deniedSession = makeSession { _ in
       .init(statusCode: 403, contentType: "application/json", body: gatedPayload)
     }
-    let deniedAPI = RedditAPI(session: deniedSession, routeHealth: WebSessionRouteHealth(), currentAccount: { accountA })
-    let denied = await deniedAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
+    let deniedAPI = RedditAPI(session: deniedSession, routeHealth: WebSessionRouteHealth())
+    let denied = await deniedAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot, account: accountA)
     #expect(denied == nil)
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == 1)
     #expect(GatedSubredditStore.shared.warning(for: "gatedtest", authorization: accountA.authorizationID)?.message == "This community requires age verification.")
@@ -260,8 +260,8 @@ struct RouteRefusalAndGatedTests {
     let okSession = makeSession { _ in
       .init(statusCode: 200, contentType: "application/json", body: Data(#"{"kind":"Listing","data":{"children":[],"after":null}}"#.utf8))
     }
-    let okAPI = RedditAPI(session: okSession, routeHealth: WebSessionRouteHealth(), currentAccount: { accountA })
-    let ok = await okAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot)
+    let okAPI = RedditAPI(session: okSession, routeHealth: WebSessionRouteHealth())
+    let ok = await okAPI.fetchSubPosts("/r/gatedtest", limit: 10, sort: .hot, account: accountA)
     #expect(ok != nil)
     #expect(GatedSubredditStore.shared.warning(for: "gatedtest", authorization: accountA.authorizationID) == nil)
   }

@@ -23,10 +23,10 @@ extension User {
     _ after: String? = nil,
     contentWidth: Double = .screenW,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
   ) async -> ([Either<Post, Comment>]?, String?)? {
     let name = data?.name ?? data?.id ?? id
-    if let overviewDataResult = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, altCredential: altCredential), let overviewData = overviewDataResult.0 {
+    if let overviewDataResult = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, account: account), let overviewData = overviewDataResult.0 {
       await MainActor.run {
         self.loading = false
       }
@@ -43,47 +43,13 @@ extension User {
     return nil
   }
 
-  func setFriend(_ isFriend: Bool, altCredential: RedditCredential? = nil) async -> Bool {
-    let userName = data?.name ?? id
-    let expectedAuth = await MainActor.run {
-      altCredential?.authorizationID ?? RedditCredentialsManager.shared.selectedCredential?.authorizationID
-    }
-    let succeeded = await RedditAPI.shared.setFriend(userName, isFriend: isFriend, altCredential: altCredential)
-    if succeeded {
-      await MainActor.run {
-        if expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth {
-          self.data?.is_friend = isFriend
-        }
-      }
-    }
-    return succeeded
-  }
-
-  func refetchUser(altCredential: RedditCredential? = nil) async {
-    let credential = await MainActor.run { () -> RedditCredential? in
-      self.loading = true
-      return altCredential ?? RedditCredentialsManager.shared.selectedCredential
-    }
-    let expectedAuth = credential?.authorizationID
-    let userName = data?.name ?? id
-    if let data = await RedditAPI.shared.fetchUser(userName, altCredential: credential) {
-      await MainActor.run {
-        guard !Task.isCancelled,
-              expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth
-        else { return }
-        self.data = data
-      }
-    }
-    await MainActor.run {
-      if expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth {
-        self.loading = false
-      }
-    }
+  func setFriend(_ isFriend: Bool, account: RedditCredential) async -> Bool {
+    await RedditAPI.shared.setFriend(data?.name ?? id, isFriend: isFriend, account: account)
   }
 
   func fetchItself() {
     Task(priority: .background) {
-      if let data = await RedditAPI.shared.fetchUser(id) {
+      if let account = await ScreenAccount.selected?.credential, let data = await RedditAPI.shared.fetchUser(id, account: account) {
         await MainActor.run { withAnimation {
           self.data = data
         } }

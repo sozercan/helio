@@ -60,7 +60,7 @@ struct AccountOwners {
 
   static func deleteStoredRows(for accountID: UUID, in context: NSManagedObjectContext) {
     let cached = NSPredicate(format: "helioCredentialID == %@", accountID as CVarArg)
-    let draftPrefix = ComposerAccount.draftKeyPrefix(for: accountID)
+    let draftPrefix = ScreenAccount.draftKeyPrefix(for: accountID)
     let rows = [
       ("CachedSub", cached),
       ("CachedMulti", cached),

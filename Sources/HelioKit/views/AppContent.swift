@@ -22,6 +22,7 @@ struct AppContent: View {
     }
     .whatsNewSheet()
     .logOutConfirmation()
+    .environment(\.screenAccount, ScreenAccount(RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)))
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()

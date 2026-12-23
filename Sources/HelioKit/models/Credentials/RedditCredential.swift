@@ -306,7 +306,7 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
 private extension RedditCredential.APIKey {
   func fetchNewToken() async -> AccessTokenRefresher.Outcome {
     let payload = RedditAPI.RefreshAccessTokenPayload(refresh_token: refreshToken)
-    let result = await RedditAPI.shared._doRequest(authenticated: false) { headers in
+    let result = await RedditAPI.shared._doRequest(account: nil) { headers in
       await AF.request(
         "\(RedditAPI.redditWWWApiURLBase)/api/v1/access_token",
         method: .post,

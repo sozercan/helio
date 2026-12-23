@@ -13,6 +13,7 @@ struct PostReplies: View {
   var collapseAutoModerator: Bool
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
+  @Environment(\.screenAccount) private var account
 
   @Binding var topVisibleCommentId: String?
   @Binding var previousScrollTarget: String?
@@ -73,7 +74,7 @@ struct PostReplies: View {
 
   private func errorView(minHeight: CGFloat) -> some View {
     VStack(spacing: 12) {
-      if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
+      if let limitedUntil = account.flatMap({ RedditRateLimit.shared.limitedUntil(account: $0.id, authorization: $0.authorization, host: nil) }) {
         Text(RedditRateLimit.retryText(until: limitedUntil))
           .multilineTextAlignment(.center)
       } else {

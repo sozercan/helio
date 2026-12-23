@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct MultiInfoView: View {
@@ -12,11 +11,11 @@ struct MultiInfoView: View {
   @State private var newName = ""
   @State private var working = false
   @State private var error: String?
-  @State private var credentialID: UUID?
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var screenAccount
+  @State private var account: ScreenAccount?
 
   private var credential: RedditCredential? {
-    credentialID.flatMap(RedditCredentialsManager.getById)
+    account?.credential
   }
 
   private var path: String {
@@ -50,7 +49,7 @@ struct MultiInfoView: View {
             guard let credential else { return }
             working = true
             defer { working = false }
-            if await RedditAPI.shared.deleteMulti(path: path, altCredential: credential) {
+            if await RedditAPI.shared.deleteMulti(path: path, account: credential) {
               await resync(credential)
               dismiss()
             } else {
@@ -71,15 +70,15 @@ struct MultiInfoView: View {
       Button("Add") { Task { await add(newName) } }
       Button("Cancel", role: .cancel) {}
     }
-    .onChange(of: RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.id) { _, id in
-      if let credentialID, credentialID != id {
+    .onChange(of: screenAccount?.id) { _, id in
+      if let account, account.id != id {
         dismiss()
       }
     }
     .onAppear {
       if !loadedNames {
         loadedNames = true
-        credentialID = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.id
+        account = screenAccount
         names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
@@ -90,7 +89,7 @@ struct MultiInfoView: View {
     guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }), let credential else { return }
     working = true
     defer { working = false }
-    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path, altCredential: credential) {
+    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path, account: credential) {
       error = nil
       names.append(cleaned)
       await resync(credential)
@@ -105,7 +104,7 @@ struct MultiInfoView: View {
     defer { working = false }
     error = nil
     for name in removed {
-      if await RedditAPI.shared.removeSubreddit(name, fromMulti: path, altCredential: credential) {
+      if await RedditAPI.shared.removeSubreddit(name, fromMulti: path, account: credential) {
         names.removeAll { $0 == name }
       } else {
         error = String(localized: "Couldn't remove r/\(name). Try again.")
@@ -138,6 +137,7 @@ private struct NewMultiAlerts: ViewModifier {
   @State private var failureMessage = ""
   @State private var refreshFailed = false
   @State private var creating = false
+  @Environment(\.screenAccount) private var account
 
   func body(content: Content) -> some View {
     content
@@ -148,11 +148,11 @@ private struct NewMultiAlerts: ViewModifier {
           creating = true
           Task {
             defer { creating = false }
-            guard let credential = RedditCredentialsManager.shared.selectedCredential, let owner = credential.userName else {
+            guard let credential = account?.credential, let owner = credential.userName else {
               fail(.failed)
               return
             }
-            let result = await RedditAPI.shared.createMulti(named: display, owner: owner, altCredential: credential)
+            let result = await RedditAPI.shared.createMulti(named: display, owner: owner, account: credential)
             guard result == .created else {
               fail(result)
               return

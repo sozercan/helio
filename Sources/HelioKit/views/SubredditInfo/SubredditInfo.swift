@@ -21,6 +21,7 @@ struct SubredditInfo: View {
   @State private var addedToFavs = false
   private let userCollections = UserCollectionsStore.shared
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
   var body: some View {
     let isliked = userCollections.isLocallyFavorited(subreddit)
     List {
@@ -61,7 +62,7 @@ struct SubredditInfo: View {
                       addedToFavs.toggle()
                     }
                   } else {
-                    subreddit.favoriteToggle()
+                    subreddit.favoriteToggle(account: account?.credential)
                   }
                 }
               } label: {

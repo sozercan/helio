@@ -8,9 +8,9 @@ extension RedditAPI {
     let unavailable: Int
   }
 
-  func searchUsers(_ query: String, after: String? = nil, limit: Int = 25, altCredential: RedditCredential? = nil) async -> UserSearchPage? {
+  func searchUsers(_ query: String, after: String? = nil, limit: Int = 25, account: RedditCredential) async -> UserSearchPage? {
     let params = SearchListingPayload(q: query, after: after, limit: limit)
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/users/search", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<UserData, BannedUser>>.self, altCredential: altCredential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/users/search", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<Either<UserData, BannedUser>>.self, account: account) {
     case let .success(data):
       guard let listing = data.data, let children = listing.children else { return nil }
       let users = children.compactMap { child -> UserData? in

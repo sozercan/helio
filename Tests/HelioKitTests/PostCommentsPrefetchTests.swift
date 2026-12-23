@@ -59,7 +59,7 @@ struct PostCommentsPrefetchTests {
     let opened = post()
     prefetch.start(for: .reddit(.post(opened)))
     prefetch.start(for: .reddit(.post(opened)))
-    let request = prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))
+    let request = prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))
     let task = prefetch.take(request)
     #expect(task != nil)
     _ = await task?.value
@@ -74,8 +74,8 @@ struct PostCommentsPrefetchTests {
     let opened = post()
     let sort = PostView.initialSort(for: opened)
     prefetch.start(for: .reddit(.postHighlighted(opened, "c1")))
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: "c1", sort: sort)) != nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: "c1", sort: sort)) != nil)
   }
 
   @Test func aPageAskingForAnotherSortOrAccountLoadsItsOwn() {
@@ -85,10 +85,10 @@ struct PostCommentsPrefetchTests {
     let sort = PostView.initialSort(for: opened)
     prefetch.start(for: .reddit(.post(opened)))
     let other = CommentSortOption.allCases.first { $0 != sort } ?? sort
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: other)) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: other)) == nil)
     let otherAccount = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
     #expect(prefetch.take(.init(account: otherAccount.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) != nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: sort)) != nil)
   }
 
   @Test func aResponseNoPageTookExpires() {
@@ -98,7 +98,7 @@ struct PostCommentsPrefetchTests {
     let opened = post()
     prefetch.start(for: .reddit(.post(opened)))
     now += PostCommentsPrefetch.lifetime
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
   @Test func otherScreensDontPrefetch() {
@@ -128,7 +128,7 @@ struct PostCommentsPrefetchTests {
     prefetch.start(for: .reddit(.post(opened)))
     let first = account
     selected = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
+    #expect(prefetch.take(prefetch.request(account: selected.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
     let task = prefetch.take(.init(account: first.authorizationID, postID: opened.id, commentID: nil, sort: sort))
     #expect(task != nil)
     _ = await task?.value
@@ -146,7 +146,7 @@ struct PostCommentsPrefetchTests {
     prefetch.start(for: .reddit(.post(opened)))
     var iterator = cancelled.makeAsyncIterator()
     _ = await iterator.next()
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
   @Test(.timeLimit(.minutes(5))) func anExpiredResponseIsCancelledWhenAPageAsksForIt() async {
@@ -160,7 +160,7 @@ struct PostCommentsPrefetchTests {
     let opened = post()
     prefetch.start(for: .reddit(.post(opened)))
     now += PostCommentsPrefetch.lifetime
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
     var iterator = cancelled.makeAsyncIterator()
     _ = await iterator.next()
   }

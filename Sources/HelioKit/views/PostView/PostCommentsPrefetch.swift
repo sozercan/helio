@@ -29,7 +29,7 @@ final class PostCommentsPrefetch {
 
   init(
     fetch: @escaping Fetch = { subreddit, request, credential in
-      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort, altCredential: credential)
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: request.postID, commentID: request.commentID, sort: request.sort, account: credential)
     },
     credential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     now: @escaping () -> Date = { .now },
@@ -41,8 +41,8 @@ final class PostCommentsPrefetch {
     self.sleep = sleep
   }
 
-  func request(postID: String, commentID: String?, sort: CommentSortOption) -> Request {
-    Request(account: credential()?.authorizationID, postID: postID, commentID: commentID, sort: sort)
+  func request(account: RedditCredential.AuthorizationID?, postID: String, commentID: String?, sort: CommentSortOption) -> Request {
+    Request(account: account, postID: postID, commentID: commentID, sort: sort)
   }
 
   func start(for dest: Router.NavDest) {

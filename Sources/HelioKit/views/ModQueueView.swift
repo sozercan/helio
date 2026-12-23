@@ -8,6 +8,7 @@ struct ModerationMenuItems: View {
 
   var target: Target
   @Environment(\.moderationFeedback) private var feedback
+  @Environment(\.screenAccount) private var account
 
   private var fullname: String? {
     switch target {
@@ -35,12 +36,12 @@ struct ModerationMenuItems: View {
   }
 
   private func run(_ action: RedditAPI.ModAction) {
-    guard let fullname, let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID else { return }
+    guard let fullname, let credential = account?.credential, let authorization = credential.authorizationID else { return }
     let target = target
     let moderator = credential.userName
     let feedback = feedback
     Task { @MainActor in
-      let result = await RedditAPI.shared.moderate(action, fullname: fullname, altCredential: credential)
+      let result = await RedditAPI.shared.moderate(action, fullname: fullname, account: credential)
       guard RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
       switch result {
       case .sent:
@@ -100,7 +101,7 @@ struct ModQueueView: View {
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
     let tally = context.visibility.tally
-    guard let (items, next) = await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, altCredential: context.credential, skipped: { tally.add($0) }), let items else { return nil }
+    guard let (items, next) = await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, account: context.credential, skipped: { tally.add($0) }), let items else { return nil }
     let entities: [RedditEntityType] = items.map { item in
       switch item {
       case let .post(post): .post(Post(data: post, contentWidth: context.contentWidth, fetchLinkMetadata: false))

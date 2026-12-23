@@ -87,9 +87,10 @@ struct CredentialStoreMutationTests {
       #expect(installed.selected(other.id) == other)
       manager.deleteCred(account)
       #expect(installed.current == [other])
-      #expect(installed.selected(account.id) == nil)
-      #expect(installed.selected(nil) == nil)
+      #expect(installed.selected(account.id) == other)
+      #expect(installed.selected(nil) == other)
       manager.wipeAllCredentials()
+      #expect(installed.selected(other.id) == nil)
       #expect(installed.current == [])
     }
   }

@@ -20,11 +20,8 @@ extension RedditAPI {
     return await task.value
   }
 
-  func fetchMyMultis(account: RedditCredential? = nil) async -> Bool {
-    let persistence = await MainActor.run {
-      (account ?? RedditCredentialsManager.shared.selectedCredential).flatMap { AccountListPersistence(account: $0) }
-    }
-    guard let persistence else { return false }
+  func fetchMyMultis(account: RedditCredential) async -> Bool {
+    guard let persistence = await MainActor.run(body: { AccountListPersistence(account: account) }) else { return false }
     return await Self.runMultisFetchSerially(for: persistence.credential.id) {
       await self.performMultisFetch(persistence)
     }
@@ -33,7 +30,7 @@ extension RedditAPI {
   private func performMultisFetch(_ persistence: AccountListPersistence) async -> Bool {
     let snapshot = await persistence.captureSnapshot()
     let params = FetchMyMultisPayload()
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/multi/mine", method: .get, params: params, paramsLocation: .queryString, decodable: [MultiContainerResponse].self, altCredential: persistence.credential) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/multi/mine", method: .get, params: params, paramsLocation: .queryString, decodable: [MultiContainerResponse].self, account: persistence.credential) {
     case let .success(data):
       return await persistence.replaceMultis(with: data.compactMap(\.data), snapshot: snapshot)
     case let .failure(error):

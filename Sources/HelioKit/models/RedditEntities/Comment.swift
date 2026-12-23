@@ -43,7 +43,7 @@ extension Comment {
   func fetchItself() {
     let fullname = fullname
     Task(priority: .utility) {
-      if let data = await RedditInfoLoader.shared.comment(fullname) {
+      if let account = await ScreenAccount.selected?.credential, let data = await RedditInfoLoader.shared.comment(fullname, account: account) {
         await MainActor.run {
           withAnimation {
             self.data = data
@@ -130,13 +130,13 @@ extension Comment {
     }
   }
 
-  func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?, sort: CommentSortOption = .confidence) async {
-    if let kind, kind == "more", let data, let count = data.count, let parent_id = data.parent_id, let childrenIDS = data.children {
+  func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?, sort: CommentSortOption = .confidence, account: RedditCredential?) async {
+    if let account, let kind, kind == "more", let data, let count = data.count, let parent_id = data.parent_id, let childrenIDS = data.children {
       let actualID = id
 
       let childrensLimit = RedditAPI.moreChildrenLimit
 
-      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname, sort: sort) {
+      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname, sort: sort, account: account) {
         let parentID = data.parent_id ?? ""
 
         let loadedComments: [Comment] = nestComments(children, parentID: parentID)
@@ -186,7 +186,7 @@ extension Comment {
     serverComment: CommentData?,
     parentData: CommentData,
     parentID: String,
-    author: UserData?,
+    author: RedditUser?,
     text: String,
   ) -> CommentData {
     let now = Double(Int(Date().timeIntervalSince1970))
@@ -201,7 +201,7 @@ extension Comment {
       newComment.author = author?.name ?? ""
     }
     newComment.parent_id = newComment.parent_id ?? parentData.name ?? parentID
-    newComment.author_fullname = newComment.author_fullname ?? author.map { "t2_\($0.id)" }
+    newComment.author_fullname = newComment.author_fullname ?? author?.id.map { "t2_\($0)" }
     newComment.body = newComment.body ?? text
     newComment.downs = newComment.downs ?? 0
     newComment.created = newComment.created ?? now
@@ -217,12 +217,11 @@ extension Comment {
     return newComment
   }
 
-  func reply(_ text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
+  func reply(_ text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard let fullname = data?.name else { return .failed }
-    let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
+    let result = await RedditAPI.shared.newReply(text, fullname, account: account)
     if case let .submitted(serverComment) = result, let data {
-      let author = await MainActor.run { RedditCredentialsManager.profile.user?.data }
-      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: author, text: text)
+      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: account.user, text: text)
       await MainActor.run {
         withAnimation {
           childrenHelio.append(Comment(data: newComment, kind: "t1"))
@@ -232,15 +231,15 @@ extension Comment {
     return result
   }
 
-  func saveToggle() async -> Bool {
-    if let data, let fullname = data.name {
+  func saveToggle(account: RedditCredential?) async -> Bool {
+    if let account, let data, let fullname = data.name {
       let prev = data.saved ?? false
       await MainActor.run {
         withAnimation {
           self.data?.saved = !prev
         }
       }
-      let success = await RedditAPI.shared.save(!prev, id: fullname)
+      let success = await RedditAPI.shared.save(!prev, id: fullname, account: account)
       if !(success ?? false) {
         await MainActor.run {
           withAnimation {
@@ -254,7 +253,8 @@ extension Comment {
     return false
   }
 
-  func vote(action: RedditAPI.VoteAction) async -> Bool? {
+  func vote(action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool? {
+    guard let account else { return nil }
     let oldLikes = data?.likes
     let oldUps = data?.ups ?? 0
     var newAction = action
@@ -265,7 +265,7 @@ extension Comment {
         data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
       }
     }
-    let result = await RedditAPI.shared.vote(newAction, id: fullname)
+    let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
     if result == nil || !result! {
       await MainActor.run { [oldLikes] in
         withAnimation {
@@ -277,9 +277,9 @@ extension Comment {
     return result
   }
 
-  func edit(_ newBody: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
+  func edit(_ newBody: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
     guard let name = data?.name else { return .failed }
-    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody, altCredential: credential)
+    let result = await RedditAPI.shared.edit(fullname: name, newText: newBody, account: account)
     if case let .submitted(serverComment) = result {
       await MainActor.run {
         withAnimation {
@@ -290,9 +290,9 @@ extension Comment {
     return result
   }
 
-  func del() async -> Bool? {
-    if let name = data?.name {
-      let result = await RedditAPI.shared.delete(fullname: name)
+  func del(account: RedditCredential?) async -> Bool? {
+    if let account, let name = data?.name {
+      let result = await RedditAPI.shared.delete(fullname: name, account: account)
       if result ?? false, let parentHelio = self.parentHelio {
         let newParent = parentHelio.filter { $0.id != id }
         await MainActor.run {

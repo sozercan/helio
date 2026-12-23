@@ -24,6 +24,7 @@ enum SwipeTrigger<Action: SwipeAction>: Equatable {
 struct SwipeUI<Action: SwipeAction>: ViewModifier {
   @Environment(\.enableSwipeAnywhere) private var enableSwipeAnywhere
   @Environment(\.replyModal) private var replies
+  @Environment(\.screenAccount) private var account
   @State private var dragAmount: CGFloat = 0
   @State private var offset: CGFloat?
   @State private var trigger: SwipeTrigger<Action> = .idle
@@ -56,14 +57,14 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
     return allowed ? delta : 0
   }
 
-  static func triggeredAction(for offset: CGFloat, actionsSet: SwipeActionsSet<Action>, entity: Action.Entity?) -> SwipeTrigger<Action> {
+  static func triggeredAction(for offset: CGFloat, actionsSet: SwipeActionsSet<Action>, entity: Action.Entity?, account: ScreenAccount? = nil) -> SwipeTrigger<Action> {
     guard let entity, abs(offset) >= threshold else { return .idle }
     let second = offset > 0 ? actionsSet.rightSecond : actionsSet.leftSecond
-    if abs(offset) >= 2 * threshold, second.command.enabled(entity) {
+    if abs(offset) >= 2 * threshold, second.command.enabled(entity, account) {
       return .second(second)
     }
     let first = offset > 0 ? actionsSet.rightFirst : actionsSet.leftFirst
-    return first.command.enabled(entity) ? .first(first) : .idle
+    return first.command.enabled(entity, account) ? .first(first) : .idle
   }
 
   private func handleDragChanged(_ value: DragGesture.Value) {
@@ -77,7 +78,7 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
   }
 
   private func handleDragEnded(_ value: DragGesture.Value) {
-    let action = Self.triggeredAction(for: drag.wrappedValue, actionsSet: actionsSet, entity: entity).action
+    let action = Self.triggeredAction(for: drag.wrappedValue, actionsSet: actionsSet, entity: entity, account: account).action
     offset = nil
     let distance = abs(value.translation.width)
     let velocity = distance > 0 ? abs(value.predictedEndTranslation.width / distance) : 0
@@ -87,7 +88,7 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
       enableBG = false
     }
     guard action != .none, let entity else { return }
-    Task { await action.command.run(entity, replies) }
+    Task { await action.command.run(entity, SwipeContext(account: account, replies: replies)) }
   }
 
   private func handleDragOffsetChange(_ x: CGFloat) {
@@ -95,7 +96,7 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
     if x != 0 {
       enableBG = true
     }
-    let next = Self.triggeredAction(for: x, actionsSet: actionsSet, entity: entity)
+    let next = Self.triggeredAction(for: x, actionsSet: actionsSet, entity: entity, account: account)
     guard next != trigger else { return }
     let animation: Animation = switch next {
     case .idle where x == 0: .interpolatingSpring(stiffness: 150, damping: 17)
@@ -110,7 +111,7 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
     let second = x > 0 ? actionsSet.rightSecond : actionsSet.leftSecond
     let preview = first == .none ? second : first
     let command = (trigger == .idle ? preview : trigger.action).command
-    let active = command.active(entity)
+    let active = command.active(entity, account)
     let style = command.style
     let progress = min(1, abs(x) / Self.threshold)
     let scale: CGFloat = switch trigger {
@@ -171,17 +172,18 @@ struct SwipeUI<Action: SwipeAction>: ViewModifier {
 
 struct SwipeMenu<Action: SwipeAction>: View {
   @Environment(\.replyModal) private var replies
+  @Environment(\.screenAccount) private var account
   let actions: [Action]
   let entity: Action.Entity
 
   var body: some View {
     ForEach(actions) { action in
       let command = action.command
-      if command.enabled(entity) {
-        let active = command.active(entity)
+      if command.enabled(entity, account) {
+        let active = command.active(entity, account)
         let style = command.style
         Button {
-          Task { await command.run(entity, replies) }
+          Task { await command.run(entity, SwipeContext(account: account, replies: replies)) }
         } label: {
           Label(active ? "Undo \(style.label.lowercased())" : style.label, systemImage: active ? style.icon.active : style.icon.normal)
             .foregroundStyle(Color.hex(style.bgColor.normal == "353439" ? style.color.normal : style.bgColor.normal))

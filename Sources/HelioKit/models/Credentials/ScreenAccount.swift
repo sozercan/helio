@@ -1,39 +1,58 @@
 import SwiftUI
 
-struct ComposerAccount {
+struct ScreenAccount: Hashable, Sendable {
   let authorization: RedditCredential.AuthorizationID
-  let name: String?
+  let user: RedditUser?
 
   init?(_ credential: RedditCredential?) {
     guard let authorization = credential?.authorizationID else { return nil }
     self.authorization = authorization
-    name = credential?.userName
+    user = credential?.user
+  }
+
+  var id: UUID {
+    authorization.credentialID
   }
 
   @MainActor static var selected: Self? {
     Self(RedditCredentialsManager.shared.selectedCredential)
   }
 
-  @MainActor var currentCredential: RedditCredential? {
-    let selected = RedditCredentialsManager.shared.selectedCredential
-    return selected?.authorizationID == authorization ? selected : nil
+  @MainActor var credential: RedditCredential? {
+    credential(in: .shared)
   }
 
+  @MainActor
+  func credential(in manager: RedditCredentialsManager) -> RedditCredential? {
+    guard let installed = manager.credentials.first(where: { $0.id == id }), let current = installed.authorizationID else { return nil }
+    if current == authorization {
+      return installed
+    }
+    guard let user, let installedUser = installed.user, user.isSame(as: installedUser) else { return nil }
+    return installed
+  }
+}
+
+extension EnvironmentValues {
+  @Entry var screenAccount: ScreenAccount?
+}
+
+extension ScreenAccount {
   static func draftKeyPrefix(for accountID: UUID) -> String {
     "account:\(accountID.uuidString):"
   }
 
   func draftKeys(for destination: String) -> [String] {
-    let prefix = Self.draftKeyPrefix(for: authorization.credentialID)
+    let prefix = Self.draftKeyPrefix(for: id)
     let pending = "\(prefix)grant:\(authorization.grantID.base64EncodedString()):\(destination)"
-    guard let name, !name.isEmpty else { return [pending] }
-    return ["\(prefix)user:\(name.lowercased()):\(destination)", pending]
+    guard let user else { return [pending] }
+    return ["\(prefix)user:\(user.name.lowercased()):\(destination)", pending]
   }
 
   @MainActor @ViewBuilder
   var label: some View {
-    if let currentCredential {
-      Label("u/\(currentCredential.userName ?? name ?? "…")", systemImage: "person.crop.circle")
+    if let credential {
+      Label("u/\(credential.userName ?? user?.name ?? "…")", systemImage: "person.crop.circle")
         .font(.subheadline)
         .foregroundStyle(.secondary)
     } else {

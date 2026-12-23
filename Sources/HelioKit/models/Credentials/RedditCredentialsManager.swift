@@ -23,8 +23,7 @@ final class InstalledCredentials: Sendable {
   }
 
   func selected(_ id: UUID?) -> RedditCredential? {
-    guard let id else { return nil }
-    return installed(id)
+    current.flatMap { RedditCredentialsManager.selected(id, in: $0) }
   }
 }
 
@@ -47,11 +46,13 @@ final class RedditCredentialsManager {
     return await MainActor.run { getById(credID) }
   }
 
-  nonisolated static func selectedInstalled() async -> RedditCredential? {
-    if let selected = liveInstalled.selected(Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
-      return selected
-    }
-    return await MainActor.run { shared.selectedCredential }
+  nonisolated static var selectedAccountID: UUID? {
+    let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    return liveInstalled.selected(id)?.id ?? id
+  }
+
+  nonisolated static func selected(_ id: UUID?, in credentials: [RedditCredential]) -> RedditCredential? {
+    credentials.first { $0.id == id } ?? credentials.first(where: \.isSignedIn) ?? credentials.first
   }
 
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"
@@ -77,7 +78,7 @@ final class RedditCredentialsManager {
   }
 
   func selectedCredential(id: UUID?) -> RedditCredential? {
-    credentials.first { $0.id == id } ?? credentials.first(where: \.isSignedIn) ?? credentials.first
+    Self.selected(id, in: credentials)
   }
 
   private func repairSelection() {

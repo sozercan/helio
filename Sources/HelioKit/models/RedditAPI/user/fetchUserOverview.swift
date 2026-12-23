@@ -89,7 +89,7 @@ extension RedditAPI {
     section: UserListingSection = .overview,
     _ after: String? = nil,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
-    altCredential: RedditCredential? = nil,
+    account: RedditCredential,
   ) async -> ([Either<PostData, CommentData>]?, String?)? {
     guard let path = section.endpointPath(for: userName) else {
       return nil
@@ -110,7 +110,7 @@ extension RedditAPI {
       return nil
     }
 
-    switch await self.doRequest(requestURL.absoluteString, method: .get, decodable: Listing<Either<PostData, CommentData>>.self, altCredential: altCredential) {
+    switch await self.doRequest(requestURL.absoluteString, method: .get, decodable: Listing<Either<PostData, CommentData>>.self, account: account) {
     case let .success(data):
       return (data.data?.children?.map(\.data).compactMap(\.self), data.data?.after)
     case let .failure(error):

@@ -51,8 +51,7 @@ struct PostActionsTests {
     PostActionsProtocol.status.withLock { $0 = 200 }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [PostActionsProtocol.self]
-    let credential = credential
-    return RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+    return RedditAPI(session: Session(configuration: configuration))
   }
 
   private func lastRequest() throws -> (path: String?, form: String) {
@@ -62,16 +61,16 @@ struct PostActionsTests {
 
   @Test func hidesAndUnhidesPosts() async throws {
     let api = api()
-    #expect(await api.setHidden(true, fullname: "t3_abc", altCredential: credential))
+    #expect(await api.setHidden(true, fullname: "t3_abc", account: credential))
     #expect(try lastRequest().path == "/api/hide")
     #expect(try lastRequest().form.contains("id=t3_abc"))
-    #expect(await api.setHidden(false, fullname: "t3_abc", altCredential: credential))
+    #expect(await api.setHidden(false, fullname: "t3_abc", account: credential))
     #expect(try lastRequest().path == "/api/unhide")
   }
 
   @Test func reportsWithTheChosenReason() async throws {
     let api = api()
-    let result = await api.report("t3_abc", reason: "Spam", subreddit: "swift", altCredential: credential)
+    let result = await api.report("t3_abc", reason: "Spam", subreddit: "swift", account: credential)
     #expect(result == .sent)
     let request = try lastRequest()
     #expect(request.path == "/api/report")
@@ -81,14 +80,14 @@ struct PostActionsTests {
 
   @Test func surfacesReportRejections() async {
     let api = api(body: #"{"json":{"errors":[["RATELIMIT","you are doing that too much","ratelimit"]]}}"#)
-    #expect(await api.report("t3_abc", reason: "Spam", subreddit: nil, altCredential: credential) == .rejected("you are doing that too much"))
+    #expect(await api.report("t3_abc", reason: "Spam", subreddit: nil, account: credential) == .rejected("you are doing that too much"))
   }
 
   @Test func blocksAndCrossposts() async throws {
     let api = api(body: #"{"json":{"errors":[],"data":{"id":"t3_new","url":"https://www.reddit.com/r/swift/comments/new/"}}}"#)
-    #expect(await api.blockUser("spammer", altCredential: credential))
+    #expect(await api.blockUser("spammer", account: credential))
     #expect(try lastRequest().path == "/api/block_user")
-    let result = await api.crosspost("t3_abc", to: "swift", title: " Look ", nsfw: false, spoiler: false, altCredential: credential)
+    let result = await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: " Look "), account: credential)
     #expect(result == .posted(id: "t3_new", url: URL(string: "https://www.reddit.com/r/swift/comments/new/")))
     let request = try lastRequest()
     #expect(request.path == "/api/submit")
@@ -107,7 +106,7 @@ struct PostActionsTests {
 
   @Test func reportsBlockRejections() async {
     let api = api(body: #"{"json":{"errors":[["USER_DOESNT_EXIST","that user doesn't exist","name"]]}}"#)
-    #expect(await !api.blockUser("nobody", altCredential: credential))
+    #expect(await !api.blockUser("nobody", account: credential))
   }
 
   @MainActor
@@ -125,7 +124,7 @@ struct PostActionsTests {
     #expect(hidden.snapshot == HiddenContent.Snapshot())
     selected = first
     hidden.setHidden(false, fullname: "t3_a", for: firstAuth)
-    #expect(hidden.override(for: "t3_a") == false)
+    #expect(hidden.override(for: "t3_a", account: firstAuth) == false)
     #expect(hidden.snapshot.postIDs.isEmpty)
   }
 
@@ -151,10 +150,10 @@ struct PostActionsTests {
   @Test func sendsResourceCreatingRequestsOnlyOnce() async {
     let api = api()
     PostActionsProtocol.status.withLock { $0 = 503 }
-    _ = await api.crosspost("t3_abc", to: "swift", title: "Look", nsfw: false, spoiler: false, altCredential: credential)
+    _ = await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: credential)
     #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
     PostActionsProtocol.requests.withLock { $0 = [] }
-    _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), altCredential: credential)
+    _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), account: credential)
     #expect(PostActionsProtocol.requests.withLock { $0 }.count == 1)
   }
 
@@ -168,9 +167,27 @@ struct PostActionsTests {
     #expect(hidden.begin("t3_a", for: auth))
   }
 
+  @Test func everyActionGoesOutAsTheGivenAccount() async {
+    let api = api()
+    let other = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-other-token", refreshToken: "placeholder-other-grant", userName: "placeholder-other")
+    for (account, token) in [(credential, "placeholder-access-token"), (other, "placeholder-other-token")] {
+      PostActionsProtocol.requests.withLock { $0 = [] }
+      _ = await api.report("t3_abc", reason: "Spam", subreddit: nil, account: account)
+      _ = await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: account)
+      _ = await api.submit(RedditAPI.Submission(subreddit: "swift", kind: .text, title: "Hi"), account: account)
+      _ = await api.fetchMoreReplies(comments: ["c1"], moreID: "m1", postFullname: "t3_abc", account: account)
+      _ = await api.vote(.up, id: "t3_abc", account: account)
+      _ = await api.save(true, id: "t3_abc", account: account)
+      _ = await api.delete(fullname: "t1_abc", account: account)
+      let sent = PostActionsProtocol.requests.withLock { $0 }
+      #expect(Set(sent.compactMap { $0.url?.path }).count == 6)
+      #expect(sent.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(token)" })
+    }
+  }
+
   @Test func treatsACrosspostWithoutAPostAsUnconfirmed() async {
     let api = api(body: #"{"json":{"errors":[]}}"#)
-    #expect(await api.crosspost("t3_abc", to: "swift", title: "Look", nsfw: false, spoiler: false, altCredential: credential) == .failed)
+    #expect(await api.crosspost(.init(fullname: "t3_abc", subreddit: "swift", title: "Look"), account: credential) == .failed)
   }
 
   @MainActor

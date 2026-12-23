@@ -17,13 +17,14 @@ struct SubmitPostSheet: View {
   @State private var error: String?
   @State private var draft: PostDraft?
   @State private var posted = false
-  @State private var account = ComposerAccount.selected
+  @State private var account: ScreenAccount?
   @State private var offerRecovery = false
 
   static let titleLimit = 300
 
-  init(subreddit: String) {
+  init(subreddit: String, account: ScreenAccount?) {
     self.subreddit = subreddit
+    _account = State(initialValue: account)
     _submission = State(initialValue: RedditAPI.Submission(subreddit: subreddit, kind: .text, title: ""))
   }
 
@@ -124,7 +125,7 @@ struct SubmitPostSheet: View {
             ProgressView()
           } else {
             Button("Post") { Task { await post() } }
-              .disabled(account?.currentCredential == nil || !Self.canPost(submission, hasImage: imageData != nil))
+              .disabled(account?.credential == nil || !Self.canPost(submission, hasImage: imageData != nil))
           }
         }
       }
@@ -134,7 +135,7 @@ struct SubmitPostSheet: View {
     .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
     .task {
       loadDraft()
-      if let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit) {
+      if let credential = account?.credential, let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit, account: credential) {
         flairs = loaded
       }
     }
@@ -167,7 +168,7 @@ struct SubmitPostSheet: View {
     }
   }
 
-  static func draftPredicate(for subreddit: String, account: ComposerAccount, legacy: Bool) -> NSPredicate {
+  static func draftPredicate(for subreddit: String, account: ScreenAccount, legacy: Bool) -> NSPredicate {
     let keys = legacy ? [subreddit] : account.draftKeys(for: subreddit)
     return NSCompoundPredicate(orPredicateWithSubpredicates: keys.map {
       NSPredicate(format: "subredditName ==[c] %@", $0)
@@ -184,7 +185,7 @@ struct SubmitPostSheet: View {
   }
 
   private func loadDraft(recover: Bool = false) {
-    guard let account, account.currentCredential != nil, draft == nil else { return }
+    guard let account, account.credential != nil, draft == nil else { return }
     guard let saved = storedDraft() ?? (recover ? storedDraft(legacy: true) : nil) else {
       offerRecovery = storedDraft(legacy: true) != nil
       return
@@ -240,19 +241,19 @@ struct SubmitPostSheet: View {
   }
 
   private func post() async {
-    guard let credential = account?.currentCredential else { return }
+    guard let credential = account?.credential else { return }
     posting = true
     error = nil
     defer { posting = false }
     var mediaURL: String?
     if submission.kind == .image {
-      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData, altCredential: credential) else {
+      guard let imageData, let uploaded = await RedditAPI.shared.uploadImage(imageData, account: credential) else {
         error = String(localized: "Couldn't upload the photo. Try again.")
         return
       }
       mediaURL = uploaded
     }
-    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL, altCredential: credential) {
+    switch await RedditAPI.shared.submit(submission, mediaURL: mediaURL, account: credential) {
     case let .posted(id, url):
       finish(postID: id ?? url.flatMap { getPostId(from: $0.absoluteString) })
     case let .processing(socket):

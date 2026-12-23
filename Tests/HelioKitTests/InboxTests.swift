@@ -37,13 +37,13 @@ struct InboxTests {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [InboxRequestProtocol.self]
     let credential = credential
-    return RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+    return RedditAPI(session: Session(configuration: configuration))
   }
 
   @Test(arguments: InboxFolder.allCases)
   func requestsEachFolder(_ folder: InboxFolder) async throws {
     let api = api(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#)
-    _ = await api.fetchInbox(folder: folder, limit: 10, altCredential: credential)
+    _ = await api.fetchInbox(folder: folder, limit: 10, account: credential)
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
     #expect(request.url?.path == "/message/\(folder.rawValue).json")
@@ -52,13 +52,13 @@ struct InboxTests {
 
   @Test func reportsRedditsComposeError() async {
     let api = api(body: #"{"json":{"errors":[["USER_DOESNT_EXIST","that user doesn't exist","to"]]}}"#)
-    let result = await api.composeMessage(to: "nobody", subject: "Hi", text: "Hello", altCredential: credential)
+    let result = await api.composeMessage(to: "nobody", subject: "Hi", text: "Hello", account: credential)
     #expect(result == .rejected("that user doesn't exist"))
   }
 
   @Test func sendsAComposedMessage() async throws {
     let api = api(body: #"{"json":{"errors":[]}}"#)
-    let result = await api.composeMessage(to: "someone", subject: "Hi", text: "Hello", altCredential: credential)
+    let result = await api.composeMessage(to: "someone", subject: "Hi", text: "Hello", account: credential)
     #expect(result == .sent)
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     #expect(request.url?.path == "/api/compose")
@@ -67,7 +67,7 @@ struct InboxTests {
 
   @Test(arguments: ["{}", ""]) func marksEveryMessageRead(body: String) async throws {
     let api = api(body: body)
-    #expect(await api.readAllMessages(altCredential: credential))
+    #expect(await api.readAllMessages(account: credential))
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     #expect(request.url?.path == "/api/read_all_messages")
     #expect(request.httpMethod == "POST")

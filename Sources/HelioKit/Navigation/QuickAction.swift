@@ -66,7 +66,7 @@ enum QuickAction: Equatable {
 
   static func cachedSubreddit(named name: String) -> Subreddit {
     let context = PersistenceController.shared.container.viewContext
-    if let credentialID = Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+    if let credentialID = RedditCredentialsManager.selectedAccountID {
       let request = CachedSub.fetchRequest()
       request.predicate = NSPredicate(format: "helioCredentialID == %@ AND display_name =[c] %@", credentialID as CVarArg, name)
       request.fetchLimit = 1
@@ -79,7 +79,7 @@ enum QuickAction: Equatable {
 
   static func updateShortcutItems(context: NSManagedObjectContext) {
     var favorites: [String] = []
-    if let credentialID = Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+    if let credentialID = RedditCredentialsManager.selectedAccountID {
       let request = CachedSub.fetchRequest()
       request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_has_favorited == YES AND user_is_subscriber == YES", credentialID as CVarArg)
       request.sortDescriptors = [NSSortDescriptor(key: "display_name", ascending: true, selector: #selector(NSString.caseInsensitiveCompare(_:)))]

@@ -169,7 +169,7 @@ struct AccountOwnersTests {
     let context = container.viewContext
     let account = credential(first), other = credential(second)
     for account in [account, other] {
-      let draft = try #require(ComposerAccount(account)?.draftKeys(for: "example").first)
+      let draft = try #require(ScreenAccount(account)?.draftKeys(for: "example").first)
       for (name, key) in keys {
         NSEntityDescription.insertNewObject(forEntityName: name, into: context).setValue(name.hasPrefix("Cached") ? account.id as Any : draft, forKey: key)
       }

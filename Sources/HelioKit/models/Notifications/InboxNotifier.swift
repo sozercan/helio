@@ -310,7 +310,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     var messages: [MessageData] = []
     var after = ""
     for _ in 0 ..< Self.maxPages {
-      guard isCurrent(generation), isSignedIn(account), let page = await RedditAPI.shared.fetchUnreadPage(after: after, limit: Self.pageLimit, altCredential: account), page.skipped == 0 else { return nil }
+      guard isCurrent(generation), isSignedIn(account), let page = await RedditAPI.shared.fetchUnreadPage(after: after, limit: Self.pageLimit, account: account), page.skipped == 0 else { return nil }
       messages += page.messages
       guard let next = page.after, !next.isEmpty, !page.messages.isEmpty else { break }
       after = next

@@ -83,7 +83,6 @@ struct UserProfileAndFriendsTests {
   }
 
   private func makeAPI(
-    credential: RedditCredential,
     response: String = #"{"kind":"Listing","data":{"children":[],"after":null}}"#,
     statusCode: Int = 200,
   ) -> RedditAPI {
@@ -92,13 +91,13 @@ struct UserProfileAndFriendsTests {
     UserProfileRequestProtocol.statusCode.withLock { $0 = statusCode }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [UserProfileRequestProtocol.self]
-    return RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+    return RedditAPI(session: Session(configuration: configuration))
   }
 
   @Test(arguments: UserListingSection.allCases)
   func fetchUserOverviewTargetsEachSectionEndpoint(section: UserListingSection) async throws {
-    let api = makeAPI(credential: account("placeholder_me"))
-    let result = await api.fetchUserOverview("placeholder_me", section: section, "t3_after", limit: 20)
+    let api = makeAPI()
+    let result = await api.fetchUserOverview("placeholder_me", section: section, "t3_after", limit: 20, account: account("placeholder_me"))
     #expect(result != nil)
     let request = try #require(UserProfileRequestProtocol.requests.withLock { $0.first })
     let expectedPath = section == .friends ? "/r/friends.json" : "/user/placeholder_me/\(section.endpointSegment).json"
@@ -122,8 +121,8 @@ struct UserProfileAndFriendsTests {
 
   @Test func fetchFriendsDecodesUserListResponse() async throws {
     let payload = #"{"kind":"UserList","data":{"children":[{"id":"t2_abc","name":"placeholder_friend","date":1700000000,"rel_id":"r9_1","note":"met on reddit"}]}}"#
-    let api = makeAPI(credential: account("placeholder_me"), response: payload)
-    let friends = try #require(await api.fetchFriends())
+    let api = makeAPI(response: payload)
+    let friends = try #require(await api.fetchFriends(account: account("placeholder_me")))
     #expect(friends.count == 1)
     #expect(friends[0].id == "t2_abc")
     #expect(friends[0].name == "placeholder_friend")
@@ -135,10 +134,10 @@ struct UserProfileAndFriendsTests {
   }
 
   @Test func setFriendSendsPutJSONToAddAndDeleteToRemove() async throws {
-    let api = makeAPI(credential: account("placeholder_me"), response: #"{"name":"placeholder_target","id":"t2_xyz"}"#)
-    let added = await api.setFriend("placeholder_target", isFriend: true)
+    let api = makeAPI(response: #"{"name":"placeholder_target","id":"t2_xyz"}"#)
+    let added = await api.setFriend("placeholder_target", isFriend: true, account: account("placeholder_me"))
     #expect(added)
-    let removed = await api.setFriend("placeholder_target", isFriend: false)
+    let removed = await api.setFriend("placeholder_target", isFriend: false, account: account("placeholder_me"))
     #expect(removed)
 
     let requests = UserProfileRequestProtocol.requests.withLock { $0 }
@@ -182,7 +181,7 @@ struct UserProfileAndFriendsTests {
     let model = FriendsListModel(
       currentAccount: { active },
       fetchFriends: { cred in
-        if cred?.userName == "placeholder_first" {
+        if cred.userName == "placeholder_first" {
           try? await Task.sleep(for: .milliseconds(50))
           return [RedditFriend(id: "t2_old", name: "old_friend", date: nil, rel_id: nil, note: nil)]
         }

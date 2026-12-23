@@ -28,7 +28,6 @@ actor RedditInfoLoader {
   typealias Fetch = @Sendable (_ fullnames: [String], _ subredditNames: [String], _ account: RedditCredential) async -> [Thing]?
 
   private let fetch: Fetch
-  private let currentAccount: @Sendable () async -> RedditCredential?
   private let authorizationIsCurrent: @Sendable (RedditCredential) async -> Bool
   private var cache: [Key: (thing: Thing, date: Date)] = [:]
   private var pending: Set<Key> = []
@@ -37,9 +36,6 @@ actor RedditInfoLoader {
   private var inFlight: [Key: Task<Void, Never>] = [:]
 
   init(
-    currentAccount: @escaping @Sendable () async -> RedditCredential? = {
-      await MainActor.run { RedditCredentialsManager.shared.selectedCredential }
-    },
     authorizationIsCurrent: @escaping @Sendable (RedditCredential) async -> Bool = { account in
       await MainActor.run { RedditCredentialsManager.shared.credentials.contains { $0.authorizationID == account.authorizationID } }
     },
@@ -47,37 +43,36 @@ actor RedditInfoLoader {
       await RedditAPI.shared.fetchInfoThings(fullnames: fullnames, subredditNames: names, account: account)
     },
   ) {
-    self.currentAccount = currentAccount
     self.authorizationIsCurrent = authorizationIsCurrent
     self.fetch = fetch
   }
 
-  func post(_ fullname: String) async -> PostData? {
-    if case let .post(data) = await thing(.fullname(fullname)) {
+  func post(_ fullname: String, account: RedditCredential) async -> PostData? {
+    if case let .post(data) = await thing(.fullname(fullname), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func comment(_ fullname: String) async -> CommentData? {
-    if case let .comment(data) = await thing(.fullname(fullname)) {
+  func comment(_ fullname: String, account: RedditCredential) async -> CommentData? {
+    if case let .comment(data) = await thing(.fullname(fullname), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func subreddit(named name: String) async -> SubredditData? {
-    if case let .subreddit(data) = await thing(.subredditName(name.lowercased())) {
+  func subreddit(named name: String, account: RedditCredential) async -> SubredditData? {
+    if case let .subreddit(data) = await thing(.subredditName(name.lowercased()), account: account) {
       data
     } else {
       nil
     }
   }
 
-  func thing(_ target: Target) async -> Thing? {
-    guard let account = await currentAccount(), let authorization = account.authorizationID else { return nil }
+  func thing(_ target: Target, account: RedditCredential) async -> Thing? {
+    guard let authorization = account.authorizationID else { return nil }
     let key = Key(account: authorization, target: target)
     if let cached = cache[key], Date().timeIntervalSince(cached.date) < Self.maxAge {
       guard await authorizationIsCurrent(account) else {
@@ -173,7 +168,7 @@ extension RedditAPI {
       params: params,
       paramsLocation: .queryString,
       decodable: InfoListing.self,
-      altCredential: account,
+      account: account,
       webSessionAuth: .cookie(),
     ) {
     case let .success(listing):

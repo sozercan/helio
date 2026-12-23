@@ -51,18 +51,19 @@ struct SwipeActionTests {
     #expect(SwipeUI<CommentSwipe>.triggeredAction(for: 150, actionsSet: actions, entity: nil) == .idle)
   }
 
-  @Test @MainActor func repliesAndEditsStayInTheirOwnWindow() async {
+  @Test @MainActor func repliesAndEditsStayInTheirOwnWindowAndAccount() async throws {
+    let account = try #require(ScreenAccount(RedditCredential(apiAppID: "placeholder-app-id", refreshToken: "placeholder-refresh-token")))
     let first = ReplyModalInstance()
     let second = ReplyModalInstance()
     let post = Post(id: "test")
     let comment = Comment(data: getCommentSampleData(false))
-    await PostSwipe.reply.command.run(post, first)
-    await CommentSwipe.reply.command.run(comment, second)
-    #expect(first.subject == .post(post))
-    #expect(second.subject == .comment(comment))
+    await PostSwipe.reply.command.run(post, SwipeContext(account: account, replies: first))
+    await CommentSwipe.reply.command.run(comment, SwipeContext(account: account, replies: second))
+    #expect(first.subject == .init(target: .post(post), account: account))
+    #expect(second.subject == .init(target: .comment(comment), account: account))
     first.subject = nil
-    await CommentSwipe.edit.command.run(comment, second)
+    await CommentSwipe.edit.command.run(comment, SwipeContext(account: account, replies: second))
     #expect(first.subject == nil)
-    #expect(second.subject == .commentEdit(comment))
+    #expect(second.subject == .init(target: .commentEdit(comment), account: account))
   }
 }

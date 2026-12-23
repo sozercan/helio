@@ -5,9 +5,9 @@ import os
 extension RedditAPI {
   private static let discoverLogger = Logger(subsystem: "com.sertacozercan.helio", category: "Discover")
 
-  func fetchPopularSubreddits(after: String? = nil, limit: Int = 25, altCredential: RedditCredential? = nil) async -> ([SubredditData], String?)? {
+  func fetchPopularSubreddits(after: String? = nil, limit: Int = 25, account: RedditCredential) async -> ([SubredditData], String?)? {
     let params = FetchPopularSubredditsPayload(limit: limit, after: after)
-    switch await doRequest("\(RedditAPI.redditApiURLBase)/subreddits/popular.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<SubredditData>.self, altCredential: altCredential, webSessionAuth: .cookie()) {
+    switch await doRequest("\(RedditAPI.redditApiURLBase)/subreddits/popular.json", method: .get, params: params, paramsLocation: .queryString, decodable: Listing<SubredditData>.self, account: account, webSessionAuth: .cookie()) {
     case let .success(listing):
       return (listing.data?.children?.compactMap(\.data) ?? [], listing.data?.after)
     case let .failure(error):

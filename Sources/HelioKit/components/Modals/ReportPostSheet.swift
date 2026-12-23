@@ -2,19 +2,20 @@ import SwiftUI
 
 enum PostModerationMenu {
   @MainActor
-  static func canBlock(author: String) -> Bool {
-    author != "[deleted]" && !author.isEmpty && RedditCredentialsManager.shared.selectedCredential?.isUser(named: author) != true
+  static func canBlock(author: String, account: ScreenAccount?) -> Bool {
+    author != "[deleted]" && !author.isEmpty && account?.user?.isNamed(author) != true
   }
 
   @MainActor
-  static func block(_ author: String) async {
-    guard let credential = RedditCredentialsManager.shared.selectedCredential, let authorization = credential.authorizationID, await RedditAPI.shared.blockUser(author, altCredential: credential), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
+  static func block(_ author: String, account: RedditCredential?) async {
+    guard let account, let authorization = account.authorizationID, await RedditAPI.shared.blockUser(author, account: account), RedditCredentialsManager.shared.containsAuthorization(authorization) else { return }
     HiddenContent.shared.blocked(author, for: authorization)
   }
 }
 
 struct ReportPostSheet: View {
   var post: Post
+  let account: ScreenAccount?
 
   @Environment(\.dismiss) private var dismiss
   @State private var subredditRules: [String] = []
@@ -89,7 +90,7 @@ struct ReportPostSheet: View {
     }
     .commandTarget(CommandTargets.Target(kind: .modal))
     .task {
-      guard let subreddit = post.data?.subreddit, let rules = await RedditAPI.shared.fetchSubRules(subreddit) else { return }
+      guard let subreddit = post.data?.subreddit, let credential = account?.credential, let rules = await RedditAPI.shared.fetchSubRules(subreddit, account: credential) else { return }
       subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
       if let site = rules.site_rules, !site.isEmpty {
         siteRules = site
@@ -114,10 +115,14 @@ struct ReportPostSheet: View {
 
   private func send() async {
     guard let reason, let fullname = post.data?.name else { return }
+    guard let credential = account?.credential else {
+      error = String(localized: "Account changed. Reopen the editor to continue.")
+      return
+    }
     sending = true
     error = nil
     defer { sending = false }
-    switch await RedditAPI.shared.report(fullname, reason: reason, subreddit: post.data?.subreddit) {
+    switch await RedditAPI.shared.report(fullname, reason: reason, subreddit: post.data?.subreddit, account: credential) {
     case .sent:
       dismiss()
     case let .rejected(message):
@@ -131,6 +136,7 @@ struct ReportPostSheet: View {
 struct CrosspostSheet: View {
   @Environment(\.nav) private var nav
   var post: Post
+  let account: ScreenAccount?
 
   @Environment(\.dismiss) private var dismiss
   @State private var subreddit = ""
@@ -195,10 +201,14 @@ struct CrosspostSheet: View {
 
   private func send() async {
     guard let fullname = post.data?.name else { return }
+    guard let credential = account?.credential else {
+      error = String(localized: "Account changed. Reopen the editor to continue.")
+      return
+    }
     sending = true
     error = nil
     defer { sending = false }
-    switch await RedditAPI.shared.crosspost(fullname, to: target, title: title, nsfw: nsfw, spoiler: spoiler) {
+    switch await RedditAPI.shared.crosspost(.init(fullname: fullname, subreddit: target, title: title, nsfw: nsfw, spoiler: spoiler), account: credential) {
     case let .posted(id, url):
       dismiss()
       if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {

@@ -60,10 +60,10 @@ class Nav: Identifiable, Equatable {
     case editingCredential(CredentialDraft)
     case selectText(String)
     case translateText(String)
-    case report(Post)
-    case crosspost(Post)
+    case report(Post, ScreenAccount?)
+    case crosspost(Post, ScreenAccount?)
     case userTag(String)
-    case composeMessage(String)
+    case composeMessage(String, ScreenAccount?)
 
     var id: String {
       var newID = ""
@@ -74,10 +74,10 @@ class Nav: Identifiable, Equatable {
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
-      case let .report(post): newID = "report-\(post.id)"
-      case let .crosspost(post): newID = "crosspost-\(post.id)"
+      case let .report(post, _): newID = "report-\(post.id)"
+      case let .crosspost(post, _): newID = "crosspost-\(post.id)"
       case let .userTag(name): newID = "user-tag-\(name)"
-      case let .composeMessage(name): newID = "compose-\(name)"
+      case let .composeMessage(name, _): newID = "compose-\(name)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }
@@ -103,7 +103,7 @@ class Nav: Identifiable, Equatable {
     didSet {
       if ReadingSessionStore.latestFeedName(in: self[activeTab].fullPath) != nil,
          let entry = lastVisitedFeedByTab[activeTab],
-         entry.accountID == Defaults[.GeneralDefSettings].redditCredentialSelectedID
+         entry.accountID == RedditCredentialsManager.selectedAccountID
       {
         recordVisitedFeed(entry.feedName, for: activeTab, isExplicitSelection: false)
       }
@@ -172,7 +172,7 @@ class Nav: Identifiable, Equatable {
   }
 
   private func recordVisitedFeed(_ feedName: String, for tab: TabIdentifier, isExplicitSelection: Bool) {
-    guard let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID else { return }
+    guard let accountID = RedditCredentialsManager.selectedAccountID else { return }
     if !isExplicitSelection, lastVisitedFeedByTab[tab]?.accountID != accountID {
       return
     }

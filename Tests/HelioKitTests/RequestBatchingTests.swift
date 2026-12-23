@@ -85,7 +85,7 @@ struct RedditInfoLoaderTests {
   @Test func batchesPostsAndSubredditsAndCachesThem() async {
     let calls = Calls()
     let account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-refresh-token")
-    let loader = RedditInfoLoader(currentAccount: { account }, authorizationIsCurrent: { _ in true }, fetch: { fullnames, names, _ in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { _ in true }, fetch: { fullnames, names, _ in
       calls.record(fullnames + names.map { "sr:\($0)" })
       var things = fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
       if names.contains("apple"), let apple = self.subreddit("apple") {
@@ -93,11 +93,11 @@ struct RedditInfoLoaderTests {
       }
       return things
     })
-    async let a = loader.post("t3_a")
-    async let b = loader.post("t3_b")
-    async let sub = loader.subreddit(named: "Apple")
+    async let a = loader.post("t3_a", account: account)
+    async let b = loader.post("t3_b", account: account)
+    async let sub = loader.subreddit(named: "Apple", account: account)
     let (postA, postB, apple) = await (a, b, sub)
-    let again = await loader.post("t3_a")
+    let again = await loader.post("t3_a", account: account)
 
     #expect(postA?.id == "a")
     #expect(postB?.id == "b")
@@ -109,16 +109,13 @@ struct RedditInfoLoaderTests {
   @Test func keepsEachAccountsResultsApart() async {
     let calls = Calls()
     let first = RedditCredential(apiAppID: "first", refreshToken: "placeholder-first-grant"), second = RedditCredential(apiAppID: "second", refreshToken: "placeholder-second-grant")
-    let selected = Mutex(first)
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { _ in true }, fetch: { fullnames, _, account in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { _ in true }, fetch: { fullnames, _, account in
       calls.record(fullnames.map { "\(account.apiApp?.id ?? ""):\($0)" })
       return fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
     })
-    _ = await loader.post("t3_a")
-    selected.withLock { $0 = second }
-    _ = await loader.post("t3_a")
-    selected.withLock { $0 = first }
-    _ = await loader.post("t3_a")
+    for account in [first, second, first] {
+      _ = await loader.post("t3_a", account: account)
+    }
 
     #expect(calls.all == [["first:t3_a"], ["second:t3_a"]])
   }

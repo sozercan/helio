@@ -63,13 +63,8 @@ extension RedditAPI {
     return id
   }
 
-  func fetchForYouPosts(after: String? = nil, altCredential: RedditCredential? = nil, visibility: PostVisibility? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
-    let account = if let altCredential {
-      altCredential
-    } else {
-      await captureAccount()
-    }
-    guard let account, Self.supportsForYou(account) else { return nil }
+  func fetchForYouPosts(after: String? = nil, account: RedditCredential, visibility: PostVisibility? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
+    guard Self.supportsForYou(account) else { return nil }
     let params = FetchForYouPayload(after: after.map { Data($0.utf8).base64EncodedString() })
     let html: String
     switch await doRequest(
@@ -77,7 +72,7 @@ extension RedditAPI {
       method: .get,
       params: params,
       paramsLocation: .queryString,
-      altCredential: account,
+      account: account,
       webSessionAuth: .cookie(host: Self.forYouHost),
     ) {
     case let .success(body):

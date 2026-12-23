@@ -115,7 +115,7 @@ struct InboxNotificationTargetTests {
     nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
     #expect(nav.inboxRoute.message == nil)
     #expect(window.takePendingInboxReply(for: auth, composing: true) == nil)
-    nav.present(.composeMessage("placeholder"))
+    nav.present(.composeMessage("placeholder", nil))
     #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     nav.present(nil)
     #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
@@ -127,9 +127,11 @@ struct InboxNotificationTargetTests {
     let window = WindowState()
     let other = WindowState()
     let comment = Comment(data: CommentData(id: "test"))
-    other.replies.subject = .comment(comment)
-    let subjects: [ReplyModalInstance.Subject] = [.post(Post(id: "post")), .comment(comment), .commentEdit(comment)]
-    for subject in subjects {
+    let elsewhere = ReplyModalInstance.Subject(target: .comment(comment), account: nil)
+    other.replies.subject = elsewhere
+    let targets: [ReplyModalInstance.Target] = [.post(Post(id: "post")), .comment(comment), .commentEdit(comment)]
+    for target in targets {
+      let subject = ReplyModalInstance.Subject(target: target, account: nil)
       window.replies.subject = subject
       window.nav.openInboxNotification(.message("t4_abc"), for: auth)
       let requestID = window.nav.inboxRoute.id
@@ -144,7 +146,7 @@ struct InboxNotificationTargetTests {
       window.commandTargets.unregister(modal)
       #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
-      #expect(other.replies.subject == .comment(comment))
+      #expect(other.replies.subject == elsewhere)
     }
   }
 

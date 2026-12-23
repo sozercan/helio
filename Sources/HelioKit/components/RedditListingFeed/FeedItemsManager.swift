@@ -88,7 +88,7 @@ final class FeedItemsManager {
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String?) -> Date?
   private let sleepUntil: @Sendable (Date) async -> Void
-  @ObservationIgnored private var authorization: RedditCredential.AuthorizationID?
+  private(set) var account: ScreenAccount?
   private let prefetchRange = 2
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
@@ -194,7 +194,7 @@ final class FeedItemsManager {
   private func startFetch(_ requested: Load, clearItems: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
-    let accountChanged = initialLoadStarted && authorization != currentAuthorization
+    let accountChanged = initialLoadStarted && account?.authorization != currentAuthorization
     let load: Load = accountChanged ? .reload : requested
     switch load {
     case .page:
@@ -222,7 +222,9 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
     initialLoadStarted = true
-    authorization = currentAuthorization
+    if account != ScreenAccount(credential) {
+      account = ScreenAccount(credential)
+    }
     let resetAt = credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) }
     guard let credential, resetAt == nil else {
       isLoadingMore = false

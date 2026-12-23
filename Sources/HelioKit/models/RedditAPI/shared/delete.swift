@@ -2,9 +2,9 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func delete(fullname: String) async -> Bool? {
+  func delete(fullname: String, account: RedditCredential) async -> Bool? {
     let params = ["id": fullname]
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/del?raw_json=1", method: .post, params: params) {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/api/del?raw_json=1", method: .post, params: params, account: account) {
     case .success:
       return true
     case .failure:
