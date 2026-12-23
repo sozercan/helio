@@ -18,11 +18,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let hidesUnhidden: @MainActor () -> Bool
   private let fetch: FeedItemsManager.ItemsFetchFn
   var forceRefresh: Binding<Bool>?
-  @Default(.GeneralDefSettings) private var generalDefSettings
-
-  private var selectedAuthorization: RedditCredential.AuthorizationID? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
-  }
+  @Environment(\.screenAccount) private var account
 
   init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, forceRefresh: Binding<Bool>? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], stateOwner: AnyObject? = nil, onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
@@ -90,11 +86,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private func fetchFiltersIfNeeded() async {
     guard let subreddit, !fetchedFilters else { return }
     fetchedFilters = true
-    await subreddit.fetchAndCacheFlairs()
+    await subreddit.fetchAndCacheFlairs(account: account?.credential)
   }
 
   private var supportsShowHiddenForCurrentAccount: Bool {
-    guard let subreddit, subreddit.supportsShowAllParameter, let credential = RedditCredentialsManager.shared.selectedCredential else { return false }
+    guard let subreddit, subreddit.supportsShowAllParameter, let credential = account?.credential else { return false }
     return !credential.isWebSession
   }
 
@@ -113,7 +109,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   }
 
   private var reloadKey: ReloadKey {
-    ReloadKey(authorization: selectedAuthorization, showHidden: effectiveShowHidden)
+    ReloadKey(authorization: account?.authorization, showHidden: effectiveShowHidden)
   }
 
   private var effectiveShowHidden: Bool {
@@ -130,50 +126,12 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     base.withBlurNSFW(effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: base.blurNSFW))
   }
 
-  @ViewBuilder
-  private var feedErrorSection: some View {
-    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName, authorization: selectedAuthorization) }
+  private func feedErrorSection(_ failure: RequestFailure) -> some View {
     Section {
-      VStack(spacing: 10) {
-        if let warning = gatedWarning {
-          Label("Content Warning", systemImage: "exclamationmark.triangle.fill")
-            .font(.headline)
-            .foregroundStyle(.orange)
-          Text(warning.message)
-            .multilineTextAlignment(.center)
-            .font(.subheadline)
-          HStack(spacing: 12) {
-            if let webURL = warning.webURL {
-              Button("Open on Reddit", systemImage: "safari") {
-                nav.openWebFallback(webURL, from: navColumn, source: .contentWarning)
-              }
-              .buttonStyle(.actionSecondary)
-            }
-            Button("Reload", systemImage: "arrow.clockwise") {
-              Task { await itemsManager.retry() }
-            }
-            .buttonStyle(.actionSecondary)
-          }
-        } else {
-          if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
-            Text(RedditRateLimit.retryText(until: limitedUntil))
-              .multilineTextAlignment(.center)
-          } else if let suspension = RedditCredentialsManager.profile.suspensionMessage {
-            Text(suspension)
-              .multilineTextAlignment(.center)
-          } else {
-            Text("There was an error")
-          }
-
-          Button("Manually reload", systemImage: "arrow.clockwise") {
-            Task { await itemsManager.retry() }
-          }
-          .buttonStyle(.actionSecondary)
-        }
+      RequestFailureView(failure: failure, text: "There was an error", retryTitle: "Manually reload") {
+        Task { await itemsManager.retry() }
       }
       .frame(maxWidth: .infinity)
-      .compositingGroup()
-      .opacity(gatedWarning != nil ? 1 : 0.5)
       .id("error-load-more-manual")
     }
   }
@@ -318,8 +276,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
               }
             }
 
-            if itemsManager.displayMode.isError {
-              feedErrorSection
+            if case let .error(_, failure) = itemsManager.displayMode {
+              feedErrorSection(failure)
             }
           }
 
@@ -345,6 +303,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       .feedTitleBar(title: title, feedID: switcherFeedID, rowVisible: titleRowVisible, inBar: switcherInBar)
       .environment(\.defaultMinListRowHeight, 1)
       .environment(\.feedPostsSource, itemsManager)
+      .environment(\.screenAccount, itemsManager.account ?? account)
       .toolbar {
         if ScreenAction.showsInNavigationBar {
           ForEach(extraActions) { action in
@@ -441,7 +400,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           itemsManager.saveScrollAnchor()
           if Defaults[.BehaviorDefSettings].restoreReadingSession,
              let feedName = sessionFeedName,
-             let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+             let accountID = RedditCredentialsManager.selectedAccountID
           {
             ReadingSessionStore.updateScrollAnchor(itemsManager.scrollAnchorID, forFeed: feedName, accountID: accountID)
           }
@@ -511,7 +470,7 @@ extension RedditListingFeed {
     let generation = restoreAnchorGeneration
     guard Defaults[.BehaviorDefSettings].restoreReadingSession,
           let feedName = sessionFeedName,
-          let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+          let accountID = RedditCredentialsManager.selectedAccountID,
           let snapshot = ReadingSessionStore.load(accountID: accountID),
           snapshot.feedName == feedName,
           let anchor = snapshot.scrollAnchorID,
@@ -533,7 +492,7 @@ extension RedditListingFeed {
       attempts += 1
       await itemsManager.loadMore()
       guard restoreAnchorGeneration == generation,
-            Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+            RedditCredentialsManager.selectedAccountID == accountID
       else { return }
       if itemsManager.displayMode.isError {
         restoredPersistedAnchor = false
@@ -541,14 +500,14 @@ extension RedditListingFeed {
       }
     }
     guard restoreAnchorGeneration == generation,
-          Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID,
+          RedditCredentialsManager.selectedAccountID == accountID,
           itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
     if canvas {
       let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
       if let rowID {
         doThisAfter(0.1) {
           guard restoreAnchorGeneration == generation,
-                Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+                RedditCredentialsManager.selectedAccountID == accountID
           else { return }
           proxy.scrollTo(rowID, anchor: .top)
         }
@@ -556,7 +515,7 @@ extension RedditListingFeed {
     } else {
       doThisAfter(0.1) {
         guard restoreAnchorGeneration == generation,
-              Defaults[.GeneralDefSettings].redditCredentialSelectedID == accountID
+              RedditCredentialsManager.selectedAccountID == accountID
         else { return }
         proxy.scrollTo(anchor, anchor: .top)
       }

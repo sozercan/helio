@@ -22,10 +22,10 @@ struct ComposeMessageSheet: View {
   @State private var subject = ""
   @State private var text = ""
   @State private var sending = false
-  @State private var account: ComposerAccount?
+  @State private var account: ScreenAccount?
   @State private var error: String?
 
-  init(mode: Mode, account: ComposerAccount?, sent: @escaping () -> Void = {}) {
+  init(mode: Mode, account: ScreenAccount?, sent: @escaping () -> Void = {}) {
     self.mode = mode
     _account = State(initialValue: account)
     self.sent = sent
@@ -106,7 +106,7 @@ struct ComposeMessageSheet: View {
               sending = true
               Task { await send() }
             }
-            .disabled(account?.currentCredential == nil || !canSend)
+            .disabled(account?.credential == nil || !canSend)
           }
         }
       }
@@ -124,10 +124,10 @@ struct ComposeMessageSheet: View {
     sending = true
     error = nil
     defer { sending = false }
-    guard let credential = account?.currentCredential else { return }
+    guard let credential = account?.credential else { return }
     switch mode {
     case .new:
-      switch await RedditAPI.shared.composeMessage(to: Self.cleanedRecipient(recipient), subject: subject, text: text, altCredential: credential) {
+      switch await RedditAPI.shared.composeMessage(to: Self.cleanedRecipient(recipient), subject: subject, text: text, account: credential) {
       case .sent:
         sent()
         dismiss()
@@ -138,7 +138,7 @@ struct ComposeMessageSheet: View {
       }
     case let .reply(message):
       guard let fullname = message.data?.name else { return }
-      switch await RedditAPI.shared.replyToMessage(fullname, text: text, altCredential: credential) {
+      switch await RedditAPI.shared.replyToMessage(fullname, text: text, account: credential) {
       case .sent:
         sent()
         dismiss()

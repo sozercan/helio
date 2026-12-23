@@ -30,9 +30,10 @@ struct SubItem: View, Equatable {
   var open: () -> Void
   @Environment(\.backgroundProminence) private var prominence
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
 
   func favoriteToggle() {
-    sub.favoriteToggle(entity: cachedSub)
+    sub.favoriteToggle(entity: cachedSub, account: account?.credential)
   }
 
   var body: some View {
@@ -73,11 +74,11 @@ struct SubItem: View, Equatable {
         Divider()
         if data.user_is_subscriber == true {
           Button("Unsubscribe", systemImage: "minus.circle", role: .destructive) {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         } else {
           Button("Subscribe", systemImage: "plus.circle") {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         }
       }

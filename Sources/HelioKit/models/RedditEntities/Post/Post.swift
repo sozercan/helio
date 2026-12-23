@@ -17,7 +17,7 @@ extension Post {
 
   convenience init(data: T, sub: Subreddit? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let theme = theme ?? InMemoryTheme.shared.currentTheme
-    let data = PostVoteSync.shared.reconciled(data)
+    let data = PostVoteSync.shared.reconciled(data, for: RedditCredentialsManager.selectedAccountID)
     self.init(data: data, typePrefix: "\(Post.prefix)_")
     setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
   }
@@ -39,8 +39,8 @@ extension Post {
   func fetchItself() {
     let fullname = fullname
     Task(priority: .utility) {
-      if let data = await RedditInfoLoader.shared.post(fullname) {
-        let data = PostVoteSync.shared.reconciled(data)
+      if let account = await ScreenAccount.selected?.credential, let data = await RedditInfoLoader.shared.post(fullname, account: account) {
+        let data = PostVoteSync.shared.reconciled(data, for: account.id)
         await MainActor.run {
           withAnimation {
             self.data = data
@@ -273,7 +273,7 @@ extension Post {
     let clearGeneration: UInt64
 
     static func current() -> SeenVisitContext {
-      let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+      let accountID = RedditCredentialsManager.selectedAccountID
       return SeenVisitContext(
         accountID: accountID,
         visitedAt: Date(),
@@ -494,9 +494,9 @@ extension Post {
     return ids
   }
 
-  func reply(_ text: String, credential: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
+  func reply(_ text: String, account: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
     guard let fullname = data?.name else { return .failed }
-    let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
+    let result = await RedditAPI.shared.newReply(text, fullname, account: account)
     if case .submitted = result, let updateComments {
       await MainActor.run {
         withAnimation {
@@ -508,29 +508,35 @@ extension Post {
   }
 
   func refreshPost(
+    account: RedditCredential,
     commentID: String? = nil,
     sort: CommentSortOption = .confidence,
     subreddit: String? = nil,
     full: Bool = true,
-    prefetched: Task<RedditAPI.FetchPostCommentsResponse?, Never>? = nil,
+    prefetched: Task<Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>, Never>? = nil,
     appliesDetails: @MainActor @escaping () -> Bool = { true },
-  ) async -> ([Comment]?, String?)? {
-    guard let subreddit = data?.subreddit ?? subreddit else { return nil }
+  ) async -> Result<[Comment], RequestFailure> {
+    guard let subreddit = data?.subreddit ?? subreddit else { return .failure(.unreadable) }
     let fetched = if let prefetched {
       await prefetched.value
     } else {
-      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort)
+      await RedditAPI.shared.fetchPost(subreddit: subreddit, postID: id, commentID: commentID, sort: sort, account: account)
     }
-    guard let response = fetched else { return nil }
+    let response: RedditAPI.FetchPostCommentsResponse
+    switch fetched {
+    case let .success(answer): response = answer
+    case let .failure(failure): return .failure(failure)
+    }
 
     if full, let actualData = response.post {
       await MainActor.run {
         guard appliesDetails() else { return }
-        var newData = actualData.data?.children?.first?.data.map(PostVoteSync.shared.reconciled)
+        var newData = actualData.data?.children?.first?.data.map { PostVoteSync.shared.reconciled($0, for: account.id) }
         if self.data?.helioSeen == true {
           newData?.helioSeen = true
         }
         self.data = newData
+        PostVoteSync.shared.register(self, for: account.id)
         setupHelioData(data: newData, secondary: false, theme: InMemoryTheme.shared.currentTheme)
         if let newData, let pendingVisit = self.helioData?.pendingRecentlyReadVisit {
           self.helioData?.pendingRecentlyReadVisit = nil
@@ -553,9 +559,9 @@ extension Post {
       Task(priority: .background) { [weak self] in
         await self?.saveSeenComments(comments: data)
       }
-      return (comments, data.after)
+      return .success(comments)
     }
-    return nil
+    return .failure(.unreadable)
   }
 
   private static func prewarmCommentMarkdown(_ roots: [Comment], limit: Int = 40) {
@@ -575,16 +581,16 @@ extension Post {
     walk(roots)
   }
 
-  func saveToggle() async -> Bool {
-    if let data {
+  func saveToggle(account: RedditCredential?) async -> Bool {
+    if let account, let data {
       let prev = data.saved
       await MainActor.run {
         withAnimation {
           self.data?.saved = !prev
         }
       }
-      let success = await RedditAPI.shared.save(!prev, id: data.name)
-      if !(success ?? false) {
+      let success = await RedditAPI.shared.save(!prev, id: data.name, account: account)
+      if !success {
         await MainActor.run {
           withAnimation {
             self.data?.saved = prev
@@ -597,29 +603,34 @@ extension Post {
     return false
   }
 
-  func vote(_ action: RedditAPI.VoteAction) async -> Bool? {
+  func vote(_ action: RedditAPI.VoteAction, account: RedditCredential?) async -> Bool {
+    guard let account else { return false }
     let oldLikes = data?.likes
     let oldUps = data?.ups ?? 0
     var newAction = action
     newAction = action.boolVersion() == oldLikes ? .none : action
     let vote = await MainActor.run { [newAction] in
-      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id, replacing: oldLikes)
+      PostVoteSync.shared.register(self, for: account.id)
+      let vote = PostVoteSync.shared.record(newAction.boolVersion(), for: id, by: account.id, replacing: oldLikes)
       withAnimation(.spring()) {
         data?.likes = newAction.boolVersion()
         data?.ups = oldUps + (action.boolVersion() == oldLikes ? oldLikes == nil ? 0 : -(Int(action.rawValue) ?? 0) : (Int(action.rawValue) ?? 1) * (oldLikes == nil ? 1 : 2))
-        showVoteOnCopies(newAction.boolVersion())
+        for copy in PostVoteSync.shared.shown(id, to: account.id) where copy !== self {
+          copy.data = copy.data.map { PostVoteSync.applying(newAction.boolVersion(), to: $0) }
+        }
       }
       return vote
     }
-    let result = await RedditAPI.shared.vote(newAction, id: fullname)
-    if result == true {
+    let result = await RedditAPI.shared.vote(newAction, id: fullname, account: account)
+    if result {
       PostVoteSync.shared.confirm(vote, for: id)
     } else {
       await MainActor.run {
         guard let fallback = PostVoteSync.shared.fail(vote, for: id) else { return }
         withAnimation(.spring()) {
-          data = data.map { PostVoteSync.applying(fallback.likes, to: $0) }
-          showVoteOnCopies(fallback.likes)
+          for post in PostVoteSync.shared.shown(id, to: account.id) {
+            post.data = post.data.map { PostVoteSync.applying(fallback.likes, to: $0) }
+          }
         }
       }
     }
@@ -627,19 +638,12 @@ extension Post {
   }
 
   @MainActor
-  func joinVoteSync(_ sync: PostVoteSync = .shared) {
-    sync.register(self)
+  func joinVoteSync(_ sync: PostVoteSync = .shared, for accountID: UUID?) {
+    sync.register(self, for: accountID)
     guard let data else { return }
-    let reconciled = sync.reconciled(data)
+    let reconciled = sync.reconciled(data, for: accountID)
     if reconciled.likes != data.likes || reconciled.ups != data.ups {
       self.data = reconciled
-    }
-  }
-
-  @MainActor
-  private func showVoteOnCopies(_ likes: Bool?) {
-    for copy in PostVoteSync.shared.copies(of: id, except: self) {
-      copy.data = copy.data.map { PostVoteSync.applying(likes, to: $0) }
     }
   }
 }

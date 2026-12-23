@@ -7,7 +7,7 @@ struct UserView: View {
   var user: User
   var isOwnProfile = false
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var account
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.navColumn) private var navColumn
   @Environment(\.screenStateScope) private var screenStateScope
@@ -30,45 +30,30 @@ struct UserView: View {
     _lease = State(initialValue: ScreenStates.shared.lease("user", owner: user) { UserViewSession() })
   }
 
-  private var selectedAuthorization: RedditCredential.AuthorizationID? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
-  }
-
   private var isCurrentUser: Bool {
     if isOwnProfile {
       return true
     }
-    guard let selectedAuthorization,
-          let currentAccount = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID),
-          currentAccount.authorizationID == selectedAuthorization
-    else { return false }
-    let currentName = currentAccount.userName ?? RedditCredentialsManager.profile.user?.data?.name
-    guard let currentName,
-          let profileName = user.data?.name ?? (user.id.isEmpty ? nil : user.id)
-    else { return false }
-    return currentName.caseInsensitiveCompare(profileName) == .orderedSame
+    return account?.user?.isNamed(user.data?.name ?? user.id) == true
   }
 
   private var availableSections: [UserListingSection] {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let overviewDataResult = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential), let overviewData = overviewDataResult.0 {
-      Task { await user.redditAPI.updateOverviewSubjectsWithAvatar(subjects: overviewData, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
-
-      let newData: [RedditEntityType]? = overviewData.compactMap {
-        if case let .first(post) = $0 {
-          return .post(post)
-        } else if case let .second(comment) = $0 {
-          return .comment(comment)
-        }
-        return nil
-      }
-
-      return (newData, overviewDataResult.1)
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    let result = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
+    if case let .success(page) = result {
+      Task { await user.redditAPI.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
     }
-    return nil
+    return result.map { page in
+      page.compactMap { item in
+        switch item {
+        case let .first(post): .post(post)
+        case let .second(comment): .comment(comment)
+        }
+      }
+    }
   }
 
   private func toggleSection(_ section: UserListingSection) {
@@ -78,15 +63,15 @@ struct UserView: View {
   }
 
   private func toggleFriend() {
-    guard !updatingFriend, !refreshingUser, let currentFriend = user.data?.is_friend else { return }
-    let account = RedditCredentialsManager.shared.selectedCredential
-    let authorization = account?.authorizationID
+    guard !updatingFriend, !refreshingUser, let currentFriend = user.data?.is_friend, let account, let credential = account.credential else { return }
     updatingFriend = true
     Task {
-      _ = await user.setFriend(!currentFriend, altCredential: account)
-      if RedditCredentialsManager.shared.selectedCredential?.authorizationID == authorization {
-        updatingFriend = false
+      let changed = await user.setFriend(!currentFriend, account: credential)
+      guard ScreenAccount.selected == account else { return }
+      if changed {
+        user.data?.is_friend = !currentFriend
       }
+      updatingFriend = false
     }
   }
 
@@ -94,16 +79,19 @@ struct UserView: View {
     guard !updatingFriend else { return }
     let fetchID = UUID()
     userFetchID = fetchID
-    let account = RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
-    let authorization = account?.authorizationID
+    let account = ScreenAccount.selected
     refreshingUser = true
     profileRefreshFailed = false
     user.data?.is_friend = nil
     let userName = user.data?.name ?? user.id
-    let fetched = await RedditAPI.shared.fetchUser(userName, altCredential: account)
+    let fetched = if let credential = account?.credential {
+      await RedditAPI.shared.fetchUser(userName, account: credential)
+    } else {
+      UserData?.none
+    }
     guard userFetchID == fetchID,
           !Task.isCancelled,
-          selectedAuthorization == authorization
+          ScreenAccount.selected == account
     else { return }
     if let fetched {
       user.data = fetched
@@ -156,7 +144,7 @@ struct UserView: View {
                   }
                 }
                 Button("Message", systemImage: "envelope") {
-                  nav.present(.composeMessage(name))
+                  nav.present(.composeMessage(name, account))
                 }
               }
               .fontSize(14, .medium)
@@ -404,7 +392,7 @@ struct UserView: View {
       .onChange(of: selectedSection) { _, _ in
         forceRefresh = true
       }
-      .onChange(of: selectedAuthorization) { _, _ in
+      .onChange(of: account) { _, _ in
         updatingFriend = false
         if !isCurrentUser, selectedSection.isPrivate {
           selectedSection = .overview

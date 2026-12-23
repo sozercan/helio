@@ -150,9 +150,9 @@ struct DraftAndCacheTests {
     try container.persistentStoreCoordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: URL(fileURLWithPath: "/dev/null"))
     let context = container.viewContext
     var credential = RedditCredential(apiAppID: "example", refreshToken: "placeholder", userName: "example")
-    let author = try #require(ComposerAccount(credential))
-    credential.id = UUID()
-    let other = try #require(ComposerAccount(credential))
+    let author = try #require(ScreenAccount(credential))
+    credential = credential.withID(UUID())
+    let other = try #require(ScreenAccount(credential))
     let keys = author.draftKeys(for: "ExampleSub")
     for key in keys + other.draftKeys(for: "ExampleSub") + ["ExampleSub"] {
       NSManagedObject(entity: entity, insertInto: context).setValue(key, forKey: "subredditName")
@@ -170,16 +170,16 @@ struct DraftAndCacheTests {
 
   @Test func draftKeysSeparateAccountsAndSurviveProfileLoading() throws {
     var first = RedditCredential(apiAppID: "example", refreshToken: "placeholder")
-    let anonymous = try #require(ComposerAccount(first))
-    first.userName = "example"
-    let author = try #require(ComposerAccount(first))
+    let anonymous = try #require(ScreenAccount(first))
+    first.user = .init(name: "example")
+    let author = try #require(ScreenAccount(first))
     var other = first
-    other.id = UUID()
-    let otherAccount = try #require(ComposerAccount(other))
+    other = other.withID(UUID())
+    let otherAccount = try #require(ScreenAccount(other))
     var replaced = first
-    replaced.userName = "another"
-    replaced.refreshToken = "different-placeholder"
-    let replacement = try #require(ComposerAccount(replaced))
+    replaced.user = .init(name: "another")
+    replaced.replaceGrant("different-placeholder")
+    let replacement = try #require(ScreenAccount(replaced))
     for destination in ["example", "t3_example", "t1_example", "edit:t1_example"] {
       let keys = Set(author.draftKeys(for: destination))
       #expect(!keys.contains(destination))
@@ -187,6 +187,6 @@ struct DraftAndCacheTests {
       #expect(keys.isDisjoint(with: otherAccount.draftKeys(for: destination)))
       #expect(keys.isDisjoint(with: replacement.draftKeys(for: destination)))
     }
-    #expect(ComposerAccount(nil) == nil)
+    #expect(ScreenAccount(nil) == nil)
   }
 }

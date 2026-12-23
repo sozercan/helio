@@ -20,15 +20,15 @@ struct InfoAuthorizationTests {
     let selected = Mutex(account())
     let calls = Mutex(0)
     let old = try post(liked: true), new = try post(liked: false)
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { candidate in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { candidate in
       selected.withLock { $0.authorizationID == candidate.authorizationID }
     }, fetch: { _, _, candidate in
       calls.withLock { $0 += 1 }
       return [.post(candidate.refreshToken == "placeholder-first-grant" ? old : new)]
     })
-    let first = await loader.post("t3_a")
-    selected.withLock { $0.refreshToken = "placeholder-replacement-grant" }
-    let second = await loader.post("t3_a")
+    let first = await loader.post("t3_a", account: selected.withLock { $0 })
+    selected.withLock { $0.replaceGrant("placeholder-replacement-grant") }
+    let second = await loader.post("t3_a", account: selected.withLock { $0 })
     #expect(first?.likes == true)
     #expect(second?.likes == false)
     let observed1 = calls.withLock { $0 }
@@ -39,34 +39,15 @@ struct InfoAuthorizationTests {
     let selected = Mutex(account())
     let calls = Mutex(0)
     let data = try post()
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { _ in true }, fetch: { _, _, _ in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { _ in true }, fetch: { _, _, _ in
       calls.withLock { $0 += 1 }
       return [.post(data)]
     })
-    _ = await loader.post("t3_a")
-    selected.withLock { $0.accessToken = .init(token: "placeholder-new-access-token", expiration: 3600, lastRefresh: Date()) }
-    _ = await loader.post("t3_a")
+    _ = await loader.post("t3_a", account: selected.withLock { $0 })
+    selected.withLock { $0.replaceToken(.init(token: "placeholder-new-access-token", expiration: 3600, lastRefresh: Date())) }
+    _ = await loader.post("t3_a", account: selected.withLock { $0 })
     let observed2 = calls.withLock { $0 }
     #expect(observed2 == 1)
-  }
-
-  @Test func noAccountNeverBecomesADeferredSelectedAccount() async throws {
-    let selected = Mutex<RedditCredential?>(nil)
-    let calls = Mutex(0)
-    let data = try post()
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { _ in true }, fetch: { _, _, _ in
-      calls.withLock { $0 += 1 }
-      return [.post(data)]
-    })
-    let missing = await loader.post("t3_a")
-    #expect(missing == nil)
-    let observed3 = calls.withLock { $0 }
-    #expect(observed3 == 0)
-    selected.withLock { $0 = account() }
-    let found = await loader.post("t3_a")
-    #expect(found?.id == "a")
-    let observed4 = calls.withLock { $0 }
-    #expect(observed4 == 1)
   }
 
   private actor Fetch {
@@ -102,17 +83,17 @@ struct InfoAuthorizationTests {
     let selected = Mutex<RedditCredential?>(credential)
     let fetch = Fetch()
     let data = try post()
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { candidate in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { candidate in
       selected.withLock { $0?.authorizationID == candidate.authorizationID }
     }, fetch: { _, _, _ in await fetch.call() })
-    let first = Task { await loader.post("t3_a") }
+    let first = Task { await loader.post("t3_a", account: credential) }
     await fetch.waitForCalls(1)
     selected.withLock { $0 = nil }
     await fetch.complete(0, with: [.post(data)])
     let removed = await first.value
     #expect(removed == nil)
     selected.withLock { $0 = credential }
-    let second = Task { await loader.post("t3_a") }
+    let second = Task { await loader.post("t3_a", account: credential) }
     await fetch.waitForCalls(2)
     await fetch.complete(1, with: [.post(data)])
     let restored = await second.value
@@ -150,17 +131,18 @@ struct InfoAuthorizationTests {
   }
 
   @Test func revokedQueuedAuthorizationIsRejectedBeforeNetworkDispatch() async {
-    let selected = Mutex<RedditCredential?>(account())
+    let credential = account()
+    let selected = Mutex<RedditCredential?>(credential)
     let gate = CheckGate()
     let calls = Mutex(0)
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { candidate in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { candidate in
       await gate.check()
       return selected.withLock { $0?.authorizationID == candidate.authorizationID }
     }, fetch: { _, _, _ in
       calls.withLock { $0 += 1 }
       return []
     })
-    let task = Task { await loader.post("t3_a") }
+    let task = Task { await loader.post("t3_a", account: credential) }
     await gate.waitForCheck()
     selected.withLock { $0 = nil }
     await gate.release()

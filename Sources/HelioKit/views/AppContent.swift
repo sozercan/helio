@@ -5,6 +5,7 @@ struct AppContent: View {
   let window: WindowState
   @Environment(\.scenePhase) var scenePhase
 
+  @Default(.GeneralDefSettings) private var generalDefSettings
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
 
@@ -17,6 +18,7 @@ struct AppContent: View {
     }
     .whatsNewSheet()
     .logOutConfirmation()
+    .environment(\.screenAccount, ScreenAccount(RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)))
     .environment(\.useTheme, InMemoryTheme.shared.currentTheme)
     .environment(\.enableSwipeAnywhere, behaviorDefSettings.enableSwipeAnywhere)
     .readsWindowMetrics()

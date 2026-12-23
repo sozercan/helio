@@ -96,7 +96,7 @@ struct AccountListSyncAuthorizationTests {
   func sameUUIDReauthorizationRejectsStaleSubscriptionWrites(emptyResponse: Bool) async throws {
     let old = credential("placeholder-old-grant")
     var replacement = old
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     let manager = RedditCredentialsManager(credentials: [replacement])
     let context = try context()
     let api = RedditAPI()
@@ -116,7 +116,7 @@ struct AccountListSyncAuthorizationTests {
   func sameUUIDReauthorizationRejectsStaleMultiWrites(emptyResponse: Bool) async throws {
     let old = credential("placeholder-old-grant")
     var replacement = old
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     let manager = RedditCredentialsManager(credentials: [replacement])
     let context = try context()
     let api = RedditAPI()
@@ -141,7 +141,7 @@ struct AccountListSyncAuthorizationTests {
     let multisSeeded = try await api.updateMultisInCoreData(with: multis([("kept", "Kept")]), account: old, credentialsManager: original, context: context)
     #expect(subsSeeded && multisSeeded)
     var cleared = old
-    cleared.clearIdentity()
+    cleared.signOut()
     let manager = RedditCredentialsManager(credentials: revoked ? [cleared] : [])
     let before = try savedLists(in: context, account: old)
     let subsAccepted = await api.updateSubsInCoreData(with: [], account: old, credentialsManager: manager, context: context)
@@ -155,7 +155,7 @@ struct AccountListSyncAuthorizationTests {
     let selected = credential("placeholder-selected-grant")
     let captured = credential("placeholder-background-grant")
     var renewed = captured
-    renewed.accessToken = .init(token: "placeholder-renewed-access-token", expiration: 3600, lastRefresh: Date())
+    renewed.replaceToken(.init(token: "placeholder-renewed-access-token", expiration: 3600, lastRefresh: Date()))
     let manager = RedditCredentialsManager(credentials: [selected, renewed])
     #expect(manager.selectedCredential?.id == selected.id)
     let context = try context()
@@ -178,14 +178,14 @@ struct AccountListSyncAuthorizationTests {
 
   @Test func syncCompletionRechecksGrantMembershipBeforeAdvancingTimestamp() {
     let captured = credential("placeholder-old-grant")
-    let key = "\(captured.id.uuidString)|\(captured.userName ?? "")"
+    let key = captured.id.uuidString
     defer { Defaults[.subsSyncedAt].removeValue(forKey: key) }
     let original = RedditCredentialsManager(credentials: [captured])
     let previous = Date(timeIntervalSince1970: 1)
     let originalAccepted = original.markSubscriptionsSynced(for: captured, at: previous)
     #expect(originalAccepted)
     var replacement = captured
-    replacement.refreshToken = "placeholder-replacement-grant"
+    replacement.replaceGrant("placeholder-replacement-grant")
     let manager = RedditCredentialsManager(credentials: [replacement])
     let staleAccepted = manager.markSubscriptionsSynced(for: captured, at: Date(timeIntervalSince1970: 2))
     #expect(!staleAccepted)
@@ -226,10 +226,9 @@ struct AccountListSyncAuthorizationTests {
     let captured = credential("placeholder-old-grant")
     var current = captured
     if replacedClient {
-      current.apiAppID = "placeholder-replacement-client"
-      current.refreshToken = "placeholder-current-grant"
+      current.replaceGrant("placeholder-current-grant", appID: "placeholder-replacement-client")
     } else {
-      current.refreshToken = "placeholder-current-grant"
+      current.replaceGrant("placeholder-current-grant")
     }
     let manager = RedditCredentialsManager(credentials: [current])
     let context = try context()
@@ -260,7 +259,7 @@ struct AccountListSyncAuthorizationTests {
     let accepted5 = await originalLists.setSubscription(true, subreddit: data)
     #expect(accepted5)
     var cleared = captured
-    cleared.clearIdentity()
+    cleared.signOut()
     let manager = RedditCredentialsManager(credentials: revoked ? [cleared] : [])
     let staleLists = try #require(AccountListPersistence(account: captured, credentialsManager: manager, context: context))
     let accepted6 = await staleLists.setSubscription(false, subreddit: data, expecting: true)
@@ -306,7 +305,7 @@ struct AccountListSyncAuthorizationTests {
     let selected = credential("placeholder-selected-grant")
     let captured = credential("placeholder-background-grant")
     var renewed = captured
-    renewed.accessToken = .init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date())
+    renewed.replaceToken(.init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date()))
     let manager = RedditCredentialsManager(credentials: [selected, renewed])
     let context = try context()
     let selectedLists = try #require(AccountListPersistence(account: selected, credentialsManager: manager, context: context))
@@ -340,7 +339,7 @@ struct AccountListSyncAuthorizationTests {
     let selected = credential("placeholder-selected-grant")
     let captured = credential("placeholder-background-grant")
     var renewed = captured
-    renewed.accessToken = .init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date())
+    renewed.replaceToken(.init(token: "placeholder-renewed-token", expiration: 3600, lastRefresh: Date()))
     let manager = RedditCredentialsManager(credentials: [selected, renewed])
     let context = try context()
     let selectedLists = try #require(AccountListPersistence(account: selected, credentialsManager: manager, context: context))
@@ -482,9 +481,9 @@ extension AccountListSyncAuthorizationTests {
     #expect(!gate.timedOut)
     var updated = captured
     if replaceGrant {
-      updated.refreshToken = "placeholder-replacement-grant"
+      updated.replaceGrant("placeholder-replacement-grant")
     } else {
-      updated.userName = "placeholder-edited-name"
+      updated.user = .init(name: "placeholder-edited-name")
     }
     manager.saveCred(updated)
     gate.release()

@@ -1,28 +1,14 @@
-import Alamofire
 import Defaults
 import Foundation
 
 extension RedditAPI {
-  func searchInSubreddit(_ subreddit: String?, _ advanced: AdvancedPostsSearch, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
+  func searchInSubreddit(_ subreddit: String?, _ advanced: AdvancedPostsSearch, account: RedditCredential) async -> PageResult<Either<PostData, CommentData>> {
     var url = "\(RedditAPI.redditApiURLBase)"
     if let subreddit, let subName = SubMetaFormatter(name: subreddit).name {
       url += "/r/\(subName)"
     }
     url += "/search.json"
-    switch await self.doRequest(
-      url,
-      method: .get,
-      params: advanced,
-      paramsLocation: .queryString,
-      decodable: Listing<Either<PostData, CommentData>>.self,
-      altCredential: altCredential,
-      webSessionAuth: .cookie(),
-    ) {
-    case let .success(data):
-      return (data.data?.children, data.data?.after)
-    case .failure:
-      return nil
-    }
+    return await fetchPage(url, params: advanced, account: account, webSessionAuth: .cookie())
   }
 
   struct AdvancedPostsSearch: Encodable {

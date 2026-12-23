@@ -2,8 +2,7 @@ import NukeUI
 import SwiftUI
 
 struct CredentialEditView: View {
-  var credential: RedditCredential
-  @Binding var draftCredential: RedditCredential
+  @Binding var draft: CredentialDraft
   @Binding var navPath: [CredentialEditStack.Mode]
 
   @Environment(\.useTheme) private var theme
@@ -11,12 +10,12 @@ struct CredentialEditView: View {
   @Environment(\.dismiss) private var dismiss
 
   var creating: Bool {
-    !draftCredential.isInKeychain()
+    !draft.original.isInKeychain()
   }
 
   func showBtns() -> some View {
     VStack(spacing: creating ? 16 : 14) {
-      BigCredBtn(nav: $navPath, img: { AppMark(size: 52) }, title: draftCredential.isWebSession ? "Sign in again" : "Sign in with Reddit", description: "Sign in on Reddit's website. No API key needed.", page: .webLogin, recommended: true)
+      BigCredBtn(nav: $navPath, img: { AppMark(size: 52) }, title: draft.account.isWebSession ? "Sign in again" : "Sign in with Reddit", description: "Sign in on Reddit's website. No API key needed.", page: .webLogin, recommended: true)
 
       Text("Or use an API key you already have")
         .fontSize(15, .semibold)
@@ -31,7 +30,7 @@ struct CredentialEditView: View {
   }
 
   var body: some View {
-    let anyChanges = credential != draftCredential
+    let account = draft.account
     let accentColor = theme.general.accentColor.cs(cs).color()
 
     Group {
@@ -54,16 +53,16 @@ struct CredentialEditView: View {
       } else {
         ScrollView {
           VStack(alignment: .leading, spacing: 24) {
-            EditCredentialProfile(pictureURL: draftCredential.profilePicture, username: draftCredential.userName ?? "New credential", statusInfo: draftCredential.validationStatus.getMeta())
+            EditCredentialProfile(pictureURL: account.profilePicture, username: account.userName ?? "New credential", statusInfo: account.validationStatus.getMeta())
 
-            EditCredWhatToDoBanner(draftCredential: $draftCredential)
+            EditCredWhatToDoBanner(draft: $draft)
 
             VStack(alignment: .leading, spacing: 10) {
               Text("What else can you do").fontSize(21, .semibold)
               showBtns()
             }
           }
-          .animation(.spring, value: draftCredential.validationStatus)
+          .animation(.spring, value: account.validationStatus)
           .padding(.all, 16)
         }
       }
@@ -71,9 +70,9 @@ struct CredentialEditView: View {
     .themedListBG(theme.lists.bg)
     .toolbar {
       ToolbarItem(placement: .topBarLeading) { Button("Cancel", role: .destructive) { dismiss() } }
-      ToolbarItem(placement: .topBarTrailing) { Button("Save") { RedditCredentialsManager.shared.saveDraft(draftCredential, openedAs: credential)
+      ToolbarItem(placement: .topBarTrailing) { Button("Save") { RedditCredentialsManager.shared.saveDraft(draft)
         dismiss()
-      }.disabled(!anyChanges) }
+      }.disabled(!draft.hasChanges) }
     }
     .multilineTextAlignment(.center)
     .navigationTitle(creating ? "New credential" : "Edit credential")

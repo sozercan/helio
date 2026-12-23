@@ -250,7 +250,7 @@ struct RelayoutTests {
       capturedWidths.append(context.contentWidth)
       fetchedPost.setupHelioData(contentWidth: context.contentWidth, theme: self.theme, fetchAvatar: false)
       managerRef?.contentWidth = 700
-      return ([.post(fetchedPost)], "after-1")
+      return .page([.post(fetchedPost)], "after-1")
     })
     managerRef = manager
 

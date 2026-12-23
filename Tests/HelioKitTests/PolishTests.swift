@@ -43,12 +43,6 @@ struct PolishTests {
     #expect(RedditAPI.normalizedMultiPath("/user/someone/m/tech") == "/user/someone/m/tech")
   }
 
-  @Test func countsAnEmptyReplyToAMultiChangeAsSuccess() {
-    #expect(RedditAPI.multiRequestSucceeded(.success("{}")))
-    #expect(RedditAPI.multiRequestSucceeded(.failure(.responseSerializationFailed(reason: .inputDataNilOrZeroLength))))
-    #expect(!RedditAPI.multiRequestSucceeded(.failure(.responseValidationFailed(reason: .unacceptableStatusCode(code: 403)))))
-  }
-
   @Test func letsYouEditOnlyYourOwnMultis() {
     #expect(RedditAPI.canEditMulti(path: "/user/Someone/m/tech", userName: "someone"))
     #expect(!RedditAPI.canEditMulti(path: "/user/other/m/tech", userName: "someone"))

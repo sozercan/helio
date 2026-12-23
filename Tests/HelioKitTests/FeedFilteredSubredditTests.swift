@@ -31,7 +31,7 @@ struct FeedFilteredSubredditTests {
       filteredSubreddits: { ["pics"] },
       currentCredential: { Self.testCredential },
       fetchFn: { after, _, _, _, _ in
-        after == nil ? ([post("a", subreddit: "Pics"), post("b", subreddit: "swift")], "p2") : ([], nil)
+        after == nil ? .page([post("a", subreddit: "Pics"), post("b", subreddit: "swift")], "p2") : .page([], nil)
       },
     )
     await manager.reload()
@@ -48,7 +48,7 @@ struct FeedFilteredSubredditTests {
       currentCredential: { Self.testCredential },
       fetchFn: { after, _, _, _, _ in
         requested.append(after)
-        return after == nil ? ([post("a", subreddit: "pics")], "p2") : ([post("b", subreddit: "swift")], "p3")
+        return after == nil ? .page([post("a", subreddit: "pics")], "p2") : .page([post("b", subreddit: "swift")], "p3")
       },
     )
     await manager.reload()
@@ -63,7 +63,7 @@ struct FeedFilteredSubredditTests {
       sorting: nil,
       filteredSubreddits: { ["pics"] },
       currentCredential: { Self.testCredential },
-      fetchFn: { _, _, _, _, _ in ([post("a", subreddit: "pics")], nil) },
+      fetchFn: { _, _, _, _, _ in .page([post("a", subreddit: "pics")], nil) },
     )
     await manager.reload()
 
@@ -78,7 +78,7 @@ struct FeedFilteredSubredditTests {
       filteredSubreddits: { filtered },
       currentCredential: { Self.testCredential },
       fetchFn: { after, _, _, _, _ in
-        after == nil ? ([post("a", subreddit: "pics"), post("b", subreddit: "swift")], "p2") : ([post("c", subreddit: "swift")], nil)
+        after == nil ? .page([post("a", subreddit: "pics"), post("b", subreddit: "swift")], "p2") : .page([post("c", subreddit: "swift")], nil)
       },
     )
     await manager.reload()
@@ -103,13 +103,13 @@ struct FeedFilteredSubredditTests {
       currentCredential: { Self.testCredential },
       fetchFn: { after, _, _, _, context in
         requested.append(after)
-        let page: [PostData] = after == nil ? [PostData.fixture(id: "a", subreddit: "pics")] : [PostData.fixture(id: "b", subreddit: "swift")]
-        let shown = context.visibility.visible(page).map { data -> RedditEntityType in
+        let posts: [PostData] = after == nil ? [PostData.fixture(id: "a", subreddit: "pics")] : [PostData.fixture(id: "b", subreddit: "swift")]
+        return .success(Page(items: posts, after: after == nil ? "p2" : nil).compactMap { data in
+          guard !context.visibility.hides(data) else { return nil }
           let post = Post(id: data.id)
           post.data = data
           return .post(post)
-        }
-        return (shown, after == nil ? "p2" : nil)
+        })
       },
     )
     await manager.reload()
@@ -127,7 +127,7 @@ struct FeedFilteredSubredditTests {
       currentCredential: { Self.testCredential },
       fetchFn: { _, _, _, _, context in
         visibility = context.visibility
-        return ([], nil)
+        return .page([], nil)
       },
     )
     await manager.reload()

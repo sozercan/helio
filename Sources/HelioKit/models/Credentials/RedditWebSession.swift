@@ -43,7 +43,7 @@ enum RedditWebSession {
 
   private static func requestToken(cookies: String, userAgent: String) async -> MintResult {
     var setCookies: [HTTPCookie] = []
-    let result = await RedditAPI.shared._doRequest(authenticated: false) { _ in
+    let result = await RedditAPI.shared._doRequest(account: nil) { _ in
       var headers: HTTPHeaders = ["User-Agent": userAgent, "Cookie": cookies]
       headers.add(.authorization(username: clientID, password: ""))
       let response = await AF.request(
@@ -62,7 +62,7 @@ enum RedditWebSession {
       if let fields = response.response?.headers.dictionary, let url = response.request?.url {
         setCookies = HTTPCookie.cookies(withResponseHeaderFields: fields, for: url)
       }
-      return response.result
+      return response.result.mapError(RequestFailure.init)
     }
 
     switch result {
@@ -79,11 +79,11 @@ enum RedditWebSession {
                       cookies: merging(cookies, with: setCookies))
       }
     case let .failure(error):
-      if error.responseCode == 401 {
+      if error == .status(401) {
         logger.notice("Token service refused the web session (401)")
         return .signedOut
       }
-      logger.error("Web session token request failed: \(error.localizedDescription, privacy: .public)")
+      logger.error("Web session token request failed: \(error.logKind, privacy: .public)")
       return .failed
     }
   }
@@ -195,29 +195,19 @@ enum RedditWebSession {
     case failed
   }
 
-  static func signIn(_ credential: RedditCredential, cookies: String, userAgent: String) async -> SignInResult {
-    var signedIn = credential
-    signedIn.apiAppID = ""
-    signedIn.apiAppSecret = ""
-    signedIn.clearIdentity()
-    signedIn.signInMethod = .webSession
-    signedIn.webSessionCookies = cookies
-    signedIn.userAgent = userAgent
-
-    let token: RedditCredential.AccessToken
-    let renewedCookies: String
+  static func signIn(id: UUID, cookies: String, userAgent: String) async -> SignInResult {
+    var session: RedditCredential.WebSession
     switch await mintToken(cookies: cookies, userAgent: userAgent) {
     case let .token(minted, cookies):
-      token = minted
-      renewedCookies = cookies
+      session = .init(cookies: cookies, accessToken: minted)
     case .signedOut:
       return .signedOut
     case .failed:
       return .failed
     }
-    signedIn.accessToken = token
-    signedIn.webSessionCookies = renewedCookies
-    let me = await RedditAPI.shared.doRequest("\(RedditAPI.redditApiURLBase)/api/v1/me", method: .get, decodable: UserData.self, altCredential: signedIn, saveToken: false)
+    var signedIn = RedditCredential(id: id, signIn: .webSession(session))
+    signedIn.userAgent = userAgent
+    let me = await RedditAPI.shared.doRequest("\(RedditAPI.redditApiURLBase)/api/v1/me", method: .get, decodable: UserData.self, account: signedIn, saveToken: false)
     guard case let .success(me) = me else { return .failed }
     signedIn.setProfile(from: me)
     return .signedIn(signedIn)

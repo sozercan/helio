@@ -12,18 +12,22 @@ final class FeedItemsManager {
     var visibility = PostVisibility()
   }
 
-  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
+  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> PageResult<RedditEntityType>
 
   enum Load { case reload, page }
 
   enum DisplayMode: Equatable {
-    case loading, empty, items, endOfFeed, onlyHiddenPosts, error(Load)
+    case loading, empty, items, endOfFeed, onlyHiddenPosts, error(Load, RequestFailure)
 
     var isError: Bool {
-      if case .error = self {
-        return true
+      failedLoad != nil
+    }
+
+    var failedLoad: Load? {
+      if case let .error(load, _) = self {
+        return load
       }
-      return false
+      return nil
     }
   }
 
@@ -86,9 +90,9 @@ final class FeedItemsManager {
   @ObservationIgnored var windowHeight: Double = 0
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
-  private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String?) -> Date?
+  private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
   private let sleepUntil: @Sendable (Date) async -> Void
-  @ObservationIgnored private var authorization: RedditCredential.AuthorizationID?
+  private(set) var account: ScreenAccount?
   private let prefetchRange = 2
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
@@ -114,7 +118,7 @@ final class FeedItemsManager {
     includesHiddenPosts: @escaping @MainActor () -> Bool = { false },
     contentWidth: Double = .screenW,
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
-    rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String?) -> Date? = { credential, host in
+    rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String) -> Date? = { credential, host in
       RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
     },
     sleepUntil: @escaping @Sendable (Date) async -> Void = { date in
@@ -187,14 +191,14 @@ final class FeedItemsManager {
   }
 
   func retry() async {
-    guard !Task.isCancelled, case let .error(load) = displayMode else { return }
+    guard !Task.isCancelled, let load = displayMode.failedLoad else { return }
     await startFetch(load)?.value
   }
 
   private func startFetch(_ requested: Load, clearItems: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
-    let accountChanged = initialLoadStarted && authorization != currentAuthorization
+    let accountChanged = initialLoadStarted && account?.authorization != currentAuthorization
     let load: Load = accountChanged ? .reload : requested
     switch load {
     case .page:
@@ -204,11 +208,11 @@ final class FeedItemsManager {
         }
         return current.task
       }
-      if displayMode == .error(.reload) {
+      if displayMode.failedLoad == .reload {
         loadMoreHeldBack = loadMoreHeldBack || !entities.isEmpty
         return nil
       }
-      guard canLoadMore || (displayMode == .error(.page) && lastElementId != nil) else { return nil }
+      guard canLoadMore || (displayMode.failedLoad == .page && lastElementId != nil) else { return nil }
     case .reload:
       if clearItems || accountChanged {
         discardResults()
@@ -222,11 +226,13 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
     initialLoadStarted = true
-    authorization = currentAuthorization
+    if account != ScreenAccount(credential) {
+      account = ScreenAccount(credential)
+    }
     let resetAt = credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) }
     guard let credential, resetAt == nil else {
       isLoadingMore = false
-      withAnimation { displayMode = .error(load) }
+      withAnimation { displayMode = .error(load, resetAt.map { .rateLimited(until: $0) } ?? .notSignedIn) }
       if let resetAt {
         scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization)
       }
@@ -244,7 +250,7 @@ final class FeedItemsManager {
       guard current?.id == requestID else { return }
       current = nil
       isLoadingMore = false
-      if displayMode.isError, let resetAt = rateLimitedUntil(credential, nil) {
+      if case let .error(_, .rateLimited(until: resetAt?)) = displayMode {
         scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
       } else if !paging, !displayMode.isError {
         let resumePaging = loadMoreHeldBack
@@ -268,13 +274,19 @@ final class FeedItemsManager {
     let context = FetchContext(limit: request.chunkSize, credential: request.credential, contentWidth: contentWidth, visibility: visibility)
     let result = await fetchFn(cursor, query.sorting, query.search, query.flair, context)
     guard isCurrent() else { return }
-    guard let (fetchedEntities, after) = result, let fetchedEntities else {
-      withAnimation { displayMode = .error(cursor == nil ? .reload : .page) }
+    let page: Page<RedditEntityType>
+    switch result {
+    case let .success(fetched):
+      page = fetched
+    case let .failure(failure):
+      withAnimation { displayMode = .error(cursor == nil ? .reload : .page, failure) }
       return
     }
 
-    let hiddenBeforeInit = visibility.tally.count
-    let reachedEnd = after == nil || (fetchedEntities.isEmpty && hiddenBeforeInit == 0)
+    let fetchedEntities = page.items
+    let after = page.after
+    let leftOut = page.leftOut + page.skipped
+    let reachedEnd = after == nil || (fetchedEntities.isEmpty && leftOut == 0)
     let shownEntities = withoutHiddenPosts(fetchedEntities)
     let currentWidth = contentWidth
     if currentWidth > 0 {
@@ -284,7 +296,7 @@ final class FeedItemsManager {
         post.relayout(contentWidth: currentWidth, theme: currentTheme, windowHeight: currentHeight)
       }
     }
-    let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || hiddenBeforeInit > 0) && !reachedEnd
+    let onlyHiddenPosts = shownEntities.isEmpty && (!fetchedEntities.isEmpty || leftOut > 0) && !reachedEnd
     let skipPage = onlyHiddenPosts && hiddenPagesInARow < maxHiddenPagesInARow
 
     if cursor == nil {

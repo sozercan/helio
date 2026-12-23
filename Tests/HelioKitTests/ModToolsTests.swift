@@ -64,15 +64,16 @@ struct ModToolsTests {
       ["kind": "t5", "data": ["id": "x"]],
     ]]]
     let decoded = try JSONDecoder().decode(RedditAPI.ModQueueListing.self, from: JSONSerialization.data(withJSONObject: listing))
-    #expect(decoded.data?.after == "t3_next")
-    #expect(decoded.items.count == 2)
-    #expect(decoded.skipped == 1)
-    if case let .comment(data) = decoded.items.first {
+    let page = try #require(decoded.page)
+    #expect(page.after == "t3_next")
+    #expect(page.items.count == 2)
+    #expect(page.skipped == 1)
+    if case let .comment(data) = page.items.first {
       #expect(data.mod_reports == [["spam", "somemod"]])
     } else {
       Issue.record("Expected the comment first")
     }
-    if case let .post(data) = decoded.items.last {
+    if case let .post(data) = page.items.last {
       #expect(data.banned_at_utc == 1_700_000_000)
     } else {
       Issue.record("Expected the post second")

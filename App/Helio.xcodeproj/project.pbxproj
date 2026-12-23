@@ -226,6 +226,7 @@
 		EC61D8762B4B47E200B236FF /* spinner.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = spinner.json; sourceTree = "<group>"; };
 		EC6CBE322A7D6BF80089EAA0 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ../README.md; sourceTree = "<group>"; };
 		EC6CBE342A7D6E760089EAA0 /* LICENSE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ../LICENSE.md; sourceTree = "<group>"; };
+		EC8F347D2A6CEBD600EB8249 /* Helio 2.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Helio 2.xcdatamodel"; sourceTree = "<group>"; };
 		EC8F347B2A6CEBD600EB8249 /* Helio.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Helio.xcdatamodel; sourceTree = "<group>"; };
 		EC982A2E2B4A267200FFE582 /* edit-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "edit-appear.json"; sourceTree = "<group>"; };
 		EC982A372B4A6BE200FFE582 /* confetti.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = confetti.json; sourceTree = "<group>"; };
@@ -1380,9 +1381,10 @@
 		EC8F347A2A6CEBD600EB8249 /* Helio.xcdatamodeld */ = {
 			isa = XCVersionGroup;
 			children = (
+				EC8F347D2A6CEBD600EB8249 /* Helio 2.xcdatamodel */,
 				EC8F347B2A6CEBD600EB8249 /* Helio.xcdatamodel */,
 			);
-			currentVersion = EC8F347B2A6CEBD600EB8249 /* Helio.xcdatamodel */;
+			currentVersion = EC8F347D2A6CEBD600EB8249 /* Helio 2.xcdatamodel */;
 			path = Helio.xcdatamodeld;
 			sourceTree = "<group>";
 			versionGroupType = wrapper.xcdatamodel;

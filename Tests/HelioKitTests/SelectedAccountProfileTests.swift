@@ -77,7 +77,7 @@ struct SelectedAccountProfileTests {
     let profile = SelectedAccountProfile(currentAccount: { selected }, fetch: fetch.call)
     let first = try #require(profile.reload())
     await fetch.waitForCalls(1)
-    selected?.refreshToken = "placeholder-new-authorization"
+    selected?.replaceGrant("placeholder-new-authorization")
     let second = try #require(profile.reload())
     await fetch.waitForCalls(2)
     #expect(fetch.accounts[0].id == fetch.accounts[1].id)
@@ -106,7 +106,7 @@ struct SelectedAccountProfileTests {
 
   @Test func missingAuthorizationDoesNotFetch() {
     let fetch = Fetch()
-    let selected = RedditCredential(apiAppID: "placeholder-client-id")
+    let selected = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: nil)
     let profile = SelectedAccountProfile(currentAccount: { selected }, fetch: fetch.call)
     #expect(profile.reload() == nil)
     #expect(fetch.accounts.isEmpty)

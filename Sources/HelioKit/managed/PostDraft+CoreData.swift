@@ -11,6 +11,10 @@ public extension PostDraft {
 
   @NSManaged var flairID: String?
   @NSManaged var flairText: String?
+  @NSManaged var kind: String?
+  @NSManaged var nsfw: Bool
+  @NSManaged var sendReplies: Bool
+  @NSManaged var spoiler: Bool
   @NSManaged var subredditName: String?
   @NSManaged var text: String?
   @NSManaged var timestamp: Date?

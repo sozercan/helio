@@ -57,6 +57,7 @@ struct CommentLinkContent: View {
   @State private var autoCollapsing = false
   @Environment(\.revealComment) private var revealComment
   @State private var voteHapticTrigger = 0
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
     let theme = selectedTheme.comments
@@ -154,7 +155,7 @@ struct CommentLinkContent: View {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .up)
+                    _ = await comment.vote(action: .up, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.up")
@@ -174,7 +175,7 @@ struct CommentLinkContent: View {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .down)
+                    _ = await comment.vote(action: .down, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.down")
@@ -365,6 +366,7 @@ struct CommentLinkContent: View {
 
 struct CommentLinkActions: View {
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   var comment: Comment
   var data: CommentData
 
@@ -397,7 +399,7 @@ struct CommentLinkActions: View {
       }
     }
 
-    if let author = data.author, PostModerationMenu.canBlock(author: author) {
+    if let author = data.author, PostModerationMenu.canBlock(author: author, account: account) {
       Button("Tag u/\(author)…", systemImage: "tag") {
         nav.present(.userTag(author))
       }

@@ -7,11 +7,8 @@ struct MultiPostsView: View {
   @Environment(\.useTheme) private var selectedTheme
   @Default(.SubredditFeedDefSettings) var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let sorting, let result = await multi.fetchPosts(sort: sorting, after: lastElementId, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let newPosts = result.0 {
-      return (newPosts, result.1)
-    }
-    return nil
+  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
+    await multi.fetchPosts(sort: sorting ?? .best, after: lastElementId, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
   }
 
   var body: some View {

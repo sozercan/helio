@@ -15,8 +15,8 @@ struct RedditWebLoginView: View {
     case wrongAccount(signedIn: RedditCredential)
   }
 
-  private var expectedUserName: String? {
-    credential.isInKeychain() ? credential.userName : nil
+  private var expectedUser: RedditUser? {
+    credential.isInKeychain() ? credential.user : nil
   }
 
   var body: some View {
@@ -42,13 +42,11 @@ struct RedditWebLoginView: View {
               .buttonStyle(.action)
           case let .wrongAccount(signedIn):
             Image(systemName: "person.crop.circle.badge.exclamationmark.fill").fontSize(40).foregroundStyle(.orange)
-            Text("You signed in as u/\(signedIn.userName ?? "?"), not u/\(expectedUserName ?? "?")").fontSize(17, .semibold)
-            Button("Sign in as u/\(expectedUserName ?? "?")", systemImage: "arrow.clockwise", action: startOver)
+            Text("You signed in as u/\(signedIn.userName ?? "?"), not u/\(expectedUser?.name ?? "?")").fontSize(17, .semibold)
+            Button("Sign in as u/\(expectedUser?.name ?? "?")", systemImage: "arrow.clockwise", action: startOver)
               .buttonStyle(.action)
             Button("Add u/\(signedIn.userName ?? "?") as another account") {
-              var added = signedIn
-              added.id = UUID()
-              save(added)
+              save(signedIn.withID(UUID()))
             }
             .buttonStyle(.actionOutlined)
           }
@@ -59,7 +57,7 @@ struct RedditWebLoginView: View {
         .background(.background)
       }
     }
-    .navigationTitle(expectedUserName.map { "Sign in as u/\($0)" } ?? "Sign in to Reddit")
+    .navigationTitle(expectedUser.map { "Sign in as u/\($0.name)" } ?? "Sign in to Reddit")
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(phase == .finishing)
     .interactiveDismissDisabled(phase == .finishing)
@@ -78,14 +76,14 @@ struct RedditWebLoginView: View {
   @MainActor
   private func finish(cookies: String, userAgent: String) async -> Bool {
     phase = .finishing
-    switch await RedditWebSession.signIn(credential, cookies: cookies, userAgent: userAgent) {
+    switch await RedditWebSession.signIn(id: credential.id, cookies: cookies, userAgent: userAgent) {
     case .signedOut:
       phase = .browsing
       return false
     case .failed:
       phase = .failed
     case let .signedIn(signedIn):
-      if let expectedUserName, signedIn.userName?.lowercased() != expectedUserName.lowercased() {
+      if let expectedUser, let user = signedIn.user, !user.isSame(as: expectedUser) {
         phase = .wrongAccount(signedIn: signedIn)
       } else {
         save(signedIn)
@@ -95,16 +93,17 @@ struct RedditWebLoginView: View {
   }
 
   private func save(_ signedIn: RedditCredential) {
+    let manager = RedditCredentialsManager.shared
     var saved = signedIn
-    if let existing = RedditCredentialsManager.shared.credentials.first(where: {
-      $0.id != signedIn.id && $0.isWebSession && $0.userName?.lowercased() == signedIn.userName?.lowercased()
+    if let existing = manager.credentials.first(where: {
+      $0.id != signedIn.id && $0.isWebSession && $0.isSameUser(as: signedIn)
     }) {
-      saved.id = existing.id
+      saved = signedIn.withID(existing.id)
     }
-    let selectedID = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    saved.save()
+    let selectedID = RedditCredentialsManager.selectedAccountID
+    manager.saveCred(saved)
     if selectedID == nil || selectedID == saved.id {
-      RedditCredentialsManager.shared.updateMe()
+      manager.updateMe()
     }
     nav.present(nil)
   }

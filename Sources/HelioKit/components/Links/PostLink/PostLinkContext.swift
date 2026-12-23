@@ -12,6 +12,7 @@ struct PostLinkContextPreview: View {
 
 struct PostLinkContext: View {
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   var post: Post
   var body: some View {
     OpenInNewWindowButton(route: WindowRoute(post: post))
@@ -41,18 +42,18 @@ struct PostLinkContext: View {
     if let data = post.data {
       Section {
         Button("Crosspost…", systemImage: "arrow.triangle.branch") {
-          nav.present(.crosspost(post))
+          nav.present(.crosspost(post, account))
         }
         Button("Report…", systemImage: "flag") {
-          nav.present(.report(post))
+          nav.present(.report(post, account))
         }
-        if PostModerationMenu.canBlock(author: data.author) {
+        if PostModerationMenu.canBlock(author: data.author, account: account) {
           Button("Tag u/\(data.author)…", systemImage: "tag") {
             nav.present(.userTag(data.author))
           }
           Menu {
             Button("Block u/\(data.author)", systemImage: "hand.raised", role: .destructive) {
-              Task { await PostModerationMenu.block(data.author) }
+              Task { await PostModerationMenu.block(data.author, account: account?.credential) }
             }
           } label: {
             Label("Block u/\(data.author)", systemImage: "hand.raised")

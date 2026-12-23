@@ -45,7 +45,7 @@ struct AppCoordinatorTests {
       let window = WindowState(app: app)
       app.windowOpened(window)
       app.showOnboarding(from: window.nav)
-      window.nav.present(.editingCredential(RedditCredential()))
+      window.nav.present(.editingCredential(.init()))
       app.finishOnboarding()
       #expect(window.nav.presentingSheet != nil)
       window.nav.present(nil)
