@@ -611,7 +611,7 @@ extension Post {
       }
       return vote
     }
-    let result = await RedditAPI.shared.vote(newAction, id: "\(typePrefix ?? "")\(id)")
+    let result = await RedditAPI.shared.vote(newAction, id: fullname)
     if result == true {
       PostVoteSync.shared.confirm(vote, for: id)
     } else {

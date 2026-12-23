@@ -46,17 +46,8 @@ class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifi
   }
 
   var fullname: String {
-    var actualTypePrefix = self.typePrefix ?? ""
-    if actualTypePrefix.hasSuffix("_") {
-      actualTypePrefix = String(actualTypePrefix.dropLast())
-    }
-    if id.hasPrefix("\(actualTypePrefix)_") {
-      return id
-    } else if id.hasPrefix("_") {
-      return actualTypePrefix + id
-    } else {
-      return "\(actualTypePrefix)_\(id)"
-    }
+    let kind = String((typePrefix ?? selfPrefix).prefix { $0 != "_" })
+    return _id.hasPrefix("\(kind)_") ? _id : "\(kind)_\(_id)"
   }
 
   var loading = false
