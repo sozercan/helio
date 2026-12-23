@@ -20,7 +20,7 @@ final class GlobalSearch {
   struct Query: Equatable {
     var text = ""
     var type: SearchType = .subreddit
-    var sorting: SubListingSortOption = .best
+    var sorting: SearchSort = .relevance(.all)
 
     var trimmed: String {
       text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -72,7 +72,7 @@ final class GlobalSearch {
         context.visibility.tally.add(page.unavailable)
         return (page.users.map { .user(User(data: $0)) }, page.after)
       case .post:
-        guard let (entities, next) = await subreddit.fetchPosts(sort: query.sorting, after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility, layoutScope: .standard), let entities else { return nil }
+        guard let (entities, next) = await subreddit.fetchPosts(after: after, search: FeedQuery(text: query.text), searchSort: query.sorting, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility, layoutScope: .standard), let entities else { return nil }
         let posts = entities.filter { entity in
           if case .post = entity {
             return true
@@ -98,7 +98,7 @@ final class GlobalSearch {
 
   @discardableResult
   func run(_ input: Query, trigger: Trigger = .edit) -> Task<Void, Never>? {
-    let query = Query(text: input.trimmed, type: input.type, sorting: input.type == .post ? input.sorting : .best)
+    let query = Query(text: input.trimmed, type: input.type, sorting: input.type == .post ? input.sorting : .relevance(.all))
     if query != active {
       active = query
       manager.discardResults()

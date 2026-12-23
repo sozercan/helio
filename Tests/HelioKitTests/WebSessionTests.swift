@@ -183,7 +183,7 @@ struct WebSessionRoutingTests {
     #expect(infoRequest.value(forHTTPHeaderField: "Referer") == "https://oauth.reddit.com/")
 
     let searchAPI = RedditAPI(session: session(body: #"{"kind":"Listing","data":{"children":[],"after":null}}"#), currentAccount: { account })
-    _ = await searchAPI.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(flairs: nil, searchQuery: "test", sortOption: .best))
+    _ = await searchAPI.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
     let searchRequest = try #require(WebSessionRoutingProtocol.requests.withLock { $0.first })
     #expect(searchRequest.url?.host == "oauth.reddit.com")
     #expect(searchRequest.url?.path == "/r/swift/search.json")
@@ -410,11 +410,11 @@ struct WebSessionRoutingTests {
       }
     }
     for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
-      let deniedSearch = await api.searchInSubreddit(.subreddit("privateonly"), RedditAPI.AdvancedPostsSearch(flairs: nil, searchQuery: "test", sortOption: .best))
+      let deniedSearch = await api.searchInSubreddit(.subreddit("privateonly"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
       #expect(deniedSearch == nil)
     }
     WebSessionRoutingProtocol.requests.withLock { $0 = [] }
-    let publicSearch = await api.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(flairs: nil, searchQuery: "test", sortOption: .best))
+    let publicSearch = await api.searchInSubreddit(.subreddit("swift"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "test"), sort: .relevance(.all)))
     #expect(publicSearch != nil)
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
   }

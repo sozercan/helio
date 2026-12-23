@@ -22,7 +22,6 @@ extension RedditAPI {
   }
 
   struct AdvancedPostsSearch: Encodable {
-    var flairs: [String]?
     var searchQuery: String
     var restrictSr: String
     var sort: String
@@ -30,15 +29,13 @@ extension RedditAPI {
     var limit: String
     var after: String
 
-    init(after: String? = nil, flairs: [String]?, searchQuery: String? = nil, restrictSr: String = "true", sortOption: SubListingSortOption, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize) {
+    init(after: String? = nil, query: FeedQuery, restrictSr: String = "true", sort: SearchSort, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize) {
       self.after = after ?? ""
-      self.flairs = flairs
-      self.searchQuery = searchQuery ?? "*"
+      self.searchQuery = query.redditQuery
       self.restrictSr = restrictSr
       self.limit = "\(limit)"
-
-      self.sort = sortOption.searchSort
-      self.time = sortOption.timeRange?.rawValue ?? ""
+      self.sort = sort.order.rawValue
+      self.time = sort.timeRange?.rawValue ?? ""
     }
 
     enum CodingKeys: String, CodingKey {
@@ -53,16 +50,7 @@ extension RedditAPI {
 
     func encode(to encoder: Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-
-      var queryItems: [String] = []
-      if let flairs {
-        let flairQueries = flairs.map { "flair:\"\($0)\"" }
-        queryItems.append(contentsOf: flairQueries)
-      }
-      queryItems.append(searchQuery)
-      let queryString = queryItems.joined(separator: " OR ")
-      try container.encode(queryString, forKey: .searchQuery)
-
+      try container.encode(searchQuery, forKey: .searchQuery)
       try container.encode(after, forKey: .after)
       try container.encode(restrictSr, forKey: .restrictSr)
       try container.encode(sort, forKey: .sort)

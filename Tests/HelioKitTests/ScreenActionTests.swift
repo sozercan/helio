@@ -85,7 +85,7 @@ struct ScreenActionTests {
     }
     let duplicated = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [flair("News", .flair, color: "#ff0000"), flair("News", .flair, color: "#00ff00")], selected: nil, select: { _ in })
     #expect(flairChoices(duplicated) == ["All Posts", "News"])
-    let selected = flair("News", .modFlair)
+    let selected = flair("News", .modOnly)
     let filtered = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [selected], selected: selected, select: { _ in })
     #expect(flairChoices(filtered) == ["All Posts"])
     let unfiltered = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [selected], selected: nil, select: { _ in })

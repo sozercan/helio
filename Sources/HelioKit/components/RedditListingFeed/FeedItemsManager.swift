@@ -12,7 +12,7 @@ final class FeedItemsManager {
     var visibility = PostVisibility()
   }
 
-  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
+  typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FetchContext) async -> (entities: [RedditEntityType]?, after: String?)?
 
   enum Load { case reload, page }
 
@@ -40,21 +40,28 @@ final class FeedItemsManager {
 
   struct Query: Equatable {
     let sorting: SubListingSortOption?
-    let text: String
-    let filterType: CachedFilter.FilterType?
-    let filterText: String?
-
-    var search: String? {
-      filterType == .custom ? filterText : text.isEmpty ? nil : text
-    }
-
-    var flair: String? {
-      filterType == .custom ? nil : filterText
-    }
+    let search: FeedQuery?
+    let searchSort: SearchSort
   }
 
   var query: Query {
-    Query(sorting: sorting, text: searchQuery.debounced, filterType: selectedFilter?.type, filterText: selectedFilter?.text)
+    let search = FeedQuery(text: searchQuery.debounced, flair: selectedFilter?.text)
+    return search.isEmpty
+      ? Query(sorting: sorting, search: nil, searchSort: .relevance(.all))
+      : Query(sorting: sorting, search: search, searchSort: searchSort)
+  }
+
+  var searchSort: SearchSort {
+    get {
+      if let chosenSearchSort {
+        return chosenSearchSort
+      }
+      if searchQuery.debounced.isEmpty, let sorting {
+        return SearchSort(closestTo: sorting)
+      }
+      return defaultSearchSort()
+    }
+    set { chosenSearchSort = newValue }
   }
 
   private struct Request {
@@ -77,6 +84,8 @@ final class FeedItemsManager {
   private var loadedEntitiesIds: Set<String> = []
   private(set) var lastElementId: String?
   var sorting: SubListingSortOption?
+  private var chosenSearchSort: SearchSort?
+  private let defaultSearchSort: @MainActor () -> SearchSort
 
   var searchQuery = Debouncer("")
   var selectedFilter: ShallowCachedFilter?
@@ -113,6 +122,7 @@ final class FeedItemsManager {
     hidesUnhidden: @escaping @MainActor () -> Bool = { false },
     includesHiddenPosts: @escaping @MainActor () -> Bool = { false },
     contentWidth: Double = .screenW,
+    defaultSearchSort: @escaping @MainActor () -> SearchSort = { CachedDefaults[.SubredditFeedDefSettings].preferredSearchSort },
     currentCredential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String?) -> Date? = { credential, host in
       RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
@@ -135,6 +145,7 @@ final class FeedItemsManager {
     self.hidesUnhidden = hidesUnhidden
     self.includesHiddenPosts = includesHiddenPosts
     self.contentWidth = contentWidth
+    self.defaultSearchSort = defaultSearchSort
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
     self.rateLimitedUntil = rateLimitedUntil
@@ -266,7 +277,7 @@ final class FeedItemsManager {
     let visibility = currentVisibility()
     let query = request.query
     let context = FetchContext(limit: request.chunkSize, credential: request.credential, contentWidth: contentWidth, visibility: visibility)
-    let result = await fetchFn(cursor, query.sorting, query.search, query.flair, context)
+    let result = await fetchFn(cursor, query.sorting, query.search, query.searchSort, context)
     guard isCurrent() else { return }
     guard let (fetchedEntities, after) = result, let fetchedEntities else {
       withAnimation { displayMode = .error(cursor == nil ? .reload : .page) }

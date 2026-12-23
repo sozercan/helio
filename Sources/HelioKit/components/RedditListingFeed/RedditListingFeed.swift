@@ -346,9 +346,15 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             }
           }
         }
-        if ScreenAction.showsInNavigationBar, let sorting = sortSelection {
-          ToolbarItem(placement: .topBarTrailing) {
-            FeedSortMenu(sorting: sorting)
+        if ScreenAction.showsInNavigationBar {
+          if itemsManager.query.search != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+              SearchSortMenu(sorting: Bindable(itemsManager).searchSort, inToolbar: true)
+            }
+          } else if let sorting = sortSelection {
+            ToolbarItem(placement: .topBarTrailing) {
+              FeedSortMenu(sorting: sorting)
+            }
           }
         }
         if ScreenAction.showsInNavigationBar, let subreddit, offersFeedOptions(subreddit, filters: shallowCachedFilters) {
@@ -593,7 +599,9 @@ extension RedditListingFeed {
   private func actions(filters: [ShallowCachedFilter], compactByDefault: Bool) -> [ScreenAction] {
     var actions: [ScreenAction] = extraActions
     let manager = itemsManager
-    if let sorting = sortSelection {
+    if manager.query.search != nil {
+      actions.append(.sortSearch(manager.searchSort) { manager.searchSort = $0 })
+    } else if let sorting = sortSelection {
       actions.append(.sortPosts(sorting.wrappedValue) { sorting.wrappedValue = $0 })
     }
     if let subreddit {
@@ -668,10 +676,6 @@ private struct FeedOptionsMenu: View {
   var canConfigurePerSubreddit: Bool
   var canShowHidden: Bool
   var filters: [ShallowCachedFilter]
-  static func key(_ filter: ShallowCachedFilter) -> String {
-    filter.pickerKey
-  }
-
   @Binding var selectedFilter: ShallowCachedFilter?
 
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
@@ -703,7 +707,6 @@ private struct FeedOptionsMenu: View {
 
   var body: some View {
     let flairs = filters.filter { $0.type == .flair }
-    let custom = filters.filter { $0.type == .custom }
     Menu {
       Picker("Post Layout", selection: layout) {
         ForEach(PostLayout.available(for: feed)) { layout in
@@ -726,18 +729,18 @@ private struct FeedOptionsMenu: View {
           }
         }
       }
-      if !flairs.isEmpty || !custom.isEmpty || selectedFilter != nil {
+      if !flairs.isEmpty || selectedFilter != nil {
         var seen = Set<String>()
-        let options = (flairs + custom).filter { seen.insert(Self.key($0)).inserted }
+        let options = flairs.filter { seen.insert($0.text).inserted }
         Picker("Flair", selection: Binding(
-          get: { selectedFilter.map(Self.key) },
-          set: { key in selectedFilter = key.flatMap { key in options.first { Self.key($0) == key } } },
+          get: { selectedFilter?.text },
+          set: { text in selectedFilter = options.first { $0.text == text } },
         )) {
           Label("All posts", systemImage: "square.stack")
             .tag(String?.none)
-          ForEach(options, id: \.self.pickerKey) { filter in
+          ForEach(options, id: \.text) { filter in
             Text(filter.text)
-              .tag(Optional(Self.key(filter)))
+              .tag(Optional(filter.text))
           }
         }
         .pickerStyle(.inline)
@@ -747,12 +750,6 @@ private struct FeedOptionsMenu: View {
     }
     .accessibilityLabel("Filter and view options")
     .accessibilityValue(selectedFilter.map { "Showing \($0.text)" } ?? "")
-  }
-}
-
-extension ShallowCachedFilter {
-  var pickerKey: String {
-    "\(type.rawValue)|\(text)"
   }
 }
 

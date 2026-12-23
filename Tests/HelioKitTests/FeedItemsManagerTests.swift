@@ -169,7 +169,7 @@ struct FeedItemsManagerTests {
     struct Request {
       let after: String?
       let sorting: SubListingSortOption?
-      let query: String?
+      let query: FeedQuery?
       let limit: Int
       let credential: RedditCredential
       let continuation: CheckedContinuation<Page, Never>
@@ -178,7 +178,7 @@ struct FeedItemsManagerTests {
     var requests: [Request] = []
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    func fetch(_ after: String?, _ sorting: SubListingSortOption?, _ query: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> Page {
+    func fetch(_ after: String?, _ sorting: SubListingSortOption?, _ query: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> Page {
       await withCheckedContinuation { continuation in
         requests.append(Request(after: after, sorting: sorting, query: query, limit: context.limit, credential: context.credential, continuation: continuation))
         let ready = waiters.filter { requests.count >= $0.count }
@@ -278,7 +278,7 @@ struct FeedItemsManagerTests {
       manager.searchQuery.setNow("changed")
       fetch.complete(0, with: ([post("a", read: true), post("b", read: true)], "p2"))
       await fetch.waitForRequests(2)
-      #expect(fetch.requests.map(\.query) == ["original", "original"])
+      #expect(fetch.requests.map(\.query?.text) == ["original", "original"])
       #expect(manager.isLoadingMore)
       fetch.complete(1, with: ([post("visible", read: false)], nil))
       await task.value
@@ -618,7 +618,7 @@ extension FeedItemsManagerTests {
     await fetch.waitForRequests(2)
     #expect(fetch.requests.map(\.after) == [nil, "h2"])
     #expect(fetch.requests.map(\.sorting) == [.hot, .hot])
-    #expect(fetch.requests.map(\.query) == ["original", "original"])
+    #expect(fetch.requests.map(\.query?.text) == ["original", "original"])
     #expect(fetch.requests.map(\.limit) == [1, 2])
     fetch.complete(1, with: ([post("b", read: false)], "h3"))
     await next.value

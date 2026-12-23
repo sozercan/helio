@@ -155,16 +155,4 @@ struct GlobalSearchTests {
     #expect(search.manager.entities.map(\.id) == ["visible"])
     #expect(search.manager.displayMode == .endOfFeed)
   }
-
-  @Test func searchOrdersUseRedditSortAndTimeParameters() {
-    typealias Order = SearchSortMenu.Order
-    for order in Order.allCases {
-      let payload = RedditAPI.AdvancedPostsSearch(after: "next", flairs: nil, searchQuery: "term", sortOption: order.option(.month))
-      #expect(payload.sort == order.rawValue)
-      #expect(payload.after == "next")
-      #expect(payload.time == (order == .top || order == .relevance ? "month" : ""))
-    }
-    #expect(Order.relevance.option(.all) == .best)
-    #expect(Order.top.option(.hour) == .top(.hour))
-  }
 }

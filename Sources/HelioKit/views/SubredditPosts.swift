@@ -12,9 +12,9 @@ struct SubredditPosts: View, Equatable {
   @State private var submitting = false
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
+  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
     guard sorting != nil || !subreddit.feed.isSorted else { return nil }
-    if let result = await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, searchText: searchQuery, contentWidth: context.contentWidth, flair: flair, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities = result.0 {
+    if let result = await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities = result.0 {
       return (entities, result.1)
     }
     return nil

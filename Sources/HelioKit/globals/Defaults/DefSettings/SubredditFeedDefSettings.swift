@@ -3,7 +3,7 @@ import Foundation
 
 struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var preferredSort: SubListingSortOption = .best
-  var preferredSearchSort: SubListingSortOption = .best
+  var preferredSearchSort: SearchSort = .relevance(.all)
   var layouts = PerFeed<PostLayout>()
   var blurNSFWPerSubreddit = PerFeed<Bool>()
   var showHiddenPerSubreddit = PerFeed<Bool>()
@@ -43,7 +43,7 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let old = try decoder.container(keyedBy: OldKeys.self)
     preferredSort = try container.decodeIfPresent(SubListingSortOption.self, forKey: .preferredSort) ?? .best
-    preferredSearchSort = try container.decodeIfPresent(SubListingSortOption.self, forKey: .preferredSearchSort) ?? .best
+    preferredSearchSort = try container.decodeIfPresent(SearchSort.self, forKey: .preferredSearchSort) ?? .relevance(.all)
     let storedLayouts = try container.decodeIfPresent([String: PostLayout].self, forKey: .layouts)
       ?? old.decodeIfPresent([String: Bool].self, forKey: .compactPerSubreddit)?.mapValues { $0 ? .compact : .large }
     layouts = PerFeed(stored: storedLayouts ?? [:], keepsBuiltInFeeds: true)

@@ -50,7 +50,7 @@ struct UserView: View {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
+  func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
     if let (entities, after) = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential) {
       Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: entities, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
       return (entities, after)

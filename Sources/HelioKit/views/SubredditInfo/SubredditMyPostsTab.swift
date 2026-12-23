@@ -70,7 +70,7 @@ struct SubredditMyPostsTab: View {
       return
     }
     state = .loading
-    let search = RedditAPI.AdvancedPostsSearch(flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
+    let search = RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "author:\(userName)"), sort: .new, limit: 25)
     let result = await RedditAPI.shared.searchInSubreddit(subreddit.feed, search, altCredential: credential)
     guard !Task.isCancelled, key == loadKey else { return }
     guard let (children, _) = result, let children else {

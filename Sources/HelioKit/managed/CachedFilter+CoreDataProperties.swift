@@ -50,6 +50,24 @@ extension CachedFilter {
     try? context.save()
   }
 
+  static func storeFlairs(of posts: [PostData], for subreddit: SubredditName, in context: NSManagedObjectContext) {
+    let request = fetchRequest()
+    request.predicate = predicate(for: subreddit)
+    var known = Set(((try? context.fetch(request)) ?? []).map(\.text))
+    for post in posts {
+      guard let text = post.link_flair_text, known.insert(text).inserted else { continue }
+      let filter = CachedFilter(context: context)
+      filter.subID = subreddit.key
+      filter.type = .flair
+      filter.text = text
+      filter.textColor = post.link_flair_text_color
+      filter.bgColor = post.link_flair_background_color
+    }
+    if context.hasChanges {
+      try? context.save()
+    }
+  }
+
   func getShallow() -> ShallowCachedFilter {
     ShallowCachedFilter(bgColor: bgColor, subID: subID, text: text, textColor: textColor, rawType: rawType)
   }
@@ -62,7 +80,7 @@ extension CachedFilter {
   }
 
   enum FilterType: String {
-    case flair, modFlair, custom
+    case flair, modOnly
   }
 
   func update(_ flair: Flair, subID: String? = nil) {
@@ -71,7 +89,7 @@ extension CachedFilter {
     if let subID {
       self.subID = subID
     }
-    self.type = (flair.mod_only ?? false) ? .modFlair : .flair
+    self.type = (flair.mod_only ?? false) ? .modOnly : .flair
     self.textColor = flair.text_color
   }
 }

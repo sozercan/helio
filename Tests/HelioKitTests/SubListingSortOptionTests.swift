@@ -81,13 +81,4 @@ struct SubListingSortOptionTests {
     #expect(values?(.week) == .controversial(.week))
     #expect(SubListingSortOption.ranged.last?.option(.month) == .top(.month))
   }
-
-  @Test func searchUsesRedditSearchSorts() {
-    let top = RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .top(.month), limit: 10)
-    #expect(top.sort == "top")
-    #expect(top.time == "month")
-    let best = RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .best, limit: 10)
-    #expect(best.sort == "relevance")
-    #expect(best.time.isEmpty)
-  }
 }

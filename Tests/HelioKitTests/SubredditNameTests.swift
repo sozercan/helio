@@ -46,6 +46,18 @@ struct SubredditNameTests {
     #expect(try context.fetch(CachedFilter.fetchRequest()).map(\.subID) == ["swift"])
   }
 
+  @Test func flairsSeenOnPostsCanBePicked() throws {
+    let context = try filterContext()
+    var post = PostData.fixture(id: "a", subreddit: "swift")
+    post.link_flair_text = "News"
+    CachedFilter.storeFlairs(of: [post, post], for: "Swift", in: context)
+    let saved = try context.fetch(CachedFilter.fetchRequest())
+    #expect(saved.map(\.text) == ["News"])
+    #expect(saved.map(\.type) == [.flair])
+    saved.first?.setValue("modFlair", forKey: "rawType")
+    #expect(saved.first?.getShallow().type == .flair)
+  }
+
   private func flair(_ text: String) -> Flair {
     Flair(type: "text", text_editable: nil, allowable_content: nil, text: text, max_emojis: nil, text_color: nil, mod_only: nil, css_class: nil, background_color: nil, id: text)
   }

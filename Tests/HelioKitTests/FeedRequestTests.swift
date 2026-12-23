@@ -92,7 +92,7 @@ struct FeedRequestTests {
     _ = await api.fetchSubPosts(.home, limit: 15)
     _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
     _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .best, limit: 15))
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(), sort: .relevance(.all), limit: 15))
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -120,7 +120,7 @@ struct FeedRequestTests {
     _ = await api.fetchSubPosts(.home, limit: 15)
     _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
     _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: ["A & B"], searchQuery: "cats & dogs", sortOption: .best, limit: 15))
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "cats & dogs", flair: "A & B"), sort: .relevance(.all), limit: 15))
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -171,7 +171,7 @@ extension FeedRequestTests {
     _ = await api.fetchMultiPosts(path: "/user/placeholder_first/m/example", limit: 15, altCredential: first)
     _ = await api.fetchUserOverview("placeholder_first", limit: 15, altCredential: first)
     _ = await api.fetchInbox(limit: 15, altCredential: first)
-    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .best, limit: 15), altCredential: first)
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(), sort: .relevance(.all), limit: 15), altCredential: first)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 5)
     for request in requests {

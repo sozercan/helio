@@ -149,33 +149,18 @@ extension Subreddit {
   }
 
   func cacheFlairsFromPosts(_ entities: [RedditEntityType]) async {
-    var flairs: [String: (textColor: String?, bgColor: String?)] = [:]
-    for entity in entities {
-      if case let .post(post) = entity, let postData = post.data, let flairText = postData.link_flair_text, flairs[flairText] == nil {
-        flairs[flairText] = (postData.link_flair_text_color, postData.link_flair_background_color)
+    let posts = entities.compactMap { entity in
+      if case let .post(post) = entity {
+        return post.data
       }
+      return nil
     }
-    guard !flairs.isEmpty, let name = feed.community else { return }
+    guard let name = feed.community, posts.contains(where: { $0.link_flair_text != nil }) else { return }
     let context = PersistenceController.shared.container.newBackgroundContext()
-    await context.perform {
-      let fetchRequest = CachedFilter.fetchRequest()
-      fetchRequest.predicate = CachedFilter.predicate(for: name)
-      let existing = Set(((try? context.fetch(fetchRequest)) ?? []).compactMap(\.text))
-      let new = flairs.filter { !existing.contains($0.key) }
-      guard !new.isEmpty else { return }
-      for (text, colors) in new {
-        let newFilter = CachedFilter(context: context)
-        newFilter.subID = name.key
-        newFilter.type = .modFlair
-        newFilter.text = text
-        newFilter.textColor = colors.textColor
-        newFilter.bgColor = colors.bgColor
-      }
-      try? context.save()
-    }
+    await context.perform { CachedFilter.storeFlairs(of: posts, for: name, in: context) }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> ([RedditEntityType]?, String?)? {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), contentWidth: CGFloat = .screenW, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> ([RedditEntityType]?, String?)? {
     if feed == .discover {
       guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, altCredential: altCredential) else { return nil }
       let entities = Self.discoverEntities(subs)
@@ -185,10 +170,10 @@ extension Subreddit {
     let showAll = Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[feed] ?? false
     let response = if feed == .forYou {
       await RedditAPI.shared.fetchForYouPosts(after: after, altCredential: altCredential, visibility: visibility)
-    } else if flair == nil, searchText == nil {
-      await RedditAPI.shared.fetchSubPosts(feed, limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
+    } else if let search {
+      await RedditAPI.shared.searchInSubreddit(feed, RedditAPI.AdvancedPostsSearch(after: after, query: search, sort: searchSort, limit: limit), altCredential: altCredential)
     } else {
-      await RedditAPI.shared.searchInSubreddit(feed, RedditAPI.AdvancedPostsSearch(after: after, flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
+      await RedditAPI.shared.fetchSubPosts(feed, limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
     }
     if let response, let data = response.0 {
       var isMixed = false
@@ -263,15 +248,6 @@ enum SubListingSortOption: Codable, Hashable, Defaults.Serializable {
     switch self {
     case let .top(range), let .controversial(range): range
     case .best, .hot, .new, .rising: nil
-    }
-  }
-
-  var searchSort: String {
-    switch self {
-    case .best, .controversial: "relevance"
-    case .hot, .rising: "hot"
-    case .new: "new"
-    case .top: "top"
     }
   }
 
