@@ -121,13 +121,9 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     return feedDefSettings.showHiddenEnabled(for: subreddit.settingsLookupKeys)
   }
 
-  private func effectiveBlurNSFW(for post: Post, sub _: Subreddit, feedSnapshot: SubredditFeedDefSettings, globalDefault: Bool) -> Bool {
+  private func veil(for post: Post, feedSnapshot: SubredditFeedDefSettings, settings: PostLinkDefSettings) -> Sensitivity? {
     let fallbackKeys = (subreddit?.supportsShowAllParameter == true ? subreddit?.settingsLookupKeys : nil) ?? []
-    return feedSnapshot.effectiveBlurNSFW(for: post.data, fallbackKeys: fallbackKeys, globalDefault: globalDefault)
-  }
-
-  private func rowSettings(for post: Post, sub: Subreddit, feedSnapshot: SubredditFeedDefSettings, base: PostLinkDefSettings) -> PostLinkDefSettings {
-    base.withBlurNSFW(effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: base.blurNSFW))
+    return feedSnapshot.veil(for: post.data, fallbackKeys: fallbackKeys, blurNSFW: settings.blurNSFW, blurSpoilers: settings.blurNSFW)
   }
 
   @ViewBuilder
@@ -225,7 +221,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                   switch el {
                   case let .post(post):
                     if let helioData = post.helioData, let sub = helioData.subreddit ?? subreddit {
-                      PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compactPerSubreddit: compactPerSubreddit[sub.settingsKey], contentWidth: contentWidth, defSettings: rowSettings(for: post, sub: sub, feedSnapshot: feedSnapshot, base: postLinkSettings))
+                      PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compactPerSubreddit: compactPerSubreddit[sub.settingsKey], contentWidth: contentWidth, defSettings: postLinkSettings, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: postLinkSettings))
                         .environment(\.contextPost, post)
                         .environment(\.contextSubreddit, sub)
                         .environment(\.contextPostHelioData, helioData)
@@ -585,8 +581,7 @@ extension RedditListingFeed {
     ForEach(grid.rows(canvasPosts), id: \.first?.id) { row in
       CanvasRow(posts: row, grid: grid) { post in
         if let sub = post.helioData?.subreddit ?? subreddit {
-          let effectiveBlur = effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: settings.blurNSFW)
-          CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, blurNSFW: effectiveBlur, blurSpoiler: settings.blurNSFW, readOnScroll: settings.readOnScroll)
+          CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: settings), readOnScroll: settings.readOnScroll)
             .equatable()
             .onAppear {
               itemsManager.elementAppeared(entity: .post(post), prefetchMedia: false)

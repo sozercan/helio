@@ -16,12 +16,13 @@ struct LightBoxTimelineTests {
     }
   }
 
-  private func post(_ id: String, image: Bool = true, video: Bool = false, over18: Bool = false) throws -> Post {
+  private func post(_ id: String, image: Bool = true, video: Bool = false, over18: Bool = false, spoiler: Bool = false) throws -> Post {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["id"] = id
     json["name"] = "t3_\(id)"
     json["title"] = "Post \(id)"
     json["over_18"] = over18
+    json["spoiler"] = spoiler
     json["url"] = image ? "https://i.redd.it/\(id).jpg" : "https://example.com/\(id)"
     json["domain"] = image ? "i.redd.it" : "example.com"
     json["preview"] = image ? ["images": [["source": ["url": "https://preview.redd.it/\(id).jpg", "width": 800, "height": 600]]]] : NSNull()
@@ -46,17 +47,18 @@ struct LightBoxTimelineTests {
     let first = try post("a")
     let text = try post("b", image: false)
     let nsfw = try post("c", over18: true)
+    let spoiler = try post("s", spoiler: true)
     let last = try post("d")
-    let feed = Feed([first, text, nsfw, last])
+    let feed = Feed([first, text, nsfw, spoiler, last])
     let blurred = CachedDefaults[.PostLinkDefSettings].blurNSFW
 
     let timeline = try LightBoxTimeline.around(last.helioData, in: feed, own: own(last), start: 0)
     let titles = timeline.pages.map(\.post.title)
-    #expect(titles == (blurred ? ["Post a", "Post d"] : ["Post a", "Post c", "Post d"]))
+    #expect(titles == (blurred ? ["Post a", "Post d"] : ["Post a", "Post c", "Post s", "Post d"]))
     #expect(timeline.pages[timeline.start].post.title == "Post d")
     #expect(timeline.pages[timeline.start].post.key == "opened")
-    #expect(timeline.pages.map(\.post.feedID) == (blurred ? ["a", "d"] : ["a", "c", "d"]))
-    #expect(timeline.pages.map { $0.post.entity?.id } == (blurred ? ["a", "d"] : ["a", "c", "d"]))
+    #expect(timeline.pages.map(\.post.feedID) == (blurred ? ["a", "d"] : ["a", "c", "s", "d"]))
+    #expect(timeline.pages.map { $0.post.entity?.id } == (blurred ? ["a", "d"] : ["a", "c", "s", "d"]))
     #expect(timeline.pages[timeline.start].post.entity === last)
     #expect(timeline.pages[0].post.entity === first)
     timeline.reveal?("a")

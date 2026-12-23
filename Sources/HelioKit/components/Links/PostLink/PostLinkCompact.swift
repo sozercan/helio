@@ -27,7 +27,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkCompact, rhs: PostLinkCompact) -> Bool {
-    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.forceNSFW == rhs.forceNSFW
+    lhs.id == rhs.id && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.defSettings == rhs.defSettings && lhs.veil == rhs.veil
   }
 
   var id: String
@@ -40,7 +40,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   var secondary: Bool
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
-  var forceNSFW = false
+  var veil: Sensitivity?
 
   func markAsRead() async {
     let visitContext = Post.SeenVisitContext.current()
@@ -57,14 +57,10 @@ struct PostLinkCompact: View, Equatable, Identifiable {
     }
   }
 
-  var over18: Bool {
-    forceNSFW || (post.data?.over_18 ?? false)
-  }
-
   @ViewBuilder
   func mediaComponentCall(showURLInstead: Bool = false) -> some View {
     if let data = post.data, let extractedMedia = post.helioData?.extractedMedia {
-      MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: theme.theme.mediaCornerRadius, blurPostLinkNSFW: defSettings.blurNSFW, showURLInstead: showURLInstead, media: extractedMedia, over18: over18, compact: true, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
+      MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: theme.theme.mediaCornerRadius, showURLInstead: showURLInstead, media: extractedMedia, veil: veil, compact: true, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
         .allowsHitTesting(extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: true))
     }
   }
@@ -81,9 +77,8 @@ struct PostLinkCompact: View, Equatable, Identifiable {
     if let extractedMedia = post.helioData?.extractedMedia {
       if case let .repost(repost) = extractedMedia, let repostData = repost.data, let url = RedditURLType.post(id: repost.id, subreddit: repostData.subreddit).webURL {
         let thumbSize = scaledCompactModeThumbSize()
-        let repostNSFW = over18 || (repostData.over_18 ?? false)
         PreviewLink(url: url, compact: true, previewModel: .shared(url, compact: true))
-          .nsfw(repostNSFW && defSettings.blurNSFW, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
+          .veiled(veil, smallIcon: true, size: CGSize(width: thumbSize, height: thumbSize))
       } else {
         mediaComponentCall()
       }

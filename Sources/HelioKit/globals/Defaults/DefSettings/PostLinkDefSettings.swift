@@ -59,10 +59,4 @@ struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     get { Self.mediaHeightRange.contains(maxMediaHeightScreenPercentage) ? maxMediaHeightScreenPercentage : Self.defaultMediaHeight }
     set { maxMediaHeightScreenPercentage = newValue }
   }
-
-  func withBlurNSFW(_ blur: Bool) -> PostLinkDefSettings {
-    var copy = self
-    copy.blurNSFW = blur
-    return copy
-  }
 }

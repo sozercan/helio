@@ -84,7 +84,7 @@ Implemented in `Sources/HelioKit/components/LightBoxImage/LightBoxImage.swift`, 
 - **Window-level presentation and sheet boundary**: `LightBoxPresenter` is hosted above the window's tab view so rotating or resizing (which rebuilds feed rows) does not dismiss an open lightbox. Inside sheets, `lightBoxPresenter` is `nil` because a presenter hosted above the tabs cannot cover a presented sheet.
 - **Feed timeline, privacy, and read-state deduplication**:
   - `LightBoxTimeline.around` builds a swipe-through timeline from neighboring feed posts and falls back to the opened post's own media when outside a feed or viewing a crosspost's original.
-  - Blurred NSFW posts are excluded from swipe-through timelines and appear only when opened directly.
+  - Posts whose media is blurred, as NSFW or as a spoiler, are excluded from swipe-through timelines and appear only when opened directly.
   - `LightBoxPost` carries a `key` to distinguish posts so paging within a multi-image gallery does not re-mark the same post read.
   - `FeedRevealRequest` carries a unique `UUID` token so repeated scroll-to-post requests for the same `postID` still trigger change observers.
 - **Windowed resource loading and index-keyed pages**:

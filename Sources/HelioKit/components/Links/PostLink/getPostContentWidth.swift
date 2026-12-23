@@ -119,9 +119,9 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     var appendStr = ""
     let titleAttr = NSMutableAttributedString(string: title, attributes: [.font: titleFont])
     let titleAttrBlankSpace = NSAttributedString(string: "   ", attributes: [.font: titleFont])
-    if data.over_18 ?? false {
+    for kind in data.sensitivity {
       titleAttr.append(titleAttrBlankSpace)
-      appendStr += "NSFW"
+      appendStr += kind.label
     }
     if let flair = flairWithoutEmojis(str: data.link_flair_text)?.first, !flair.isEmpty {
       titleAttr.append(titleAttrBlankSpace)

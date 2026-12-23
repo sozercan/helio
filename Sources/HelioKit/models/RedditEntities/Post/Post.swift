@@ -159,10 +159,7 @@ extension Post {
         let textColor = data.link_flair_text_color == "light" ? "FFFFFF" : "000000"
         return PrependTag(label: flair, bgColor: UIColor(hex: bgColor), textColor: UIColor(hex: textColor))
       }
-      if let uncolored {
-        return PrependTag(label: flair, bgColor: uncolored.background.uiColor(), textColor: uncolored.text.uiColor())
-      }
-      return PrependTag(label: flair, bgColor: UIColor(white: 0.5, alpha: 0.16), textColor: UIColor(white: 0.5, alpha: 1))
+      return PrependTag(neutral: flair, uncolored: uncolored)
     }
     return nil
   }

@@ -37,9 +37,8 @@ struct PostContent: View, Equatable {
     let postsTheme = selectedTheme.posts
     let isCollapsed = forceCollapse || collapsed
     let data = post.data ?? emptyPostData
-    let over18 = data.over_18 ?? false
-    let subLookupKeys = SubredditFeedDefSettings.postSubredditLookupKeys(subredditID: data.subreddit_id, subredditName: data.subreddit)
-    let effectiveBlur = feedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: defSettings.blurNSFW)
+    let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: CachedDefaults[.PostLinkDefSettings].blurNSFW)
+    let mediaVeil = veil == .nsfw ? nil : veil
     let hasHiddenSpoiler = !showSpoiler && MarkdownUtil.containsSpoiler(data.selftext ?? "")
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
@@ -75,6 +74,12 @@ struct PostContent: View, Equatable {
           }
         }
 
+        if data.sensitivity.contains(.spoiler) {
+          SpoilerTag()
+            .id("post-spoiler")
+            .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
+        }
+
         BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: postsTheme.badge, votesCount: data.displayedScore, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
           .id("post-badge")
           .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
@@ -87,11 +92,11 @@ struct PostContent: View, Equatable {
                   let extractedMedia = youTubePlayer.owning(pageMedia)
                   let feedTheme = selectedTheme.postLinks.theme
                   let fullBleedInset = isFullBleedMedia(extractedMedia, theme: feedTheme, secondary: false, compact: false) ? feedTheme.innerPadding.horizontal * 2 : 0
-                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
+                  MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, media: extractedMedia, veil: mediaVeil, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
                     .environment(\.lightBoxPostEntity, post)
 
                   if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, forceNSFW: over18)
+                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, veil: mediaVeil)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
                       .environment(\.contextPost, repost)
@@ -123,7 +128,7 @@ struct PostContent: View, Equatable {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
               }
-              .nsfw(over18 && effectiveBlur)
+              .veiled(veil == .nsfw ? veil : nil)
             }
           } else {
             Text("*Collapsed...*").foregroundStyle(.secondary).font(.caption)

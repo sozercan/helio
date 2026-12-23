@@ -1,16 +1,16 @@
 import SwiftUI
 
-struct NSFWMod: ViewModifier {
-  var isIt: Bool
+private struct VeilModifier: ViewModifier {
+  var veil: Sensitivity?
   var size: CGSize?
   var smallIcon: Bool = false
-  @State private var unblur = false
+  @State private var revealed = false
   func body(content: Content) -> some View {
-    let blur = !unblur && isIt
-    let squareSize: Double = size == nil ? 0 : min(size!.width, size!.height)
-    if isIt {
+    if let veil {
+      let blur = !revealed
+      let squareSize: Double = size == nil ? 0 : min(size!.width, size!.height)
       content
-        .frame(minHeight: isIt ? 75 : 0)
+        .frame(minHeight: 75)
         .opacity(blur ? 0.75 : 1)
         .blur(radius: blur ? 30 : 0)
         .allowsHitTesting(!blur)
@@ -19,7 +19,7 @@ struct NSFWMod: ViewModifier {
         .overlay(
           !blur
             ? nil
-            : NSFWOverlay(smallIcon: smallIcon).transition(.scaleAndBlur).highPriorityGesture(blur ? TapGesture().onEnded { withAnimation(.spring) { unblur = true } } : nil),
+            : VeilOverlay(veil: veil, smallIcon: smallIcon).transition(.scaleAndBlur).highPriorityGesture(blur ? TapGesture().onEnded { withAnimation(.spring) { revealed = true } } : nil),
         )
     } else {
       content
@@ -27,22 +27,24 @@ struct NSFWMod: ViewModifier {
   }
 }
 
-struct NSFWOverlay: View, Equatable {
+private struct VeilOverlay: View, Equatable {
+  var veil: Sensitivity
   var smallIcon: Bool = false
   var body: some View {
     VStack {
       Group {
         if smallIcon {
-          Image(systemName: "18.circle")
+          Image(systemName: veil == .nsfw ? "18.circle" : "eye.slash")
+            .accessibilityLabel(veil.label)
         } else {
-          Text("NSFW")
+          Text(veil.label)
         }
       }
       .fontSize(smallIcon ? 21 : 15, .medium)
       .padding(.horizontal, smallIcon ? 3 : 8)
       .padding(.vertical, 3)
-      .background(.red, in: Capsule(style: .continuous))
-      .foregroundColor(.white)
+      .background(veil == .nsfw ? .red : .black, in: Capsule(style: .continuous))
+      .foregroundStyle(.white)
       if !smallIcon {
         Text("Tap to unblur")
       }
@@ -53,8 +55,7 @@ struct NSFWOverlay: View, Equatable {
 }
 
 extension View {
-  func nsfw(_ isIt: Bool, smallIcon: Bool = false, size: CGSize? = nil) -> some View {
-    self
-      .modifier(NSFWMod(isIt: isIt, size: size, smallIcon: smallIcon))
+  func veiled(_ veil: Sensitivity?, smallIcon: Bool = false, size: CGSize? = nil) -> some View {
+    modifier(VeilModifier(veil: veil, size: size, smallIcon: smallIcon))
   }
 }

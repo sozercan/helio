@@ -119,8 +119,8 @@ struct Search: View {
       UserLink(user: user)
     case let .post(post):
       if let helioData = post.helioData {
-        let blur = feedDefSettings.effectiveBlurNSFW(for: post.data, globalDefault: postLinkDefSettings.blurNSFW)
-        PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings.withBlurNSFW(blur))
+        let veil = feedDefSettings.veil(for: post.data, blurNSFW: postLinkDefSettings.blurNSFW, blurSpoilers: postLinkDefSettings.blurNSFW)
+        PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings, veil: veil)
           .environment(\.contextPost, post)
           .environment(\.contextSubreddit, search.subreddit)
           .environment(\.contextPostHelioData, helioData)

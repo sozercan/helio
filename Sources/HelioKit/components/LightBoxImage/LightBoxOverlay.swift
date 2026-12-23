@@ -47,6 +47,9 @@ struct LightBoxOverlay: View {
         Text(postTitle)
           .fontSize(20, .semibold)
           .allowsHitTesting(false)
+        if entity?.data?.sensitivity.contains(.spoiler) == true {
+          SpoilerTag()
+        }
         BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
           .id(postKey)
       }

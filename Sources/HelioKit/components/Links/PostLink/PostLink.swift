@@ -4,7 +4,7 @@ import SwiftUI
 
 struct PostLink: View, Equatable, Identifiable {
   static func == (lhs: PostLink, rhs: PostLink) -> Bool {
-    lhs.id == rhs.id && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.forceNSFW == rhs.forceNSFW
+    lhs.id == rhs.id && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
   }
 
   var id: String
@@ -16,7 +16,7 @@ struct PostLink: View, Equatable, Identifiable {
   let compactPerSubreddit: Bool?
   let contentWidth: CGFloat
   var defSettings: PostLinkDefSettings = CachedDefaults[.PostLinkDefSettings]
-  var forceNSFW = false
+  var veil: Sensitivity?
 
   var body: some View {
     if compactPerSubreddit ?? defSettings.compactMode.enabled {
@@ -28,7 +28,7 @@ struct PostLink: View, Equatable, Identifiable {
         secondary: secondary,
         contentWidth: contentWidth,
         defSettings: defSettings,
-        forceNSFW: forceNSFW,
+        veil: veil,
       )
       .equatable()
     } else {
@@ -40,7 +40,7 @@ struct PostLink: View, Equatable, Identifiable {
         secondary: secondary,
         contentWidth: contentWidth,
         defSettings: defSettings,
-        forceNSFW: forceNSFW,
+        veil: veil,
       )
       .equatable()
     }

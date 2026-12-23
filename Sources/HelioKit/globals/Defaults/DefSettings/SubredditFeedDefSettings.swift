@@ -119,7 +119,7 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
       subredditName: data.subreddit,
     ) + fallbackKeys
     let outerOver18 = data.over_18 ?? false
-    if let original = data.crosspost_parent_list?.first {
+    if let original = data.crosspostOriginal {
       let originalOver18 = original.over_18 ?? false
       let originalKeys = Self.postSubredditLookupKeys(
         subredditID: original.subreddit_id,
@@ -137,6 +137,12 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
       }
     }
     return effectiveBlurNSFW(for: outerKeys, globalDefault: globalDefault)
+  }
+
+  func veil(for data: PostData?, fallbackKeys: [String] = [], blurNSFW: Bool, blurSpoilers: Bool) -> Sensitivity? {
+    guard let data else { return nil }
+    let blurNSFW = effectiveBlurNSFW(for: data, fallbackKeys: fallbackKeys, globalDefault: blurNSFW)
+    return Sensitivity.veil(over: data.sensitivity, blurNSFW: blurNSFW, blurSpoilers: blurSpoilers)
   }
 
   mutating func setBlurNSFW(_ value: Bool, canonicalKey: String, aliases: [String]) {

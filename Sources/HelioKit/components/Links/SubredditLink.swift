@@ -19,7 +19,7 @@ struct SubredditLink: View {
       @State var isSubbed = data.user_is_subscriber ?? false
       HStack(spacing: 12) {
         SubredditIcon(subredditIconKit: data.subredditIconKit, size: 64)
-          .nsfw(Defaults[.PostLinkDefSettings].blurNSFW ? data.over18 ?? false : false, smallIcon: true)
+          .veiled(Defaults[.PostLinkDefSettings].blurNSFW && data.over18 == true ? .nsfw : nil, smallIcon: true)
 
         VStack(alignment: .leading) {
           HStack {

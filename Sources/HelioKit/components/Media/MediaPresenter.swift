@@ -30,7 +30,7 @@ struct OnlyURL: View {
 
 struct MediaPresenter: View, Equatable {
   static func == (lhs: MediaPresenter, rhs: MediaPresenter) -> Bool {
-    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize
+    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize && lhs.veil == rhs.veil
   }
 
   var helioData: PostHelioData
@@ -42,31 +42,35 @@ struct MediaPresenter: View, Equatable {
   let avatarImageRequest: ImageRequest?
   let markAsSeen: (() async -> Void)?
   var cornerRadius: Double
-  var blurPostLinkNSFW: Bool
   var showURLInstead = false
   let media: MediaExtractedType
-  var over18 = false
+  var veil: Sensitivity?
   let compact: Bool
   let contentWidth: CGFloat
   let maxMediaHeightScreenPercentage: CGFloat
 
+  private var shownVeil: Sensitivity? {
+    if case .repost = media {
+      return nil
+    }
+    return showURLInstead ? nil : veil
+  }
+
   var body: some View {
-    let mediaSize = fullPage ? pageMediaSize : helioData.postDimensions.mediaSize
+    content
+      .veiled(shownVeil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
+  }
+
+  @ViewBuilder
+  private var content: some View {
     switch media {
     case let .imgs(imgsExtracted):
       if !showURLInstead {
-        if !imgsExtracted.isEmpty, imgsExtracted[0].url.absoluteString.hasSuffix(".gif") {
-          ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
-            .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
-        } else {
-          ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
-            .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
-        }
+        ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
       }
     case let .video(sharedVideo):
       if !showURLInstead {
         VideoPlayerPost(controller: controller, cachedVideo: sharedVideo, markAsSeen: markAsSeen, compact: compact, contentWidth: contentWidth, url: sharedVideo.url, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, cornerRadius: cornerRadius, lightboxPost: LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen), feedPost: fullPage ? nil : helioData)
-          .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
       }
     case .streamable:
       if !showURLInstead {

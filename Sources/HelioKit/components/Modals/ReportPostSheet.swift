@@ -187,9 +187,9 @@ struct CrosspostSheet: View {
     .onAppear {
       if title.isEmpty {
         title = post.data?.title ?? ""
-        let parent = post.data?.crosspost_parent_list?.first
-        nsfw = (post.data?.over_18 ?? false) || (parent?.over_18 ?? false)
-        spoiler = (post.data?.spoiler ?? false) || (parent?.spoiler ?? false)
+        let sensitivity = post.data?.sensitivity ?? []
+        nsfw = sensitivity.contains(.nsfw)
+        spoiler = sensitivity.contains(.spoiler)
       }
     }
   }

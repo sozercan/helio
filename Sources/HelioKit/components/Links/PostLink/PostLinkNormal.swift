@@ -20,7 +20,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
-    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.forceNSFW == rhs.forceNSFW
+    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.veil == rhs.veil
   }
 
   @Environment(\.contextPost) var post
@@ -33,7 +33,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   var secondary = false
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
-  var forceNSFW = false
+  var veil: Sensitivity?
 
   func markAsRead() async {
     let visitContext = Post.SeenVisitContext.current()
@@ -52,16 +52,12 @@ struct PostLinkNormal: View, Equatable, Identifiable {
     }
   }
 
-  var over18: Bool {
-    forceNSFW || (post.data?.over_18 ?? false)
-  }
-
   @ViewBuilder
   func mediaComponentCall() -> some View {
     if let data = post.data {
       if let extractedMedia = helioData.extractedMedia {
         let fullBleed = isFullBleedMedia(extractedMedia, theme: theme.theme, secondary: secondary, compact: false)
-        MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, blurPostLinkNSFW: defSettings.blurNSFW, media: extractedMedia, over18: over18, compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
+        MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, media: extractedMedia, veil: veil, compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
           .allowsHitTesting(extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false))
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
 
@@ -76,7 +72,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
               compactPerSubreddit: false,
               contentWidth: contentWidth,
               defSettings: defSettings,
-              forceNSFW: over18,
+              veil: veil,
             )
             .background(Color.primary.opacity(0.05))
             .cornerRadius(theme.theme.mediaCornerRadius)
