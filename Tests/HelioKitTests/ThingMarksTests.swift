@@ -248,7 +248,7 @@ struct PostReadStateTests {
   @Test func everyKindOfListShowsReadPostsAsRead() {
     defer { ThingMarks.shared.forgetReads() }
     Post(data: PostData.fixture(id: "listed"), fetchAvatar: false).markRead()
-    let rows = RedditEntityType.rows([.second(CommentData(id: "c1")), .first(.fixture(id: "listed")), .first(.fixture(id: "new"))], account: nil, contentWidth: 400)
+    let rows = RedditEntityType.rows([.second(CommentData(id: "c1")), .first(.fixture(id: "listed")), .first(.fixture(id: "new"))], account: nil, surface: .fixture())
     #expect(rows.map(\.id) == ["t1_c1", "listed", "new"])
     #expect(rows.map { if case let .post(post) = $0 { post.isRead } else { false } } == [false, true, false])
   }

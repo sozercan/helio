@@ -156,7 +156,7 @@ extension Subreddit {
     await context.perform { CachedFilter.storeFlairs(of: posts, for: name, in: context) }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), contentWidth: CGFloat = .screenW, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> PageResult<RedditEntityType> {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), surface: PostSurface, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> PageResult<RedditEntityType> {
     if feed == .discover {
       return await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, account: account).map { page in
         page.compactMap { Self.discoverEntities([$0]).first }
@@ -177,7 +177,7 @@ extension Subreddit {
         }
         return item
       }
-      return visible.mapItems { RedditEntityType.rows($0, account: account.authorizationID, sub: self, layoutScope: layoutScope, contentWidth: contentWidth) }
+      return visible.mapItems { RedditEntityType.rows($0, account: account.authorizationID, sub: self, layoutScope: layoutScope, surface: surface) }
     }
     if case let .success(page) = entities {
       Task(priority: .utility) { await cacheFlairsFromPosts(page.items) }

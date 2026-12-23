@@ -57,11 +57,11 @@ enum RedditEntityType: Hashable, Equatable, Identifiable {
 }
 
 extension RedditEntityType {
-  static func rows(_ items: [Either<PostData, CommentData>], account: RedditCredential.AuthorizationID?, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: Double, fetchLinkMetadata: Bool? = nil) -> [RedditEntityType] {
+  static func rows(_ items: [Either<PostData, CommentData>], account: RedditCredential.AuthorizationID?, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, surface: PostSurface, fetchLinkMetadata: Bool? = nil) -> [RedditEntityType] {
     let datas = items.compactMap { item in
       if case let .first(post) = item { post } else { nil }
     }
-    var posts = Post.initMultiple(datas: datas, account: account, sub: sub, layoutScope: layoutScope, contentWidth: contentWidth, fetchLinkMetadata: fetchLinkMetadata)[...]
+    var posts = Post.initMultiple(datas: datas, account: account, sub: sub, layoutScope: layoutScope, surface: surface, fetchLinkMetadata: fetchLinkMetadata)[...]
     return items.compactMap { item in
       switch item {
       case .first: posts.popFirst().map { .post($0) }

@@ -53,13 +53,13 @@ struct MediaSourcesTests {
   @MainActor
   @Test func prefersRedgifsAndGifvOverStillImages() {
     let redgifsImage = PostData.fixture(id: "r", url: "https://i.redgifs.com/i/abcdef.jpg")
-    if case let .hosted(extracted) = mediaExtractor(compact: false, redgifsImage) {
+    if case let .hosted(extracted) = mediaExtractor(compact: false, contentWidth: 400, redgifsImage) {
       #expect(extracted.provider == .redgifs)
     } else {
       Issue.record("Expected a Redgifs video")
     }
     let gifv = PostData.fixture(id: "g", url: "https://i.imgur.com/AbC123.gifv")
-    if case .video = mediaExtractor(compact: false, gifv) {} else {
+    if case .video = mediaExtractor(compact: false, contentWidth: 400, gifv) {} else {
       Issue.record("Expected a gifv video")
     }
   }

@@ -101,7 +101,7 @@ struct ModQueueView: View {
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
     await RedditAPI.shared.fetchModQueue(after: after, limit: context.limit, account: context.credential).map { page in
-      page.mapItems { RedditEntityType.rows($0, account: context.credential.authorizationID, contentWidth: context.contentWidth, fetchLinkMetadata: false) }
+      page.mapItems { RedditEntityType.rows($0, account: context.credential.authorizationID, surface: context.surface, fetchLinkMetadata: false) }
     }
   }
 

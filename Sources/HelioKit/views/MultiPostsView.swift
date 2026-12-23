@@ -8,7 +8,7 @@ struct MultiPostsView: View {
   @Default(.SubredditFeedDefSettings) var subFeedSettings
 
   func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
-    await multi.fetchPosts(sort: sorting ?? .best, after: lastElementId, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+    await multi.fetchPosts(sort: sorting ?? .best, after: lastElementId, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility)
   }
 
   var body: some View {

@@ -73,6 +73,10 @@ struct PostContent: View, Equatable {
     .multilineTextAlignment(.leading)
   }
 
+  private var surface: PostSurface {
+    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height)
+  }
+
   @ViewBuilder
   private func details(_ data: PostData) -> some View {
     let postsTheme = selectedTheme.posts
@@ -97,7 +101,7 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let layout = post.pageLayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height) {
+                if let layout = post.pageLayout(on: surface, theme: selectedTheme) {
                   if let pageMedia = layout.media {
                     let extractedMedia = youTubePlayer.owning(pageMedia)
                     let feedTheme = selectedTheme.postLinks.theme

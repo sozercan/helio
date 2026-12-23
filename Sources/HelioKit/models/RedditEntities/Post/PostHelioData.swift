@@ -18,9 +18,7 @@ class PostHelioData: Hashable {
   var avatarImageRequest: ImageRequest?
   var postDimensions: PostDimensions = .zero
   var postDimensionsForcedNormal: PostDimensions = .zero
-  var layoutWidth: Double = 0
-  var layoutWindowHeight: Double = 0
-  var layoutSecondary = false
+  var surface: PostSurface?
   var layoutCompact: Bool?
   var layoutDynamicTypeSize: DynamicTypeSize?
   var layoutTitleStyle: PostLinkTheme.TitleStyle?
@@ -53,6 +51,10 @@ class PostHelioData: Hashable {
 
   var layout: PostLayout {
     CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled)
+  }
+
+  func isCompact(on surface: PostSurface) -> Bool {
+    !surface.alwaysLarge && layout == .compact
   }
 
   func updateHostedVideo(_ video: HostedVideo) {

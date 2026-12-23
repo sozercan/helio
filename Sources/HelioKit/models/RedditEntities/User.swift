@@ -20,7 +20,7 @@ extension User {
   func refetchOverview(
     section: UserListingSection = .overview,
     _ after: String? = nil,
-    contentWidth: Double = .screenW,
+    surface: PostSurface,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
     account: RedditCredential,
   ) async -> PageResult<RedditEntityType> {
@@ -31,7 +31,7 @@ extension User {
       }
     }
     return result.map { page in
-      page.mapItems { RedditEntityType.rows($0, account: account.authorizationID, contentWidth: contentWidth) }
+      page.mapItems { RedditEntityType.rows($0, account: account.authorizationID, surface: surface) }
     }
   }
 

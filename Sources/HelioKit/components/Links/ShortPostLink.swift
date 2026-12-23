@@ -4,6 +4,7 @@ import SwiftUI
 struct ShortPostLink: View {
   @Environment(\.nav) private var nav
   @Environment(\.navColumn) private var navColumn
+  @Environment(\.windowMetrics) private var windowMetrics
   var noHPad = false
   var post: Post
   @Environment(\.useTheme) private var selectedTheme
@@ -31,7 +32,7 @@ struct ShortPostLink: View {
       .mask(RR(20, Color.black))
       .readStyle(isRead: post.isRead, theme: selectedTheme.postLinks.theme)
       .onTapGesture {
-        post.layoutIfNeeded()
+        post.layoutIfNeeded(on: PostSurface(window: windowMetrics))
         nav.to(.reddit(.post(post)), from: navColumn)
       }
     }

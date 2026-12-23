@@ -58,7 +58,9 @@ Implemented in `Sources/HelioKit/globals/Defaults/CachedDefaults.swift`, `Source
   - Searching inside a feed starts from the default search sort and never changes the feed's own sort. Filtering by flair alone also goes through Reddit's search, so it uses the search sort closest to the feed's. Text and flair narrow each other (`flair:"X" AND (text)`).
   - The flair picker stays visible whenever `selectedFilter != nil` so users can clear an active filter even if a refresh dropped that flair. Options are tagged by text (not the volatile colors that can change on background refresh and uncheck the active filter; flairs with identical text in different colors appear once).
 - **Streamable cache**: `Caches.streamable` uses `ExpiringCache` backed by `NSCache` (with count limit and per-entry expiration) instead of a manual dictionary cache, so memory pressure evicts entries automatically without owning video players (`VideoPlayerHolder` owns `AVPlayer` lifetimes per ADR-0004).
-- **Current column width on feed fetches**: `FeedItemsManager` carries the feed's current `contentWidth` in `FetchContext` (updated by `RedditListingFeed` as the column resizes) and relayouts fetched posts if `contentWidth` changed while the request was in flight, avoiding stale creation-time widths without watching every post's `layoutWidth`.
+- **Where a post is measured** (`PostSurface`): sizes depend on the column's width, the window's height and whether the post is a row or a crosspost's original. Building or measuring a post needs a surface. Only a feed that hasn't appeared yet and lists of link cards, which have no media, start from the window's size.
+  - `FeedItemsManager` passes the feed's current surface in `FetchContext` and lays fetched posts out again if it changed while the request was in flight.
+  - The row's sizes are still kept on the shared `Post`, next to the surface they were measured for; the post page keeps its own (`pageLayout`). Refreshing an open post measures it again for its row's surface, not the page's.
 
 ### 3. Account Lists, Subscriptions, Multis, and Core Data Concurrency
 

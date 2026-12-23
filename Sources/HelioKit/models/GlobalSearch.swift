@@ -72,7 +72,7 @@ final class GlobalSearch {
       case .user:
         await directoryAPI.searchUsers(query.text, after: after, limit: context.limit, account: context.credential).map { $0.compactMap { .user(User(data: $0)) } }
       case .post:
-        await subreddit.fetchPosts(after: after, search: FeedQuery(text: query.text), searchSort: query.sorting, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility, layoutScope: .standard).map { page in
+        await subreddit.fetchPosts(after: after, search: FeedQuery(text: query.text), searchSort: query.sorting, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility, layoutScope: .standard).map { page in
           page.compactMap { entity in
             if case .post = entity {
               return entity

@@ -88,6 +88,10 @@ struct PostView: View, Equatable {
     _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(account: .selected, sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID?.rowID ?? "")", owner: post) { PostSession(account: .selected, sort: sort, hideElements: startHidden) })
   }
 
+  private var surface: PostSurface {
+    PostSurface(width: min(windowMetrics.contentWidth, ReadableWidth.max), windowHeight: windowMetrics.size.height)
+  }
+
   static func initialSort(for post: Post) -> CommentSortOption {
     let defSettings = CachedDefaults[.PostPageDefSettings]
     let preferred = CachedDefaults[.CommentsSectionDefSettings].preferredSort
@@ -106,7 +110,7 @@ struct PostView: View, Equatable {
     let commentID = ignoreSpecificComment ? nil : highlightID
     let prefetch = PostCommentsPrefetch.shared
     let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
-    let result = await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    let result = await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, surface: surface, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     guard commentsLoad.isCurrent(request) else { return }
     let loaded: CommentThread
     switch result {
@@ -280,7 +284,7 @@ struct PostView: View, Equatable {
             }
           }
         }
-        post.layoutIfNeeded(contentWidth: min(windowMetrics.contentWidth, ReadableWidth.max))
+        post.layoutIfNeeded(on: surface)
         if !commentsLoad.started {
           seenComments = post.helioData?.read?.commentIDs
           Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy, takesPrefetch: true) }

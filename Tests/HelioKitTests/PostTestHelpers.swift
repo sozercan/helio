@@ -5,8 +5,22 @@ extension Post {
     self.init(id: id, subreddit: nil)
   }
 
-  convenience init(data: PostData, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: Double = .screenW, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
-    self.init(data: data, account: nil, sub: sub, layoutScope: layoutScope, contentWidth: contentWidth, theme: theme, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
+  convenience init(data: PostData, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: Double = 400, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+    self.init(data: data, account: nil, sub: sub, layoutScope: layoutScope, surface: .fixture(contentWidth), theme: theme, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
+  }
+
+  func setupHelioData(contentWidth: Double = 400, theme: HelioTheme, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+    setupHelioData(surface: .fixture(contentWidth), theme: theme, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
+  }
+
+  func relayout(contentWidth: Double, theme: HelioTheme) {
+    relayout(on: .fixture(contentWidth), theme: theme)
+  }
+}
+
+extension PostSurface {
+  static func fixture(_ width: Double = 400, windowHeight: Double = 844) -> PostSurface {
+    PostSurface(width: width, windowHeight: windowHeight)
   }
 }
 

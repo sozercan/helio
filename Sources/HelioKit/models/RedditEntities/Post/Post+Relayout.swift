@@ -30,24 +30,24 @@ extension Post {
     let titleText = theme.postLinks.theme.titleText
     let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
     helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleStyle.flair, dynamicTypeSize: textSize)
-    guard helioData.layoutWidth > 0 else { return }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, dynamicTypeSize: textSize, windowHeight: helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH)
+    guard let surface = helioData.surface else { return }
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: helioData.isCompact(on: surface), dynamicTypeSize: textSize)
   }
 
   func remeasure(theme: HelioTheme) {
-    guard let helioData, helioData.layoutWidth > 0 else { return }
+    guard let helioData, let surface = helioData.surface else { return }
     let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
-    let windowHeight = helioData.layoutWindowHeight > 0 ? helioData.layoutWindowHeight : .screenH
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, compact: helioData.layoutCompact, dynamicTypeSize: textSize, windowHeight: windowHeight)
-    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: helioData.layoutWidth, secondary: helioData.layoutSecondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: helioData.layoutCompact ?? false, dynamicTypeSize: textSize)
+    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
   }
 
-  func relayout(contentWidth: Double, theme: HelioTheme, secondary: Bool = false, windowHeight: Double = .screenH) {
-    guard let helioData, let data, contentWidth > 0 else { return }
+  func relayout(on surface: PostSurface, theme: HelioTheme) {
+    guard let helioData, let data, surface.width > 0 else { return }
+    let contentWidth = surface.width
     let textSize = ContentTextScale.dynamicTypeSize
-    let compact = helioData.layout == .compact
+    let compact = helioData.isCompact(on: surface)
     let compactChanged = helioData.layoutCompact != compact
-    let mediaChanged = helioData.layoutWidth != contentWidth || helioData.layoutWindowHeight != windowHeight || helioData.layoutSecondary != secondary || compactChanged
+    let mediaChanged = helioData.surface != surface || compactChanged
     let titleText = theme.postLinks.theme.titleText
     let titleStyle = theme.postLinks.theme.titleStyle
     let titleChanged = helioData.layoutDynamicTypeSize != textSize || helioData.layoutTitleStyle != titleStyle
@@ -64,15 +64,13 @@ extension Post {
         helioData.extractedMediaForcedNormal = helioData.extractedMediaForcedNormal?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
     }
-    helioData.crosspostOriginal?.relayout(contentWidth: contentWidth, theme: theme, secondary: true, windowHeight: windowHeight)
+    helioData.crosspostOriginal?.relayout(on: surface.crosspostInRow, theme: theme)
     if titleChanged {
       helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: titleStyle.flair, dynamicTypeSize: textSize)
     }
-    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, dynamicTypeSize: textSize, windowHeight: windowHeight)
-    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
-    helioData.layoutWidth = contentWidth
-    helioData.layoutWindowHeight = windowHeight
-    helioData.layoutSecondary = secondary
+    helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: compact, dynamicTypeSize: textSize)
+    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
+    helioData.surface = surface
     helioData.layoutCompact = compact
     helioData.layoutDynamicTypeSize = textSize
     helioData.layoutTitleStyle = titleStyle
@@ -81,8 +79,7 @@ extension Post {
 
 struct PostPageLayout {
   struct Key: Equatable {
-    let width: Double
-    let windowHeight: Double
+    let surface: PostSurface
     let theme: HelioTheme
     let source: MediaExtractedType?
     let original: ObjectIdentifier?
@@ -95,19 +92,20 @@ struct PostPageLayout {
 }
 
 extension Post {
-  func pageLayout(contentWidth: Double, theme: HelioTheme, windowHeight: Double = .screenH) -> PostPageLayout? {
-    guard let helioData, let data, contentWidth > 0 else { return nil }
+  func pageLayout(on surface: PostSurface, theme: HelioTheme) -> PostPageLayout? {
+    guard let helioData, let data, surface.width > 0 else { return nil }
+    let contentWidth = surface.width
     let source = helioData.extractedMediaForcedNormal
-    let key = PostPageLayout.Key(width: contentWidth, windowHeight: windowHeight, theme: theme, source: source, original: helioData.crosspostOriginal.map(ObjectIdentifier.init))
+    let key = PostPageLayout.Key(surface: surface, theme: theme, source: source, original: helioData.crosspostOriginal.map(ObjectIdentifier.init))
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
     let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
-    let original = Self.crosspostOriginal(of: data, account: helioData.account, contentWidth: contentWidth, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+    let original = Self.crosspostOriginal(of: data, account: helioData.account, surface: surface.crosspostOnPage, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
     if let original, let previous = helioData.pageLayout, previous.key.original == key.original, let pageOwned = previous.crosspostOriginal, pageOwned.id == original.id {
       original.data = pageOwned.data
     }
-    let dimensions = getPostDimensions(post: self, helioData: helioData, columnWidth: contentWidth, rawTheme: theme, compact: false, windowHeight: windowHeight)
+    let dimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: false)
     let layout = PostPageLayout(key: key, media: media, crosspostOriginal: original, mediaSize: dimensions.mediaSize)
     helioData.pageLayout = layout
     return layout
@@ -152,25 +150,25 @@ private struct RelayoutPostsModifier: ViewModifier {
   @Environment(\.windowMetrics) private var windowMetrics
 
   func body(content: Content) -> some View {
-    let windowHeight = windowMetrics.size.height
+    let surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, secondary: secondary)
     return content
       .onChange(of: dynamicTypeSize) { _, size in
         ContentTextScale.dynamicTypeSize = size
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(on: surface, theme: theme) }
       }
-      .task(id: [contentWidth, windowHeight]) {
+      .task(id: surface) {
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(on: surface, theme: theme) }
       }
       .onChange(of: feedDefSettings.layouts) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) } }
+        withAnimation { posts().forEach { $0.relayout(on: surface, theme: theme) } }
       }
       .onChange(of: postLinkDefSettings.compactMode.enabled) {
-        withAnimation { posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) } }
+        withAnimation { posts().forEach { $0.relayout(on: surface, theme: theme) } }
       }
       .onChange(of: theme.postLinks.theme.titleStyle) {
-        posts().forEach { $0.relayout(contentWidth: contentWidth, theme: theme, secondary: secondary, windowHeight: windowHeight) }
+        posts().forEach { $0.relayout(on: surface, theme: theme) }
       }
   }
 }

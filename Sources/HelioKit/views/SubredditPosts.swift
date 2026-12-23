@@ -14,7 +14,7 @@ struct SubredditPosts: View, Equatable {
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
   func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
-    await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, contentWidth: context.contentWidth, limit: context.limit, account: context.credential, visibility: context.visibility)
+    await subreddit.fetchPosts(sort: sorting ?? .best, after: lastElementId, search: search, searchSort: searchSort, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility)
   }
 
   static func acceptsPosts(_ subreddit: Subreddit) -> Bool {

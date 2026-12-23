@@ -9,6 +9,7 @@ struct SubredditMyPostsTab: View {
 
   @State private var state = LoadState.loading
   @Environment(\.screenAccount) private var account
+  @Environment(\.windowMetrics) private var windowMetrics
 
   private struct LoadKey: Hashable {
     let feed: Feed
@@ -74,8 +75,9 @@ struct SubredditMyPostsTab: View {
       if case let .first(data) = item { data } else { nil }
     }
     let subreddit = subreddit
+    let surface = PostSurface(window: windowMetrics)
     let posts = await Task.detached(priority: .userInitiated) {
-      Post.initMultiple(datas: datas, account: credential.authorizationID, sub: subreddit, fetchLinkMetadata: false)
+      Post.initMultiple(datas: datas, account: credential.authorizationID, sub: subreddit, surface: surface, fetchLinkMetadata: false)
     }.value
     guard !Task.isCancelled else { return }
     withAnimation { state = .loaded(posts) }

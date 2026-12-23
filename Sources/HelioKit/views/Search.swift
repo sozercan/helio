@@ -202,8 +202,7 @@ struct Search: View {
       .navigationTitle("Search")
       .readableWidth()
       .relayoutPosts({ search.posts }, contentWidth: contentWidth, theme: theme)
-      .onChange(of: contentWidth, initial: true) { search.manager.contentWidth = contentWidth }
-      .onChange(of: windowMetrics.size.height, initial: true) { search.manager.windowHeight = windowMetrics.size.height }
+      .onChange(of: PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height), initial: true) { search.manager.surface = $1 }
       .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
       .onChange(of: feedDefSettings.preferredSearchSort) { _, value in query.sorting = value }
       .onChange(of: query) { search.run(query) }

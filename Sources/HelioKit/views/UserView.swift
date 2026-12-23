@@ -42,7 +42,7 @@ struct UserView: View {
   }
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
-    let result = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, account: context.credential)
+    let result = await user.refetchOverview(section: selectedSection, after, surface: context.surface, limit: context.limit, account: context.credential)
     if case let .success(page) = result {
       Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
     }
