@@ -33,6 +33,10 @@ struct PerFeed<Value: Codable & Hashable>: Encodable, Hashable {
     set { values[feed.key] = newValue }
   }
 
+  subscript(feed: Feed, orID id: String?) -> Value? {
+    self[feed] ?? id.flatMap { values[$0.hasPrefix(Self.idPrefix) ? $0 : Self.idPrefix + $0] }
+  }
+
   mutating func merge(_ other: PerFeed) {
     values.merge(other.values) { $1 }
   }

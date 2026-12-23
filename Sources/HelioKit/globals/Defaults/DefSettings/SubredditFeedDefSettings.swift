@@ -59,12 +59,16 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     blurNSFWPerSubreddit[feed] ?? globalDefault
   }
 
+  private func blursNSFW(from data: PostData, globalDefault: Bool) -> Bool {
+    blurNSFWPerSubreddit[Feed(named: data.subreddit), orID: data.subreddit_id] ?? globalDefault
+  }
+
   func blursNSFW(for data: PostData?, listedIn feed: Feed? = nil, globalDefault: Bool) -> Bool {
     let feedDefault = feed.flatMap { blurNSFWPerSubreddit[$0] } ?? globalDefault
     guard let data else { return feedDefault }
-    let outer = blursNSFW(in: Feed(named: data.subreddit), globalDefault: feedDefault)
+    let outer = blursNSFW(from: data, globalDefault: feedDefault)
     guard let original = data.crosspostOriginal, original.over_18 == true else { return outer }
-    let inner = blursNSFW(in: Feed(named: original.subreddit), globalDefault: globalDefault)
+    let inner = blursNSFW(from: original, globalDefault: globalDefault)
     return data.over_18 == true ? outer || inner : inner
   }
 

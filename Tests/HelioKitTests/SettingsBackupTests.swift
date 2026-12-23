@@ -72,6 +72,18 @@ struct SettingsBackupTests {
     }
   }
 
+  @Test(arguments: ["t5_placeholder", "a1b2c"]) func aBlurChoiceStoredByIDAppliesBeforeItsNameIsKnown(id: String) throws {
+    let settings = try JSONDecoder().decode(SubredditFeedDefSettings.self, from: Data(#"{"blurNSFWPerSubreddit":{"\#(id)":true}}"#.utf8))
+    var data = PostData.fixture(id: "a")
+    data.over_18 = true
+    #expect(!settings.blursNSFW(for: data, globalDefault: false))
+    data.subreddit_id = id
+    #expect(settings.blursNSFW(for: data, globalDefault: false))
+    var crosspost = PostData.fixture(id: "b")
+    crosspost.crosspost_parent_list = [data]
+    #expect(settings.blursNSFW(for: crosspost, globalDefault: false))
+  }
+
   @Test(arguments: [9.99, 10, 110, 110.01, 1e100], [false, true])
   func validatesMediaHeightBeforeApplyingAnyChanges(height: Double, legacy: Bool) throws {
     try withStore { defaults, collections in
