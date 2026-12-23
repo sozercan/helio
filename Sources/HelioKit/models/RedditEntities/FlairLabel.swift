@@ -41,7 +41,11 @@ struct FlairLabel: Hashable, Sendable {
 
   var text: String {
     segments.compactMap { segment in
-      if case let .text(text) = segment { text } else { nil }
+      if case let .text(text) = segment {
+        text
+      } else {
+        nil
+      }
     }.joined(separator: " ")
   }
 

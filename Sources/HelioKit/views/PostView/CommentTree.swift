@@ -32,7 +32,11 @@ struct CommentRow: Identifiable, Equatable {
   let isRoot: Bool
 
   var comment: Comment? {
-    if case let .comment(comment, _, _) = kind { comment } else { nil }
+    if case let .comment(comment, _, _) = kind {
+      comment
+    } else {
+      nil
+    }
   }
 }
 

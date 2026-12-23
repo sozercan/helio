@@ -72,7 +72,11 @@ struct SubredditMyPostsTab: View {
       return
     }
     let datas = page.items.compactMap { item in
-      if case let .first(data) = item { data } else { nil }
+      if case let .first(data) = item {
+        data
+      } else {
+        nil
+      }
     }
     let subreddit = subreddit
     let surface = PostSurface(window: windowMetrics)

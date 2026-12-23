@@ -57,7 +57,11 @@ enum CommentNode: Identifiable {
   }
 
   var comment: Comment? {
-    if case let .comment(comment) = self { comment } else { nil }
+    if case let .comment(comment) = self {
+      comment
+    } else {
+      nil
+    }
   }
 }
 

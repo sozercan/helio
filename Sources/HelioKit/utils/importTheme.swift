@@ -37,7 +37,11 @@ func installTheme(from file: URL, into settings: inout ThemesDefSettings, folder
   var theme = try JSONDecoder().decode(HelioTheme.self, from: Data(contentsOf: json))
   let earlier = settings.themesPresets.filter { $0.fileID == theme.fileID }.map(\.id)
   let replaced = earlier.contains(settings.selection) ? settings.selection : earlier.first
-  let importID = if case let .imported(id) = replaced { id } else { UUID() }
+  let importID = if case let .imported(id) = replaced {
+    id
+  } else {
+    UUID()
+  }
 
   try fileManager.removeItem(at: json)
   try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
