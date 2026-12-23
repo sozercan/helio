@@ -1,0 +1,60 @@
+name: Homebrew
+
+# Points the cask in sozercan/homebrew-repo at a published release. release.yml calls it after
+# publishing; run it by hand to retry, or to add a release made before this workflow existed.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      HOMEBREW_REPO_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to offer, like 0.3.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cask:
+    name: Update cask
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ inputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The token needs write access to the tap's contents.
+      - name: Checkout tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sozercan/homebrew-repo
+          token: ${{ secrets.HOMEBREW_REPO_TOKEN }}
+          path: tap
+
+      - name: Update cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" \
+            | jq -er --arg name "Helio-$VERSION-mac.zip" '.assets[] | select(.name == $name) | .digest')
+          .github/scripts/update-cask.sh --cask tap/Casks/helio-reddit.rb \
+            --version "$VERSION" --sha256 "${digest#sha256:}"
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/helio-reddit.rb
+          if git diff --cached --quiet; then
+            echo "Nothing to update"
+            exit 0
+          fi
+          git commit -m "Update helio-reddit to v$VERSION"
+          git push origin HEAD
