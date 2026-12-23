@@ -4,7 +4,7 @@ import SwiftUI
 struct CredentialsPanel: View {
   @Environment(\.nav) private var nav
   @Environment(\.useTheme) private var theme
-  @Default(.BehaviorDefSettings) private var behavior
+  @Default(.syncsCredentials) private var syncsCredentials
   private let manager = RedditCredentialsManager.shared
 
   var body: some View {
@@ -33,7 +33,7 @@ struct CredentialsPanel: View {
 
         if manager.supportsCredentialSync {
           Section("iCloud") {
-            Toggle("Sync credentials", isOn: $behavior.iCloudSyncCredentials)
+            Toggle("Sync credentials", isOn: Binding { syncsCredentials ?? true } set: { manager.setCredentialSync($0) })
               .id("Sync credentials")
           }
         }

@@ -61,13 +61,7 @@ struct SettingsBackup: FileDocument {
     if let feed = try check(.SubredditFeedDefSettings), !(1 ... 100).contains(feed.chunkLoadSize) {
       throw invalid
     }
-    if var behavior = try check(.BehaviorDefSettings) {
-      let key = Defaults.Keys.BehaviorDefSettings.name
-      let current = defaults.string(forKey: key).flatMap { try? JSONDecoder().decode(BehaviorDefSettings.self, from: Data($0.utf8)) }
-      behavior.iCloudSyncCredentials = (current ?? BehaviorDefSettings()).iCloudSyncCredentials
-      guard let encoded = try String(bytes: JSONEncoder().encode(behavior), encoding: .utf8) else { throw invalid }
-      validated[key] = encoded
-    }
+    _ = try check(.BehaviorDefSettings)
     let size = Defaults.Keys.contentTextSizeAdjustment.name
     if let raw = settings[size] {
       guard let value = raw as? Int, ContentTextScale.adjustmentRange.contains(value) else { throw invalid }

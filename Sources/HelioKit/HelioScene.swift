@@ -8,7 +8,9 @@ let imageDataCacheName = "com.sertacozercan.helio.datacache"
 public struct HelioScene: Scene {
   let persistenceController = PersistenceController.shared
 
-  public init() {}
+  public init() {
+    CredentialSync.adoptLegacyChoice()
+  }
 
   public var body: some Scene {
     WindowGroup(for: WindowRoute.self) { $route in

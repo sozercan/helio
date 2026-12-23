@@ -39,7 +39,9 @@ struct HelperCredentialStoreTests {
 
   @Test func savedAccountsLoadInTheSameOrderInANewStore() throws {
     let service = FakeService()
-    try HelperCredentialStore(transport: service).replace(with: [first, second])
+    let store = HelperCredentialStore(transport: service)
+    try store.save(first)
+    try store.save(second)
 
     #expect(try HelperCredentialStore(transport: service).load() == [first, second])
   }
@@ -52,19 +54,19 @@ struct HelperCredentialStoreTests {
     let service = FakeService()
     let store = HelperCredentialStore(transport: service)
     _ = try store.load()
-    try store.replace(with: [first])
-    try store.replace(with: [first])
+    try store.save(first)
+    try store.save(first)
     #expect(service.saves == 1)
 
-    try store.replace(with: [first, second])
+    try store.save(second)
     #expect(service.saves == 2)
   }
 
   @Test func removingEveryAccountDeletesTheItem() throws {
     let service = FakeService()
     let store = HelperCredentialStore(transport: service)
-    try store.replace(with: [first])
-    try store.replace(with: [])
+    try store.save(first)
+    try store.delete(first.id)
 
     #expect(service.data == nil)
     #expect(service.deletes == 1)
@@ -80,8 +82,8 @@ struct HelperCredentialStoreTests {
     #expect(throws: KeychainStatusError.self) { try store.load() }
 
     service.failure = nil
-    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.replace(with: [first]) }
-    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.replace(with: []) }
+    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.save(first) }
+    #expect(throws: HelperCredentialStore.UnreadableAccountsError.self) { try store.delete(first.id) }
     #expect(service.data == saved)
     #expect(service.saves == 0)
     #expect(service.deletes == 0)
@@ -95,7 +97,7 @@ struct HelperCredentialStoreTests {
 
     service.failure = nil
     try store.removeAll()
-    try store.replace(with: [first])
+    try store.save(first)
     #expect(try HelperCredentialStore(transport: service).load() == [first])
   }
 
@@ -105,7 +107,7 @@ struct HelperCredentialStoreTests {
     let store = HelperCredentialStore(transport: service)
     #expect(try store.load().isEmpty)
 
-    try store.replace(with: [first])
+    try store.save(first)
     #expect(try HelperCredentialStore(transport: service).load() == [first])
   }
 
@@ -114,10 +116,10 @@ struct HelperCredentialStoreTests {
     let store = HelperCredentialStore(transport: service)
     _ = try store.load()
     service.failure = errSecAuthFailed
-    #expect(throws: KeychainStatusError.self) { try store.replace(with: [first]) }
+    #expect(throws: KeychainStatusError.self) { try store.save(first) }
 
     service.failure = nil
-    try store.replace(with: [first])
+    try store.save(first)
     #expect(try HelperCredentialStore(transport: service).load() == [first])
   }
 }

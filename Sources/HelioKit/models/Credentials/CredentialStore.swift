@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import KeychainAccess
 import os
@@ -14,7 +13,9 @@ struct StoredCredential: Codable, Equatable {
 
 protocol CredentialStore: AnyObject {
   func load() throws -> [StoredCredential]
-  func replace(with entries: [StoredCredential]) throws
+  func save(_ entry: StoredCredential) throws
+  func refresh(_ entry: StoredCredential) throws
+  func delete(_ id: String) throws
   func removeAll() throws
 }
 
@@ -32,14 +33,13 @@ enum CredentialStores {
 
   @MainActor
   static func live(service: String) -> CredentialStore {
-    let keychain = Keychain(service: service).synchronizable(Defaults[.BehaviorDefSettings].iCloudSyncCredentials)
     #if targetEnvironment(macCatalyst)
       if keychainIsMissingEntitlement() {
         logger.info("The keychain needs an entitlement this build lacks; storing accounts through the keychain service")
         return HelperCredentialStore(transport: MacKeychainServiceConnection())
       }
     #endif
-    return KeychainCredentialStore(keychain: keychain)
+    return KeychainCredentialStore(keychain: SystemCredentialKeychain(service: service), synced: CredentialSync.isOn)
   }
 
   #if targetEnvironment(macCatalyst)
@@ -60,27 +60,98 @@ enum CredentialStores {
   #endif
 }
 
+protocol CredentialKeychain: AnyObject {
+  func ids() throws -> [String]
+  func value(for id: String) throws -> String?
+  func set(_ value: String, for id: String, synced: Bool) throws
+  func remove(_ id: String) throws
+  func removeAll() throws
+}
+
 final class KeychainCredentialStore: CredentialStore {
+  private let keychain: CredentialKeychain
+  private var synced: Bool
+  private var saved: Set<String> = []
+
+  init(keychain: CredentialKeychain, synced: Bool) {
+    self.keychain = keychain
+    self.synced = synced
+  }
+
+  func load() throws -> [StoredCredential] {
+    let entries = try keychain.ids().compactMap { id in
+      try keychain.value(for: id).map { StoredCredential(id: id, value: $0) }
+    }
+    saved = Set(entries.map(\.id))
+    return entries
+  }
+
+  func save(_ entry: StoredCredential) throws {
+    try keychain.set(entry.value, for: entry.id, synced: synced)
+    saved.insert(entry.id)
+  }
+
+  func refresh(_ entry: StoredCredential) throws {
+    if saved.contains(entry.id), try keychain.value(for: entry.id) == nil {
+      return
+    }
+    try save(entry)
+  }
+
+  func delete(_ id: String) throws {
+    try keychain.remove(id)
+    saved.remove(id)
+  }
+
+  func removeAll() throws {
+    try keychain.removeAll()
+    saved = []
+  }
+
+  func setSynced(_ synced: Bool) throws {
+    self.synced = synced
+    for id in try keychain.ids() {
+      if let value = try keychain.value(for: id) {
+        try keychain.set(value, for: id, synced: synced)
+      }
+    }
+  }
+}
+
+final class SystemCredentialKeychain: CredentialKeychain {
+  private let service: String
   private let keychain: Keychain
 
-  init(keychain: Keychain) {
-    self.keychain = keychain
+  init(service: String) {
+    self.service = service
+    keychain = Keychain(service: service)
   }
 
-  func load() -> [StoredCredential] {
-    keychain.allKeys().compactMap { key in
-      keychain[key].map { StoredCredential(id: key, value: $0) }
-    }
+  func ids() throws -> [String] {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+      kSecReturnAttributes as String: true,
+    ]
+    var found: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &found)
+    guard status != errSecItemNotFound else { return [] }
+    guard status == errSecSuccess else { throw KeychainStatusError(status: status) }
+    return keychain.allKeys()
   }
 
-  func replace(with entries: [StoredCredential]) throws {
-    let ids = Set(entries.map(\.id))
-    for key in keychain.allKeys() where !ids.contains(key) {
-      try keychain.remove(key)
-    }
-    for entry in entries {
-      try keychain.set(entry.value, key: entry.id)
-    }
+  func value(for id: String) throws -> String? {
+    try keychain.get(id)
+  }
+
+  func set(_ value: String, for id: String, synced: Bool) throws {
+    try keychain.synchronizable(synced).set(value, key: id)
+  }
+
+  func remove(_ id: String) throws {
+    try keychain.remove(id)
   }
 
   func removeAll() throws {
@@ -133,7 +204,25 @@ final class HelperCredentialStore: CredentialStore {
     return entries
   }
 
-  func replace(with entries: [StoredCredential]) throws {
+  func save(_ entry: StoredCredential) throws {
+    var entries = saved ?? []
+    if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+      entries[index] = entry
+    } else {
+      entries.append(entry)
+    }
+    try write(entries)
+  }
+
+  func refresh(_ entry: StoredCredential) throws {
+    try save(entry)
+  }
+
+  func delete(_ id: String) throws {
+    try write((saved ?? []).filter { $0.id != id })
+  }
+
+  private func write(_ entries: [StoredCredential]) throws {
     if let loadFailure {
       throw UnreadableAccountsError(reason: loadFailure)
     }

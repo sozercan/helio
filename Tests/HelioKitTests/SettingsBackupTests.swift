@@ -39,14 +39,13 @@ struct SettingsBackupTests {
       #expect(settings[Defaults.Keys.GeneralDefSettings.name] == nil)
       Defaults[dark] = .dim
       Defaults[canvas] = []
-      Defaults[behavior] = BehaviorDefSettings(iCloudSyncCredentials: false)
+      Defaults[behavior] = BehaviorDefSettings()
       collections.resetAll()
       try SettingsBackup.restore(backup.data, defaults: defaults, collections: collections)
       #expect(Defaults[dark] == .pureBlack)
       #expect(Defaults[canvas] == ["example", "other"])
       #expect(!Defaults[behavior].haptics)
       #expect(Defaults[behavior].openLinksInDefaultBrowser)
-      #expect(!Defaults[behavior].iCloudSyncCredentials)
       #expect(collections.filteredSubreddits == ["example"])
     }
   }
