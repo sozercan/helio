@@ -43,6 +43,27 @@ struct ThemeImportTests {
     try JSONDecoder().decode(ThemesDefSettings.self, from: Data(json.utf8))
   }
 
+  @Test(arguments: ["../evil.txt", "..\\evil.txt", "a/../../b.t"])
+  func anArchiveThatWritesOutsideItsFolderIsRefused(entry: String) throws {
+    let manager = FileManager.default
+    let contents = manager.temporaryDirectory.appending(path: UUID().uuidString)
+    try manager.createDirectory(at: contents, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: contents) }
+    let source = contents.appending(path: "placeholder")
+    try Data("evil".utf8).write(to: source)
+    let zip = contents.appending(path: "theme.zip")
+    try Zip.zipFiles(paths: [source], zipFilePath: zip, password: nil, progress: nil)
+    var archive = try Data(contentsOf: zip)
+    #expect(!zipEscapesItsFolder(archive))
+    while let name = archive.range(of: Data("placeholder".utf8)) {
+      archive.replaceSubrange(name, with: Data(entry.utf8))
+    }
+    try archive.write(to: zip)
+    var settings = ThemesDefSettings()
+    #expect(throws: CocoaError(.fileReadCorruptFile)) { try installTheme(from: zip, into: &settings, folder: folder) }
+    #expect(settings.themesPresets.isEmpty)
+  }
+
   @Test(arguments: ["default", "sepia"])
   func aThemeWithABuiltInIDStaysAndCanBeSelected(fileID: String) throws {
     defer { try? FileManager.default.removeItem(at: folder) }

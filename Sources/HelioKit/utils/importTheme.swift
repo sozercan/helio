@@ -30,6 +30,7 @@ func installTheme(from file: URL, into settings: inout ThemesDefSettings, folder
   try fileManager.createDirectory(at: contents, withIntermediateDirectories: true)
   let archive = workspace.appending(path: "theme.zip")
   try fileManager.copyItem(at: file, to: archive)
+  guard try !zipEscapesItsFolder(Data(contentsOf: archive)) else { throw CocoaError(.fileReadCorruptFile) }
   try Zip.unzipFile(archive, destination: contents, overwrite: true, password: nil)
 
   let json = contents.appending(path: "theme.json")
@@ -54,4 +55,20 @@ func installTheme(from file: URL, into settings: inout ThemesDefSettings, folder
   let index = settings.themesPresets.firstIndex { $0.fileID == theme.fileID } ?? settings.themesPresets.endIndex
   settings.themesPresets.removeAll { $0.fileID == theme.fileID }
   settings.themesPresets.insert(theme, at: index)
+}
+
+func zipEscapesItsFolder(_ archive: Data) -> Bool {
+  let bytes = [UInt8](archive)
+  let nameOffset = 46
+  var start = 0
+  while start + nameOffset <= bytes.count {
+    defer { start += 1 }
+    guard bytes[start] == 0x50, bytes[start + 1] == 0x4B, bytes[start + 2] == 1, bytes[start + 3] == 2 else { continue }
+    let length = Int(bytes[start + 28]) | Int(bytes[start + 29]) << 8
+    let name = bytes[(start + nameOffset)...].prefix(length).prefix { $0 != 0 }
+    if name.split(whereSeparator: { $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "\\") }).contains(where: { $0.elementsEqual("..".utf8) }) {
+      return true
+    }
+  }
+  return false
 }
