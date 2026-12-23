@@ -5,10 +5,10 @@ struct ReplyModalPresenter: ViewModifier {
 
   func body(content: Content) -> some View {
     content.sheet(item: Bindable(replies).subject) { subject in
-      switch subject {
-      case let .post(post): ReplyModalPost(post: post)
-      case let .comment(comment): ReplyModalComment(comment: comment)
-      case let .commentEdit(comment): EditReplyModalComment(comment: comment)
+      switch subject.target {
+      case let .post(post): ReplyModalPost(post: post, account: subject.account)
+      case let .comment(comment): ReplyModalComment(comment: comment, account: subject.account)
+      case let .commentEdit(comment): EditReplyModalComment(comment: comment, account: subject.account)
       }
     }
   }
@@ -25,10 +25,15 @@ extension View {
 final class ReplyModalInstance {
   var subject: Subject?
 
-  enum Subject: Hashable, Identifiable {
+  enum Target: Hashable {
     case post(Post)
     case comment(Comment)
     case commentEdit(Comment)
+  }
+
+  struct Subject: Hashable, Identifiable {
+    let target: Target
+    let account: ScreenAccount?
 
     var id: Self {
       self

@@ -10,46 +10,59 @@ class PostHelioData: Hashable {
   var permaURL: URL?
   var extractedMedia: MediaExtractedType?
   var extractedMediaForcedNormal: MediaExtractedType?
-  var _strongSubreddit: Subreddit?
-  weak var _weakSubreddit: Subreddit?
-  var subreddit: Subreddit? {
-    get { _weakSubreddit ?? _strongSubreddit }
-    set { _weakSubreddit = newValue }
-  }
+  var crosspostOriginal: Post?
+  var subreddit: Subreddit
+  private let listing: PostLayoutScope?
 
   var mediaImageRequest: [ImageRequest] = []
   var avatarImageRequest: ImageRequest?
   var postDimensions: PostDimensions = .zero
   var postDimensionsForcedNormal: PostDimensions = .zero
-  var layoutWidth: Double = 0
-  var layoutWindowHeight: Double = 0
-  var layoutSecondary = false
+  var surface: PostSurface?
   var layoutCompact: Bool?
   var layoutDynamicTypeSize: DynamicTypeSize?
   var layoutTitleStyle: PostLinkTheme.TitleStyle?
   var titleAttr: NSAttributedString?
   @ObservationIgnored var pageLayout: PostPageLayout?
   @ObservationIgnored var fetchesLinkMetadata = true
-  @ObservationIgnored var deferredMedia: (() -> Void)?
   @ObservationIgnored var deferredMediaShown = false
-  struct PendingRecentlyReadVisit: Sendable {
-    let accountID: UUID
+  struct PendingVisit {
+    let accountID: UUID?
     let visitedAt: Date
     let clearGeneration: UInt64
   }
 
-  @ObservationIgnored var pendingRecentlyReadVisit: PendingRecentlyReadVisit?
+  @ObservationIgnored var pendingVisit: PendingVisit?
+  @ObservationIgnored let openThreads = NSHashTable<CommentThread>.weakObjects()
+  @ObservationIgnored var account: RedditCredential.AuthorizationID?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
   var postBodyAttr: NSAttributedString?
-  var seenCommentsCount: Int?
-  var seenComments: String?
+  var read: ReadMark?
 
-  func resolveDeferredMedia() {
-    deferredMediaShown = true
-    let resolve = deferredMedia
-    deferredMedia = nil
-    resolve?()
+  init(subreddit: Subreddit, listing: PostLayoutScope? = nil) {
+    self.subreddit = subreddit
+    self.listing = listing
+  }
+
+  var layoutScope: PostLayoutScope {
+    listing ?? .feed(subreddit.feed)
+  }
+
+  var layout: PostLayout {
+    CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled)
+  }
+
+  func isCompact(on surface: PostSurface) -> Bool {
+    !surface.alwaysLarge && layout == .compact
+  }
+
+  func updateHostedVideo(_ video: HostedVideo) {
+    for media in [\PostHelioData.extractedMedia, \.extractedMediaForcedNormal] {
+      if case let .hosted(current) = self[keyPath: media], current.cacheKey == video.cacheKey {
+        self[keyPath: media] = .hosted(video)
+      }
+    }
   }
 
   func hash(into hasher: inout Hasher) {

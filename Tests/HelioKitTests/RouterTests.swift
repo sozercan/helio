@@ -6,12 +6,12 @@ import Testing
 @testable import HelioKit
 
 struct RouterTests {
-  private func feed(_ name: String) -> Router.NavDest {
-    .reddit(.subFeed(Subreddit(id: name)))
+  private func feed(_ name: String) -> NavEntry {
+    .feed(Subreddit(name: name))
   }
 
-  private let post = Router.NavDest.reddit(.post(Post(id: "abc", subID: "apple")))
-  private let user = Router.NavDest.reddit(.user(User(id: "someone")))
+  private let post = NavEntry.post(Post(id: "abc", subreddit: "apple"))
+  private let user = NavEntry.user(User(name: "someone"))
 
   @Test func choosingAnotherFeedReplacesTheWholePath() {
     let router = Router(id: "test")
@@ -27,13 +27,13 @@ struct RouterTests {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
     let loaded = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(loaded))
+    router.firstSelected = .feed(loaded)
     router.navigateTo(post)
     #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
     router.showsPostBesideFeed = true
     #expect(router.feedColumnShowsBeside(subredditNamed: "apple"))
     #expect(!router.feedColumnShowsBeside(subredditNamed: "pics"))
-    router.navigateTo(user, from: .feed)
+    router.open(user, from: .feed)
     #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
   }
 
@@ -57,24 +57,31 @@ struct RouterTests {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
     let cached = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(cached))
+    router.firstSelected = .feed(cached)
     router.navigateTo(post)
     router.firstSelected = feed("apple")
     #expect(router.fullPath.count == 2)
-    #expect(feed("apple").isSameFeed(as: .reddit(.subFeed(cached))))
-    #expect(!feed("pics").isSameFeed(as: .reddit(.subFeed(cached))))
+    #expect(feed("apple") == .feed(cached))
+    #expect(feed("pics") != .feed(cached))
   }
 
   @Test func builtInFeedsDontMatchSubredditsOfTheSameName() throws {
     let json = #"{"name": "t5_2qs0q", "id": "2qs0q", "display_name": "home", "url": "/r/home/", "public_description": ""}"#
     let rHome = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
-    #expect(!feed("home").isSameFeed(as: .reddit(.subFeed(rHome))))
-    #expect(QuickAction.subreddit(named: "home").data == nil)
+    #expect(NavEntry.feed(Subreddit(.home)) != .feed(rHome))
+    #expect(feed("home") == .feed(rHome))
+    #expect(QuickAction.subreddit(for: .home).data == nil)
+    let router = Router(id: "test")
+    router.firstSelected = .feed(Subreddit(.home))
+    router.navigateTo(post)
+    router.firstSelected = .feed(rHome)
+    #expect(router.path.isEmpty)
+    #expect(router.fullPath.first?.route == .feed(.subreddit("home")))
   }
 
   @Test func theSameFeedTakesTheSubredditsDetails() throws {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
-    let cached = try Router.NavDest.reddit(.subFeed(Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))))
+    let cached = try NavEntry.feed(Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8))))
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
     router.navigateTo(post)
@@ -87,34 +94,36 @@ struct RouterTests {
   @Test func aFeedOpenedByNameTakesTheDetailsInPlace() throws {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
     let cached = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
-    let byName = Subreddit(id: "apple")
+    let byName = Subreddit(name: "apple")
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(byName))
-    let nameBefore = router.fullPath.first?.subredditFeedName
-    router.firstSelected = .reddit(.subFeed(cached))
-    guard case let .reddit(.subFeed(sub)) = router.fullPath.first else {
+    router.firstSelected = .feed(byName)
+    let routeBefore = router.fullPath.first?.route
+    router.firstSelected = .feed(cached)
+    guard let entry = router.fullPath.first, case let .feed(feed) = entry.route else {
       Issue.record("expected a subreddit feed")
       return
     }
+    let sub = entry.subreddit(feed)
     #expect(sub === byName)
     #expect(sub.id == cached.id)
-    #expect(router.firstSelected == .reddit(.subFeed(cached)))
-    #expect(router.fullPath.first?.subredditFeedName == nameBefore)
+    #expect(router.firstSelected == .feed(cached))
+    #expect(router.fullPath.first?.route == routeBefore)
   }
 
   @Test func showingAFeedRootByNameKeepsItsSubreddit() throws {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
     let cached = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
-    let byName = Subreddit(id: "apple")
+    let byName = Subreddit(name: "apple")
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(byName))
+    router.firstSelected = .feed(byName)
     router.navigateTo(post)
-    router.showFeedRoot(.reddit(.subFeed(cached)))
+    router.showFeedRoot(.feed(cached))
     #expect(router.fullPath.count == 1)
-    guard case let .reddit(.subFeed(sub)) = router.fullPath.first else {
+    guard let entry = router.fullPath.first, case let .feed(feed) = entry.route else {
       Issue.record("expected a subreddit feed")
       return
     }
+    let sub = entry.subreddit(feed)
     #expect(sub === byName)
     #expect(sub.data?.display_name == "Apple")
   }
@@ -127,30 +136,19 @@ struct RouterTests {
     let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": "", "user_has_favorited": true}"#
     let full = try JSONDecoder().decode(SubredditData.self, from: Data(json.utf8))
     let cached = context.performAndWait { SubredditData(entity: CachedSub(data: full, context: context, credentialID: UUID())) }
-    #expect(cached.id != full.id)
-    #expect(Subreddit(data: cached).settingsKey == "t5_2qh1f")
-    #expect(Subreddit(data: full).settingsKey == "t5_2qh1f")
-    #expect(Subreddit(id: "apple").settingsKey == "apple")
+    #expect(cached.id == full.id)
+    #expect(cached.name == full.name)
+    #expect(Subreddit(data: cached).feed.key == "r/apple")
+    #expect(Subreddit(data: full).feed.key == "r/apple")
+    #expect(Subreddit(name: "apple").feed.key == "r/apple")
 
     let feed = Subreddit(data: full)
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(feed))
-    router.firstSelected = .reddit(.subFeed(Subreddit(data: cached)))
-    #expect(feed.settingsKey == "t5_2qh1f")
+    router.firstSelected = .feed(feed)
+    router.firstSelected = .feed(Subreddit(data: cached))
+    #expect(feed.feed.key == "r/apple")
     feed.data = full
-    #expect(feed.settingsKey == "t5_2qh1f")
-  }
-
-  @Test func aSettingSavedUnderAnOlderKeyKeepsApplying() {
-    func key(_ saved: [String: Bool]) -> String {
-      Subreddit.settingsKey(fullname: "t5_2qh1f", bareID: "2qh1f", name: "Apple", id: "2qh1f", saved: saved)
-    }
-    #expect(key([:]) == "t5_2qh1f")
-    #expect(key(["2qh1f": true]) == "2qh1f")
-    #expect(key(["Apple": true]) == "Apple")
-    #expect(key(["apple": true]) == "apple")
-    #expect(key(["t5_2qh1f": false, "2qh1f": true]) == "t5_2qh1f")
-    #expect(Subreddit.settingsKey(fullname: nil, bareID: nil, name: nil, id: "apple", saved: [:]) == "apple")
+    #expect(feed.feed.key == "r/apple")
   }
 
   @Test func reselectingAFeedKeepsDetailsTheSidebarsCopyLacks() throws {
@@ -159,9 +157,9 @@ struct RouterTests {
     let feed = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(full.utf8)))
     let sidebar = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(partial.utf8)))
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(feed))
+    router.firstSelected = .feed(feed)
     router.navigateTo(post)
-    router.firstSelected = .reddit(.subFeed(sidebar))
+    router.firstSelected = .feed(sidebar)
     #expect(feed.data?.description == "All things Apple")
     #expect(feed.data?.public_description == "Apple news")
     #expect(feed.data?.subreddit_type == "restricted")
@@ -262,13 +260,13 @@ struct RouterTests {
     #expect(router.fullPath.isEmpty)
   }
 
-  private let otherPost = Router.NavDest.reddit(.post(Post(id: "def", subID: "apple")))
-  private let sub = Router.NavDest.reddit(.subFeed(Subreddit(id: "pics")))
+  private let otherPost = NavEntry.post(Post(id: "def", subreddit: "apple"))
+  private let sub = NavEntry.feed(Subreddit(name: "pics"))
 
   @Test func aPostFromTheFeedOpensInThePostColumn() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
+    router.open(post, from: .feed)
     #expect(router.feedPath.isEmpty)
     #expect(router.postColumn == [post])
     #expect(router.postPath.isEmpty)
@@ -278,9 +276,9 @@ struct RouterTests {
     let router = Router(id: "test")
     router.showsPostBesideFeed = true
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(user, from: .post)
-    router.navigateTo(otherPost, from: .feed)
+    router.open(post, from: .feed)
+    router.open(user, from: .post)
+    router.open(otherPost, from: .feed)
     #expect(router.fullPath == [feed("apple"), otherPost])
   }
 
@@ -288,26 +286,26 @@ struct RouterTests {
     let router = Router(id: "test")
     router.showsPostBesideFeed = true
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(user, from: .post)
-    router.navigateTo(otherPost, from: .post)
+    router.open(post, from: .feed)
+    router.open(user, from: .post)
+    router.open(otherPost, from: .post)
     #expect(router.feedPath.isEmpty)
     #expect(router.postColumn == [post, user, otherPost])
     #expect(router.postPath == [user, otherPost])
   }
 
   @Test func aWebPageFromTheFeedOpensInThePostColumnAndOneFromThePostStacksOnIt() throws {
-    let page = try Router.NavDest.web(#require(URL(string: "https://example.com/article")))
+    let page = try NavEntry.web(#require(URL(string: "https://example.com/article")))
     let router = Router(id: "test")
     router.showsPostBesideFeed = true
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(page, from: .feed)
+    router.open(post, from: .feed)
+    router.open(page, from: .feed)
     #expect(router.fullPath == [feed("apple"), page])
     #expect(router.postColumn == [page])
 
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(page, from: .post)
+    router.open(post, from: .feed)
+    router.open(page, from: .post)
     #expect(router.postColumn == [post, page])
     #expect(router.postPath == [page])
   }
@@ -316,8 +314,8 @@ struct RouterTests {
     let router = Router(id: "test")
     router.showsPostBesideFeed = true
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(sub, from: .feed)
+    router.open(post, from: .feed)
+    router.open(sub, from: .feed)
     #expect(router.feedPath == [sub])
     #expect(router.postColumn == [post])
     #expect(router.fullPath == [feed("apple"), sub, post])
@@ -326,8 +324,8 @@ struct RouterTests {
   @Test func poppingTheFeedColumnKeepsTheOpenPost() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(sub, from: .feed)
-    router.navigateTo(post, from: .feed)
+    router.open(sub, from: .feed)
+    router.open(post, from: .feed)
     router.feedPath = []
     #expect(router.fullPath == [feed("apple"), post])
   }
@@ -335,8 +333,8 @@ struct RouterTests {
   @Test func poppingThePostColumnKeepsItsRoot() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(user, from: .post)
+    router.open(post, from: .feed)
+    router.open(user, from: .post)
     router.postPath = []
     #expect(router.fullPath == [feed("apple"), post])
   }
@@ -344,9 +342,9 @@ struct RouterTests {
   @Test func closingThePostEmptiesThePostColumnOnly() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(sub, from: .feed)
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(user, from: .post)
+    router.open(sub, from: .feed)
+    router.open(post, from: .feed)
+    router.open(user, from: .post)
     router.closePost()
     #expect(router.fullPath == [feed("apple"), sub])
     #expect(router.postColumnStart == nil)
@@ -356,8 +354,8 @@ struct RouterTests {
     let router = Router(id: "test")
     router.firstIsSidebarSelection = true
     router.firstSelected = feed("apple")
-    router.navigateTo(sub, from: .feed)
-    router.navigateTo(post, from: .feed)
+    router.open(sub, from: .feed)
+    router.open(post, from: .feed)
     router.goBack()
     #expect(router.fullPath == [feed("apple"), sub])
     router.goBack()
@@ -369,7 +367,7 @@ struct RouterTests {
   @Test func choosingAnotherFeedClosesTheOpenPost() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
+    router.open(post, from: .feed)
     router.firstSelected = feed("pics")
     #expect(router.postColumn.isEmpty)
   }
@@ -378,15 +376,15 @@ struct RouterTests {
     let router = Router(id: "test")
     router.firstSelected = post
     #expect(router.postColumnStart == nil)
-    router.navigateTo(otherPost, from: .feed)
+    router.open(otherPost, from: .feed)
     #expect(router.postColumn == [otherPost])
   }
 
   @Test func theFeedPaneHoldsTheFeedAndItsScreensButNotThePost() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(sub, from: .feed)
-    router.navigateTo(post, from: .feed)
+    router.open(sub, from: .feed)
+    router.open(post, from: .feed)
     #expect(router.feedPanePath == [feed("apple"), sub])
     router.feedPanePath = [feed("apple")]
     #expect(router.fullPath == [feed("apple"), post])
@@ -395,7 +393,7 @@ struct RouterTests {
   @Test func goingBackToTheSubsListInTheFeedPaneClosesThePost() {
     let router = Router(id: "test")
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
+    router.open(post, from: .feed)
     router.feedPanePath = []
     #expect(router.fullPath.isEmpty)
   }
@@ -404,7 +402,7 @@ struct RouterTests {
     let router = Router(id: "test")
     router.showsPostBesideFeed = true
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
+    router.open(post, from: .feed)
     router.goBack()
     #expect(router.fullPath == [feed("apple")])
     #expect(router.canGoBack)
@@ -422,8 +420,8 @@ struct RouterTests {
     let router = Router(id: "test")
     router.showsPostBesideFeed = false
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(otherPost, from: .feed)
+    router.open(post, from: .feed)
+    router.open(otherPost, from: .feed)
     #expect(router.fullPath == [feed("apple"), post, otherPost])
     router.goBack()
     #expect(router.fullPath == [feed("apple"), post])
@@ -432,18 +430,18 @@ struct RouterTests {
   }
 
   @Test func compactStackPushesSubredditAndWebPageOnTopOfPost() throws {
-    let page = try Router.NavDest.web(#require(URL(string: "https://example.com/article")))
+    let page = try NavEntry.web(#require(URL(string: "https://example.com/article")))
     let router = Router(id: "test")
     router.showsPostBesideFeed = false
     router.firstSelected = feed("apple")
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(page, from: .feed)
+    router.open(post, from: .feed)
+    router.open(page, from: .feed)
     #expect(router.fullPath == [feed("apple"), post, page])
     #expect(router.compactPath.map(\.column) == [.feed, .post, .post])
     router.goBack()
     #expect(router.fullPath == [feed("apple"), post])
 
-    router.navigateTo(sub, from: .feed)
+    router.open(sub, from: .feed)
     #expect(router.fullPath == [feed("apple"), post, sub])
     #expect(router.compactPath.map(\.column) == [.feed, .post, .post])
     router.goBack()
@@ -455,8 +453,8 @@ struct RouterTests {
     router.showsPostBesideFeed = false
     let apple = feed("apple")
     router.firstSelected = apple
-    router.navigateTo(post, from: .feed)
-    router.navigateTo(apple, from: .post)
+    router.open(post, from: .feed)
+    router.open(apple, from: .post)
 
     #expect(router.compactPath == [
       Router.CompactPathEntry(dest: apple, column: .feed),
@@ -529,7 +527,7 @@ struct RouterTests {
     let none = PostSwipe.none
     let upvote = PostSwipe.upvote
     let leftOnly = SwipeActionsSet(id: "left", leftFirst: upvote, leftSecond: none, rightFirst: none, rightSecond: none)
-    let post = Post(id: "abc", subID: "apple")
+    let post = Post(id: "abc", subreddit: "apple")
     post.data = PostData.fixture(id: "abc")
 
     let armedOffset = SwipeUI<PostSwipe>.clampedDragOffset(translationWidth: -120, initialOffset: -30, actionsSet: leftOnly)
@@ -667,40 +665,46 @@ struct RedditLinkTests {
   @Test func repeatedFeedLinksKeepTheVisibleFeedAndItsOpenPost() {
     let nav = Nav()
     let router = nav[.posts]
-    let home = Subreddit(id: "home")
-    router.firstSelected = .reddit(.subFeed(home))
+    let all = Subreddit(.all)
+    router.firstSelected = .feed(all)
     router.showsPostBesideFeed = true
-    guard case let .subreddit(name) = parseRedditURL("helioapp://r/home") else {
-      Issue.record("Expected a feed link")
-      return
-    }
-    nav.openIncomingFeed(named: name)
+    nav.openIncoming(.reddit(.subreddit(name: "All")))
     #expect(router.path.isEmpty)
-    guard case let .reddit(.subFeed(current)) = router.firstSelected else {
-      Issue.record("Expected Home")
+    guard let entry = router.firstSelected, case let .feed(feed) = entry.route else {
+      Issue.record("Expected All")
       return
     }
-    #expect(current === home)
+    #expect(entry.subreddit(feed) === all)
 
     nav.openIncomingFeed(named: "pics")
     nav.openIncomingFeed(named: "Pics")
-    let post = Router.NavDest.reddit(.post(Post(id: "abc", subID: "pics")))
-    router.navigateTo(post, from: .feed)
+    let post = NavEntry.post(Post(id: "abc", subreddit: "pics"))
+    router.open(post, from: .feed)
     nav.openIncomingFeed(named: "pics")
-    #expect(router.feedPath == [.reddit(.subFeed(Subreddit(id: "pics")))])
+    #expect(router.feedPath == [.feed(Subreddit(name: "pics"))])
     #expect(router.postColumn == [post])
   }
 
   @MainActor
-  @Test func incomingHomeLinkFromAnotherTabReturnsToTheExistingRoot() {
+  @Test func aLinkToTheHomeCommunityOpensItInsteadOfTheHomeFeed() {
+    let nav = Nav()
+    let router = nav[.posts]
+    router.firstSelected = .feed(Subreddit(.home))
+    nav.openIncomingFeed(named: "home")
+    #expect(router.fullPath.last?.route == .feed(.subreddit("home")))
+    #expect(Feed(named: "home").path(userName: nil) == "/r/home/")
+  }
+
+  @MainActor
+  @Test func incomingFeedLinkFromAnotherTabReturnsToTheExistingRoot() {
     let nav = Nav(activeTab: .search)
     let router = nav[.posts]
-    let home = Router.NavDest.reddit(.subFeed(Subreddit(id: "home")))
-    router.firstSelected = home
-    router.navigateTo(.reddit(.user(User(id: "someone"))))
-    nav.openIncomingFeed(named: "home")
+    let popular = NavEntry.feed(Subreddit(.popular))
+    router.firstSelected = popular
+    router.navigateTo(.user(User(name: "someone")))
+    nav.openIncomingFeed(named: "popular")
     #expect(nav.activeTab == .posts)
-    #expect(router.fullPath == [home])
+    #expect(router.fullPath == [popular])
   }
 
   @MainActor
@@ -713,26 +717,26 @@ struct RedditLinkTests {
     let mail = try #require(URL(string: "mailto:test@example.com"))
 
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = false
-    let compact = nav.webLinkTarget(for: article, from: nil, source: .link)
+    let compact = nav.webLinkTarget(for: article, from: .posts(.feed), source: .link)
     #expect(compact == (Nav.opensWebPagesInApp ? .webPage : .safariView))
-    #expect(nav.webLinkTarget(for: subreddit, from: nil, source: .contentWarning) == .webPage)
-    #expect(nav.webLinkTarget(for: mail, from: nil, source: .link) == .system(mail))
+    #expect(nav.webLinkTarget(for: subreddit, from: .posts(.feed), source: .contentWarning) == .webPage)
+    #expect(nav.webLinkTarget(for: mail, from: .posts(.feed), source: .link) == .system(mail))
     nav[.posts].showsPostBesideFeed = true
-    #expect(nav.webLinkTarget(for: article, from: .feed, source: .link) == .webPage)
+    #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .webPage)
 
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
-    #expect(nav.webLinkTarget(for: article, from: nil, source: .link) == .system(article))
-    #expect(nav.webLinkTarget(for: article, from: .feed, source: .link) == .system(article))
-    #expect(nav.webLinkTarget(for: mail, from: nil, source: .link) == .system(mail))
+    #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .system(article))
+    #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .system(article))
+    #expect(nav.webLinkTarget(for: mail, from: .posts(.feed), source: .link) == .system(mail))
     let browserSubreddit = try #require(URL(string: "https://www.reddit.com/r/example/#:~:open-in-browser"))
-    #expect(nav.webLinkTarget(for: subreddit, from: nil, source: .contentWarning) == .system(browserSubreddit))
-    #expect(nav.webLinkTarget(for: article, from: nil, source: .incoming) == compact)
-    nav.openLink(subreddit, from: .feed)
-    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "example")))])
+    #expect(nav.webLinkTarget(for: subreddit, from: .posts(.feed), source: .contentWarning) == .system(browserSubreddit))
+    #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .incoming) == compact)
+    nav.openLink(subreddit, from: .posts(.feed))
+    #expect(nav[.posts].fullPath == [.feed(Subreddit(name: "example"))])
   }
 
   @MainActor
-  @Test func browserHandoffRestoresMarkdownLinksAndKeepsImageHandling() throws {
+  @Test func browserHandoffUnwrapsRedditRedirectsAndMarksThem() throws {
     let previous = Defaults[.BehaviorDefSettings]
     defer { Defaults[.BehaviorDefSettings] = previous }
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
@@ -741,41 +745,24 @@ struct RedditLinkTests {
     let browserWiki = "https://www.reddit.com/r/swift/wiki/index?q=one#section:~:open-in-browser"
     let otherRedirect = "https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F"
     for (link, expected) in [
-      ("helioapp://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
-      ("helioapp://intranet/article", "https://intranet/article"),
-      ("helioapp://[2001:db8::1]:8443/article?q=one#section", "https://[2001:db8::1]:8443/article?q=one#section"),
-      ("helioapp:///article", "helioapp:///article"),
-      ("helioapp://example.com/pic.jpg", "helioapp://example.com/pic.jpg"),
-      ("helioapp://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
+      ("https://example.com/a%20b?q=x%2By#one", "https://example.com/a%20b?q=x%2By#one"),
+      ("http://example.com/article", "http://example.com/article"),
+      ("https://www.reddit.com/r/swift/wiki/index?q=one#section", browserWiki),
       ("https://www.google.com/url?q=\(wiki)&sa=U", browserWiki),
-      ("helioapp://duckduckgo.com/l/?uddg=\(wiki)", browserWiki),
+      ("https://duckduckgo.com/l/?uddg=\(wiki)", browserWiki),
       (otherRedirect, otherRedirect),
       ("https://reddit.com/wiki/#:~:text=Swift", "https://reddit.com/wiki/#:~:text=Swift&open-in-browser"),
       ("https://notreddit.com/", "https://notreddit.com/"),
     ] {
       let url = try #require(URL(string: link))
       let target = try #require(URL(string: expected))
-      #expect(nav.webLinkTarget(for: url, from: .post, source: .link) == .system(target))
+      #expect(nav.webLinkTarget(for: url, from: .posts(.post), source: .link) == .system(target))
     }
-  }
-
-  @Test func webLinksBecomeAppLinks() throws {
-    for host in ["reddit.com", "www.reddit.com", "old.reddit.com"] {
-      let url = try #require(URL(string: "https://\(host)/r/apple/comments/abc123/a_title/"))
-      #expect(parseRedditURL(Nav.appLink(for: url)) == .post(id: "abc123", subreddit: "apple"))
-    }
-    let other = try #require(URL(string: "https://example.com/r/apple"))
-    #expect(Nav.appLink(for: other) == other.absoluteString)
   }
 
   @Test func commentLinksOpenTheirPostAndWikiLinksDont() throws {
     let comment = try #require(URL(string: "https://old.reddit.com/r/apple/comments/abc123/a_title/def456/"))
-    guard case let .reddit(.postHighlighted(post, highlight)) = Nav.linkDestination(for: comment) else {
-      Issue.record("expected the comment in its post")
-      return
-    }
-    #expect(post.id == "abc123")
-    #expect(highlight == "def456")
+    #expect(Nav.linkDestination(for: comment)?.route == .post(PostRef(postID: "abc123", subreddit: "apple", comment: ThingID(.comment, "def456"))))
     let wiki = try #require(URL(string: "https://www.reddit.com/r/apple/wiki/index"))
     #expect(Nav.linkDestination(for: wiki) == nil)
     let listing = try #require(URL(string: "https://www.reddit.com/r/apple/comments/"))
@@ -784,26 +771,26 @@ struct RedditLinkTests {
 }
 
 struct LaunchFeedTests {
-  private let home = Router.NavDest.reddit(.subFeed(Subreddit(id: "home")))
+  private let home = NavEntry.feed(Subreddit(.home))
 
   @Test func wideLayoutsOpenHomeInsteadOfAnEmptyFeedColumn() {
-    #expect(SubredditsStack.launchFeed(defaultFeed: "subList", showsColumns: true, current: nil) == home)
+    #expect(SubredditsStack.launchFeed(defaultFeed: nil, showsColumns: true, current: nil) == home)
   }
 
   @Test func aStackStillOpensOnTheSubsList() {
-    #expect(SubredditsStack.launchFeed(defaultFeed: "subList", showsColumns: false, current: nil) == nil)
+    #expect(SubredditsStack.launchFeed(defaultFeed: nil, showsColumns: false, current: nil) == nil)
   }
 
   @Test func theDefaultLaunchFeedWinsOverHome() {
-    let popular = Router.NavDest.reddit(.subFeed(Subreddit(id: "popular")))
-    #expect(SubredditsStack.launchFeed(defaultFeed: "popular", showsColumns: true, current: nil) == popular)
-    #expect(SubredditsStack.launchFeed(defaultFeed: "popular", showsColumns: false, current: nil) == popular)
+    let popular = NavEntry.feed(Subreddit(.popular))
+    #expect(SubredditsStack.launchFeed(defaultFeed: .popular, showsColumns: true, current: nil) == popular)
+    #expect(SubredditsStack.launchFeed(defaultFeed: .popular, showsColumns: false, current: nil) == popular)
   }
 
   @Test func forYouOpensHomeForAnAccountWithoutAWebSession() {
-    let forYou = Router.NavDest.reddit(.subFeed(Subreddit(id: forYouKeyword)))
-    #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil) == forYou)
-    #expect(SubredditsStack.launchFeed(defaultFeed: forYouKeyword, showsColumns: false, current: nil, forYouAvailable: false) == home)
+    let forYou = NavEntry.feed(Subreddit(.forYou))
+    #expect(SubredditsStack.launchFeed(defaultFeed: .forYou, showsColumns: false, current: nil) == forYou)
+    #expect(SubredditsStack.launchFeed(defaultFeed: .forYou, showsColumns: false, current: nil, forYouAvailable: false) == home)
     #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: false) == home)
     #expect(SubredditsStack.supportedFeed(forYou, forYouAvailable: true) == forYou)
     #expect(SubredditsStack.supportedFeed(home, forYouAvailable: false) == home)
@@ -811,47 +798,40 @@ struct LaunchFeedTests {
   }
 
   @Test func aFeedAlreadyChosenStays() {
-    let chosen = Router.NavDest.reddit(.subFeed(Subreddit(id: "pics")))
-    #expect(SubredditsStack.launchFeed(defaultFeed: "subList", showsColumns: true, current: chosen) == nil)
-    #expect(SubredditsStack.launchFeed(defaultFeed: "popular", showsColumns: false, current: chosen) == nil)
+    let chosen = NavEntry.feed(Subreddit(name: "pics"))
+    #expect(SubredditsStack.launchFeed(defaultFeed: nil, showsColumns: true, current: chosen) == nil)
+    #expect(SubredditsStack.launchFeed(defaultFeed: .popular, showsColumns: false, current: chosen) == nil)
   }
 }
 
 struct OwnProfileNavigationTests {
-  private let me = Router.NavDest.reddit(.user(User(id: "Placeholder_User")))
-  private let someone = Router.NavDest.reddit(.user(User(id: "someone")))
-  private let post = Router.NavDest.reddit(.post(Post(id: "abc", subID: "apple")))
+  private let me = NavEntry.user(User(name: "Placeholder_User"))
+  private let someone = NavEntry.user(User(name: "someone"))
+  private let post = NavEntry.post(Post(id: "abc", subreddit: "apple"))
 
   @Test func openingYourOwnProfileInMeReturnsToItsRoot() {
     let nav = Nav(activeTab: .me)
-    nav.to(post, signedInUserName: "placeholder_user")
-    nav.to(me, signedInUserName: "placeholder_user")
+    nav.to(post, from: .tab(.me), signedInUserName: "placeholder_user")
+    nav.to(me, from: .tab(.me), signedInUserName: "placeholder_user")
     #expect(nav[.me].fullPath.isEmpty)
-    nav.to(someone, signedInUserName: "placeholder_user")
+    nav.to(someone, from: .tab(.me), signedInUserName: "placeholder_user")
     #expect(nav[.me].fullPath == [someone])
   }
 
   @Test func aLoadedProfileMatchesByUsernameNotRedditID() throws {
     let data = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"abc123","name":"Placeholder_User"}"#.utf8))
-    let loaded = Router.NavDest.reddit(.user(User(data: data)))
-    #expect(loaded.isProfile(of: "placeholder_user"))
-    #expect(!loaded.isProfile(of: "abc123"))
+    let loaded = NavEntry.user(User(data: data))
+    #expect(loaded.route.isProfile(of: "placeholder_user"))
+    #expect(!loaded.route.isProfile(of: "abc123"))
     let nav = Nav(activeTab: .me)
-    nav.to(post, signedInUserName: "placeholder_user")
-    nav.to(loaded, signedInUserName: "placeholder_user")
+    nav.to(post, from: .tab(.me), signedInUserName: "placeholder_user")
+    nav.to(loaded, from: .tab(.me), signedInUserName: "placeholder_user")
     #expect(nav[.me].fullPath.isEmpty)
-  }
-
-  @Test func yourNameComesFromTheSelectedAccount() {
-    #expect(Nav.signedInUserName(account: "new", accountName: "new_user", profile: "old", profileName: "old_user") == "new_user")
-    #expect(Nav.signedInUserName(account: "new", accountName: nil, profile: "new", profileName: "new_user") == "new_user")
-    #expect(Nav.signedInUserName(account: "new", accountName: nil, profile: "old", profileName: "old_user") == nil)
-    #expect(Nav.signedInUserName(account: String?.none, accountName: nil, profile: nil, profileName: "old_user") == nil)
   }
 
   @Test func yourOwnProfileStillOpensOutsideMe() {
     let nav = Nav(activeTab: .posts)
-    nav.to(me, signedInUserName: "placeholder_user")
+    nav.to(me, from: .posts(.feed), signedInUserName: "placeholder_user")
     #expect(nav[.posts].fullPath == [me])
   }
 }

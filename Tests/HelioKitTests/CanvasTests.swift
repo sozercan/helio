@@ -3,41 +3,42 @@ import Testing
 @testable import HelioKit
 
 struct PostLayoutTests {
-  @Test func canvasWinsOverCompact() {
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": true], compactByDefault: false, canvasSubreddits: ["pics"]) == .canvas)
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": true], compactByDefault: false, canvasSubreddits: []) == .compact)
-    #expect(PostLayout.of("pics", compactPerSubreddit: [:], compactByDefault: true, canvasSubreddits: []) == .compact)
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": false], compactByDefault: true, canvasSubreddits: []) == .large)
+  private let pics = Feed.subreddit("pics")
+
+  @Test func aFeedUsesItsOwnLayoutOrTheDefault() {
+    var settings = SubredditFeedDefSettings()
+    #expect(settings.layout(for: .feed(pics), compactByDefault: false) == .large)
+    #expect(settings.layout(for: .feed(pics), compactByDefault: true) == .compact)
+    for layout in PostLayout.allCases {
+      settings.layouts[pics] = layout
+      #expect(settings.layout(for: .feed(pics), compactByDefault: true) == layout)
+    }
+    #expect(settings.layout(for: .feed(.home), compactByDefault: true) == .compact)
+    #expect(settings.layout(for: .standard, compactByDefault: false) == .large)
   }
 
-  @Test func applyingALayoutSetsOnlyThatSubreddit() {
-    var compact = ["apple": true]
-    var canvas: Set<String> = []
-    PostLayout.canvas.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(canvas == ["pics"])
-    #expect(compact == ["apple": true])
-    #expect(PostLayout.of("pics", compactPerSubreddit: compact, compactByDefault: false, canvasSubreddits: canvas) == .canvas)
-
-    PostLayout.compact.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(canvas.isEmpty)
-    #expect(compact == ["apple": true, "pics": true])
-
-    PostLayout.large.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(PostLayout.of("pics", compactPerSubreddit: compact, compactByDefault: true, canvasSubreddits: canvas) == .large)
+  @Test func theLayoutOutlivesTheSubredditsDetails() throws {
+    var settings = SubredditFeedDefSettings()
+    let sub = Subreddit(name: "pics")
+    settings.layouts[sub.feed] = .canvas
+    let json = #"{"name": "t5_2qh0u", "id": "2qh0u", "display_name": "Pics", "url": "/r/Pics/", "public_description": ""}"#
+    sub.data = try JSONDecoder().decode(SubredditData.self, from: Data(json.utf8))
+    #expect(settings.layout(for: .feed(sub.feed), compactByDefault: false) == .canvas)
   }
 
   @Test func savedOffersNoCanvas() {
-    #expect(PostLayout.available(for: "pics") == PostLayout.allCases)
-    #expect(!PostLayout.available(for: savedKeyword).contains(.canvas))
-    #expect(!PostLayout.isCanvas(savedKeyword, canvasSubreddits: [savedKeyword]))
-    #expect(PostLayout.of(savedKeyword, compactPerSubreddit: [:], compactByDefault: true, canvasSubreddits: [savedKeyword]) == .compact)
+    #expect(PostLayout.available(for: pics) == PostLayout.allCases)
+    #expect(!PostLayout.available(for: .saved).contains(.canvas))
+    var settings = SubredditFeedDefSettings()
+    settings.layouts[.saved] = .canvas
+    #expect(settings.layout(for: .feed(.saved), compactByDefault: true) == .compact)
   }
 }
 
 @MainActor
 struct CanvasTileTests {
   @Test func aRefreshedPostRedrawsItsTile() {
-    let sub = Subreddit(id: "pics")
+    let sub = Subreddit(name: "pics")
     let post = Post(id: "abc")
     let theme = defaultTheme.postLinks.theme
     #expect(CanvasTile(post: post, sub: sub, size: 100, theme: theme) == CanvasTile(post: post, sub: sub, size: 100, theme: theme))
@@ -80,7 +81,12 @@ struct CanvasGridTests {
   }
 }
 
+@MainActor
 struct CanvasThumbnailTests {
+  private func kind(_ data: PostData) -> CanvasThumbnail.Kind {
+    CanvasThumbnail.kind(of: Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false))
+  }
+
   private func data(_ edit: (inout [String: Any]) -> Void) throws -> PostData {
     var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["is_self"] = false
@@ -104,7 +110,7 @@ struct CanvasThumbnailTests {
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 300)?.absoluteString == "https://preview.redd.it/a.jpg?width=640&s=y")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 240)?.absoluteString == "https://preview.redd.it/a.jpg?width=320&s=x")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 3000)?.absoluteString == "https://preview.redd.it/a.jpg?width=2000&s=src")
-    #expect(CanvasThumbnail.kind(of: data) == .image)
+    #expect(kind(data) == .image)
   }
 
   @Test func galleriesShowTheirFirstImage() throws {
@@ -112,13 +118,29 @@ struct CanvasThumbnailTests {
       json["is_gallery"] = true
       json["gallery_data"] = ["items": [["media_id": "second", "id": 2], ["media_id": "first", "id": 1]]]
       json["media_metadata"] = [
-        "first": ["status": "valid", "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/first.jpg"]],
-        "second": ["status": "valid", "p": [["x": 640, "y": 480, "u": "https://preview.redd.it/second-640.jpg"]], "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/second.jpg"]],
+        "first": ["status": "valid", "m": "image/jpg", "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/first.jpg"]],
+        "second": ["status": "valid", "m": "image/jpg", "p": [["x": 640, "y": 480, "u": "https://preview.redd.it/second-640.jpg"]], "s": ["x": 1200, "y": 900, "u": "https://i.redd.it/second.jpg"]],
       ]
     }
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 400)?.absoluteString == "https://preview.redd.it/second-640.jpg")
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 600)?.absoluteString == "https://i.redd.it/second.jpg")
-    #expect(CanvasThumbnail.kind(of: data) == .gallery(2))
+    #expect(kind(data) == .gallery(2))
+  }
+
+  @Test func onlyVideosGetAPlayGlyph() throws {
+    let tweet = try data { json in
+      json["url"] = "https://x.com/placeholder/status/1"
+      json["domain"] = "x.com"
+      json["preview"] = nil
+      json["post_hint"] = "link"
+      json["media"] = ["type": "x.com", "oembed": ["html": "<blockquote>placeholder</blockquote>"]]
+    }
+    #expect(kind(tweet) == .link)
+    let hosted = try data { json in
+      json["url"] = "https://www.redgifs.com/watch/placeholderclip"
+      json["preview"] = nil
+    }
+    #expect(kind(hosted) == .video)
   }
 
   @Test func tilesReadTheWarningsTheirPictureShows() throws {
@@ -127,7 +149,7 @@ struct CanvasThumbnailTests {
       json["spoiler"] = true
       json["link_flair_text"] = nil
     }
-    #expect(CanvasThumbnail.accessibilityLabel(for: spoiler) == "\(spoiler.title), Spoiler")
+    #expect(postTitleAccessibilityLabel(spoiler) == "\(spoiler.title), Spoiler")
     var original = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     original["over_18"] = true
     let crosspost = try data { json in
@@ -136,7 +158,7 @@ struct CanvasThumbnailTests {
       json["link_flair_text"] = nil
       json["crosspost_parent_list"] = [original]
     }
-    #expect(CanvasThumbnail.accessibilityLabel(for: crosspost) == "\(crosspost.title), NSFW")
+    #expect(postTitleAccessibilityLabel(crosspost) == "\(crosspost.title), NSFW")
   }
 
   @Test func aPostWithOnlyRedditsThumbnailShowsIt() throws {
@@ -163,7 +185,7 @@ struct CanvasThumbnailTests {
       json["url"] = "https://i.redd.it/abc.jpg"
     }
     #expect(CanvasThumbnail.url(for: data, pixelWidth: 300)?.absoluteString == "https://i.redd.it/abc.jpg")
-    #expect(CanvasThumbnail.kind(of: data) == .image)
+    #expect(kind(data) == .image)
   }
 
   @Test func textPostsAndBareLinksHaveNoPicture() throws {
@@ -175,37 +197,5 @@ struct CanvasThumbnailTests {
       json["url"] = "https://example.com/article"
     }
     #expect(CanvasThumbnail.url(for: link, pixelWidth: 300) == nil)
-  }
-
-  @Test func aCrosspostIsHiddenWhenEitherPostIsNSFWOrASpoiler() throws {
-    let plain = try data { _ in }
-    #expect(CanvasThumbnail.veil(for: plain) == nil)
-    #expect(try CanvasThumbnail.veil(for: data { $0["over_18"] = true }) == .nsfw)
-    #expect(try CanvasThumbnail.veil(for: data { $0["spoiler"] = true }) == .spoiler)
-
-    let original = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
-    func crosspost(_ flag: String, onOriginal: Bool) throws -> PostData {
-      var parent = original
-      if onOriginal {
-        parent[flag] = true
-      }
-      return try data { json in
-        json["crosspost_parent_list"] = [parent]
-        if !onOriginal {
-          json[flag] = true
-        }
-      }
-    }
-    #expect(try CanvasThumbnail.veil(for: crosspost("over_18", onOriginal: true)) == .nsfw)
-    #expect(try CanvasThumbnail.veil(for: crosspost("spoiler", onOriginal: true)) == .spoiler)
-    #expect(try CanvasThumbnail.veil(for: crosspost("over_18", onOriginal: false)) == .nsfw)
-    #expect(try CanvasThumbnail.veil(for: data { $0["crosspost_parent_list"] = [original] }) == nil)
-    var nsfwOriginal = original
-    nsfwOriginal["over_18"] = true
-    let spoilerOfNSFW = try data { json in
-      json["spoiler"] = true
-      json["crosspost_parent_list"] = [nsfwOriginal]
-    }
-    #expect(CanvasThumbnail.veil(for: spoilerOfNSFW) == .nsfw)
   }
 }

@@ -22,7 +22,7 @@ enum LightBoxMedia {
   }
 
   static func of(_ media: MediaExtractedType?) -> [LightBoxMedia] {
-    switch media {
+    switch media?.shown {
     case let .imgs(images): images.map { .image($0) }
     case let .video(video): [.video(video)]
     default: []
@@ -64,7 +64,8 @@ struct LightBoxTimeline: Identifiable {
   var pages: [LightBoxPage]
   var start: Int
   var reveal: ((String) -> Void)?
-  var column: Router.Column?
+  var place = NavPlace.posts(.feed)
+  var account: ScreenAccount?
 
   @MainActor
   static func around(_ helioData: PostHelioData?, in feed: (any FeedPostsSource)?, own: [LightBoxPage], start: Int) -> LightBoxTimeline {
@@ -87,13 +88,9 @@ struct LightBoxTimeline: Identifiable {
         continue
       }
       guard let data = post.data, let postHelioData = post.helioData else { continue }
-      let media = LightBoxMedia.of(postHelioData.extractedMedia)
-      guard !media.isEmpty else { continue }
-      let isNSFW = (data.over_18 ?? false) || (data.crosspost_parent_list?.first?.over_18 ?? false)
-      if isNSFW, feedSettings.effectiveBlurNSFW(for: data, globalDefault: settings.blurNSFW) {
-        continue
-      }
-      let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.toggleSeen(true) } : nil
+      let media = LightBoxMedia.of((postHelioData.crosspostOriginal?.helioData ?? postHelioData).extractedMedia)
+      guard !media.isEmpty, feedSettings.veil(for: data, listedIn: postHelioData.layoutScope.feed, blurNSFW: settings.blurNSFW, blurSpoilers: settings.blurNSFW) == nil else { continue }
+      let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.markRead() } : nil
       pages += LightBoxPost(key: post.id, title: data.title, badgeKit: data.badgeKit, avatarImageRequest: postHelioData.avatarImageRequest, markAsSeen: markAsSeen, feedID: post.id, entity: post).pages(media)
     }
     return LightBoxTimeline(pages: pages, start: startPage) { [weak feed] in feed?.reveal($0) }
@@ -157,7 +154,8 @@ private struct LightBoxPresenting: ViewModifier {
     content
       .environment(\.lightBoxPresenter, presenter)
       .fullScreenCover(item: $presenter.timeline) { timeline in
-        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, column: timeline.column)
+        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, place: timeline.place)
+          .environment(\.screenAccount, timeline.account)
       }
   }
 }

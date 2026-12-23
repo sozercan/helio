@@ -8,85 +8,55 @@ import Synchronization
 typealias Subreddit = GenericRedditEntity<SubredditData, AnyHashable>
 
 extension Subreddit {
-  static var prefix = "t5"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "\(Subreddit.prefix)_")
+    self.init(identity: data.identity, data: data)
   }
 
-  convenience init(id: String) {
-    self.init(id: id, typePrefix: "\(Subreddit.prefix)_")
+  convenience init(_ feed: Feed) {
+    self.init(identity: feed)
   }
 
-  var isFeed: Bool {
-    feedsAndSuch.contains(self.id)
+  convenience init(name: String) {
+    self.init(identity: Feed(named: name))
   }
 
-  var rawSubredditName: String {
-    if let displayName = data?.display_name, !displayName.isEmpty {
-      return displayName
-    }
-    var name = id
-    if name.hasPrefix("/r/") {
-      name = String(name.dropFirst(3))
-    }
-    if name.hasSuffix("/") {
-      name = String(name.dropLast())
-    }
-    return name
+  var feed: Feed {
+    identity
   }
 
-  @MainActor
-  func localFavoriteToggle() -> Bool {
-    UserCollectionsStore.shared.toggleLocalFavorite(self)
+  var name: SubredditName? {
+    data?.display_name.flatMap { SubredditName($0) } ?? feed.name
+  }
+
+  var iconKit: SubredditIconKit {
+    data?.subredditIconKit ?? SubredditIconKit(url: nil, initialLetter: String((name?.name ?? "").prefix(1)).uppercased(), color: "828282")
   }
 
   @MainActor
-  func favoriteToggle(entity: CachedSub? = nil) {
-    guard let entity, let name = data?.display_name,
-          let credential = RedditCredentialsManager.shared.selectedCredential,
-          let context = entity.managedObjectContext
-    else { return }
-    let snapshot = context.performAndWait {
-      (credentialID: entity.helioCredentialID, fullname: entity.uuid, favorited: entity.user_has_favorited)
+  func favoriteToggle(account: RedditCredential?) {
+    guard let persistence = account.flatMap({ AccountListPersistence(account: $0) }) else {
+      UserCollectionsStore.shared.toggleLocalFavorite(self)
+      return
     }
-    guard snapshot.credentialID == credential.id, let fullname = snapshot.fullname,
-          let persistence = AccountListPersistence(account: credential)
-    else { return }
-    let previous = snapshot.favorited
-    let requested = !previous
-    guard let ticket = persistence.beginMutation(fullname: fullname) else { return }
     Task(priority: .userInitiated) {
-      defer { persistence.finish(ticket) }
-      guard await persistence.setFavorite(requested, fullname: fullname, expecting: previous), persistence.isCurrent(ticket) else { return }
-      if RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID {
-        withAnimation { self.data?.user_has_favorited = requested }
-      }
-      let result = await RedditAPI.shared.doRequest(
-        "\(RedditAPI.redditApiURLBase)/api/favorite", method: .post,
-        params: RedditAPI.FavoritePayload(make_favorite: requested, sr_name: name),
-        paramsLocation: .queryString, altCredential: persistence.credential,
-      )
-      if case .failure = result,
-         persistence.isCurrent(ticket),
-         await persistence.setFavorite(previous, fullname: fullname, expecting: requested),
-         RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID,
-         self.data?.user_has_favorited == requested
-      {
-        withAnimation {
-          self.data?.user_has_favorited = previous
+      await persistence.toggleFavorite(self) { favorite, name in
+        let result = await RedditAPI.shared.doRequest(
+          "\(RedditAPI.redditApiURLBase)/api/favorite", method: .post,
+          params: RedditAPI.FavoritePayload(make_favorite: favorite, sr_name: name),
+          paramsLocation: .queryString, account: persistence.credential,
+        )
+        if case .failure = result {
+          return false
         }
+        return true
       }
     }
   }
 
   @MainActor
-  func subscribeToggle(optimistic: Bool = false, expectedAuthorization: RedditCredential.AuthorizationID? = nil, _ cb: (() -> Void)? = nil) {
-    guard let data, let credential = RedditCredentialsManager.shared.selectedCredential,
-          let persistence = AccountListPersistence(account: credential), expectedAuthorization == nil || expectedAuthorization == credential.authorizationID,
+  func subscribeToggle(optimistic: Bool = false, account: RedditCredential?, _ cb: (() -> Void)? = nil) {
+    guard let data, let account,
+          let persistence = AccountListPersistence(account: account),
           let ticket = persistence.beginMutation(fullname: data.name)
     else { cb?()
       return
@@ -95,21 +65,19 @@ extension Subreddit {
       defer { persistence.finish(ticket)
         cb?()
       }
-      guard let previous = await persistence.isSubscribed(fullname: data.name), persistence.isCurrent(ticket) else { return }
+      guard let previous = await persistence.membership(fullname: data.name)?.subscribed, persistence.isCurrent(ticket) else { return }
       let requested = !previous
       var rollback: AccountListPersistence.SubscriptionRollback?
       if optimistic {
         guard let change = await persistence.optimisticallySetSubscription(requested, subreddit: data, expecting: previous), persistence.isCurrent(ticket) else { return }
         rollback = change
-        if RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID {
-          withAnimation { self.data?.user_is_subscriber = requested }
-        }
+        withAnimation { self.data?.user_is_subscriber = requested }
       }
       guard persistence.isCurrent(ticket) else { return }
       let result = await RedditAPI.shared.doRequest(
         "\(RedditAPI.redditApiURLBase)/api/subscribe", method: .post,
         params: RedditAPI.SubscribePayload(action: requested ? .sub : .unsub, sr: data.name),
-        paramsLocation: .queryString, altCredential: persistence.credential,
+        paramsLocation: .queryString, account: persistence.credential,
       )
       guard persistence.isCurrent(ticket) else { return }
       let state: Bool
@@ -123,9 +91,7 @@ extension Subreddit {
         state = previous
         saved = await persistence.rollbackSubscription(rollback)
       }
-      guard saved, persistence.isCurrent(ticket),
-            RedditCredentialsManager.shared.selectedCredential?.authorizationID == credential.authorizationID
-      else { return }
+      guard saved, persistence.isCurrent(ticket) else { return }
       withAnimation {
         self.data?.user_is_subscriber = state
         if case .failure = result, let rollback {
@@ -135,60 +101,42 @@ extension Subreddit {
     }
   }
 
-  func refreshSubreddit() async {
-    if let data = await (RedditAPI.shared.fetchSub(data?.display_name ?? id))?.data, id != savedKeyword {
+  func refreshSubreddit(account: RedditCredential?) async {
+    if let account, let name = feed.community, let data = await RedditAPI.shared.fetchSub(name, account: account)?.data {
       await MainActor.run {
         withAnimation {
           self.data = data
         }
       }
+      SubredditFeedDefSettings.learnSubredditNames([data.name: name])
     }
   }
 
-  func loadIfNeeded() async {
-    guard data == nil, !feedsAndSuch.contains(id) else { return }
-    if let data = await RedditInfoLoader.shared.subreddit(named: rawSubredditName) {
+  func loadIfNeeded(account: RedditCredential?) async {
+    guard let account, data == nil, let name = feed.community else { return }
+    if let data = await RedditInfoLoader.shared.subreddit(name, account: account) {
       await MainActor.run {
         self.data = data
       }
+      SubredditFeedDefSettings.learnSubredditNames([data.name: name])
     }
   }
 
-  private static let flairsFetched = Mutex<Set<String>>([])
+  private static let flairsFetched = Mutex<Set<SubredditName>>([])
 
-  static func fetchAndCacheFlairsFrom(_ subID: String) async {
-    let key = subID.lowercased()
-    guard flairsFetched.withLock({ $0.insert(key).inserted }) else { return }
-    guard let flairs = await RedditAPI.shared.getFlairs(subID) else {
-      flairsFetched.withLock { _ = $0.remove(key) }
+  func fetchAndCacheFlairs(account: RedditCredential?) async {
+    guard let account, let name = feed.community, Self.flairsFetched.withLock({ $0.insert(name).inserted }) else { return }
+    guard let flairs = await RedditAPI.shared.getFlairs(name.name, account: account) else {
+      Self.flairsFetched.withLock { _ = $0.remove(name) }
       return
     }
     let context = PersistenceController.shared.container.viewContext
-    await context.perform {
-      let fetchRequest = NSFetchRequest<CachedFilter>(entityName: "CachedFilter")
-      fetchRequest.predicate = NSPredicate(format: "subID == %@", subID)
-      let existentFlairs = (try? context.fetch(fetchRequest)) ?? []
-      for flair in flairs {
-        if let foundFlair = existentFlairs.first(where: { $0.text == flair.text }) {
-          foundFlair.update(flair)
-        } else {
-          _ = CachedFilter(context: context, subID: subID, flair)
-        }
-      }
-      try? context.save()
-    }
+    await context.perform { CachedFilter.store(flairs, for: name, in: context) }
   }
 
-  func fetchAndCacheFlairs() async {
-    guard !isFeed else { return }
-    await Self.fetchAndCacheFlairsFrom(rawSubredditName)
-  }
-
-  func fetchRules() async -> RedditAPI.FetchSubRulesResponse? {
-    if let data = await RedditAPI.shared.fetchSubRules(data?.display_name ?? id) {
-      return data
-    }
-    return nil
+  func fetchRules(account: RedditCredential?) async -> RedditAPI.FetchSubRulesResponse? {
+    guard let account, let name = feed.community else { return nil }
+    return await RedditAPI.shared.fetchSubRules(name, account: account)
   }
 
   static func discoverEntities(_ subs: [SubredditData]) -> [RedditEntityType] {
@@ -197,86 +145,44 @@ extension Subreddit {
   }
 
   func cacheFlairsFromPosts(_ entities: [RedditEntityType]) async {
-    var flairs: [String: (textColor: String?, bgColor: String?)] = [:]
-    for entity in entities {
-      if case let .post(post) = entity, let postData = post.data, let flairText = postData.link_flair_text, flairs[flairText] == nil {
-        flairs[flairText] = (postData.link_flair_text_color, postData.link_flair_background_color)
+    let posts = entities.compactMap { entity in
+      if case let .post(post) = entity {
+        return post.data
       }
+      return nil
     }
-    guard !flairs.isEmpty else { return }
-    let subID = rawSubredditName
+    guard let name = feed.community, posts.contains(where: { $0.link_flair_text != nil }) else { return }
     let context = PersistenceController.shared.container.newBackgroundContext()
-    await context.perform {
-      let fetchRequest = CachedFilter.fetchRequest()
-      fetchRequest.predicate = NSPredicate(format: "subID == %@", subID)
-      let existing = Set(((try? context.fetch(fetchRequest)) ?? []).compactMap(\.text))
-      let new = flairs.filter { !existing.contains($0.key) }
-      guard !new.isEmpty else { return }
-      for (text, colors) in new {
-        let newFilter = CachedFilter(context: context)
-        newFilter.subID = subID
-        newFilter.type = .modFlair
-        newFilter.text = text
-        newFilter.textColor = colors.textColor
-        newFilter.bgColor = colors.bgColor
-      }
-      try? context.save()
-    }
+    await context.perform { CachedFilter.storeFlairs(of: posts, for: name, in: context) }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
-    if id == discoverKeyword {
-      guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, altCredential: altCredential) else { return nil }
-      let entities = Self.discoverEntities(subs)
-      visibility.tally.add(subs.count - entities.count)
-      return (entities, next)
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), surface: PostSurface, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> PageResult<RedditEntityType> {
+    if feed == .discover {
+      return await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, account: account).map { page in
+        page.compactMap { Self.discoverEntities([$0]).first }
+      }
     }
-    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenEnabled(for: settingsLookupKeys)
-    let response = if id == forYouKeyword {
-      await RedditAPI.shared.fetchForYouPosts(after: after, altCredential: altCredential, visibility: visibility)
-    } else if flair == nil, searchText == nil {
-      await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
+    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[feed] ?? false
+    let result = if feed == .forYou {
+      await RedditAPI.shared.fetchForYouPosts(after: after, account: account)
+    } else if let search {
+      await RedditAPI.shared.searchInSubreddit(feed, RedditAPI.AdvancedPostsSearch(after: after, query: search, sort: searchSort, limit: limit), account: account)
     } else {
-      await RedditAPI.shared.searchInSubreddit(data?.url ?? (id == "home" ? nil : id), RedditAPI.AdvancedPostsSearch(after: after, subreddit: data?.url ?? (id == "home" ? "" : id), flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
+      await RedditAPI.shared.fetchSubPosts(feed, limit: limit, sort: sort, after: after, showAll: showAll, account: account)
     }
-    if let response, let data = response.0 {
-      var isMixed = false
-      let datas = data.compactMap {
-        if case .second = $0.data {
-          isMixed = true
-        }
-        return $0.data
-      }
-      var entities = [RedditEntityType]()
-      if isMixed {
-        let hidden = datas.filter {
-          if case let .first(postData) = $0 {
-            return visibility.hides(postData)
-          }
-          return false
-        }.count
-        visibility.tally.add(hidden)
-        entities = datas.compactMap {
-          switch $0 {
-          case let .first(postData):
-            visibility.hides(postData) ? nil : .post(.init(data: postData, contentWidth: contentWidth))
-          case let .second(commentData):
-            .comment(.init(data: commentData))
-          }
-        }
-      } else {
-        entities = Post.initMultiple(datas: visibility.visible(data.compactMap {
-          if case let .first(postData) = $0.data {
-            return postData
-          }
+    let entities: PageResult<RedditEntityType> = result.map { page in
+      let visible = page.compactMap { item -> Either<PostData, CommentData>? in
+        if case let .first(post) = item, visibility.hides(post) {
           return nil
-        }), sub: self, contentWidth: contentWidth).map { .post($0) }
+        }
+        return item
       }
-
-      Task(priority: .utility) { [entities] in await cacheFlairsFromPosts(entities) }
-      return (entities, response.1)
+      return visible.mapItems { RedditEntityType.rows($0, account: account.authorizationID, sub: self, layoutScope: layoutScope, surface: surface) }
     }
-    return nil
+    if case let .success(page) = entities {
+      Task(priority: .utility) { await cacheFlairsFromPosts(page.items) }
+    }
+    return entities
   }
 }
 
@@ -312,15 +218,6 @@ enum SubListingSortOption: Codable, Hashable, Defaults.Serializable {
     switch self {
     case let .top(range), let .controversial(range): range
     case .best, .hot, .new, .rising: nil
-    }
-  }
-
-  var searchSort: String {
-    switch self {
-    case .best, .controversial: "relevance"
-    case .hot, .rising: "hot"
-    case .new: "new"
-    case .top: "top"
     }
   }
 
@@ -364,27 +261,5 @@ enum SubListingSortOption: Codable, Hashable, Defaults.Serializable {
       let nested = try container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
       self = try .top(nested.decode(TopListingSortOption.self, forKey: .range))
     }
-  }
-}
-
-extension Subreddit {
-  var settingsKey: String {
-    Self.settingsKey(fullname: data?.name, bareID: data?.id, name: data?.display_name, id: id, saved: CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit)
-  }
-
-  var settingsLookupKeys: [String] {
-    [settingsKey, data?.name, data?.id, data?.display_name, id]
-      .compactMap(\.self)
-      .filter { !$0.isEmpty }
-  }
-
-  var supportsShowAllParameter: Bool {
-    RedditAPI.supportsShowAll(subredditPath: data?.url ?? (id == "home" ? "" : id))
-  }
-
-  static func settingsKey(fullname: String?, bareID: String?, name: String?, id: String, saved: [String: Bool]) -> String {
-    let fullname = fullname.flatMap { $0.isEmpty ? nil : $0 }
-    let keys = [fullname, bareID, name, name?.lowercased(), id].compactMap(\.self)
-    return keys.first { saved[$0] != nil } ?? fullname ?? id
   }
 }

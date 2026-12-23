@@ -17,8 +17,8 @@ struct LightBoxOverlayTests {
     let page: Page
 
     var body: some View {
-      let badge = BadgeKit(numComments: 0, ups: 0, saved: false, author: page.author, authorFullname: "", userFlair: "", created: page.now - page.age)
-      LightBoxOverlay(postKey: page.key, postTitle: "Photo", badgeKit: badge, avatarImageRequest: nil, opacity: 1, index: 0, count: 1, loading: .constant(false), done: .constant(false), doneNote: .constant(nil))
+      let badge = BadgeKit(numComments: 0, saved: false, author: Author(page.author), authorFullname: "", userFlair: nil, created: page.now - page.age)
+      LightBoxOverlay(postKey: page.key, postTitle: "Photo", badgeKit: badge, avatarImageRequest: nil, opacity: 1, navPlace: .posts(.feed), index: 0, count: 1, loading: .constant(false), done: .constant(false), doneNote: .constant(nil))
         .frame(width: 360, height: 480)
     }
   }
@@ -49,7 +49,7 @@ struct LightBoxOverlayTests {
 
   @Test func liveTextFollowsTheImageEvenWhenPagesShareAURL() throws {
     let url = try #require(URL(string: "https://example.com/photo.jpg"))
-    let image = ImgExtracted(url: url, size: CGSize(width: 400, height: 500), request: .init(url: url))
+    let image = ImgExtracted(url: url, size: MediaSize(width: 400, height: 500), request: .init(url: url))
     let post = LightBoxPost(key: "gallery", title: "Gallery", badgeKit: postSampleData.badgeKit)
     let standalone = LightBoxPost(key: "standalone")
     let media = LightBoxMediaStore(pages: post.pages([image, image]) + standalone.pages([image]))

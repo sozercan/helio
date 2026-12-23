@@ -31,63 +31,15 @@ struct CommentBG: Shape {
 
 struct CommentLink: View, Equatable {
   static func == (lhs: CommentLink, rhs: CommentLink) -> Bool {
-    lhs.post == rhs.post &&
-      lhs.subreddit == rhs.subreddit &&
-      lhs.indentLines == rhs.indentLines &&
-      lhs.highlightID == rhs.highlightID &&
-      lhs.comment == rhs.comment &&
-      lhs.children.count == rhs.children.count &&
-      (!lhs.children.isEmpty ? lhs.children[0] == rhs.children[0] : true)
+    lhs.indentLines == rhs.indentLines && lhs.comment == rhs.comment && lhs.hasReplies == rhs.hasReplies
   }
 
-  var lineLimit: Int?
-  var highlightID: String?
-  var post: Post?
-  var subreddit: Subreddit?
-  var arrowKinds: [ArrowKind] = []
   var indentLines: Int?
-  var avatarsURL: [String: String]?
-  var postFullname: String?
-  var showReplies = true
-  var seenComments: String?
-  var parentElement: CommentParentElement?
-
   var comment: Comment
   var commentHelioData: CommentHelioData
-  var children: [Comment]
-  var collapseAutoModerator: Bool?
-  var commentSwipeActions: SwipeActionsSet<CommentSwipe>?
+  var hasReplies = false
 
   var body: some View {
-    if let data = comment.data {
-      let collapsed = data.collapsed ?? false
-      Group {
-        Group {
-          if let kind = comment.kind, kind == "more" {
-            if data.id == "_" {
-              if let post {
-                CommentLinkFull(post: post, arrowKinds: arrowKinds, comment: comment, indentLines: indentLines)
-              }
-            } else {
-              CommentLinkMore(arrowKinds: arrowKinds, comment: comment, post: post, postFullname: postFullname, parentElement: parentElement, indentLines: indentLines)
-            }
-          } else {
-            CommentLinkContent(highlightID: highlightID, seenComments: seenComments, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: commentHelioData, avatarsURL: avatarsURL, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions)
-          }
-        }
-
-        if !collapsed, showReplies {
-          ForEach(Array(children.enumerated()), id: \.element.id) { index, commentChild in
-            let childrenCount = children.count
-            if let childCommentHelioData = commentChild.helioData {
-              CommentLink(post: post, arrowKinds: arrowKinds.map(\.child) + [childrenCount - 1 == index ? ArrowKind.curve : ArrowKind.straightCurve], postFullname: postFullname, seenComments: seenComments, parentElement: .comment(comment), comment: commentChild, commentHelioData: childCommentHelioData, children: commentChild.childrenHelio, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions)
-            }
-          }
-        }
-      }
-
-    } else {
-      Text("Oops")
-    }
+    CommentLinkContent(showReplies: false, arrowKinds: [], indentLines: indentLines, comment: comment, helioData: commentHelioData, hasReplies: hasReplies)
   }
 }

@@ -12,8 +12,8 @@ This ADR captures the performance, view-identity, text-scaling, and layout invar
 
 ### Entity Identity and Observation
 
-- **Keep entity identity `@ObservationIgnored` and pre-join `joinedID`**: In `Sources/HelioKit/models/RedditEntities/GenericRedditEntity.swift`, `_id` is marked `@ObservationIgnored` and `joinedID` (`_id + kind`) is updated in `didSet` rather than concatenated on every read.
-  - *Why*: Views do not observe identity changes, and reading an observed property on a generic `@Observable` class constructs a key path at runtime on every access—a cost that rows, `ForEach`, and `==` would otherwise pay on every `id` lookup. Caching `joinedID` also eliminates repeated string allocations on the hot `Identifiable` path.
+- **Entity identity is a pair of constants**: In `Sources/HelioKit/models/RedditEntities/GenericRedditEntity.swift`, `identity` and its joined `id` are `let`s set at init.
+  - *Why*: Views do not observe identity changes, and reading an observed property on a generic `@Observable` class constructs a key path at runtime on every access—a cost that rows, `ForEach`, and `==` would otherwise pay on every `id` lookup. Storing the joined `id` also eliminates repeated string allocations on the hot `Identifiable` path.
 
 ### Post Relayout, Media Reuse, and Multi-Column Isolation
 
@@ -40,7 +40,7 @@ Implemented in `Sources/HelioKit/globals/ContentTextScale.swift` and `Sources/He
 
 ### Markdown Caching, Text Selection, and View Sizing
 
-- **Cache formatted and parsed `MarkdownContent`**: In `Sources/HelioKit/components/Markdown Handling/External to Internal Links.swift`, text rewritten by `formatForMarkdown` and parsed into `MarkdownContent` is cached by text and spoiler state. Feed and comment rows re-evaluate on every state update and every scroll back into view, so caching ensures each body is formatted and parsed once.
+- **Cache formatted and parsed `MarkdownContent`**: In `Sources/HelioKit/components/Markdown Handling/RedditMarkdown.swift`, text rewritten by `formatForMarkdown` and parsed into `MarkdownContent` is cached by text and spoiler state. Feed and comment rows re-evaluate on every state update and every scroll back into view, so caching ensures each body is formatted and parsed once.
 - **Branch on concrete `TextSelectability` types**: In `Sources/HelioKit/components/Markdown Handling/Helio MD.swift`, selectable vs. non-selectable Markdown bodies branch on SwiftUI's concrete `.enabled` and `.disabled` types instead of a dynamic conformance. SwiftUI reads `TextSelectability.allowsSelection` at the type level (`static var allowsSelection`), so a single custom conformance cannot toggle selection on and off.
 - **Size `LiveTextInteraction` to the window, not the image or screen**: In `Sources/HelioKit/components/LiveTextInteraction.swift`, `intrinsicContentSize` returns the window's bounds rather than the image's size or `UIScreen.main.bounds`. This lets SwiftUI size the view by its frame while remaining accurate when the window is smaller than the screen (iPad multitasking, Mac windows, and folded iPhone Duo).
 
@@ -54,7 +54,7 @@ Implemented in `Sources/HelioKit/globals/ContentTextScale.swift` and `Sources/He
 - **Scrolling**: what's left is mostly SwiftUI creating and sizing `List` cells; the next wins are simpler row view trees, not app logic.
 - **Mac resize**: each resize step costs about 250 ms with a post open and 110 ms without, all in `NavigationSplitView`'s column transition updating every column's `List`; removing app-side body updates didn't move it.
 - **Image decoding**: Nuke decompresses only what its decoder returns, so the last processor's image must be display-ready. `ScaleFixer`'s redraw does that; a scale-only copy cut memory but moved format conversions, and stalls, onto the main thread. Size image requests to what's drawn: filling a square made a wide feed image about three times the pixels shown.
-- **Request batching**: Reddit requests go through the shared loaders that batch, dedupe and cache (`AvatarLoader`, `RedditInfoLoader`, `AccessTokenRefresher`), never per row or per post; retries are only for `RedditAPI.isTransient` failures.
+- **Request batching**: Reddit requests go through the shared loaders that batch, dedupe and cache (`AvatarLoader`, `RedditInfoLoader`, `AccessTokenRefresher`), never per row or per post; retries are only for `RequestFailure.isTransient` failures.
 - **Mac timing noise**: timings drift between batches as machine load changes; measure base and head back to back and re-measure base before calling a difference real.
 
 ## Consequences

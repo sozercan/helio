@@ -2,7 +2,7 @@ import Defaults
 import Foundation
 import SwiftUI
 
-func getPostContentWidth(contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil) -> CGFloat {
+func getPostContentWidth(contentWidth: Double, secondary: Bool = false, theme: HelioTheme? = nil) -> CGFloat {
   let selectedTheme = theme ?? InMemoryTheme.shared.currentTheme
   let theme = selectedTheme.postLinks.theme
   return contentWidth - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
@@ -10,7 +10,7 @@ func getPostContentWidth(contentWidth: Double = .screenW, secondary: Bool = fals
 
 func isFullBleedMedia(_ media: MediaExtractedType?, theme: PostLinkTheme, secondary: Bool, compact: Bool) -> Bool {
   guard !compact, !secondary, theme.outerHPadding == 0 else { return false }
-  switch media {
+  switch media?.shown {
   case .imgs, .video: return true
   default: return false
   }
@@ -66,25 +66,25 @@ struct PostDimensions: Hashable, Equatable {
   }
 }
 
-func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth: Double = .screenW, secondary: Bool = false, rawTheme: HelioTheme? = nil, compact: Bool? = nil, subId: String? = nil, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize, windowHeight: Double = .screenH) -> PostDimensions {
+func getPostDimensions(post: Post, helioData: PostHelioData? = nil, surface: PostSurface, rawTheme: HelioTheme? = nil, compact: Bool, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize) -> PostDimensions {
   if let data = post.data {
     let selectedTheme = rawTheme ?? InMemoryTheme.shared.currentTheme
     let showSelfPostThumbnails = CachedDefaults[.PostLinkDefSettings].compactMode.showPlaceholderThumbnail
-    let compact = compact ?? CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[subId ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
+    let secondary = surface.secondary
     let showAuthorOnPostLinks = CachedDefaults[.PostLinkDefSettings].showAuthor
-    let maxDefaultHeight: CGFloat = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
-    let maxHeight: CGFloat = (maxDefaultHeight / 100) * windowHeight
     let extractedMedia = compact ? helioData?.extractedMedia : helioData?.extractedMediaForcedNormal
+    let crosspostOriginal = helioData?.crosspostOriginal
+    let theresMedia = extractedMedia != nil || crosspostOriginal != nil
     let compactImgSize = scaledCompactModeThumbSize()
     let theme = selectedTheme.postLinks.theme
     let postGeneralSpacing = theme.verticalElementsSpacing + theme.linespacing
     let title = data.title
-    let body = data.selftext ?? ""
+    let body = compact ? "" : data.selftext?.excerpt ?? ""
 
     var ACC_titleHeight: Double = 0
     var ACC_bodyHeight: Double = 0
 
-    let contentWidth: CGFloat = columnWidth - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
+    let contentWidth: CGFloat = surface.width - (((theme.innerPadding.horizontal * (secondary ? 2 : 1)) + theme.outerHPadding) * 2)
 
     let mediaWidth = contentWidth + (isFullBleedMedia(extractedMedia, theme: theme, secondary: secondary, compact: compact) ? theme.innerPadding.horizontal * 2 : 0)
 
@@ -93,58 +93,21 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 
     var urlTagHeight: Double? = nil
     if compact {
-      ACC_mediaSize = extractedMedia != nil || showSelfPostThumbnails ? compactMediaSize : .zero
+      ACC_mediaSize = theresMedia || showSelfPostThumbnails ? compactMediaSize : .zero
     } else {
       if let extractedMedia {
-        func defaultMediaSize(_ size: CGSize, width: CGFloat) -> CGSize {
-          let knownSize = size.width > 0 && size.height > 0 ? size : CGSize(width: width, height: width)
-          let sourceHeight = knownSize.height
-          let sourceWidth = knownSize.width
-          let propHeight = (width * sourceHeight) / (sourceWidth == 0 ? 1 : sourceWidth)
-          let finalHeight = maxDefaultHeight != 110 ? Double(min(maxHeight, propHeight)) : Double(propHeight)
-          return CGSize(width: width, height: finalHeight)
-        }
-
-        switch extractedMedia {
-        case let .imgs(mediaExtracted):
-          if mediaExtracted.count == 1 {
-            ACC_mediaSize = defaultMediaSize(mediaExtracted[0].size, width: mediaWidth)
-          } else if mediaExtracted.count > 1 {
-            let size = ((mediaWidth - 8) / 2)
-            ACC_mediaSize = mediaExtracted.count == 2 ? CGSize(width: mediaWidth, height: size) : CGSize(width: mediaWidth, height: (size * 2) + ImageMediaPost.gallerySpacing)
-          }
-        case let .video(video):
-          ACC_mediaSize = defaultMediaSize(video.size, width: mediaWidth)
-        case .streamable:
-          ACC_mediaSize = CGSize(width: contentWidth, height: 100)
-        case let .yt(ytMediaExtracted):
-          let size = ytMediaExtracted.size
-          let actualHeight = (contentWidth * CGFloat(size.height)) / CGFloat(size.width)
-          ACC_mediaSize = CGSize(width: contentWidth, height: actualHeight)
-        case .link:
-          ACC_mediaSize = CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
-        case let .repost(repost):
-          if let repostSize = repost.helioData?.postDimensions {
-            ACC_mediaSize = repostSize.size
-          }
-        case .post:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .comment:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .subreddit:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        case .user:
-          ACC_mediaSize = CGSize(width: contentWidth, height: RedditMediaPost.height)
-        }
+        ACC_mediaSize = fullMediaSize(extractedMedia, contentWidth: contentWidth, mediaWidth: mediaWidth, windowHeight: surface.windowHeight)
+      } else if let crosspostOriginal {
+        ACC_mediaSize = crosspostOriginal.helioData?.postDimensions.size ?? .zero
       }
     }
 
-    if let extractedMedia {
-      switch extractedMedia {
-      case .link, .post, .comment, .subreddit, .user, .repost:
+    switch extractedMedia?.shown {
+    case .link, .linked:
+      urlTagHeight = OnlyURL.height
+    default:
+      if crosspostOriginal != nil {
         urlTagHeight = OnlyURL.height
-      default:
-        break
       }
     }
 
@@ -160,11 +123,11 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     var appendStr = ""
     let titleAttr = NSMutableAttributedString(string: title, attributes: [.font: titleFont])
     let titleAttrBlankSpace = NSAttributedString(string: "   ", attributes: [.font: titleFont])
-    if data.over_18 ?? false {
+    for kind in data.sensitivity {
       titleAttr.append(titleAttrBlankSpace)
-      appendStr += "NSFW"
+      appendStr += kind.label
     }
-    if let flair = flairWithoutEmojis(str: data.link_flair_text)?.first, !flair.isEmpty {
+    if let flair = data.linkFlair?.text {
       titleAttr.append(titleAttrBlankSpace)
       appendStr += flair
     }
@@ -175,7 +138,7 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     }
     ACC_titleHeight = round(titleAttr.boundingRect(with: CGSize(width: titleContentWidth, height: .infinity), options: [.usesLineFragmentOrigin], context: nil).height)
 
-    if !body.isEmpty, !compact {
+    if !body.isEmpty {
       let bodyFont = scaledFont(theme.bodyText.size, theme.bodyText.weight.ut, .body)
       ACC_bodyHeight = round(NSString(string: body).boundingRect(with: CGSize(width: contentWidth, height: (bodyFont.pointSize * 1.2) * 3), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: [.font: bodyFont], context: nil).height)
     }
@@ -189,7 +152,6 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 
     let theresTitle = true
     let theresSelftext = !compact && !(data.selftext?.isEmpty ?? true)
-    let theresMedia = extractedMedia != nil
     let theresSubDivider = !compact && theme.showDivider
     let theresBadge = true
     let elements = [theresTitle, theresSelftext, !compact && theresMedia, theresSubDivider, theresBadge]
@@ -210,6 +172,35 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
     )
   }
   return .zero
+}
+
+private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, mediaWidth: CGFloat, windowHeight: Double) -> CGSize {
+  func fitted(_ size: MediaSize?) -> CGSize {
+    let height = (size ?? .square).height(fittingWidth: mediaWidth)
+    let limit = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
+    return CGSize(width: mediaWidth, height: limit.height(height, windowHeight: windowHeight))
+  }
+
+  switch media.shown {
+  case let .imgs(images):
+    let side = (mediaWidth - 8) / 2
+    return switch images.count {
+    case 0: .zero
+    case 1: fitted(images[0].size)
+    case 2: CGSize(width: mediaWidth, height: side)
+    default: CGSize(width: mediaWidth, height: side * 2 + ImageMediaPost.gallerySpacing)
+    }
+  case let .video(video):
+    return fitted(video.size)
+  case .hosted:
+    return CGSize(width: contentWidth, height: 100)
+  case let .yt(video):
+    return CGSize(width: contentWidth, height: video.size.height(fittingWidth: contentWidth))
+  case .link:
+    return CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
+  case .linked:
+    return CGSize(width: contentWidth, height: RedditMediaPost.height)
+  }
 }
 
 private func postBadgeHeight(_ badge: BadgeTheme, showAuthor: Bool, dynamicTypeSize: DynamicTypeSize) -> Double {

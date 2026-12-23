@@ -57,6 +57,17 @@ struct SelectedAccountProfileTests {
     #expect(profile.state == .ready)
   }
 
+  @Test func aSuspensionExplainsOnlyThatAccountsErrors() async throws {
+    let suspended = credential("placeholder-suspended-token")
+    var data = try user("placeholder-user")
+    data.is_suspended = true
+    let profile = SelectedAccountProfile(currentAccount: { suspended }, fetch: { _ in data }, confirmUser: { _, _ in })
+    await profile.refresh()
+    #expect(profile.suspensionMessage(for: suspended.authorizationID) != nil)
+    #expect(profile.suspensionMessage(for: credential("placeholder-other-token").authorizationID) == nil)
+    #expect(profile.suspensionMessage(for: nil) == nil)
+  }
+
   @Test(arguments: [false, true]) func logoutRejectsBothLateSuccessAndFailure(fails: Bool) async throws {
     var selected: RedditCredential? = credential()
     let fetch = Fetch()
@@ -77,7 +88,7 @@ struct SelectedAccountProfileTests {
     let profile = SelectedAccountProfile(currentAccount: { selected }, fetch: fetch.call)
     let first = try #require(profile.reload())
     await fetch.waitForCalls(1)
-    selected?.refreshToken = "placeholder-new-authorization"
+    selected?.replaceGrant("placeholder-new-authorization")
     let second = try #require(profile.reload())
     await fetch.waitForCalls(2)
     #expect(fetch.accounts[0].id == fetch.accounts[1].id)
@@ -106,7 +117,7 @@ struct SelectedAccountProfileTests {
 
   @Test func missingAuthorizationDoesNotFetch() {
     let fetch = Fetch()
-    let selected = RedditCredential(apiAppID: "placeholder-client-id")
+    let selected = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: nil)
     let profile = SelectedAccountProfile(currentAccount: { selected }, fetch: fetch.call)
     #expect(profile.reload() == nil)
     #expect(fetch.accounts.isEmpty)

@@ -123,7 +123,7 @@ final class RecentlyReadStore: @unchecked Sendable {
     subreddit: String,
     title: String,
     author: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     now: Date = Date(),
     expectedClearGeneration: UInt64? = nil,
   ) {
@@ -165,7 +165,7 @@ final class RecentlyReadStore: @unchecked Sendable {
 
   func remove(
     postID: String,
-    accountID: UUID? = Defaults[.GeneralDefSettings].redditCredentialSelectedID,
+    accountID: UUID? = RedditCredentialsManager.selectedAccountID,
     now: Date = Date(),
     expectedClearGeneration: UInt64? = nil,
     onlyIfNotNewerThan: Date? = nil,
@@ -252,14 +252,14 @@ final class RecentlyReadStore: @unchecked Sendable {
 
 struct RecentlyReadView: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.useTheme) private var theme
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var account
   @State private var store = RecentlyReadStore.shared
   @State private var query = ""
 
   private var accountID: UUID? {
-    generalDefSettings.redditCredentialSelectedID
+    account?.id
   }
 
   private var entries: [RecentlyReadEntry] {
@@ -280,8 +280,8 @@ struct RecentlyReadView: View {
         List {
           ForEach(results) { entry in
             Button {
-              let post = Post(id: entry.postID, subID: entry.subreddit)
-              nav.to(.reddit(.post(post)), from: navColumn)
+              let post = Post(id: entry.postID, subreddit: entry.subreddit)
+              nav.to(.post(post), from: navPlace)
             } label: {
               VStack(alignment: .leading, spacing: 4) {
                 Text(entry.title.isEmpty ? "Post \(entry.postID)" : entry.title)

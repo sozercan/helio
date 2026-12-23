@@ -9,30 +9,26 @@ struct FeedsPanel: View {
   @Default(.PostLinkDefSettings) private var post
   @Default(.PostPageDefSettings) private var page
   @Default(.SubredditFeedDefSettings) private var feed
-  @Default(.GeneralDefSettings) private var general
 
   var body: some View {
     List {
       Group {
         Section("On launch") {
           Picker("Launch feed", selection: $behavior.preferenceDefaultFeed) {
-            Text("Home").tag("home")
-            Text("For You").tag(forYouKeyword)
-            Text("Popular").tag("popular")
-            Text("All").tag("all")
-            Text("Subscription List").tag("subList")
+            Text("Home").tag(Feed?.some(.home))
+            Text("For You").tag(Feed?.some(.forYou))
+            Text("Popular").tag(Feed?.some(.popular))
+            Text("All").tag(Feed?.some(.all))
+            Text("Subscription List").tag(Feed?.none)
           }
-          .id("Launch feed")
+          .settingID(.launchFeed)
 
           Toggle("Restore reading session", isOn: $behavior.restoreReadingSession)
-            .id("Restore reading session")
+            .settingID(.restoreReadingSession)
             .onChange(of: behavior.restoreReadingSession) { _, enabled in
               if enabled {
-                if let accountID = general.redditCredentialSelectedID,
-                   let snapshot = nav.currentSessionSnapshot(for: accountID)
-                {
-                  ReadingSessionStore.save(feedName: snapshot.feedName, accountID: accountID, openPost: snapshot.openPost)
-                }
+                WindowState.windows.forEach { $0.nav.saveReadingSessions() }
+                nav.saveReadingSessions()
               } else {
                 ReadingSessionStore.clearAll()
               }
@@ -40,11 +36,11 @@ struct FeedsPanel: View {
         }
         Section {
           FeedSortMenu(sorting: $feed.preferredSort, title: "Default post sort")
-            .id("Default post sort")
+            .settingID(.defaultPostSort)
           Toggle("Save sort per subreddit", isOn: $feed.perSubredditSort)
-            .id("Save sort per subreddit")
+            .settingID(.saveSortPerSubreddit)
           SearchSortMenu(sorting: $feed.preferredSearchSort, title: "Default search sort")
-            .id("Default search sort")
+            .settingID(.defaultSearchSort)
         } header: {
           Text("Sorting")
         } footer: {
@@ -54,17 +50,17 @@ struct FeedsPanel: View {
         }
         Section("Reading") {
           Toggle("Mark as read on scroll", isOn: $post.readOnScroll)
-            .id("Mark as read on scroll")
+            .settingID(.markReadOnScroll)
           Toggle("Mark as read when previewing media", isOn: $post.lightboxReadsPost)
-            .id("Mark as read when previewing media")
+            .settingID(.markReadOnPreview)
           Toggle("Hide read posts", isOn: $post.hideOnRead)
-            .id("Hide read posts")
+            .settingID(.hideReadPosts)
           Toggle("Floating post actions", isOn: $page.floatingActions)
-            .id("Floating post actions")
+            .settingID(.floatingPostActions)
         }
         Section {
           LabeledSlider(label: String(localized: "Posts per load"), value: Binding(get: { CGFloat(feed.chunkLoadSize) }, set: { feed.chunkLoadSize = Int($0) }), range: 15 ... 100, disablePadding: true)
-            .id("Posts per load")
+            .settingID(.postsPerLoad)
         } header: {
           Text("Advanced")
         } footer: {
@@ -93,9 +89,9 @@ struct CommentsPanel: View {
               Label(option == .confidence ? String(localized: "Best") : option.rawVal.id.capitalized, systemImage: option.rawVal.icon)
             }
           }
-          .id("Default comment sort")
+          .settingID(.defaultCommentSort)
           Toggle("Save sort per post", isOn: $page.perPostSort)
-            .id("Save sort per post")
+            .settingID(.saveSortPerPost)
         }
         Section("Reading") {
           Picker("Jump button", selection: $comments.jumpButton) {
@@ -104,9 +100,9 @@ struct CommentsPanel: View {
             }
             Text("Off").tag(nil as CommentSkipperMode?)
           }
-          .id("Jump button")
+          .settingID(.jumpButton)
           Toggle("Collapse AutoModerator", isOn: $comments.collapseAutoModerator)
-            .id("Collapse AutoModerator")
+            .settingID(.collapseAutoModerator)
         }
       }
       .themedListSection()
@@ -129,38 +125,38 @@ struct MediaPanel: View {
       Group {
         Section("Video") {
           Toggle("Autoplay videos (muted)", isOn: $video.autoPlay)
-            .id("Autoplay videos (muted)")
+            .settingID(.autoplayVideos)
           Toggle("Loop videos", isOn: $video.loop)
-            .id("Loop videos")
+            .settingID(.loopVideos)
           Toggle("Mute full-screen videos", isOn: $video.mute)
-            .id("Mute full-screen videos")
+            .settingID(.muteFullScreenVideos)
           Toggle("Pause other audio in full screen", isOn: $video.pauseBGAudioOnFullscreen)
-            .id("Pause other audio in full screen")
+            .settingID(.pauseOtherAudio)
         }
         Section("Images & video") {
           Toggle("Open media from feed", isOn: $post.isMediaTappable)
-            .id("Open media from feed")
+            .settingID(.openMediaFromFeed)
           if ImageAnalyzer.isSupported {
             Toggle("Live Text", isOn: $behavior.doLiveText)
-              .id("Live Text")
+              .settingID(.liveText)
           }
           VStack(alignment: .leading) {
             HStack {
               Text("Maximum media height")
               Spacer()
-              let height = post.mediaHeightForSlider
-              Text(height == PostLinkDefSettings.mediaHeightRange.upperBound ? "Original" : "\(Int(height))%")
+              let limit = post.maxMediaHeightScreenPercentage
+              Text(limit == .original ? "Original" : "\(Int(limit.sliderValue))%")
                 .foregroundStyle(Color.secondaryText)
             }
-            Slider(value: $post.mediaHeightForSlider, in: PostLinkDefSettings.mediaHeightRange, step: 10) { Text("Maximum media height") }
+            Slider(value: $post.maxMediaHeightScreenPercentage.sliderValue, in: MediaHeightLimit.sliderRange, step: 10) { Text("Maximum media height") }
           }
-          .id("Maximum media height")
+          .settingID(.maximumMediaHeight)
         }
         Section("NSFW media") {
           Toggle("Blur in feeds", isOn: $post.blurNSFW)
-            .id("Blur in feeds")
+            .settingID(.blurInFeeds)
           Toggle("Blur in opened posts", isOn: $page.blurNSFW)
-            .id("Blur in opened posts")
+            .settingID(.blurInOpenedPosts)
         }
       }
       .themedListSection()
@@ -180,7 +176,7 @@ struct GesturesPanel: View {
       Group {
         Section {
           Toggle("Swipe anywhere to go back", isOn: $behavior.enableSwipeAnywhere)
-            .id("Swipe anywhere to go back")
+            .settingID(.swipeAnywhere)
         } header: {
           Text("Navigation")
         } footer: {
@@ -192,9 +188,9 @@ struct GesturesPanel: View {
         }
         Section("Swipe actions") {
           WSNavigationLink(.setting(.postSwipe), String(localized: "Post swipes"))
-            .id("Post swipes")
+            .settingID(.panel(.postSwipe))
           WSNavigationLink(.setting(.commentSwipe), String(localized: "Comment swipes"))
-            .id("Comment swipes")
+            .settingID(.panel(.commentSwipe))
         }
         .disabled(behavior.enableSwipeAnywhere)
       }

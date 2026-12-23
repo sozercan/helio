@@ -82,7 +82,7 @@ struct CredentialAuthorizationLeaseTests {
     switch operation {
     case .replace:
       var replacement = account
-      replacement.refreshToken = "placeholder-replacement-grant"
+      replacement.replaceGrant("placeholder-replacement-grant")
       manager.saveCred(replacement)
     case .delete: manager.deleteCred(account)
     case .wipe: manager.wipeAllCredentials()

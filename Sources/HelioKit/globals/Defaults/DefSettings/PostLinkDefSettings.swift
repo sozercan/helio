@@ -35,10 +35,51 @@ struct CompactPostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serial
   var showPlaceholderThumbnail: Bool = false
 }
 
-struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
-  static let mediaHeightRange = 10.0 ... 110.0
-  private static let defaultMediaHeight = 100.0
+enum MediaHeightLimit: Hashable, Codable {
+  case original
+  case percent(Double)
 
+  static let sliderRange = 10.0 ... storedOriginal
+  private static let storedOriginal = 110.0
+
+  init(stored: Double) {
+    self = stored == Self.storedOriginal ? .original : .percent(stored)
+  }
+
+  init(from decoder: Decoder) throws {
+    try self.init(stored: decoder.singleValueContainer().decode(Double.self))
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(stored)
+  }
+
+  private var stored: Double {
+    switch self {
+    case .original: Self.storedOriginal
+    case let .percent(value): value
+    }
+  }
+
+  var isValid: Bool {
+    Self.sliderRange.contains(stored)
+  }
+
+  var sliderValue: Double {
+    get { isValid ? stored : 100 }
+    set { self = .init(stored: newValue) }
+  }
+
+  func height(_ height: CGFloat, windowHeight: CGFloat) -> CGFloat {
+    switch self {
+    case .original: height
+    case let .percent(value): min(value / 100 * windowHeight, height)
+    }
+  }
+}
+
+struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var compactMode: CompactPostLinkDefSettings = .init()
   var showAuthor: Bool = true
   var swipeActions = DEFAULT_POST_SWIPE_ACTIONS
@@ -48,21 +89,10 @@ struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var isMediaTappable: Bool = true
   var showSelfText: Bool = true
   var enableVotesPopover: Bool = false
-  var maxMediaHeightScreenPercentage = Self.defaultMediaHeight
+  var maxMediaHeightScreenPercentage = MediaHeightLimit.percent(100)
   var readOnScroll: Bool = false
   var lightboxReadsPost: Bool = false
   var dividerPosition: VSide = .bottom
   var titlePosition: VSide = .top
   var hideOnRead: Bool = false
-
-  var mediaHeightForSlider: Double {
-    get { Self.mediaHeightRange.contains(maxMediaHeightScreenPercentage) ? maxMediaHeightScreenPercentage : Self.defaultMediaHeight }
-    set { maxMediaHeightScreenPercentage = newValue }
-  }
-
-  func withBlurNSFW(_ blur: Bool) -> PostLinkDefSettings {
-    var copy = self
-    copy.blurNSFW = blur
-    return copy
-  }
 }

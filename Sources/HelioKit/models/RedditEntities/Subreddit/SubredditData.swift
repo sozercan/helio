@@ -28,7 +28,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
   var prediction_leaderboard_entry_type: Double? = nil
   var emojis_enabled: Bool? = nil
   var advertiser_category: String? = nil
-  var public_description: String
+  var public_description: RedditMarkdown
   var comment_score_hide_mins: Int? = nil
   var allow_predictions: Bool? = nil
   var user_has_favorited: Bool? = nil
@@ -60,7 +60,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
   var show_media: Bool? = nil
   var id: String
   var user_is_moderator: Bool? = nil
-  var description: String? = nil
+  var description: RedditMarkdown? = nil
   var is_chat_post_feature_enabled: Bool? = nil
   var submit_link_label: String? = nil
   var user_flair_text_color: String? = nil
@@ -81,6 +81,10 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     let color = firstNonEmptyString(key_color, primary_color, "#828282") ?? ""
 
     return SubredditIconKit(url: iconURLStr, initialLetter: String(name.prefix(1)).uppercased(), color: String((firstNonEmptyString(color, "#828282") ?? "").dropFirst(1)))
+  }
+
+  var identity: Feed {
+    Feed(named: [display_name, url].compactMap(\.self).lazy.compactMap { SubredditName($0) }.first ?? SubredditName(verbatim: name))
   }
 
   func takingAccountState(from cached: SubredditData) -> SubredditData {
@@ -189,7 +193,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     self.title = x.title
     self.url = x.url ?? ""
     self.user_flair_background_color = x.user_flair_background_color
-    self.id = x.uuid ?? UUID().uuidString
+    self.id = x.uuid.map { ThingID(fullname: $0)?.bareID ?? $0 } ?? UUID().uuidString
     self.subscribers = Int(x.subscribers)
   }
 
@@ -237,7 +241,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     self.prediction_leaderboard_entry_type = try container.decodeIfPresent(Double.self, forKey: .prediction_leaderboard_entry_type)
     self.emojis_enabled = try container.decodeIfPresent(Bool.self, forKey: .emojis_enabled)
     self.advertiser_category = try container.decodeIfPresent(String.self, forKey: .advertiser_category)
-    self.public_description = try container.decode(String.self, forKey: .public_description)
+    self.public_description = try container.decode(RedditMarkdown.self, forKey: .public_description)
     self.comment_score_hide_mins = try container.decodeIfPresent(Int.self, forKey: .comment_score_hide_mins)
     self.allow_predictions = try container.decodeIfPresent(Bool.self, forKey: .allow_predictions)
     self.user_has_favorited = try container.decodeIfPresent(Bool.self, forKey: .user_has_favorited)
@@ -267,7 +271,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     self.banner_background_color = try container.decodeIfPresent(String.self, forKey: .banner_background_color)
     self.show_media = try container.decodeIfPresent(Bool.self, forKey: .show_media)
     self.user_is_moderator = try container.decodeIfPresent(Bool.self, forKey: .user_is_moderator)
-    self.description = try container.decodeIfPresent(String.self, forKey: .description)
+    self.description = try container.decodeIfPresent(RedditMarkdown.self, forKey: .description)
     self.is_chat_post_feature_enabled = try container.decodeIfPresent(Bool.self, forKey: .is_chat_post_feature_enabled)
     self.submit_link_label = try container.decodeIfPresent(String.self, forKey: .submit_link_label)
     self.user_flair_text_color = try container.decodeIfPresent(String.self, forKey: .user_flair_text_color)

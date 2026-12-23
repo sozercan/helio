@@ -4,7 +4,8 @@ import SwiftUI
 struct CredentialsPanel: View {
   @Environment(\.nav) private var nav
   @Environment(\.useTheme) private var theme
-  @Default(.BehaviorDefSettings) private var behavior
+  @Default(.syncsCredentials) private var syncsCredentials
+  @State private var confirmsSyncOff = false
   private let manager = RedditCredentialsManager.shared
 
   var body: some View {
@@ -24,25 +25,35 @@ struct CredentialsPanel: View {
           Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
             nav.present(.redditSignIn(nil))
           }
-          .id("Sign in with Reddit")
+          .settingID(.signIn)
           Button("Use an Existing API Key", systemImage: "key") {
-            nav.present(.editingCredential(.init()))
+            nav.present(.editingCredential(CredentialDraft()))
           }
-          .id("Use an Existing API Key")
+          .settingID(.existingAPIKey)
         }
 
         if manager.supportsCredentialSync {
           Section("iCloud") {
-            Toggle("Sync credentials", isOn: $behavior.iCloudSyncCredentials)
-              .id("Sync credentials")
+            Toggle("Sync credentials", isOn: Binding { syncsCredentials ?? true } set: { isOn in
+              if isOn {
+                manager.setCredentialSync(true)
+              } else {
+                confirmsSyncOff = true
+              }
+            })
+            .settingID(.syncCredentials)
+            .confirmationDialog("Stop syncing credentials?", isPresented: $confirmsSyncOff, titleVisibility: .visible) {
+              Button("Stop Syncing", role: .destructive) { manager.setCredentialSync(false) }
+            } message: {
+              Text("Your accounts stay on this device and are removed from iCloud. Your other devices lose the accounts they got through iCloud.")
+            }
           }
         }
 
         if manager.credentials.isEmpty {
           Section {
             Button("Show welcome screen", systemImage: "sun.max") {
-              Defaults[.GeneralDefSettings].onboardingState = .active
-              nav.present(.onboarding)
+              AppCoordinator.shared.showOnboarding(from: nav)
             }
           }
         }

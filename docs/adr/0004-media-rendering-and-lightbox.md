@@ -15,10 +15,11 @@ This ADR captures the architectural invariants governing media extraction, image
 Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Sources/HelioKit/components/Media/ImageMediaPost/ImageMediaPost.swift`, `Sources/HelioKit/components/Media/MediaPresenter.swift`, and `Sources/HelioKit/components/NukeOpt/FetchImageOpt.swift`.
 
 - **Extraction precedence and crossposts**:
-  - The post page builds its own embedded crosspost `Post` at the page's width (`Post.pageLayout`) and shows it as a secondary card under the title, so a crosspost's original is visible when the post is opened and the feed's card beside it keeps its own layout. The card renders the original in the layout it was measured for (compact when compact mode applies to it), and the page layout is rebuilt when a refresh brings a new embedded `Post`, since `Post` equality compares ids only. A size-only change rebuilds the original but carries over the page-owned copy's data, so a save or vote made on the card survives rotation, and the page relays the original out (as secondary) when text size or compact mode changes.
-  - `mediaExtractor` branch order is load-bearing. Crosspost extraction must run before generic URL/media checks because a crosspost's own fields often carry a bare `v.redd.it` URL without playable `media` metadata; the original post provides the playable media.
+  - The post page builds its own embedded crosspost `Post` at the page's width (`Post.pageLayout`) and shows it as a secondary card under the title, so a crosspost's original is visible when the post is opened and the feed's card beside it keeps its own layout. The card renders the original in the layout it was measured for (compact when compact mode applies to it). In a feed row the original is always drawn Large, so it is measured Large there too (`PostSurface.alwaysLarge`). The page layout is rebuilt when a refresh brings a new embedded `Post`, since `Post` equality compares ids only. A size-only change rebuilds the original but carries over the page-owned copy's data, so a save or vote made on the card survives rotation, and the page relays the original out (as secondary) when text size or compact mode changes.
+  - `mediaExtractor` branch order is load-bearing.
+  - A crosspost is not a kind of media. Its original is its own `Post` (`PostHelioData.crosspostOriginal`), and `mediaExtractor` finds no media for the crosspost itself, because its fields often carry a bare `v.redd.it` URL without playable `media` metadata.
   - Embedded crossposts pass `fetchAvatar: false` because the outer post or page owns avatar registration for the entire embedded tree.
-- **Deferred network fetches**: When `fetchLinkMetadata` is `false`, link previews do not download their target pages and linked Reddit posts, comments, users, and subreddits are deferred (`PostHelioData.deferredMedia`) until actually shown, preventing off-screen rows from issuing network requests.
+- **Deferred network fetches**: When `fetchLinkMetadata` is `false`, link previews do not download their target pages and linked Reddit posts, comments, users, and subreddits are deferred (`Post.loadDeferredMedia()`) until actually shown, preventing off-screen rows from issuing network requests.
 - **YouTube oEmbed tolerance**: Reddit's YouTube oEmbed payloads frequently omit thumbnail, author, and dimension fields, so extraction requires only the video ID.
 - **Privacy-preserving URL normalization**: Media URLs strip tracking parameters while preserving all remaining query parameters, because signed Reddit previews and token-gated CDNs fail to load without their query tokens.
 - **ImageIO downsampling and GIF exclusion**:
@@ -26,6 +27,8 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
   - GIFs are excluded from ImageIO thumbnail downsampling because it strips animation frames (`compactThumbnailsGIFs` preserves compact GIF thumbnail decoding).
   - Single images resize by `contentWidth` (narrower when height-capped) rather than square `aspectFill` (used by gallery cells), avoiding multi-fold pixel/memory blowup on wide images. Compact thumbnails and images without Reddit-supplied dimensions use a square frame.
 - **Layout stability and no-crop tall images**:
+  - `MediaSize` only holds positive sizes, so a missing width or height is `nil` instead of zero. An unknown YouTube size is 16:9.
+  - The media height limit is `MediaHeightLimit.original` or a percentage of the window. Settings and backups still store it as one number, where 110 means original.
   - When Reddit omits image or video dimensions, media defaults to a square frame matching `getPostDimensions` so feed rows do not jump in height once media loads (`ImageMediaPost.swift`, `VideoPlayerPost.swift`).
   - Images taller than the height cap (common in landscape where the window is short) are letterboxed narrower and centered on a band rather than cropping their top and bottom.
 - **Post-page media size isolation**: `MediaPresenter` receives `pageMediaSize` from the post page's own layout rather than reading the shared post cache, preventing two open pages of the same post in different columns from overwriting each other's layout dimensions.
@@ -33,8 +36,9 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
 
 - **Third-party video hosts**:
   - Imgur `.gifv` links play as the `.mp4` file at the same path on `i.imgur.com`.
-  - Redgifs links (`/watch/`, `/ifr/`, `i.redgifs.com/i/`) resolve through the same deferred path as Streamable (`StreamableExtracted.Provider.redgifs`, `RedgifsResolver`). Helio gets a temporary anonymous token from `api.redgifs.com/v2/auth/temporary`, then fetches `/v2/gifs/{id}`; no account data is sent. The Redgifs lookup always waits until the post's media is on screen (`deferredMedia`), even in feeds that fetch Streamable eagerly, and only one token request runs at a time. A `reddit_video_preview` from Reddit is preferred whenever one exists. Both checks run before the generic image branches, so a Redgifs or `.gifv` link with a still preview still plays. A failed lookup shows a link card instead of a spinner.
-- **GIFs in comments**: Reddit's `![gif](giphy|ID)` syntax expands to `i.giphy.com` images, and bare `.gif` links are shown inline like other image links. The expansion happens after links are rewritten to `helioapp://`, so the image URL stays loadable. `HelioMarkdownImageProvider` animates block-level GIFs with `GIFImage`. A GIF inside a line of text is drawn as SwiftUI `Text`, which can only show the first frame.
+  - Redgifs links (`/watch/`, `/ifr/`, `i.redgifs.com/i/`) resolve through the same deferred path as Streamable (`HostedVideo`, `RedgifsResolver`). Helio gets a temporary anonymous token from `api.redgifs.com/v2/auth/temporary`, then fetches `/v2/gifs/{id}`; no account data is sent. The Redgifs lookup always waits until the post's media is on screen (`loadDeferredMedia()`), even in feeds that fetch Streamable eagerly, and only one token request runs at a time. A `reddit_video_preview` from Reddit is preferred whenever one exists. Both checks run before the generic image branches, so a Redgifs or `.gifv` link with a still preview still plays. A failed lookup shows a link card instead of a spinner.
+  - A Streamable or Redgifs post keeps being that video while it is looked up, played or failed (`HostedVideo.State`). A failed one shows its page as a link card and keeps the reason. A lookup that failed on the network, or a video Streamable is still processing, is tried again when the post next appears, at most every 15 seconds. A removed or region-blocked video is not.
+- **GIFs in comments**: Reddit's `![gif](giphy|ID)` syntax expands to `i.giphy.com` images, and bare `.gif` links are shown inline like other image links. `HelioMarkdownImageProvider` animates block-level GIFs with `GIFImage`. A GIF inside a line of text is drawn as SwiftUI `Text`, which can only show the first frame.
 - **Save All** writes each image's original data as a Photos resource in one change, keeping GIF animation and PNG transparency. Images that fail to download are skipped rather than failing the whole save; the lightbox then says how many of the gallery were saved.
 
 ### 2. Link Previews and Open Graph Caching
@@ -84,7 +88,8 @@ Implemented in `Sources/HelioKit/components/LightBoxImage/LightBoxImage.swift`, 
 - **Window-level presentation and sheet boundary**: `LightBoxPresenter` is hosted above the window's tab view so rotating or resizing (which rebuilds feed rows) does not dismiss an open lightbox. Inside sheets, `lightBoxPresenter` is `nil` because a presenter hosted above the tabs cannot cover a presented sheet.
 - **Feed timeline, privacy, and read-state deduplication**:
   - `LightBoxTimeline.around` builds a swipe-through timeline from neighboring feed posts and falls back to the opened post's own media when outside a feed or viewing a crosspost's original.
-  - Blurred NSFW posts are excluded from swipe-through timelines and appear only when opened directly.
+  - A crosspost in the feed adds its original's images and videos to the timeline under the crosspost's own title, votes and comments.
+  - Posts whose media is blurred, as NSFW or as a spoiler, are excluded from swipe-through timelines and appear only when opened directly.
   - `LightBoxPost` carries a `key` to distinguish posts so paging within a multi-image gallery does not re-mark the same post read.
   - `FeedRevealRequest` carries a unique `UUID` token so repeated scroll-to-post requests for the same `postID` still trigger change observers.
 - **Windowed resource loading and index-keyed pages**:
@@ -111,7 +116,7 @@ Implemented in `Sources/HelioKit/components/LightBoxImage/LightBoxImage.swift`, 
 - **Accessibility and Mac command isolation**:
   - The action bar offers Live Text when VisionKit detects text or codes. While highlights are active, the bar yields to VisionKit's own controls and Quick Actions. Images without a post overlay keep the system button. The media store scopes this handoff by page index just like playback.
   - `LightBoxElementView` keeps Live Text recognized text and codes reachable to VoiceOver instead of collapsing them into the image's accessibility label.
-  - `LightBoxImage` registers a `.modal` command target so Mac menu-bar Post commands cannot navigate the underlying post while the lightbox covers it.
+  - `LightBoxImage` registers as covering its window (`.coversWindow(.viewer)`) so menu-bar commands cannot navigate the underlying post while the lightbox covers it.
 
 ### 5. Picture in Picture (PiP) Lifetime and Audio Handoff
 

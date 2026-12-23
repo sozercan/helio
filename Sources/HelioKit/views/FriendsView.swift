@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 @MainActor
@@ -13,14 +12,14 @@ final class FriendsListModel {
   private(set) var friends: [RedditFriend] = []
   private(set) var state: State = .loading
   @ObservationIgnored private var requestID: UUID?
-  private let fetchFriends: @Sendable (RedditCredential?) async -> [RedditFriend]?
-  private let removeFriendRequest: @Sendable (String, RedditCredential?) async -> Bool
+  private let fetchFriends: @Sendable (RedditCredential) async -> [RedditFriend]?
+  private let removeFriendRequest: @Sendable (String, RedditCredential) async -> Bool
   private let currentAccount: @MainActor () -> RedditCredential?
 
   init(
     currentAccount: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
-    fetchFriends: @escaping @Sendable (RedditCredential?) async -> [RedditFriend]? = { await RedditAPI.shared.fetchFriends(altCredential: $0) },
-    removeFriendRequest: @escaping @Sendable (String, RedditCredential?) async -> Bool = { await RedditAPI.shared.setFriend($0, isFriend: false, altCredential: $1) },
+    fetchFriends: @escaping @Sendable (RedditCredential) async -> [RedditFriend]? = { await RedditAPI.shared.fetchFriends(account: $0) },
+    removeFriendRequest: @escaping @Sendable (String, RedditCredential) async -> Bool = { await RedditAPI.shared.setFriend($0, isFriend: false, account: $1) },
   ) {
     self.currentAccount = currentAccount
     self.fetchFriends = fetchFriends
@@ -71,12 +70,8 @@ struct FriendsView: View {
   @State private var model = FriendsListModel()
   @State private var removingIDs: Set<String> = []
   @Environment(\.useTheme) private var selectedTheme
-  @Environment(\.navColumn) private var navColumn
-  @Default(.GeneralDefSettings) private var generalDefSettings
-
-  private var selectedAuthorization: RedditCredential.AuthorizationID? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)?.authorizationID
-  }
+  @Environment(\.navPlace) private var navPlace
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
     List {
@@ -109,7 +104,7 @@ struct FriendsView: View {
           Section {
             ForEach(model.friends) { friend in
               Button {
-                nav.to(.reddit(.user(User(id: friend.name))), from: navColumn)
+                nav.to(.user(User(name: friend.name)), from: navPlace)
               } label: {
                 HStack(spacing: 12) {
                   VStack(alignment: .leading, spacing: 2) {
@@ -164,7 +159,7 @@ struct FriendsView: View {
     .task {
       await model.load()
     }
-    .onChange(of: selectedAuthorization) { _, _ in
+    .onChange(of: account) { _, _ in
       Task { await model.load(clearExisting: true) }
     }
   }

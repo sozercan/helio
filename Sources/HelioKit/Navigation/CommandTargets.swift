@@ -2,13 +2,11 @@ import SwiftUI
 
 @Observable
 final class CommandTargets {
-  @ObservationIgnored weak var window: UIWindow?
-
   struct Target {
-    enum Kind { case feed, post, subs, search, profile, web, modal, lightbox }
+    enum Kind { case feed, post, subs, search, profile, web }
 
     var kind: Kind
-    var column: Router.Column?
+    var place: NavPlace
     var refresh: (() -> Void)?
     var focusSearch: (() -> Void)?
     var posts: (() -> [Post])?
@@ -17,6 +15,7 @@ final class CommandTargets {
     var loadMore: (() async -> Void)?
     var post: Post?
     var reply: (() -> Void)?
+    var vote: ((RedditAPI.VoteAction) async -> Bool)?
     var actions: [ScreenAction] = []
 
     func revealing(with proxy: ScrollViewProxy) -> Target {
@@ -35,7 +34,7 @@ final class CommandTargets {
   func register(_ target: Target) -> UUID {
     let id = UUID()
     targets.append((id, target))
-    if target.kind == .feed, target.column == .feed, target.posts != nil {
+    if target.kind == .feed, target.place == .posts(.feed), target.posts != nil {
       postsFeed = (id, target)
     }
     return id
@@ -68,12 +67,11 @@ final class CommandTargets {
     targets.last { $0.target.refresh != nil }?.target
   }
 
-  func canRefresh(nav: Nav) -> Bool {
-    refreshTarget != nil && !isCoveredObservably(nav: nav)
+  var canRefresh: Bool {
+    refreshTarget != nil
   }
 
-  func refresh(nav: Nav) {
-    guard refreshTarget != nil, !isCovered(nav: nav) else { return }
+  func refresh() {
     refreshTarget?.refresh?()
   }
 
@@ -86,12 +84,10 @@ final class CommandTargets {
     if targets.contains(where: { $0.target.focusSearch != nil }) {
       return true
     }
-    guard let credential, credential.validationStatus == .authorized else { return false }
-    return !(credential.isWebSession && credential.webSessionCookies == nil)
+    return credential?.isSignedIn == true
   }
 
   func find(nav: Nav) {
-    guard !isCovered(nav: nav) else { return }
     if let focus = targets.last(where: { $0.target.focusSearch != nil })?.target.focusSearch {
       focus()
     } else {
@@ -105,12 +101,8 @@ final class CommandTargets {
     targets.last { $0.target.kind == .post && $0.target.post != nil }?.target
   }
 
-  func actions(in column: Router.Column?, postsTab: Bool = false) -> [ScreenAction] {
-    targets.last { entry in
-      let target = entry.target
-      let resolved = postsTab ? target.column ?? (target.kind == .post ? .post : .feed) : target.column
-      return resolved == column && !target.actions.isEmpty
-    }?.target.actions ?? []
+  func actions(at place: NavPlace) -> [ScreenAction] {
+    targets.last { $0.target.place == place && !$0.target.actions.isEmpty }?.target.actions ?? []
   }
 
   func action(_ id: ScreenAction.ID) -> ScreenAction? {
@@ -122,39 +114,8 @@ final class CommandTargets {
     return nil
   }
 
-  func isCovered(nav: Nav) -> Bool {
-    isCoveredObservably(nav: nav) || windowPresentsSomething()
-  }
-
-  func isCoveredObservably(nav: Nav) -> Bool {
-    nav.presentingSheet != nil || showsModal
-  }
-
-  func windowPresentsSomething() -> Bool {
-    guard Thread.isMainThread else { return false }
-    return MainActor.assumeIsolated {
-      var presented = window?.rootViewController?.presentedViewController
-      while let controller = presented {
-        if !(controller is UISearchController) {
-          return true
-        }
-        presented = controller.presentedViewController
-      }
-      return false
-    }
-  }
-
-  var showsModal: Bool {
-    targets.contains { $0.target.kind == .modal || $0.target.kind == .lightbox }
-  }
-
-  var showsLightbox: Bool {
-    targets.contains { $0.target.kind == .lightbox }
-  }
-
   func canOpenAdjacentPost(_ offset: Int, nav: Nav) -> Bool {
-    guard nav.activeTab == .posts, !isCoveredObservably(nav: nav) else { return false }
-    return canOpenAdjacentPost(offset, in: nav[.posts])
+    nav.activeTab == .posts && canOpenAdjacentPost(offset, in: nav[.posts])
   }
 
   func canOpenAdjacentPost(_ offset: Int, in router: Router) -> Bool {
@@ -172,9 +133,10 @@ final class CommandTargets {
     return index + offset >= posts.count
   }
 
-  func openAdjacentPost(_ offset: Int, nav: Nav) {
-    guard canOpenAdjacentPost(offset, nav: nav), !isCovered(nav: nav) else { return }
-    openAdjacentPost(offset, in: nav[.posts]) { nav.activeTab == .posts && nav.presentingSheet == nil }
+  @discardableResult
+  func openAdjacentPost(_ offset: Int, nav: Nav) -> Task<Void, Never>? {
+    guard canOpenAdjacentPost(offset, nav: nav) else { return nil }
+    return openAdjacentPost(offset, in: nav[.posts]) { nav.activeTab == .posts && !nav.cover.blocksCommands }
   }
 
   @discardableResult
@@ -188,7 +150,7 @@ final class CommandTargets {
     return Task { @MainActor in
       for _ in 0 ..< Self.maxPagesPerStep {
         await loadMore()
-        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path, !showsModal, !windowPresentsSomething() else { return }
+        guard stillShown(), postsFeed?.id == feed.id, router.fullPath == path else { return }
         if adjacentPost(offset, in: router) != nil {
           openLoadedPost(offset, in: router)
           return
@@ -203,23 +165,23 @@ final class CommandTargets {
 
   private func openLoadedPost(_ offset: Int, in router: Router) {
     guard let post = adjacentPost(offset, in: router) else { return }
-    router.openAdjacentPost(.reddit(.post(post)))
+    router.openAdjacentPost(.post(post))
     if let feed = postsFeed, targets.contains(where: { $0.id == feed.id }) {
       feed.target.reveal?(post)
     }
   }
 
   static func feedPostID(in router: Router) -> String? {
-    guard let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop), let post = router.postColumn.first,
+    guard let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop.route), let post = router.postColumn.first?.route.post,
           router.showsPostBesideFeed || router.postPath.isEmpty else { return nil }
-    return post.id
+    return post.id.bareID
   }
 
-  private static func listsPosts(_ dest: Router.NavDest) -> Bool {
-    if case .reddit(.user) = dest {
+  private static func listsPosts(_ route: Route) -> Bool {
+    if case .user = route {
       return true
     }
-    return dest.isFeed
+    return route.isFeed
   }
 
   static func post(_ offset: Int, from id: String, in posts: [Post]) -> Post? {

@@ -5,85 +5,43 @@ import SwiftUI
 typealias User = GenericRedditEntity<UserData, AnyHashable>
 
 extension User {
-  static var prefix = "t2"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "\(User.prefix)_")
+    self.init(identity: data.identity, data: data)
   }
 
-  convenience init(id: String) {
-    self.init(id: id, typePrefix: "\(User.prefix)_")
+  convenience init(name: String) {
+    self.init(identity: Username(name))
+  }
+
+  var name: String {
+    data?.name ?? identity.name
   }
 
   func refetchOverview(
     section: UserListingSection = .overview,
     _ after: String? = nil,
-    contentWidth: Double = .screenW,
+    surface: PostSurface,
     limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize,
-    altCredential: RedditCredential? = nil,
-  ) async -> ([Either<Post, Comment>]?, String?)? {
-    let name = data?.name ?? data?.id ?? id
-    if let overviewDataResult = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, altCredential: altCredential), let overviewData = overviewDataResult.0 {
+    account: RedditCredential,
+  ) async -> PageResult<RedditEntityType> {
+    let result = await RedditAPI.shared.fetchUserOverview(name, section: section, after, limit: limit, account: account)
+    if case .success = result {
       await MainActor.run {
         self.loading = false
       }
-
-      return (overviewData.map {
-        switch $0 {
-        case let .first(postData):
-          .first(Post(data: postData, contentWidth: contentWidth))
-        case let .second(commentData):
-          .second(Comment(data: commentData))
-        }
-      }, overviewDataResult.1)
     }
-    return nil
+    return result.map { page in
+      page.mapItems { RedditEntityType.rows($0, account: account.authorizationID, surface: surface) }
+    }
   }
 
-  func setFriend(_ isFriend: Bool, altCredential: RedditCredential? = nil) async -> Bool {
-    let userName = data?.name ?? id
-    let expectedAuth = await MainActor.run {
-      altCredential?.authorizationID ?? RedditCredentialsManager.shared.selectedCredential?.authorizationID
-    }
-    let succeeded = await RedditAPI.shared.setFriend(userName, isFriend: isFriend, altCredential: altCredential)
-    if succeeded {
-      await MainActor.run {
-        if expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth {
-          self.data?.is_friend = isFriend
-        }
-      }
-    }
-    return succeeded
-  }
-
-  func refetchUser(altCredential: RedditCredential? = nil) async {
-    let credential = await MainActor.run { () -> RedditCredential? in
-      self.loading = true
-      return altCredential ?? RedditCredentialsManager.shared.selectedCredential
-    }
-    let expectedAuth = credential?.authorizationID
-    let userName = data?.name ?? id
-    if let data = await RedditAPI.shared.fetchUser(userName, altCredential: credential) {
-      await MainActor.run {
-        guard !Task.isCancelled,
-              expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth
-        else { return }
-        self.data = data
-      }
-    }
-    await MainActor.run {
-      if expectedAuth == nil || RedditCredentialsManager.shared.selectedCredential?.authorizationID == expectedAuth {
-        self.loading = false
-      }
-    }
+  func setFriend(_ isFriend: Bool, account: RedditCredential) async -> Bool {
+    await RedditAPI.shared.setFriend(name, isFriend: isFriend, account: account)
   }
 
   func fetchItself() {
     Task(priority: .background) {
-      if let data = await RedditAPI.shared.fetchUser(id) {
+      if let account = await ScreenAccount.selected?.credential, let data = await RedditAPI.shared.fetchUser(name, account: account) {
         await MainActor.run { withAnimation {
           self.data = data
         } }
@@ -137,6 +95,10 @@ struct UserData: GenericRedditEntityDataType {
   var pref_show_trending: Bool?
   var features: Features?
   let subreddit: UserDataSubreddit?
+
+  var identity: Username {
+    Username(name)
+  }
 }
 
 struct Features: Codable, Hashable {
@@ -216,7 +178,7 @@ struct UserDataSubreddit: Codable, Hashable {
   let banner_size: [Int]?
   let user_is_moderator: Bool?
   let accept_followers: Bool?
-  let public_description: String?
+  let public_description: RedditMarkdown?
   let link_flair_enabled: Bool?
   let disable_contributor_requests: Bool?
   let subreddit_type: String?

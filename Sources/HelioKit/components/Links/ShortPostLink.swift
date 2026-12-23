@@ -3,7 +3,8 @@ import SwiftUI
 
 struct ShortPostLink: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
+  @Environment(\.windowMetrics) private var windowMetrics
   var noHPad = false
   var post: Post
   @Environment(\.useTheme) private var selectedTheme
@@ -13,14 +14,14 @@ struct ShortPostLink: View {
       VStack(alignment: .leading) {
         Text("\(data.title)")
           .fontSize(18, .semibold)
-        Text((data.selftext ?? "").md()).lineLimit(2)
+        Text((data.selftext ?? "").inlineExcerpt).lineLimit(2)
           .fontSize(15).opacity(0.75)
         HStack {
-          Badge(showVotes: true, post: post, theme: selectedTheme.postLinks.theme.badge)
+          Badge(post: post, theme: selectedTheme.postLinks.theme.badge)
           Spacer()
           Tag(text: "r/\(data.subreddit)")
             .highPriorityGesture(TapGesture().onEnded {
-              nav.to(.reddit(.subFeed(Subreddit(id: data.subreddit))), from: navColumn)
+              nav.to(.feed(Subreddit(name: data.subreddit)), from: navPlace)
             })
         }
       }
@@ -29,9 +30,10 @@ struct ShortPostLink: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .themedListRowLikeBG()
       .mask(RR(20, Color.black))
+      .readStyle(isRead: post.isRead, theme: selectedTheme.postLinks.theme)
       .onTapGesture {
-        post.layoutIfNeeded()
-        nav.to(.reddit(.post(post)), from: navColumn)
+        post.layoutIfNeeded(on: PostSurface(window: windowMetrics))
+        nav.to(.post(post), from: navPlace)
       }
     }
   }

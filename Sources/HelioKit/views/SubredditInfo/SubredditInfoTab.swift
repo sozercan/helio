@@ -3,6 +3,7 @@ import SwiftUI
 struct SubredditInfoTab: View {
   var subreddit: Subreddit
   @State var loading = true
+  @Environment(\.screenAccount) private var account
   var body: some View {
     if let data = subreddit.data {
       HStack {
@@ -14,7 +15,7 @@ struct SubredditInfoTab: View {
       .onAppear {
         if loading {
           Task(priority: .userInitiated) {
-            await subreddit.refreshSubreddit()
+            await subreddit.refreshSubreddit(account: account?.credential)
             loading = false
           }
         }
@@ -25,7 +26,7 @@ struct SubredditInfoTab: View {
           .fontSize(20, .bold)
           .frame(maxWidth: .infinity, alignment: .leading)
 
-        Text((data.public_description == "" ? data.description ?? "" : data.public_description).md())
+        Text((data.public_description.isEmpty ? data.description ?? "" : data.public_description).inline)
           .frame(maxWidth: .infinity, alignment: .leading)
           .multilineTextAlignment(.leading)
       }

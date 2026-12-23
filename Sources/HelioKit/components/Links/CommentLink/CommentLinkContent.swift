@@ -29,7 +29,7 @@ struct CommentLinkContent: View {
   static let indentLinesSpacing: Double = 6
 
   var disableBG = false
-  var highlightID: String?
+  var highlightID: ThingID?
   @Environment(\.commentSearchFocusID) private var searchFocusID
   var seenComments: String?
   var isPreview = false
@@ -42,7 +42,7 @@ struct CommentLinkContent: View {
   var helioData: CommentHelioData
   var avatarsURL: [String: String]?
   var hiddenReplyCount = 0
-  var collapseAutoModerator: Bool?
+  var hasReplies = false
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>?
 
   @State private var offsetX: CGFloat = 0
@@ -54,9 +54,9 @@ struct CommentLinkContent: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentTypeSize) private var dynamicTypeSize
 
-  @State private var autoCollapsing = false
   @Environment(\.revealComment) private var revealComment
   @State private var voteHapticTrigger = 0
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
     let theme = selectedTheme.comments
@@ -66,7 +66,7 @@ struct CommentLinkContent: View {
     let bars = !theme.theme.indentColors.isEmpty
 
     if let data = comment.data {
-      let collapsed = data.collapsed ?? false
+      let collapsed = comment.isCollapsed
       let barDepth = bars ? (indentLines ?? data.depth ?? 0) : nil
       let authorSize = ContentTextScale.size(theme.theme.badge.authorText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize)
       let statsSize = ContentTextScale.size(theme.theme.badge.statsText.size, relativeTo: .meta, dynamicTypeSize: dynamicTypeSize)
@@ -86,10 +86,11 @@ struct CommentLinkContent: View {
             }
           }
           HStack(spacing: 8) {
+            let isOP = data.badgeKit.author.isSameUser(as: post?.data.map { Author($0.author) })
             if bars {
-              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: (post?.data?.author ?? "") == data.author, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
-            } else if let author = data.author {
-              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: (post?.data?.author ?? "") == author ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
+              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: isOP, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
+            } else {
+              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
             }
 
             Spacer()
@@ -149,12 +150,12 @@ struct CommentLinkContent: View {
                 .onTapGesture {
                   showAbsoluteTimestamp.toggle()
                 }
-            } else if let ups = data.ups {
+            } else if let score = data.displayedScore {
               HStack(alignment: .center, spacing: 4) {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .up)
+                    _ = await comment.vote(.up, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.up")
@@ -164,9 +165,8 @@ struct CommentLinkContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Upvote")
 
-                let downup = Int(ups)
-                Text(data.score_hidden == true ? " " : formatBigNumber(downup))
-                  .accessibilityLabel(data.score_hidden == true ? "Score hidden" : "\(downup) points")
+                Text(score.text ?? " ")
+                  .accessibilityLabel(score.spokenText)
                   .foregroundStyle(theme.theme.badge.voteColor(data.likes, neutral: .gray))
                   .contentTransition(.numericText())
                   .contentFont(14, .semibold, relativeTo: .meta)
@@ -174,7 +174,7 @@ struct CommentLinkContent: View {
                 Button {
                   voteHapticTrigger += 1
                   Task {
-                    _ = await comment.vote(action: .down)
+                    _ = await comment.vote(.down, account: account?.credential)
                   }
                 } label: {
                   Image(systemName: "arrow.down")
@@ -208,7 +208,7 @@ struct CommentLinkContent: View {
           .accessibilityElement(children: .combine)
           .accessibilityAddTraits(.isButton)
           .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
-          .accessibilityAction(.default) { comment.toggleCollapsed(optimistic: true) }
+          .accessibilityAction(.default) { comment.toggleCollapsed() }
           .accessibilityActions {
             if bars {
               Button(showAbsoluteTimestamp ? "Show relative timestamp" : "Show exact timestamp") {
@@ -225,7 +225,7 @@ struct CommentLinkContent: View {
           .swipyUI(
             controlledDragAmount: $offsetX,
             controlledIsSource: false,
-            onTap: { comment.toggleCollapsed(optimistic: true) },
+            onTap: { comment.toggleCollapsed() },
             actionsSet: resolvedSwipeActions,
             entity: comment,
             skipAnimation: true,
@@ -236,20 +236,6 @@ struct CommentLinkContent: View {
         .padding(.bottom, bars && collapsed ? theme.theme.innerPadding.vertical : 0)
         .commentDepthBar(barDepth, theme: theme.theme, top: max(0, headerTopPad - 2), bottom: collapsed ? 8 : 0, separator: true)
         .clipped()
-        .onAppear {
-          let shouldCollapseAutoMod = collapseAutoModerator ?? CachedDefaults[.CommentsSectionDefSettings].collapseAutoModerator
-          let autoModNotice = shouldCollapseAutoMod && data.depth == 0 && data.author == "AutoModerator"
-          let blockedAuthor = !isPreview && HiddenContent.shared.isBlocked(data.author)
-          guard autoModNotice || blockedAuthor, searchFocusID == nil, data.helioAutoCollapsed != true else { return }
-          comment.data?.helioAutoCollapsed = true
-          guard !collapsed else { return }
-          autoCollapsing = true
-          if autoModNotice {
-            comment.toggleCollapsed(optimistic: true)
-          } else {
-            comment.data?.collapsed = true
-          }
-        }
         .id("\(data.id)-header\(isPreview ? "-preview" : "")")
 
         if !collapsed {
@@ -266,52 +252,49 @@ struct CommentLinkContent: View {
               }
               .mask(Rectangle())
             }
-            if let body = data.body {
-              VStack {
-                Group {
-                  if lineLimit != nil {
-                    Text(body)
-                      .lineLimit(lineLimit)
-                  } else {
-                    HStack {
-                      Markdown(MarkdownUtil.markdownContent(body, showSpoiler: showSpoiler))
-                        .markdownImageProvider(.helio)
-                        .opensLinksInItsColumn()
-                        .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(theme.theme.bodyText.size, dynamicTypeSize: dynamicTypeSize), lineSpacing: theme.theme.linespacing, textSelection: selectable, quoteText: theme.theme.quoteText, linkText: theme.theme.linkText))
-                        .fixedSize(horizontal: false, vertical: true)
+            let body = data.body
+            VStack {
+              Group {
+                if lineLimit != nil {
+                  Text(body.excerpt)
+                    .lineLimit(lineLimit)
+                } else {
+                  HStack {
+                    Markdown(body.content(showSpoiler: showSpoiler))
+                      .markdownImageProvider(.helio)
+                      .opensLinksInItsColumn()
+                      .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(theme.theme.bodyText.size, dynamicTypeSize: dynamicTypeSize), lineSpacing: theme.theme.linespacing, textSelection: selectable, quoteText: theme.theme.quoteText, linkText: theme.theme.linkText))
+                      .fixedSize(horizontal: false, vertical: true)
 
-                      if MarkdownUtil.containsSpoiler(body) {
-                        Spacer()
-                        SpoilerToggle(showSpoiler: $showSpoiler)
-                      }
+                    if body.hasSpoiler {
+                      Spacer()
+                      SpoilerToggle(showSpoiler: $showSpoiler)
                     }
                   }
                 }
-                .contentFont(theme.theme.bodyText.size, theme.theme.bodyText.weight.t)
-                .foregroundColor(theme.theme.bodyText.color())
               }
-              .accessibilityActions { CommentLinkActions(comment: comment, data: data) }
-              .offset(x: offsetX)
-              .animation(motionAware(draggingAnimation), value: offsetX)
-              .swipyUI(
-                offsetYAction: -15,
-                controlledDragAmount: $offsetX,
-                onTap: {
-                  if !selectable {
-                    comment.toggleCollapsed(optimistic: true)
-                  }
-                },
-                actionsSet: resolvedSwipeActions,
-                entity: comment,
-                skipAnimation: true,
-              )
-              .frame(maxWidth: .infinity, alignment: .topLeading)
-              .padding(.top, theme.theme.bodyAuthorSpacing)
-              .padding(.bottom, bars ? theme.theme.innerPadding.vertical : max(0, theme.theme.innerPadding.vertical + (data.depth == 0 && comment.childrenHelio.isEmpty ? -theme.theme.cornerRadius : theme.theme.innerPadding.vertical)))
-              .contentShape(Rectangle())
-            } else {
-              Spacer()
+              .contentFont(theme.theme.bodyText.size, theme.theme.bodyText.weight.t)
+              .foregroundStyle(theme.theme.bodyText.color())
             }
+            .accessibilityActions { CommentLinkActions(comment: comment, data: data) }
+            .offset(x: offsetX)
+            .animation(motionAware(draggingAnimation), value: offsetX)
+            .swipyUI(
+              offsetYAction: -15,
+              controlledDragAmount: $offsetX,
+              onTap: {
+                if !selectable {
+                  comment.toggleCollapsed()
+                }
+              },
+              actionsSet: resolvedSwipeActions,
+              entity: comment,
+              skipAnimation: true,
+            )
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.top, theme.theme.bodyAuthorSpacing)
+            .padding(.bottom, bars ? theme.theme.innerPadding.vertical : max(0, theme.theme.innerPadding.vertical + (data.depth == 0 && !hasReplies ? -theme.theme.cornerRadius : theme.theme.innerPadding.vertical)))
+            .contentShape(Rectangle())
           }
           .padding(.horizontal, bars ? 0 : horPad)
           .commentDepthBar(barDepth, theme: theme.theme, bottom: 8)
@@ -322,11 +305,7 @@ struct CommentLinkContent: View {
       }
       .clipped()
       .onChange(of: collapsed) { _, nowCollapsed in
-        guard nowCollapsed, !autoCollapsing else {
-          autoCollapsing = false
-          return
-        }
-        guard !isPreview, let revealComment else { return }
+        guard nowCollapsed, helioData.userCollapse != nil, !isPreview, let revealComment else { return }
         let id = comment.id
         Task { @MainActor in revealComment(id) }
       }
@@ -339,9 +318,8 @@ struct CommentLinkContent: View {
             fallbackSwipeActions = latestSwipeActions
           }
         }
-        if var specificID = highlightID {
-          specificID = specificID.hasPrefix("t1_") ? String(specificID.dropFirst(3)) : specificID
-          if specificID == data.id {
+        if let highlightID {
+          if highlightID == comment.identity {
             withAnimation { highlight = true }
           }
           doThisAfter(0.1) {
@@ -365,6 +343,7 @@ struct CommentLinkContent: View {
 
 struct CommentLinkActions: View {
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   var comment: Comment
   var data: CommentData
 
@@ -373,13 +352,13 @@ struct CommentLinkActions: View {
   var body: some View {
     SwipeMenu(actions: Self.swipeActions, entity: comment)
 
-    if let body = data.body, !body.isEmpty {
+    if !data.body.isEmpty {
       Button {
-        nav.present(.selectText(body))
+        nav.present(.selectText(data.body))
       } label: { Label("Select Text", systemImage: "selection.pin.in.out") }
 
       Button {
-        nav.present(.translateText(body))
+        nav.present(.translateText(data.body.source))
       } label: { Label("Translate", systemImage: "translate") }
     }
 
@@ -397,9 +376,9 @@ struct CommentLinkActions: View {
       }
     }
 
-    if let author = data.author, PostModerationMenu.canBlock(author: author) {
-      Button("Tag u/\(author)…", systemImage: "tag") {
-        nav.present(.userTag(author))
+    if PostModerationMenu.canBlock(Author(data.author), account: account) {
+      Button("Tag u/\(data.author)…", systemImage: "tag") {
+        nav.present(.userTag(data.author))
       }
     }
   }
@@ -423,8 +402,6 @@ struct SpoilerToggle: View {
 }
 
 struct CommentHeaderLine: View {
-  @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
   var data: CommentData
   var avatarRequest: ImageRequest?
   var isOP: Bool
@@ -434,37 +411,28 @@ struct CommentHeaderLine: View {
   var body: some View {
     let badge = theme.badge
     HStack(alignment: .center, spacing: 6) {
-      if badge.avatar.visible, let author = data.author {
-        AvatarView(saved: data.saved ?? false, avatarImgRequest: avatarRequest, userID: author, theme: badge.avatar)
+      let author = Author(data.author)
+      if badge.avatar.visible {
+        AvatarView(saved: data.saved ?? false, avatarImgRequest: avatarRequest, author: author, theme: badge.avatar)
       }
 
-      if let author = data.author {
-        Button {
-          nav.to(.reddit(.user(User(id: author))), from: navColumn)
-        } label: {
-          Text(author)
-            .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)
-            .foregroundStyle(author == "[deleted]" ? .red : isOP ? badge.subColor() : badge.authorText.color())
-            .lineLimit(1)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isOP ? "u/\(author), OP" : "u/\(author)")
+      AuthorLink(author: author, color: isOP ? badge.subColor() : badge.authorText.color(), isOP: isOP)
+        .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)
 
-        if let tag = UserTags.shared.tag(for: author) {
-          UserTagChip(tag: tag, fontSize: badge.authorText.size)
-        }
+      if let tag = UserTags.shared.tag(for: author.label) {
+        UserTagChip(tag: tag, fontSize: badge.authorText.size)
       }
 
       if unseen {
         PostLinkGlowDot(unseenType: .dot(theme.unseenDot), seen: false, badge: true).equatable()
       }
 
-      if let flair = data.author_flair_text, !FlairParser.parse(flair).isEmpty {
-        UserFlair(flair: flair, emojiURLs: FlairParser.emojiURLs(in: data.author_flair_richtext), flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
+      if let flair = data.authorFlair {
+        UserFlair(flair: flair, flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
       }
 
-      if let ups = data.ups {
-        BadgeStat(icon: data.likes == false ? "arrow.down" : "arrow.up", text: data.score_hidden == true ? "–" : formatBigNumber(ups), label: data.score_hidden == true ? "Score hidden" : "\(formatBigNumber(ups)) points\(data.likes == nil ? "" : data.likes == true ? ", upvoted" : ", downvoted")")
+      if let score = data.displayedScore {
+        BadgeStat(icon: data.likes == false ? "arrow.down" : "arrow.up", text: score.text ?? "–", label: "\(score.spokenText)\(data.likes == nil ? "" : data.likes == true ? ", upvoted" : ", downvoted")")
           .contentFont(badge.statsText.size, badge.statsText.weight.t, relativeTo: .meta)
           .foregroundStyle(badge.voteColor(data.likes, neutral: badge.statsText.color()))
       }

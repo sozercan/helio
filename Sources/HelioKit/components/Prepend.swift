@@ -9,6 +9,12 @@ struct PrependTag: Hashable, Equatable {
   let textColor: UIColor
 }
 
+extension PrependTag {
+  init(neutral label: String, uncolored: PostLinkTheme.TitleFlair?) {
+    self.init(label: label, bgColor: uncolored?.background.uiColor() ?? UIColor(white: 0.5, alpha: 0.16), textColor: uncolored?.text.uiColor() ?? UIColor(white: 0.5, alpha: 1))
+  }
+}
+
 func createTitleTagsAttrString(titleTheme: ThemeText, postData: PostData, textColor: UIColor, uncoloredFlair: PostLinkTheme.TitleFlair? = nil, dynamicTypeSize: DynamicTypeSize = ContentTextScale.dynamicTypeSize) -> NSAttributedString {
   let tagFont = ContentTextScale.font(ofSize: Double(((titleTheme.size - 2) * 100) / 120), weight: .semibold, relativeTo: .title, dynamicTypeSize: dynamicTypeSize)
   let titleFont = ContentTextScale.font(ofSize: titleTheme.size, weight: titleTheme.weight.ut, relativeTo: .title, dynamicTypeSize: dynamicTypeSize)

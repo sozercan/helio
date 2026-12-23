@@ -2,7 +2,7 @@ import Foundation
 
 struct PostData: GenericRedditEntityDataType {
   let subreddit: String
-  var selftext: String?
+  var selftext: RedditMarkdown?
   var author_fullname: String?
   var saved: Bool
   let gilded: Int
@@ -97,28 +97,36 @@ struct PostData: GenericRedditEntityDataType {
   var secure_media_embed: SecureMediaEmbed?
   var preview: Preview?
   var poll_data: PollData?
-  var helioSeen: Bool?
-  var helioHidden: Bool?
+
+  var identity: ThingID {
+    ThingID(.post, id)
+  }
+
+  var authorFlair: FlairLabel? {
+    FlairLabel(author_flair_text, richtext: author_flair_richtext)
+  }
+
+  var linkFlair: FlairLabel? {
+    FlairLabel(link_flair_text)
+  }
 
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: num_comments,
-      ups: ups,
       saved: saved,
-      author: author,
+      author: Author(author),
       authorFullname: author_fullname ?? "",
-      userFlair: author_flair_text ?? "",
-      userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
+      userFlair: authorFlair,
       created: created,
     )
   }
 
-  var displayedScore: String {
-    hide_score ? "" : formatBigNumber(ups)
+  var displayedScore: Score {
+    Score(ups, isHidden: hide_score)
   }
 
   var votesKit: VotesKit {
-    VotesKit(ups: ups, ratio: upvote_ratio, likes: likes, id: id, scoreHidden: hide_score)
+    VotesKit(score: displayedScore, ratio: upvote_ratio, likes: likes, id: id)
   }
 
   var acceptsReplies: Bool {
@@ -132,7 +140,6 @@ struct PostData: GenericRedditEntityDataType {
     author: String = "Helio",
     domain: String = "",
     url: String = "https://raw.githubusercontent.com/sozercan/helio/main/App/Helio/Assets.xcassets/appIcons/iconStandard.appiconset/iconStandard.png",
-    helioSeen: Bool? = false,
   ) -> PostData {
     PostData(
       subreddit: subreddit,
@@ -147,7 +154,7 @@ struct PostData: GenericRedditEntityDataType {
       ups: 453,
       downs: 0,
       hide_score: false,
-      name: "t3_\(id)",
+      name: ThingID(.post, id).fullname,
       quarantine: false,
       upvote_ratio: 1.0,
       subreddit_type: "public",
@@ -167,8 +174,19 @@ struct PostData: GenericRedditEntityDataType {
       subreddit_subscribers: 1263,
       num_crossposts: 0,
       link_flair_text: "⭐ Amazing News",
-      helioSeen: helioSeen,
     )
+  }
+}
+
+extension PostData: MarkableData {
+  var voteTotal: Int {
+    get { ups }
+    set { ups = newValue }
+  }
+
+  var isSaved: Bool {
+    get { saved }
+    set { saved = newValue }
   }
 }
 

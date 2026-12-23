@@ -4,6 +4,7 @@ import SwiftUI
 struct SubredditRulesTab: View {
   var subreddit: Subreddit
   @State var loading = true
+  @Environment(\.screenAccount) private var account
   @State var data: RedditAPI.FetchSubRulesResponse?
   var body: some View {
     if loading {
@@ -13,7 +14,7 @@ struct SubredditRulesTab: View {
         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
         .onAppear {
           Task(priority: .userInitiated) {
-            if let newData = await subreddit.fetchRules() {
+            if let newData = await subreddit.fetchRules(account: account?.credential) {
               withAnimation {
                 data = newData
               }

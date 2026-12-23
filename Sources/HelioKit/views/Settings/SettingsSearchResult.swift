@@ -1,16 +1,76 @@
-import Foundation
+import SwiftUI
+
+enum SettingID: Hashable {
+  case panel(Route.Setting)
+  case defaultBrowser
+  case openYouTubeExternally
+  case hapticFeedback
+  case appLock
+  case inboxNotifications
+  case showSubscriptionsInSpotlight
+  case darkBackground
+  case textSize
+  case signIn
+  case existingAPIKey
+  case syncCredentials
+  case launchFeed
+  case restoreReadingSession
+  case defaultPostSort
+  case defaultSearchSort
+  case saveSortPerSubreddit
+  case markReadOnPreview
+  case markReadOnScroll
+  case hideReadPosts
+  case floatingPostActions
+  case postsPerLoad
+  case defaultCommentSort
+  case collapseAutoModerator
+  case jumpButton
+  case saveSortPerPost
+  case liveText
+  case loopVideos
+  case autoplayVideos
+  case muteFullScreenVideos
+  case pauseOtherAudio
+  case blurInOpenedPosts
+  case blurInFeeds
+  case openMediaFromFeed
+  case maximumMediaHeight
+  case swipeAnywhere
+  case temporaryKeywords
+  case hideNSFW
+  case hideSpoilers
+  case exportSettings
+  case importSettings
+  case resetPreferences
+  case clearCache
+  case clearReadHistory
+  case localFavorites
+  case reportBug
+  case exportDiagnostics
+}
+
+extension View {
+  func settingID(_ id: SettingID) -> some View {
+    self.id(id)
+  }
+}
 
 struct SettingsSearchResult: Identifiable {
-  let panel: Router.NavDest.Setting
-  let id: String
+  let panel: Route.Setting
+  let id: SettingID
   let title: String
   let icon: String?
   private let terms: [String]
 
-  private init(_ panel: Router.NavDest.Setting, _ label: String, icon: String? = nil, aliases: [String] = []) {
+  private init(_ panel: Route.Setting, _ label: String, icon: String? = nil, aliases: [String] = []) {
+    self.init(panel, .panel(panel), label, icon: icon, aliases: aliases)
+  }
+
+  private init(_ panel: Route.Setting, _ id: SettingID, _ label: String, icon: String? = nil, aliases: [String] = []) {
     self.panel = panel
     self.icon = icon
-    id = label
+    self.id = id
     title = Self.localized(label)
     terms = [label, title] + aliases + aliases.map(Self.localized)
   }
@@ -41,65 +101,65 @@ struct SettingsSearchResult: Identifiable {
   static let categories = app + reading + more
 
   static let all: [Self] = categories + [
-    .init(.general, "Use default browser", aliases: ["Open web links in the default browser"]),
-    .init(.general, "Open YouTube externally", aliases: ["Open Youtube Videos Externally"]),
-    .init(.general, "Haptic feedback"),
-    .init(.general, "Lock Helio", aliases: ["Face ID", "Touch ID"]),
-    .init(.general, "Inbox notifications"),
-    .init(.general, "Show subscriptions in Spotlight"),
+    .init(.general, .defaultBrowser, "Use default browser", aliases: ["Open web links in the default browser"]),
+    .init(.general, .openYouTubeExternally, "Open YouTube externally", aliases: ["Open Youtube Videos Externally"]),
+    .init(.general, .hapticFeedback, "Haptic feedback"),
+    .init(.general, .appLock, "Lock Helio", aliases: ["Face ID", "Touch ID"]),
+    .init(.general, .inboxNotifications, "Inbox notifications"),
+    .init(.general, .showSubscriptionsInSpotlight, "Show subscriptions in Spotlight"),
     .init(.webExtensions, "Web extensions", aliases: ["Extensions"]),
     .init(.themeGallery, "Themes", aliases: ["More Themes"]),
-    .init(.appearance, "Dark Background"),
-    .init(.appearance, "Text Size"),
-    .init(.credentials, "Sign in with Reddit"),
-    .init(.credentials, "Use an Existing API Key"),
-    .init(.credentials, "Sync credentials", aliases: ["iCloud"]),
-    .init(.feeds, "Launch feed", aliases: ["Default Launch Feed"]),
-    .init(.feeds, "Restore reading session"),
-    .init(.feeds, "Default post sort", aliases: ["Default post sorting"]),
-    .init(.feeds, "Default search sort", aliases: ["Default search sorting"]),
-    .init(.feeds, "Save sort per subreddit"),
-    .init(.feeds, "Mark as read when previewing media", aliases: ["Read on preview media"]),
-    .init(.feeds, "Mark as read on scroll", aliases: ["Read on scroll"]),
-    .init(.feeds, "Hide read posts"),
-    .init(.feeds, "Floating post actions"),
-    .init(.feeds, "Posts per load", aliases: ["Loading limit"]),
-    .init(.comments, "Default comment sort", aliases: ["Comments Sorting"]),
-    .init(.comments, "Collapse AutoModerator", aliases: ["Collapse AutoModerator comments"]),
-    .init(.comments, "Jump button", aliases: ["Comment skipper button", "Jump button mode", "Threads", "New Comments", "Original Poster"]),
-    .init(.comments, "Save sort per post", aliases: ["Save comment sort per post"]),
-    .init(.media, "Live Text", aliases: ["Live Text Analyzer"]),
-    .init(.media, "Loop videos"),
-    .init(.media, "Autoplay videos (muted)"),
-    .init(.media, "Mute full-screen videos", aliases: ["Default mute fullscreen videos"]),
-    .init(.media, "Pause other audio in full screen", aliases: ["Pause background audio on fullscreen"]),
-    .init(.media, "Blur in opened posts", aliases: ["Blur NSFW in opened posts"]),
-    .init(.media, "Blur in feeds", aliases: ["Blur NSFW"]),
-    .init(.media, "Open media from feed"),
-    .init(.media, "Maximum media height", aliases: ["Max Posts Image Height"]),
-    .init(.gestures, "Swipe anywhere to go back", aliases: ["Navigation everywhere"]),
+    .init(.appearance, .darkBackground, "Dark Background"),
+    .init(.appearance, .textSize, "Text Size"),
+    .init(.credentials, .signIn, "Sign in with Reddit"),
+    .init(.credentials, .existingAPIKey, "Use an Existing API Key"),
+    .init(.credentials, .syncCredentials, "Sync credentials", aliases: ["iCloud"]),
+    .init(.feeds, .launchFeed, "Launch feed", aliases: ["Default Launch Feed"]),
+    .init(.feeds, .restoreReadingSession, "Restore reading session"),
+    .init(.feeds, .defaultPostSort, "Default post sort", aliases: ["Default post sorting"]),
+    .init(.feeds, .defaultSearchSort, "Default search sort", aliases: ["Default search sorting"]),
+    .init(.feeds, .saveSortPerSubreddit, "Save sort per subreddit"),
+    .init(.feeds, .markReadOnPreview, "Mark as read when previewing media", aliases: ["Read on preview media"]),
+    .init(.feeds, .markReadOnScroll, "Mark as read on scroll", aliases: ["Read on scroll"]),
+    .init(.feeds, .hideReadPosts, "Hide read posts"),
+    .init(.feeds, .floatingPostActions, "Floating post actions"),
+    .init(.feeds, .postsPerLoad, "Posts per load", aliases: ["Loading limit"]),
+    .init(.comments, .defaultCommentSort, "Default comment sort", aliases: ["Comments Sorting"]),
+    .init(.comments, .collapseAutoModerator, "Collapse AutoModerator", aliases: ["Collapse AutoModerator comments"]),
+    .init(.comments, .jumpButton, "Jump button", aliases: ["Comment skipper button", "Jump button mode", "Threads", "New Comments", "Original Poster"]),
+    .init(.comments, .saveSortPerPost, "Save sort per post", aliases: ["Save comment sort per post"]),
+    .init(.media, .liveText, "Live Text", aliases: ["Live Text Analyzer"]),
+    .init(.media, .loopVideos, "Loop videos"),
+    .init(.media, .autoplayVideos, "Autoplay videos (muted)"),
+    .init(.media, .muteFullScreenVideos, "Mute full-screen videos", aliases: ["Default mute fullscreen videos"]),
+    .init(.media, .pauseOtherAudio, "Pause other audio in full screen", aliases: ["Pause background audio on fullscreen"]),
+    .init(.media, .blurInOpenedPosts, "Blur in opened posts", aliases: ["Blur NSFW in opened posts"]),
+    .init(.media, .blurInFeeds, "Blur in feeds", aliases: ["Blur NSFW"]),
+    .init(.media, .openMediaFromFeed, "Open media from feed"),
+    .init(.media, .maximumMediaHeight, "Maximum media height", aliases: ["Max Posts Image Height"]),
+    .init(.gestures, .swipeAnywhere, "Swipe anywhere to go back", aliases: ["Navigation everywhere"]),
     .init(.commentSwipe, "Comment swipes", aliases: ["Comments Swipe Settings"]),
     .init(.postSwipe, "Post swipes", aliases: ["Posts swipe settings"]),
-    .init(.filteredSubreddits, "Temporary keywords"),
-    .init(.filteredSubreddits, "Hide NSFW posts"),
-    .init(.filteredSubreddits, "Hide spoilers"),
-    .init(.storage, "Export Settings"),
-    .init(.storage, "Import Settings"),
-    .init(.storage, "Reset preferences"),
-    .init(.storage, "Clear Cache"),
-    .init(.storage, "Clear read history"),
-    .init(.storage, "Local Favorites"),
+    .init(.filteredSubreddits, .temporaryKeywords, "Temporary keywords"),
+    .init(.filteredSubreddits, .hideNSFW, "Hide NSFW posts"),
+    .init(.filteredSubreddits, .hideSpoilers, "Hide spoilers"),
+    .init(.storage, .exportSettings, "Export Settings"),
+    .init(.storage, .importSettings, "Import Settings"),
+    .init(.storage, .resetPreferences, "Reset preferences"),
+    .init(.storage, .clearCache, "Clear Cache"),
+    .init(.storage, .clearReadHistory, "Clear read history"),
+    .init(.storage, .localFavorites, "Local Favorites"),
     .init(.about, "About Helio"),
     .init(.faq, "FAQ"),
-    .init(.help, "Report a Bug"),
-    .init(.help, "Export Redacted Diagnostics"),
+    .init(.help, .reportBug, "Report a Bug"),
+    .init(.help, .exportDiagnostics, "Export Redacted Diagnostics"),
   ]
 
   var category: Self? {
     Self.categories.first { $0.panel == (panel.parent ?? panel) }
   }
 
-  func path(swipeAnywhere: Bool) -> [Router.NavDest] {
+  func path(swipeAnywhere: Bool) -> [NavEntry] {
     guard let parent = panel.parent else { return [.setting(panel)] }
     if parent == .gestures, swipeAnywhere {
       return [.setting(parent)]
@@ -110,16 +170,16 @@ struct SettingsSearchResult: Identifiable {
   static func matching(_ query: String, supportsCredentialSync: Bool = true, supportsLiveText: Bool = true, supportsAppLock: Bool = true, showsDarkBackground: Bool = true) -> [Self] {
     let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
     return all.filter { item in
-      if item.id == "Sync credentials", !supportsCredentialSync {
+      if item.id == .syncCredentials, !supportsCredentialSync {
         return false
       }
-      if item.id == "Live Text", !supportsLiveText {
+      if item.id == .liveText, !supportsLiveText {
         return false
       }
-      if item.id == "Lock Helio", !supportsAppLock {
+      if item.id == .appLock, !supportsAppLock {
         return false
       }
-      if item.id == "Dark Background", !showsDarkBackground {
+      if item.id == .darkBackground, !showsDarkBackground {
         return false
       }
       return words.allSatisfy { word in item.terms.contains { $0.localizedStandardContains(word) } }

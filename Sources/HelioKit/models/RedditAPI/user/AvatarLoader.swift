@@ -14,11 +14,9 @@ actor AvatarLoader {
   private var inFlight: [String: Task<Void, Never>] = [:]
 
   init(fetch: @escaping @Sendable ([String]) async -> [String: String?]? = { ids in
-    let account = await MainActor.run {
-      (id: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil))
-    }
-    guard !RedditRateLimit.shared.isLow(account: account.id, authorization: account.authorization) else { return nil }
-    return await RedditAPI.shared.fetchUsers(ids)?.mapValues(\.profile_img)
+    guard let account = ScreenAccount.selected?.credential,
+          !RedditRateLimit.shared.isLow(account: account.id, authorization: account.authorizationID) else { return nil }
+    return await RedditAPI.shared.fetchUsers(ids, account: account)?.mapValues(\.profile_img)
   }) {
     self.fetch = fetch
   }

@@ -1651,6 +1651,28 @@
         }
       }
     },
+    "Couldn't sign in to Reddit. Try again, or sign in again in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung bei Reddit fehlgeschlagen. Versuchen Sie es erneut oder melden Sie sich in den Einstellungen neu an."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion à Reddit impossible. Réessayez ou reconnectez-vous dans Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile accedere a Reddit. Riprova o accedi di nuovo in Impostazioni."
+          }
+        }
+      }
+    },
     "Couldn’t export settings. Try again." : {
       "localizations" : {
         "de" : {
@@ -1937,24 +1959,24 @@
         }
       }
     },
-    "Every post will show as unread again. Reload feeds to update posts already on screen." : {
+    "Every post will show as unread again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Beiträge werden wieder als ungelesen angezeigt. Laden Sie die Feeds neu, um bereits angezeigte Beiträge zu aktualisieren."
+            "value" : "Alle Beiträge werden wieder als ungelesen angezeigt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toutes les publications seront de nouveau marquées comme non lues. Rechargez les flux pour actualiser les publications déjà affichées."
+            "value" : "Toutes les publications seront de nouveau marquées comme non lues."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tutti i post torneranno a essere contrassegnati come non letti. Ricarica i feed per aggiornare i post già visibili."
+            "value" : "Tutti i post torneranno a essere contrassegnati come non letti."
           }
         }
       }
@@ -2395,6 +2417,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Helio è un software libero e open source. Si basa sull’app open source Winston e sulla sua community."
+          }
+        }
+      }
+    },
+    "Helio is locked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio ist gesperrt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio est verrouillé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helio è bloccato"
           }
         }
       }
@@ -8174,6 +8218,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reddit sta ancora elaborando la foto. Controlla il tuo profilo tra un minuto prima di pubblicare di nuovo."
+          }
+        }
+      }
+    },
+    "Reddit says this isn't available." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laut Reddit ist dies nicht verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit indique que ce contenu n’est pas disponible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit segnala che questo contenuto non è disponibile."
           }
         }
       }
@@ -14394,6 +14460,28 @@
         }
       }
     },
+    "Shows what's blurred" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, was unscharf ist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche ce qui est flouté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra ciò che è sfocato"
+          }
+        }
+      }
+    },
     "Small" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -14940,7 +15028,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tocca per sfocare"
+            "value" : "Tocca per togliere la sfocatura"
           }
         },
         "fr" : {

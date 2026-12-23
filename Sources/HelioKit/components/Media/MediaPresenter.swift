@@ -7,7 +7,7 @@ struct OnlyURL: View {
   @Environment(\.nav) private var nav
   static let height: Double = 22
   var url: URL
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var body: some View {
     HStack(spacing: 4) {
       Image(systemName: "link")
@@ -21,7 +21,7 @@ struct OnlyURL: View {
     .lineLimit(1)
     .foregroundStyle(.white)
     .highPriorityGesture(TapGesture().onEnded {
-      nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navPlace)
     })
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isLink)
@@ -30,9 +30,10 @@ struct OnlyURL: View {
 
 struct MediaPresenter: View, Equatable {
   static func == (lhs: MediaPresenter, rhs: MediaPresenter) -> Bool {
-    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize
+    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize && lhs.veil == rhs.veil && lhs.isTappable == rhs.isTappable
   }
 
+  var post: Post
   var helioData: PostHelioData
   var fullPage = false
   var pageMediaSize: CGSize?
@@ -42,39 +43,58 @@ struct MediaPresenter: View, Equatable {
   let avatarImageRequest: ImageRequest?
   let markAsSeen: (() async -> Void)?
   var cornerRadius: Double
-  var blurPostLinkNSFW: Bool
   var showURLInstead = false
   let media: MediaExtractedType
-  var over18 = false
+  var veil: Sensitivity?
+  var isTappable = true
   let compact: Bool
   let contentWidth: CGFloat
-  let maxMediaHeightScreenPercentage: CGFloat
+  let maxMediaHeightScreenPercentage: MediaHeightLimit
 
   var body: some View {
-    let mediaSize = fullPage ? pageMediaSize : helioData.postDimensions.mediaSize
+    content
+      .allowsHitTesting(isTappable)
+      .veiled(showURLInstead ? nil : veil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
+      .task(id: hostedState) {
+        if loadsWhenShown {
+          post.loadDeferredMedia()
+        }
+      }
+  }
+
+  private var hostedState: HostedVideo.State? {
+    if case let .hosted(video) = media {
+      video.state
+    } else {
+      nil
+    }
+  }
+
+  private var loadsWhenShown: Bool {
     switch media {
+    case .hosted: !showURLInstead
+    case .linked: !showURLInstead && !compact
+    default: false
+    }
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    switch media.shown {
     case let .imgs(imgsExtracted):
       if !showURLInstead {
-        if !imgsExtracted.isEmpty, imgsExtracted[0].url.absoluteString.hasSuffix(".gif") {
-          ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
-            .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
-        } else {
-          ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
-            .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
-        }
+        ImageMediaPost(postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen, cornerRadius: cornerRadius, compact: compact, images: imgsExtracted, contentWidth: contentWidth, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, feedPost: fullPage ? nil : helioData)
       }
     case let .video(sharedVideo):
       if !showURLInstead {
         VideoPlayerPost(controller: controller, cachedVideo: sharedVideo, markAsSeen: markAsSeen, compact: compact, contentWidth: contentWidth, url: sharedVideo.url, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, cornerRadius: cornerRadius, lightboxPost: LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen), feedPost: fullPage ? nil : helioData)
-          .nsfw(over18 && blurPostLinkNSFW, smallIcon: compact, size: mediaSize)
       }
-    case .streamable:
+    case .hosted:
       if !showURLInstead {
         ProgressView()
           .progressViewStyle(.circular)
           .frame(maxWidth: .infinity, minHeight: 100)
           .id("streamable-loading")
-          .task { helioData.resolveDeferredMedia() }
           .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
           .listRowSeparator(.hidden)
           .listRowBackground(Color.clear)
@@ -91,69 +111,14 @@ struct MediaPresenter: View, Equatable {
           OnlyURL(url: previewURL)
         }
       }
-    case let .post(postExtractedEntity):
-      if let postExtractedEntity {
-        if !showURLInstead {
-          if compact, let sub = postExtractedEntity.subredditID, let postID = postExtractedEntity.postID {
-            if let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.post(postExtractedEntity.entity))
-          }
-        } else if let sub = postExtractedEntity.subredditID, let postID = postExtractedEntity.postID, let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)") {
-          OnlyURL(url: url)
-        }
+    case let .linked(link):
+      if showURLInstead {
+        OnlyURL(url: link.url)
+      } else if compact {
+        PreviewLink(url: link.url, compact: compact, previewModel: .shared(link.url, compact: compact))
+      } else {
+        RedditMediaPost(entity: link.entity)
       }
-    case let .comment(commentExtractedEntity):
-      if let commentExtractedEntity {
-        if !showURLInstead {
-          if compact, let sub = commentExtractedEntity.subredditID, let postID = commentExtractedEntity.postID, let commentID = commentExtractedEntity.commentID {
-            if let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)/comment/\(commentID)") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.comment(commentExtractedEntity.entity))
-          }
-        } else if let sub = commentExtractedEntity.subredditID, let postID = commentExtractedEntity.postID, let commentID = commentExtractedEntity.commentID, let url = URL(string: "https://reddit.com/r/\(sub)/comments/\(postID)/comment/\(commentID)") {
-          OnlyURL(url: url)
-        }
-      }
-    case let .subreddit(subExtractedEntity):
-      if let subExtractedEntity {
-        if !showURLInstead {
-          if compact {
-            if let url = URL(string: "https://reddit.com/r/\(subExtractedEntity.subredditID ?? "")") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.subreddit(subExtractedEntity.entity))
-          }
-        } else if let url = URL(string: "https://reddit.com/r/\(subExtractedEntity.subredditID ?? "")") {
-          OnlyURL(url: url)
-        }
-      }
-    case let .user(userExtractedEntity):
-      if let userExtractedEntity {
-        if !showURLInstead {
-          if compact {
-            if let url = URL(string: "https://reddit.com/u/\(userExtractedEntity.userID ?? "")") {
-              PreviewLink(url: url, compact: compact, previewModel: .shared(url, compact: compact))
-            }
-          } else {
-            linkedEntity(.user(userExtractedEntity.entity))
-          }
-        } else if let url = URL(string: "https://reddit.com/u/\(userExtractedEntity.userID ?? "")") {
-          OnlyURL(url: url)
-        }
-      }
-    default:
-      EmptyView()
     }
-  }
-
-  private func linkedEntity(_ entity: RedditEntityType) -> some View {
-    RedditMediaPost(entity: entity)
-      .task { helioData.resolveDeferredMedia() }
   }
 }

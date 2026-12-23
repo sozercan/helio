@@ -1,5 +1,6 @@
 #if os(macOS)
   import Foundation
+  import HelioMacUpdaterInterface
   import os
   import Sparkle
 
@@ -7,11 +8,11 @@
 
   @MainActor
   @objc(HelioMacUpdater)
-  public final class HelioMacUpdater: NSObject {
+  public final class HelioMacUpdater: NSObject, HelioMacUpdating {
     private let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
     private var canCheckObservation: NSKeyValueObservation?
 
-    @objc public func start() -> Bool {
+    public func start() -> Bool {
       do {
         try controller.updater.start()
         return true
@@ -21,17 +22,17 @@
       }
     }
 
-    @objc public func checkForUpdates() {
+    public func checkForUpdates() {
       controller.checkForUpdates(nil)
     }
 
-    @objc public func observeCanCheckForUpdates(_ handler: @escaping (Bool) -> Void) {
+    public func observeCanCheckForUpdates(_ handler: @escaping (Bool) -> Void) {
       canCheckObservation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) { updater, _ in
         handler(updater.canCheckForUpdates)
       }
     }
 
-    @objc public var automaticallyChecksForUpdates: Bool {
+    public var automaticallyChecksForUpdates: Bool {
       get { controller.updater.automaticallyChecksForUpdates }
       set { controller.updater.automaticallyChecksForUpdates = newValue }
     }

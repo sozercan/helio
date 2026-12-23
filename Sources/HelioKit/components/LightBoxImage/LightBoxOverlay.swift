@@ -11,7 +11,7 @@ struct LightBoxOverlay: View {
   var opacity: CGFloat
   var safeArea = EdgeInsets()
   var closeEdge: HorizontalEdge = .trailing
-  var navColumn: Router.Column?
+  var navPlace: NavPlace
   var img: ImgExtracted?
   var liveText: LightBoxLiveText?
   var gallery: [ImgExtracted] = []
@@ -25,6 +25,7 @@ struct LightBoxOverlay: View {
   @Binding var doneNote: String?
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.nav) private var nav
+  @Environment(\.screenAccount) private var account
   @State private var shareTask: Task<Void, Never>?
 
   private var controlInset: CGFloat {
@@ -47,7 +48,10 @@ struct LightBoxOverlay: View {
         Text(postTitle)
           .fontSize(20, .semibold)
           .allowsHitTesting(false)
-        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
+        if entity?.data?.sensitivity.contains(.spoiler) == true {
+          SpoilerTag()
+        }
+        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, avatarURL: nil, theme: theme.postLinks.theme.badge)
           .id(postKey)
       }
       .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
@@ -122,7 +126,7 @@ struct LightBoxOverlay: View {
   @ViewBuilder
   private var voteGroup: some View {
     if let entity, let data = entity.data {
-      VotesCluster(votesKit: data.votesKit, voteAction: entity.vote, vertical: false, showUpVoteRatio: false)
+      VotesCluster(votesKit: data.votesKit, voteAction: { await entity.vote($0, account: account?.credential) }, vertical: false, showUpVoteRatio: false)
         .environment(\.glassVoteButtons, true)
       Button {
         openComments(entity)
@@ -144,9 +148,8 @@ struct LightBoxOverlay: View {
 
   private func openComments(_ post: Post) {
     dismiss()
-    let top = nav.activeRouter.fullPath.last.flatMap(ReadingSessionStore.postReference(for:))
-    guard top?.postID != post.id else { return }
-    nav.to(.reddit(.post(post)), from: navColumn)
+    guard nav.activeRouter.fullPath.last?.route.post?.id != post.identity else { return }
+    nav.to(.post(post), from: navPlace)
   }
 
   @ViewBuilder

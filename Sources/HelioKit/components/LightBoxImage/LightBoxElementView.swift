@@ -13,7 +13,6 @@ struct LightBoxElementView: View {
   var liveText: LightBoxLiveText?
   var gifScrubber: GIFScrubber?
   @Binding var isPinching: Bool
-  @State private var altSize: CGSize = .zero
   @Binding var isZoomed: Bool
   var body: some View {
     ZoomableScrollView(onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {
@@ -22,7 +21,7 @@ struct LightBoxElementView: View {
         .scaledToFit()
     }
     .modifier(LightBoxImageAccessibility(label: label ?? "Image", keepsLiveText: doLiveText))
-    .id("\(el.id)\(altSize.width + altSize.height)")
+    .id(el.id)
     .frame(width: width)
     .preferredColorScheme(.dark)
     .edgesIgnoringSafeArea(.all)

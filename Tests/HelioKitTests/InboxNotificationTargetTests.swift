@@ -26,16 +26,11 @@ struct InboxNotificationTargetTests {
     let nav = Nav()
     let other = Nav()
     nav[.inbox].onOpen = nil
-    nav[.inbox].fullPath = [.reddit(.friends)]
+    nav[.inbox].fullPath = [.friends]
     nav.openInboxNotification(InboxNotificationTarget(userInfo: payload), for: auth)
     #expect(nav.activeTab == .inbox)
     #expect(nav[.inbox].fullPath.count == 1)
-    guard case let .reddit(.postHighlighted(post, highlight)) = nav[.inbox].fullPath.first else {
-      Issue.record("Expected the exact reply")
-      return
-    }
-    #expect(post.id == "p1")
-    #expect(highlight == "t1_abc")
+    #expect(nav[.inbox].fullPath.first?.route == .post(PostRef(postID: "p1", subreddit: "example", comment: ThingID(.comment, "abc"))))
     #expect(other.activeTab == .posts)
     #expect(other[.inbox].fullPath.isEmpty)
   }
@@ -86,8 +81,7 @@ struct InboxNotificationTargetTests {
     let other = WindowState()
     window.activate()
     InboxNotifier.openNotification(.message("t4_abc"), account: notified.id, authorization: InboxNotificationPlan.baselineKey(for: auth), in: manager)
-    window.open(.subreddit("example"))
-    autoSelectCredentialIfNil(manager: manager)
+    window.open(.feed(Feed(named: "example")))
     #expect(manager.selectedCredential?.id == notified.id)
     #expect(window.nav.activeTab == .inbox)
     #expect(window.nav.inboxRoute.authorization == auth)
@@ -116,7 +110,7 @@ struct InboxNotificationTargetTests {
     nav.inboxRoute.resolveMessage(from: messages, requestID: requestID, authorization: auth)
     #expect(nav.inboxRoute.message == nil)
     #expect(window.takePendingInboxReply(for: auth, composing: true) == nil)
-    nav.present(.composeMessage("placeholder"))
+    nav.present(.composeMessage("placeholder", nil))
     #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
     nav.present(nil)
     #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
@@ -128,9 +122,11 @@ struct InboxNotificationTargetTests {
     let window = WindowState()
     let other = WindowState()
     let comment = Comment(data: CommentData(id: "test"))
-    other.replies.subject = .comment(comment)
-    let subjects: [ReplyModalInstance.Subject] = [.post(Post(id: "post")), .comment(comment), .commentEdit(comment)]
-    for subject in subjects {
+    let elsewhere = ReplyModalInstance.Subject(target: .comment(comment), account: nil)
+    other.replies.subject = elsewhere
+    let targets: [ReplyModalInstance.Target] = [.post(Post(id: "post")), .comment(comment), .commentEdit(comment)]
+    for target in targets {
+      let subject = ReplyModalInstance.Subject(target: target, account: nil)
       window.replies.subject = subject
       window.nav.openInboxNotification(.message("t4_abc"), for: auth)
       let requestID = window.nav.inboxRoute.id
@@ -139,13 +135,13 @@ struct InboxNotificationTargetTests {
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
       #expect(window.replies.subject == subject)
 
-      let modal = window.commandTargets.register(.init(kind: .modal))
+      let modal = window.nav.cover.add(.sheet)
       window.replies.subject = nil
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
-      window.commandTargets.unregister(modal)
+      window.nav.cover.remove(modal)
       #expect(window.takePendingInboxReply(for: auth, composing: false)?.name == "t4_abc")
       #expect(window.takePendingInboxReply(for: auth, composing: false) == nil)
-      #expect(other.replies.subject == .comment(comment))
+      #expect(other.replies.subject == elsewhere)
     }
   }
 
@@ -193,7 +189,7 @@ struct InboxNotificationTargetTests {
     let nav = Nav()
     let auth = try grant()
     nav.inboxRoute = InboxRoute(folder: .mentions)
-    nav[.inbox].fullPath = [.reddit(.friends)]
+    nav[.inbox].fullPath = [.friends]
     nav.openInboxNotification(InboxNotificationTarget(userInfo: [:]), for: auth)
     #expect(nav.activeTab == .inbox)
     #expect(nav[.inbox].fullPath.isEmpty)

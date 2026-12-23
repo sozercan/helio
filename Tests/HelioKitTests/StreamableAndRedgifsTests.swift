@@ -35,10 +35,10 @@ private final class RedgifsStubProtocol: URLProtocol, @unchecked Sendable {
 @Suite(.serialized)
 struct StreamableAndRedgifsTests {
   @Test func parsesStreamableShortCodesAcrossFormats() {
-    #expect(StreamableExtracted(url: "https://streamable.com/abc123?src=player-page-share").shortCode == "abc123")
-    #expect(StreamableExtracted(url: "https://streamable.com/e/abc123/?autoplay=1#t=2").shortCode == "abc123")
-    #expect(StreamableExtracted(url: "https://streamable.com/s/xyz789/extra").shortCode == "xyz789")
-    #expect(StreamableExtracted(url: "https://streamable.com/o/def456/").shortCode == "def456")
+    #expect(HostedVideo.streamableShortCode(from: "https://streamable.com/abc123?src=player-page-share") == "abc123")
+    #expect(HostedVideo.streamableShortCode(from: "https://streamable.com/e/abc123/?autoplay=1#t=2") == "abc123")
+    #expect(HostedVideo.streamableShortCode(from: "https://streamable.com/s/xyz789/extra") == "xyz789")
+    #expect(HostedVideo.streamableShortCode(from: "https://streamable.com/o/def456/") == "def456")
   }
 
   @Test func streamableResponseNormalizesProtocolRelativeURLAndChecksStatus() throws {
@@ -46,7 +46,7 @@ struct StreamableAndRedgifsTests {
     let ready = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(readyJSON.utf8))
     let playable = try #require(ready.playableVideo)
     #expect(playable.url.absoluteString == "https://cdn.streamable.com/video/mp4/abc.mp4")
-    #expect(playable.size == CGSize(width: 1280, height: 720))
+    #expect(playable.size == MediaSize(width: 1280, height: 720))
 
     let processingJSON = #"{"status":1,"files":{"mp4":{"url":"//cdn.streamable.com/video/mp4/abc.mp4","width":1280,"height":720}}}"#
     let processing = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(processingJSON.utf8))
@@ -58,12 +58,12 @@ struct StreamableAndRedgifsTests {
   }
 
   @Test func parsesExtendedRedgifsURLForms() {
-    #expect(StreamableExtracted.redgifsID(from: "https://www.redgifs.com/watch/cleverfox-some-title-slug") == "cleverfox")
-    #expect(StreamableExtracted.redgifsID(from: "https://www.redgifs.com/gifs/detail/CleverFox") == "cleverfox")
-    #expect(StreamableExtracted.redgifsID(from: "https://www.redgifs.com/en/watch/CleverFox") == "cleverfox")
-    #expect(StreamableExtracted.redgifsID(from: "https://v3.redgifs.com/CleverFox") == "cleverfox")
-    #expect(StreamableExtracted.redgifsID(from: "https://media.redgifs.com/Abc.mp4") == nil)
-    #expect(StreamableExtracted.redgifsID(from: "https://thumbs.redgifs.com/Abc.jpg") == nil)
+    #expect(HostedVideo.redgifsID(from: "https://www.redgifs.com/watch/cleverfox-some-title-slug") == "cleverfox")
+    #expect(HostedVideo.redgifsID(from: "https://www.redgifs.com/gifs/detail/CleverFox") == "cleverfox")
+    #expect(HostedVideo.redgifsID(from: "https://www.redgifs.com/en/watch/CleverFox") == "cleverfox")
+    #expect(HostedVideo.redgifsID(from: "https://v3.redgifs.com/CleverFox") == "cleverfox")
+    #expect(HostedVideo.redgifsID(from: "https://media.redgifs.com/Abc.mp4") == nil)
+    #expect(HostedVideo.redgifsID(from: "https://thumbs.redgifs.com/Abc.jpg") == nil)
   }
 
   @Test func classifiesRedgifsFailureReasons() throws {

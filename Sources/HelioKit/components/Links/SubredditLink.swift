@@ -11,7 +11,7 @@ struct SubredditLinkContainer: View {
 
 struct SubredditLink: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var noHPad = false
   var sub: Subreddit
   var body: some View {
@@ -19,7 +19,7 @@ struct SubredditLink: View {
       @State var isSubbed = data.user_is_subscriber ?? false
       HStack(spacing: 12) {
         SubredditIcon(subredditIconKit: data.subredditIconKit, size: 64)
-          .nsfw(Defaults[.PostLinkDefSettings].blurNSFW ? data.over18 ?? false : false, smallIcon: true)
+          .veiled(Defaults[.PostLinkDefSettings].blurNSFW && data.over18 == true ? .nsfw : nil, smallIcon: true)
 
         VStack(alignment: .leading) {
           HStack {
@@ -33,7 +33,7 @@ struct SubredditLink: View {
           }
           Text("\(formatBigNumber(data.subscribers ?? 0)) subscribers")
             .fontSize(14).foregroundStyle(Color.secondaryText)
-          Text((data.public_description).md()).lineLimit(2)
+          Text(data.public_description.inlineExcerpt).lineLimit(2)
             .fontSize(15).opacity(0.75)
         }
       }
@@ -44,7 +44,7 @@ struct SubredditLink: View {
       .if(noHPad) { $0.mask(RR(20, .black)) }
       .if(!noHPad) { $0.hairlineRowSeparator() }
       .onTapGesture {
-        nav.to(.reddit(.subFeed(sub)), from: navColumn)
+        nav.to(.feed(sub), from: navPlace)
       }
     }
   }

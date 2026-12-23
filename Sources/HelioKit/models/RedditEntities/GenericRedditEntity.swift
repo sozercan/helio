@@ -1,116 +1,38 @@
-import Defaults
 import Foundation
 import SwiftUI
 
-protocol GenericRedditEntityDataType: Codable, Hashable, Identifiable {
+protocol GenericRedditEntityDataType: Codable, Hashable {
+  associatedtype Identity: EntityIdentity
   var id: String { get }
+  var identity: Identity { get }
 }
 
 @Observable
-class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifiable, Hashable, Observable, Codable, Defaults.Serializable {
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(id)
-    hasher.combine(typePrefix)
+class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifiable, Hashable {
+  let identity: T.Identity
+  let id: String
+  var data: T?
+  var helioData: B?
+  var loading = false
+
+  init(identity: T.Identity, data: T? = nil) {
+    self.identity = identity
+    self.id = identity.rowID
+    self.data = data
   }
 
   static func == (lhs: GenericRedditEntity<T, B>, rhs: GenericRedditEntity<T, B>) -> Bool {
-    lhs === rhs || (lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.data?.id == rhs.data?.id)
+    lhs === rhs || lhs.identity == rhs.identity
   }
 
-  var data: T? {
-    didSet {
-      if let newID = data?.id, id != newID {
-        self.id = newID
-      }
-    }
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(identity)
   }
+}
 
-  var selfPrefix: String {
-    ""
-  }
-
-  var helioData: B? = nil
-  @ObservationIgnored var _id: String {
-    didSet { joinedID = _id + kind }
-  }
-
-  @ObservationIgnored private var joinedID = ""
-
-  var id: String {
-    get {
-      joinedID
-    }
-    set {
-      self._id = newValue
-    }
-  }
-
+extension GenericRedditEntity where T.Identity == ThingID {
   var fullname: String {
-    var actualTypePrefix = self.typePrefix ?? ""
-    if actualTypePrefix.hasSuffix("_") {
-      actualTypePrefix = String(actualTypePrefix.dropLast())
-    }
-    if id.hasPrefix("\(actualTypePrefix)_") {
-      return id
-    } else if id.hasPrefix("_") {
-      return actualTypePrefix + id
-    } else {
-      return "\(actualTypePrefix)_\(id)"
-    }
-  }
-
-  var loading = false
-  @ObservationIgnored var typePrefix: String?
-  @ObservationIgnored var kind: String? {
-    didSet { joinedID = _id + kind }
-  }
-
-  enum CodingKeys: CodingKey {
-    case _id, loading, typePrefix, kind, data, childrenHelioData
-  }
-
-  required init(from decoder: Decoder) throws {
-    let container = try decoder.container(keyedBy: CodingKeys.self)
-    _id = try container.decode(String.self, forKey: ._id)
-    loading = try container.decode(Bool.self, forKey: .loading)
-    typePrefix = try container.decodeIfPresent(String.self, forKey: .typePrefix)
-    kind = try container.decodeIfPresent(String.self, forKey: .kind)
-    data = try container.decodeIfPresent(T.self, forKey: .data)
-    joinedID = _id + kind
-  }
-
-  func encode(to encoder: Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(_id, forKey: ._id)
-    try container.encode(loading, forKey: .loading)
-    try container.encode(typePrefix, forKey: .typePrefix)
-    try container.encode(kind, forKey: .kind)
-    try container.encode(data, forKey: .data)
-  }
-
-  let redditAPI: RedditAPI = .shared
-  var childrenHelio: [GenericRedditEntity<T, B>] = []
-  var parentHelio: [GenericRedditEntity<T, B>]?
-
-  required init(id: String, typePrefix: String?) {
-    self._id = id
-    self.typePrefix = typePrefix
-    self.joinedID = id
-  }
-
-  required init(data: T, typePrefix: String?) {
-    self.data = data
-    self._id = data.id
-    self.typePrefix = typePrefix
-    self.joinedID = data.id
-  }
-
-  init(data: T, typePrefix: String?, kind: String? = nil) {
-    self.data = data
-    self.kind = kind
-    self._id = data.id
-    self.typePrefix = typePrefix
-    self.joinedID = data.id + kind
+    identity.fullname
   }
 }
 
@@ -122,17 +44,6 @@ enum RedditEntityType: Hashable, Equatable, Identifiable {
   case user(User)
   case message(Message)
 
-  var fullname: String {
-    switch self {
-    case let .post(x): x.fullname
-    case let .subreddit(x): x.fullname
-    case let .multi(x): x.fullname
-    case let .comment(x): x.fullname
-    case let .user(x): x.fullname
-    case let .message(x): x.fullname
-    }
-  }
-
   var id: String {
     switch self {
     case let .post(x): x.id
@@ -140,7 +51,26 @@ enum RedditEntityType: Hashable, Equatable, Identifiable {
     case let .multi(x): x.id
     case let .comment(x): x.fullname
     case let .user(x): x.id
-    case let .message(x): x.id
+    case let .message(x): x.fullname
+    }
+  }
+}
+
+extension RedditEntityType {
+  static func rows(_ items: [Either<PostData, CommentData>], account: RedditCredential.AuthorizationID?, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, surface: PostSurface, fetchLinkMetadata: Bool? = nil) -> [RedditEntityType] {
+    let datas = items.compactMap { item in
+      if case let .first(post) = item {
+        post
+      } else {
+        nil
+      }
+    }
+    var posts = Post.initMultiple(datas: datas, account: account, sub: sub, layoutScope: layoutScope, surface: surface, fetchLinkMetadata: fetchLinkMetadata)[...]
+    return items.compactMap { item in
+      switch item {
+      case .first: posts.popFirst().map { .post($0) }
+      case let .second(comment): .comment(Comment(data: comment, account: account))
+      }
     }
   }
 }

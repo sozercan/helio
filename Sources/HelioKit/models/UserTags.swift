@@ -160,7 +160,7 @@ struct UserTagSheet: View {
         }
       }
     }
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .coversWindow()
     .onAppear {
       if let existing = UserTags.shared.tag(for: username) {
         text = existing.text

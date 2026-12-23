@@ -11,25 +11,9 @@ struct SessionHistoryAndDiagnosticsTests {
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
     let accountID = UUID()
-    let postRef = ReadingSessionPostRef(postID: "abc123", subreddit: "swift")
-    ReadingSessionStore.save(
-      feedName: "swift",
-      accountID: accountID,
-      openPost: postRef,
-      scrollAnchorID: "post-42",
-      defaults: defaults,
-      now: Date(timeIntervalSince1970: 1_700_000_000),
-    )
-
-    let loaded = try #require(ReadingSessionStore.load(accountID: accountID, defaults: defaults))
-    #expect(loaded.feedName == "swift")
-    #expect(loaded.openPost == postRef)
-    #expect(loaded.scrollAnchorID == "post-42")
-
-    ReadingSessionStore.updateScrollAnchor("post-99", forFeed: "swift", accountID: accountID, defaults: defaults)
-    let updated = try #require(ReadingSessionStore.load(accountID: accountID, defaults: defaults))
-    #expect(updated.scrollAnchorID == "post-99")
-    #expect(updated.openPost == postRef)
+    let session = ReadingSessionSnapshot(accountID: accountID, feedName: "swift", savedAt: Date(timeIntervalSince1970: 1_700_000_000), openPost: PostRef(postID: "abc123", subreddit: "swift"), scrollAnchorID: "post-42")
+    ReadingSessionStore.save(session, window: nil, defaults: defaults)
+    #expect(ReadingSessionStore.load(accountID: accountID, window: nil, defaults: defaults) == session)
 
     let legacyJSON = """
     {
@@ -40,16 +24,16 @@ struct SessionHistoryAndDiagnosticsTests {
       }
     }
     """
-    let decoded = try JSONDecoder().decode([String: ReadingSessionSnapshot].self, from: Data(legacyJSON.utf8))
-    let legacy = try #require(decoded[accountID.uuidString])
+    defaults.set(Data(legacyJSON.utf8), forKey: "Helio.ReadingSessionSnapshots.v1")
+    let legacy = try #require(ReadingSessionStore.load(accountID: accountID, window: "window", defaults: defaults))
     #expect(legacy.feedName == "iosprogramming")
     #expect(legacy.openPost == nil)
     #expect(legacy.scrollAnchorID == nil)
 
-    let path: [Router.NavDest] = [
-      .reddit(.subFeed(Subreddit(id: "swift"))),
-      .reddit(.post(Post(id: "oldpost", subID: "swift"))),
-      .reddit(.subFeed(Subreddit(id: "apple"))),
+    let path: [NavEntry] = [
+      .feed(Subreddit(name: "swift")),
+      .post(Post(id: "oldpost", subreddit: "swift")),
+      .feed(Subreddit(name: "apple")),
     ]
     #expect(ReadingSessionStore.latestFeedName(in: path) == "apple")
     #expect(ReadingSessionStore.latestPostReference(in: path) == nil)

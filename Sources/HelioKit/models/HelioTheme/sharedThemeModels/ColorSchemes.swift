@@ -17,27 +17,33 @@ struct ColorSchemes<Thing: Codable & Hashable>: Codable, Hashable, Equatable {
   }
 }
 
-private func getSystemBrighterColor(_ hex: String) -> Color? {
-  switch hex.lowercased() {
-  case "1c1c1e": Color.hex("2c2c2e")
-  case "000000": Color.hex("1c1c1e")
-  default: nil
+enum ThemeTone {
+  case base, elevatedPage, elevatedRow
+}
+
+enum ThemeSurface {
+  case window, sheet
+
+  var page: ThemeTone {
+    self == .sheet ? .elevatedPage : .base
+  }
+
+  var row: ThemeTone {
+    self == .sheet ? .elevatedRow : .base
   }
 }
 
 extension ColorSchemes<ThemeColor> {
-  func callAsFunction(brighter: Bool = false, brighterRatio: Double = 0.11) -> Color {
-    self.color(brighter: brighter, brighterRatio: brighterRatio)
+  func callAsFunction(_ tone: ThemeTone = .base) -> Color {
+    color(tone)
   }
 
-  func color(brighter: Bool = false, brighterRatio: Double = 0.11) -> Color {
-    Color(uiColor: self.uiColor(brighter: brighter, brighterRatio: brighterRatio))
+  func color(_ tone: ThemeTone = .base) -> Color {
+    Color(uiColor: uiColor(tone))
   }
 
-  func uiColor(brighter: Bool = false, brighterRatio: Double = 0.11) -> UIColor {
-    let systemBrighter = brighter ? getSystemBrighterColor(self.dark.hex) : nil
-    let finalDarkColor = systemBrighter == nil ? self.dark.uiColor().lighter(by: brighter ? brighterRatio : 0) : UIColor(systemBrighter!)
-    let highContrast = highContrastPalette[self]
-    return UIColor(light: self.light.uiColor(), dark: finalDarkColor, highContrastLight: highContrast?.light.uiColor(), highContrastDark: highContrast?.dark.uiColor())
+  func uiColor(_ tone: ThemeTone = .base) -> UIColor {
+    let elevated = tone == .base ? dark : ThemeColor(hex: HexColor.elevated(dark.hex, tone), alpha: dark.alpha)
+    return UIColor(light: light.uiColor(), dark: elevated.uiColor(), highContrastLight: light.highContrastColor(), highContrastDark: dark.highContrastColor())
   }
 }

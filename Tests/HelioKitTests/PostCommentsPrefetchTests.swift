@@ -14,7 +14,7 @@ private func signalWhenCancelled(_ signal: AsyncStream<Void>.Continuation) async
 struct PostCommentsPrefetchTests {
   private final class Requests: Sendable {
     struct Sent {
-      let subreddit: String
+      let subreddit: String?
       let credential: UUID?
     }
 
@@ -25,7 +25,7 @@ struct PostCommentsPrefetchTests {
       sent.withLock { $0.count }
     }
 
-    var subreddits: [String] {
+    var subreddits: [String?] {
       sent.withLock { $0.map(\.subreddit) }
     }
 
@@ -33,7 +33,7 @@ struct PostCommentsPrefetchTests {
       sent.withLock { $0.map(\.credential) }
     }
 
-    func record(_ subreddit: String, _ request: PostCommentsPrefetch.Request, _ credential: RedditCredential?) {
+    func record(_ subreddit: String?, _ request: PostCommentsPrefetch.Request, _ credential: RedditCredential?) {
       sent.withLock { $0.append(Sent(subreddit: subreddit, credential: credential?.id)) }
       firstSent.signal()
     }
@@ -45,21 +45,21 @@ struct PostCommentsPrefetchTests {
     let account = account
     return PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { account }, now: now, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
   }
 
   private func post(_ id: String = "abc") -> Post {
-    Post(id: id, subID: "apple")
+    Post(id: id, subreddit: "apple")
   }
 
   @Test func openingAPostSendsItsCommentsRequestOnceAndHandsItToThePage() async {
     let requests = Requests()
     let prefetch = prefetch(requests)
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
-    prefetch.start(for: .reddit(.post(opened)))
-    let request = prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))
+    prefetch.start(for: .post(opened))
+    prefetch.start(for: .post(opened))
+    let request = prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))
     let task = prefetch.take(request)
     #expect(task != nil)
     _ = await task?.value
@@ -73,9 +73,9 @@ struct PostCommentsPrefetchTests {
     let prefetch = prefetch(requests)
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.postHighlighted(opened, "c1")))
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: "c1", sort: sort)) != nil)
+    prefetch.start(for: .post(opened, comment: ThingID(.comment, "c1")))
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: ThingID(.comment, "c1"), sort: sort)) != nil)
   }
 
   @Test func aPageAskingForAnotherSortOrAccountLoadsItsOwn() {
@@ -83,12 +83,12 @@ struct PostCommentsPrefetchTests {
     let prefetch = prefetch(requests)
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     let other = CommentSortOption.allCases.first { $0 != sort } ?? sort
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: other)) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: other)) == nil)
     let otherAccount = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
     #expect(prefetch.take(.init(account: otherAccount.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) != nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: sort)) != nil)
   }
 
   @Test func aResponseNoPageTookExpires() {
@@ -96,23 +96,23 @@ struct PostCommentsPrefetchTests {
     var now = Date(timeIntervalSince1970: 0)
     let prefetch = prefetch(requests, now: { now })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     now += PostCommentsPrefetch.lifetime
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
   @Test func otherScreensDontPrefetch() {
     let requests = Requests()
     let prefetch = prefetch(requests)
-    prefetch.start(for: .reddit(.subFeed(Subreddit(id: "apple"))))
-    prefetch.start(for: .reddit(.user(User(id: "someone"))))
+    prefetch.start(for: .feed(Subreddit(name: "apple")))
+    prefetch.start(for: .user(User(name: "someone")))
     #expect(requests.subreddits.isEmpty)
   }
 
   @Test func theRequestGoesOutWhileTheMainThreadIsBusy() {
     let requests = Requests()
     let prefetch = prefetch(requests)
-    prefetch.start(for: .reddit(.post(post())))
+    prefetch.start(for: .post(post()))
     #expect(requests.firstSent.wait(timeout: .now() + 30) == .success)
   }
 
@@ -121,14 +121,14 @@ struct PostCommentsPrefetchTests {
     var selected = account
     let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { selected }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     let first = account
     selected = RedditCredential(apiAppID: "other-placeholder-app-id", refreshToken: "other-placeholder-refresh-token")
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
+    #expect(prefetch.take(prefetch.request(account: selected.authorizationID, postID: opened.id, commentID: nil, sort: sort)) == nil)
     let task = prefetch.take(.init(account: first.authorizationID, postID: opened.id, commentID: nil, sort: sort))
     #expect(task != nil)
     _ = await task?.value
@@ -140,13 +140,13 @@ struct PostCommentsPrefetchTests {
     let account = account
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
       await signalWhenCancelled(signal)
-      return nil
+      return .failed
     }, credential: { account }, sleep: { _ in })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     var iterator = cancelled.makeAsyncIterator()
     _ = await iterator.next()
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
   }
 
   @Test(.timeLimit(.minutes(5))) func anExpiredResponseIsCancelledWhenAPageAsksForIt() async {
@@ -155,12 +155,12 @@ struct PostCommentsPrefetchTests {
     var now = Date(timeIntervalSince1970: 0)
     let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in
       await signalWhenCancelled(signal)
-      return nil
+      return .failed
     }, credential: { account }, now: { now }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
     let opened = post()
-    prefetch.start(for: .reddit(.post(opened)))
+    prefetch.start(for: .post(opened))
     now += PostCommentsPrefetch.lifetime
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
+    #expect(prefetch.take(prefetch.request(account: account.authorizationID, postID: opened.id, commentID: nil, sort: PostView.initialSort(for: opened))) == nil)
     var iterator = cancelled.makeAsyncIterator()
     _ = await iterator.next()
   }
@@ -169,19 +169,19 @@ struct PostCommentsPrefetchTests {
     let requests = Requests()
     let prefetch = PostCommentsPrefetch(fetch: { subreddit, request, credential in
       requests.record(subreddit, request, credential)
-      return nil
+      return .failed
     }, credential: { nil })
-    prefetch.start(for: .reddit(.post(post())))
-    prefetch.start(for: .reddit(.post(post("p2"))))
+    prefetch.start(for: .post(post()))
+    prefetch.start(for: .post(post("p2")))
     #expect(requests.subreddits.isEmpty)
   }
 
   @Test func theRouterReportsEveryPostItOpens() {
     let router = Router(id: "test")
-    var opened: [Router.NavDest] = []
+    var opened: [NavEntry] = []
     router.onOpen = { opened.append($0) }
-    let first = Router.NavDest.reddit(.post(post("p1")))
-    let second = Router.NavDest.reddit(.post(post("p2")))
+    let first = NavEntry.post(post("p1"))
+    let second = NavEntry.post(post("p2"))
     router.navigateTo(first)
     router.openAdjacentPost(second)
     #expect(opened == [first, second])
@@ -189,13 +189,13 @@ struct PostCommentsPrefetchTests {
 
   @Test func reselectingAPostAlreadyOnScreenSendsNothing() {
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(Subreddit(id: "apple")))
+    router.firstSelected = .feed(Subreddit(name: "apple"))
     router.showsPostBesideFeed = true
-    var opened: [Router.NavDest] = []
+    var opened: [NavEntry] = []
     router.onOpen = { opened.append($0) }
-    let shown = Router.NavDest.reddit(.post(post("p1")))
-    router.navigateTo(shown, from: .feed)
-    router.navigateTo(shown, from: .feed)
+    let shown = NavEntry.post(post("p1"))
+    router.open(shown, from: .feed)
+    router.open(shown, from: .feed)
     router.openAdjacentPost(shown)
     #expect(opened == [shown])
   }

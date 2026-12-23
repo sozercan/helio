@@ -11,7 +11,7 @@ struct ImgExtracted: Equatable, Identifiable {
   }
 
   let url: URL
-  let size: CGSize
+  let size: MediaSize?
   let request: ImageRequest
   var posterURL: URL?
   var id: String {
@@ -25,7 +25,7 @@ struct YTMediaExtracted: Equatable, Identifiable {
   }
 
   let videoID: String
-  let size: CGSize
+  let size: MediaSize
   let thumbnailURL: URL
   let thumbnailRequest: ImageRequest
   let player: YouTubePlayer
@@ -39,7 +39,7 @@ struct YTMediaExtracted: Equatable, Identifiable {
 
   init(
     videoID: String,
-    size: CGSize,
+    size: MediaSize,
     thumbnailURL: URL,
     thumbnailRequest: ImageRequest,
     player: YouTubePlayer,
@@ -60,84 +60,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
   }
 }
 
-struct EntityExtracted<T: GenericRedditEntityDataType, B: Hashable>: Equatable {
-  static func == (lhs: EntityExtracted, rhs: EntityExtracted) -> Bool {
-    lhs.entity == rhs.entity
-  }
-
-  var subredditID: String?
-  var postID: String?
-  var commentID: String?
-  var userID: String?
-  let entity: GenericRedditEntity<T, B>
-}
-
-struct StreamableExtracted: Equatable {
-  enum Provider: Equatable {
-    case streamable, redgifs
-  }
-
-  let shortCode: String
-  var provider = Provider.streamable
-
-  init(url: String) {
-    self.shortCode = Self.streamableShortCode(from: url)
-  }
-
-  static func streamableShortCode(from urlString: String) -> String {
-    guard let components = URLComponents(string: urlString) else {
-      return String(urlString[urlString.index(urlString.lastIndex(of: "/") ?? urlString.startIndex, offsetBy: 1)...])
-    }
-    var parts = components.path.split(separator: "/").map(String.init)
-    let ignoredPrefixes: Set = ["e", "o", "s", "edit", "m"]
-    while let first = parts.first, ignoredPrefixes.contains(first.lowercased()), parts.count > 1 {
-      parts.removeFirst()
-    }
-    if let candidate = parts.first {
-      let withoutExt = (candidate as NSString).deletingPathExtension
-      if !withoutExt.isEmpty {
-        return withoutExt
-      }
-    }
-    return ""
-  }
-
-  init(redgifsID: String) {
-    shortCode = redgifsID
-    provider = .redgifs
-  }
-
-  var cacheKey: String {
-    provider == .redgifs ? "redgifs:\(shortCode)" : shortCode
-  }
-
-  static func redgifsID(from urlString: String) -> String? {
-    guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "redgifs.com" || host.hasSuffix(".redgifs.com") else { return nil }
-    var parts = url.pathComponents.filter { $0 != "/" }
-    if parts.count > 1, parts[0].count == 2, parts[0].allSatisfy(\.isLetter) {
-      parts.removeFirst()
-    }
-    let raw: String? = switch parts.first?.lowercased() {
-    case "watch", "ifr":
-      parts.count > 1 ? parts[1] : nil
-    case "i":
-      parts.count > 1 ? (parts[1] as NSString).deletingPathExtension : nil
-    case "gifs":
-      if parts.count > 2, parts[1].lowercased() == "detail" {
-        parts[2]
-      } else {
-        nil
-      }
-    default:
-      parts.count == 1 && !parts[0].contains(".") ? parts[0] : nil
-    }
-    guard let raw, !raw.isEmpty else { return nil }
-    let leadingID = raw.split(separator: "-", maxSplits: 1).first.map(String.init) ?? raw
-    guard !leadingID.isEmpty, leadingID.allSatisfy({ $0.isLetter || $0.isNumber }) else { return nil }
-    return leadingID.lowercased()
-  }
-}
-
 func imgurGifvVideoURL(_ urlString: String) -> URL? {
   guard let url = URL(string: urlString), let host = url.host()?.lowercased(), host == "imgur.com" || host.hasSuffix(".imgur.com"), url.pathExtension.lowercased() == "gifv" else { return nil }
   var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -149,7 +71,7 @@ func imgurGifvVideoURL(_ urlString: String) -> URL? {
 
 struct StreamableCached: Equatable {
   let url: URL
-  let size: CGSize
+  let size: MediaSize?
 }
 
 enum MediaExtractedType: Equatable {
@@ -157,35 +79,30 @@ enum MediaExtractedType: Equatable {
   case video(SharedVideo)
   case imgs([ImgExtracted])
   case yt(YTMediaExtracted)
-  case streamable(StreamableExtracted)
-  case repost(Post)
-  case post(EntityExtracted<PostData, PostHelioData>?)
-  case comment(EntityExtracted<CommentData, CommentHelioData>?)
-  case subreddit(EntityExtracted<SubredditData, AnyHashable>?)
-  case user(EntityExtracted<UserData, AnyHashable>?)
+  case hosted(HostedVideo)
+  case linked(RedditLink)
 }
 
 extension MediaExtractedType {
-  func isTappableInFeed(mediaTappable: Bool, compact: Bool) -> Bool {
-    switch self {
-    case .link, .post, .subreddit, .user: true
-    case .comment: compact || mediaTappable
-    default: mediaTappable
+  var shown: MediaExtractedType {
+    guard case let .hosted(video) = self else { return self }
+    return switch video.state {
+    case .unresolved, .resolving: self
+    case let .ready(sharedVideo): .video(sharedVideo)
+    case .failed: .link(PreviewModel.shared(video.pageURL, compact: false, fetch: false))
     }
   }
 
-  func loadLinkedEntity() {
-    switch self {
-    case let .post(extracted): extracted?.entity.fetchItself()
-    case let .comment(extracted): extracted?.entity.fetchItself()
-    case let .user(extracted): extracted?.entity.fetchItself()
-    case let .subreddit(extracted):
-      if let sub = extracted?.entity {
-        Task(priority: .utility) {
-          await sub.loadIfNeeded()
-        }
+  func isTappableInFeed(mediaTappable: Bool, compact: Bool) -> Bool {
+    switch shown {
+    case .link: true
+    case let .linked(link):
+      if case .comment = link.entity {
+        compact || mediaTappable
+      } else {
+        true
       }
-    default: break
+    default: mediaTappable
     }
   }
 }
@@ -278,7 +195,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
+    let size = MediaSize(width: oembed.width, height: oembed.height) ?? .widescreen
     return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
 
@@ -291,17 +208,13 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
+    return YTMediaExtracted(videoID: ytID, size: .widescreen, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
   return nil
 }
 
-func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
-  guard !data.is_self else { return nil }
-
-  if let postEmbed = data.crosspost_parent_list?.first {
-    return .repost(Post(data: postEmbed, contentWidth: contentWidth, secondary: true, theme: theme, fetchAvatar: false, fetchLinkMetadata: fetchLinkMetadata))
-  }
+func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
+  guard !data.is_self, data.crosspostOriginal == nil else { return nil }
 
   let contentWidth = contentWidth - ((theme?.postLinks.theme.innerPadding.horizontal ?? 0) * 2) - ((theme?.postLinks.theme.outerHPadding ?? 0) * 2)
 
@@ -325,27 +238,23 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .video(SharedVideo.get(url: mp4, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
   }
 
-  if let redgifsID = StreamableExtracted.redgifsID(from: data.url) {
-    return .streamable(StreamableExtracted(redgifsID: redgifsID))
+  if let redgifsID = HostedVideo.redgifsID(from: data.url), let pageURL = URL(string: data.url) {
+    return .hosted(HostedVideo(.redgifs, shortCode: redgifsID, pageURL: pageURL))
   }
 
   if let url = directImageURL(data) {
-    var actualWidth = 0
-    var actualHeight = 0
-    if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let width = image.width, let height = image.height {
-      actualWidth = width
-      actualHeight = height
-    }
-
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: actualWidth > 0 && actualHeight > 0)
+    let source = data.preview?.images?.first?.source
+    let size = MediaSize(width: source?.width, height: source?.height)
+    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: size != nil)
     let posterURL = url.isGIF ? previewPosterURL(data) : nil
-    let imgExtracted = ImgExtracted(url: url, size: CGSize(width: actualWidth, height: actualHeight), request: ImageRequest(url: url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
+    let imgExtracted = ImgExtracted(url: url, size: size, request: ImageRequest(url: url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
     return .imgs([imgExtracted])
   }
 
   if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let rawSrc = image.url, !rawSrc.contains("external-preview"), let imgURL = rootURL(rawSrc.replacing("/preview.", with: "/i.").escape) ?? loadableMediaURL(rawSrc.escape), let width = image.width, let height = image.height {
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, compactThumbnailsGIFs: true)
-    let imgExtracted = ImgExtracted(url: imgURL, size: CGSize(width: width, height: height), request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
+    let size = MediaSize(width: width, height: height)
+    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, knownSize: size != nil, compactThumbnailsGIFs: true)
+    let imgExtracted = ImgExtracted(url: imgURL, size: size, request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
     return .imgs([imgExtracted])
   }
 
@@ -353,15 +262,24 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
     return .video(SharedVideo.get(url: url, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
   }
 
-  if data.url.contains("streamable.com") {
-    return .streamable(StreamableExtracted(url: data.url))
+  if data.url.contains("streamable.com"), let pageURL = URL(string: data.url) {
+    return .hosted(HostedVideo(.streamable, shortCode: HostedVideo.streamableShortCode(from: data.url), pageURL: pageURL))
   }
 
-  if let redditEntity = extractLinkedRedditEntity(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata) {
-    return redditEntity
+  return extractLink(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata)
+}
+
+private func extractLink(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
+  let isRedditPath = data.url.hasPrefix("/r/") || data.url.hasPrefix("/u/")
+  let linkedURL = isRedditPath ? "https://reddit.com\(data.url)" : data.url
+  if let link = RedditLink(parseRedditURL(linkedURL)) {
+    if fetchLinkMetadata {
+      link.load()
+    }
+    return .linked(link)
   }
 
-  if data.post_hint == "link" || !data.domain.isEmpty, let linkURL = URL(string: data.url) {
+  if isRedditPath || data.post_hint == "link" || !data.domain.isEmpty, let linkURL = URL(string: linkedURL) {
     return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
   }
 
@@ -371,50 +289,6 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
 extension URL {
   var isGIF: Bool {
     pathExtension.lowercased() == "gif"
-  }
-}
-
-private func extractLinkedRedditEntity(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
-  let actualURL = data.url.hasPrefix("/r/") || data.url.hasPrefix("/u/") ? "https://reddit.com\(data.url)" : data.url
-  guard let urlComponents = URLComponents(string: actualURL) else {
-    return nil
-  }
-  let pathComponents = urlComponents.path.components(separatedBy: "/").filter { !$0.isEmpty }
-  func linked(_ media: MediaExtractedType) -> MediaExtractedType {
-    if fetchLinkMetadata {
-      media.loadLinkedEntity()
-    }
-    return media
-  }
-  guard urlComponents.host?.hasSuffix("reddit.com") == true, pathComponents.count > 1 else {
-    return nil
-  }
-  switch pathComponents[0] {
-  case "r":
-    let subredditName = pathComponents[1]
-    if pathComponents.count > 2, pathComponents[2] == "comments" {
-      let postId = pathComponents[3]
-      if pathComponents.count >= 6 {
-        let commentId = pathComponents[5]
-        let comment = Comment(id: commentId, typePrefix: Comment.prefix)
-        return linked(.comment(EntityExtracted(subredditID: subredditName, postID: postId, commentID: commentId, entity: comment)))
-      }
-      let post = Post(id: postId, typePrefix: Post.prefix)
-      return linked(.post(EntityExtracted(subredditID: subredditName, postID: postId, entity: post)))
-    }
-    let sub = Subreddit(id: subredditName)
-    return linked(.subreddit(EntityExtracted(subredditID: subredditName, entity: sub)))
-
-  case "user", "u":
-    let username = pathComponents[1]
-    let user = User(id: username, typePrefix: User.prefix)
-    return linked(.user(EntityExtracted(userID: username, entity: user)))
-
-  default:
-    if !data.is_self, let linkURL = URL(string: data.url) {
-      return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
-    }
-    return nil
   }
 }
 
@@ -530,14 +404,13 @@ private func resolvedGalleryImage(
   itemMeta: MediaMetadataItem,
   thumbnailInfo: (mediaID: String, extension: String)?,
   fallbackExtension: String,
-) -> (url: URL, size: CGSize)? {
+) -> (url: URL, size: MediaSize?)? {
   if let extArr = itemMeta.m?.split(separator: "/"), let rawExt = extArr.last, !rawExt.isEmpty, let size = itemMeta.s, let imgURL = URL(string: "https://i.redd.it/\(mediaID).\(rawExt)") {
-    return (imgURL, CGSize(width: size.x, height: size.y))
+    return (imgURL, MediaSize(width: size.x, height: size.y))
   }
 
   if isRedditHostedGIFMetadata(mediaID: mediaID, item: itemMeta), isPlainRedditMediaID(mediaID), let gifURL = URL(string: "https://i.redd.it/\(mediaID).gif") {
-    let size = itemMeta.s.map { CGSize(width: $0.x, height: $0.y) } ?? .zero
-    return (gifURL, size)
+    return (gifURL, MediaSize(width: itemMeta.s?.x, height: itemMeta.s?.y))
   }
 
   guard itemMeta.status.lowercased() == "failed", isPlainRedditMediaID(mediaID) else {
@@ -549,7 +422,7 @@ private func resolvedGalleryImage(
   guard let imgURL = URL(string: "https://i.redd.it/\(mediaID).\(ext)") else {
     return nil
   }
-  return (imgURL, .zero)
+  return (imgURL, nil)
 }
 
 func directImageURL(_ data: PostData) -> URL? {
@@ -565,12 +438,9 @@ func previewPosterURL(_ data: PostData) -> URL? {
   data.preview?.images?.first?.source?.url.flatMap { loadableMediaURL($0.escape) }
 }
 
-private func videoSize(_ data: PostData, width: Double?, height: Double?) -> CGSize {
-  if let width, let height, width > 0, height > 0 {
-    return CGSize(width: width, height: height)
-  }
+private func videoSize(_ data: PostData, width: Double?, height: Double?) -> MediaSize? {
   let source = data.preview?.images?.first?.source
-  return CGSize(width: source?.width ?? 0, height: source?.height ?? 0)
+  return MediaSize(width: width, height: height) ?? MediaSize(width: source?.width, height: source?.height)
 }
 
 private func loadableMediaURL(_ url: URL) -> URL {
@@ -603,11 +473,11 @@ struct StreamableAPIResponse: Codable {
   let status: Int?
   let files: StreamableAPIFiles?
 
-  var playableVideo: (url: URL, size: CGSize)? {
+  var playableVideo: (url: URL, size: MediaSize?)? {
     guard status == 2, let mp4 = files?.mp4 ?? files?.mp4Mobile else { return nil }
     let normalized = mp4.url.hasPrefix("//") ? "https:\(mp4.url)" : mp4.url
     guard let url = URL(string: normalized), url.scheme?.lowercased() == "https" else { return nil }
-    return (url, CGSize(width: mp4.width, height: mp4.height))
+    return (url, MediaSize(width: mp4.width, height: mp4.height))
   }
 }
 

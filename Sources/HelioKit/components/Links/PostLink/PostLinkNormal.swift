@@ -3,11 +3,11 @@ import NukeUI
 import SwiftUI
 
 struct PostLinkNormalSelftext: View, Equatable {
-  var selftext: String?
+  var selftext: RedditMarkdown?
   var theme: ThemeText
   var body: some View {
     if let selftext {
-      Text(selftext).lineLimit(3)
+      Text(selftext.excerpt).lineLimit(3)
         .contentFont(theme.size, theme.weight.t)
         .foregroundColor(theme.color())
         .fixedSize(horizontal: false, vertical: true)
@@ -18,42 +18,40 @@ struct PostLinkNormalSelftext: View, Equatable {
 
 struct PostLinkNormal: View, Equatable, Identifiable {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
+  @Environment(\.screenAccount) private var account
   static func == (lhs: PostLinkNormal, rhs: PostLinkNormal) -> Bool {
-    lhs.id == rhs.id && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.forceNSFW == rhs.forceNSFW
+    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.contentWidth == rhs.contentWidth && lhs.secondary == rhs.secondary && lhs.defSettings == rhs.defSettings && lhs.theme == rhs.theme && lhs.veil == rhs.veil
   }
 
-  @Environment(\.contextPost) var post
-  @Environment(\.contextSubreddit) var sub
-  @Environment(\.contextPostHelioData) var helioData
-  var id: String
+  let post: Post
+  let helioData: PostHelioData
   weak var controller: UIViewController?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary = false
   let contentWidth: CGFloat
   let defSettings: PostLinkDefSettings
-  var forceNSFW = false
+  var veil: Sensitivity?
+
+  var id: String {
+    post.id
+  }
 
   func markAsRead() async {
-    let visitContext = Post.SeenVisitContext.current()
-    Task(priority: .background) { await post.toggleSeen(true, visitContext: visitContext) }
+    post.markRead()
   }
 
   func openPost() {
-    nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.post(post), from: navPlace)
   }
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
       withAnimation {
-        nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+        nav.to(.feed(Subreddit(name: subName)), from: navPlace)
       }
     }
-  }
-
-  var over18: Bool {
-    forceNSFW || (post.data?.over_18 ?? false)
   }
 
   @ViewBuilder
@@ -61,30 +59,23 @@ struct PostLinkNormal: View, Equatable, Identifiable {
     if let data = post.data {
       if let extractedMedia = helioData.extractedMedia {
         let fullBleed = isFullBleedMedia(extractedMedia, theme: theme.theme, secondary: secondary, compact: false)
-        MediaPresenter(helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, blurPostLinkNSFW: defSettings.blurNSFW, media: extractedMedia, over18: over18, compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
-          .allowsHitTesting(extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false))
+        MediaPresenter(post: post, helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, media: extractedMedia, veil: veil, isTappable: extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false), compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
-
-        if case let .repost(repost) = extractedMedia {
-          if let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-            PostLink(
-              id: repost.id,
-              controller: controller,
-              theme: theme,
-              showSub: true,
-              secondary: true,
-              compactPerSubreddit: false,
-              contentWidth: contentWidth,
-              defSettings: defSettings,
-              forceNSFW: over18,
-            )
-            .background(Color.primary.opacity(0.05))
-            .cornerRadius(theme.theme.mediaCornerRadius)
-            .environment(\.contextPost, repost)
-            .environment(\.contextSubreddit, repostSub)
-            .environment(\.contextPostHelioData, repostHelioData)
-          }
-        }
+      } else if let original = helioData.crosspostOriginal, let originalHelioData = original.helioData {
+        PostLink(
+          post: original,
+          helioData: originalHelioData,
+          controller: controller,
+          theme: theme,
+          showSub: true,
+          secondary: true,
+          compact: false,
+          contentWidth: contentWidth,
+          defSettings: defSettings,
+          veil: veil,
+        )
+        .background(Color.primary.opacity(0.05))
+        .cornerRadius(theme.theme.mediaCornerRadius)
       }
     }
   }
@@ -101,7 +92,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
         }
 
         VStack(alignment: .leading, spacing: theme.theme.verticalElementsSpacing / 2.5) {
-          PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && (data.helioSeen ?? false), dimmedColor: theme.theme.badge.statsText.color)
+          PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && post.isRead, dimmedColor: theme.theme.badge.statsText.color)
             .postTitleAccessibility(post: post, data: data, secondary: secondary, open: openPost)
 
           if !(data.selftext?.isEmpty ?? true), defSettings.showSelfText, let selftext = data.selftext {
@@ -119,8 +110,8 @@ struct PostLinkNormal: View, Equatable, Identifiable {
         }
 
         HStack(alignment: .center) {
-          let newCommentsCount = helioData.seenCommentsCount == nil ? nil : data.num_comments - helioData.seenCommentsCount!
-          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, votesCount: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
+          let newCommentsCount = post.newCommentsCount
+          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
 
           Spacer(minLength: 8)
 
@@ -128,13 +119,13 @@ struct PostLinkNormal: View, Equatable, Identifiable {
             HStack(spacing: 0) {
               PostLinkMoreMenu(post: post)
               if defSettings.showVotesCluster {
-                VotesCluster(votesKit: data.votesKit, voteAction: post.vote, showScore: false, showUpVoteRatio: false)
+                VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, showScore: false, showUpVoteRatio: false)
               }
             }
           }
         }
       }
-      .postLinkStyle(post: post, sub: sub, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
+      .postLinkStyle(post: post, sub: helioData.subreddit, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
       .swipyUI(onTap: openPost, actionsSet: defSettings.swipeActions, entity: post)
     }
   }

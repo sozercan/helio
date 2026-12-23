@@ -3,30 +3,33 @@ import SwiftUI
 
 struct MessageLink: View {
   @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var navPlace
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
   @Environment(\.inboxReadAll) private var readAll
+  @Environment(\.screenAccount) private var account
 
   private var isOwn: Bool {
-    guard let author = message.data?.author, let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName, !me.isEmpty else { return false }
-    return author.caseInsensitiveCompare(me) == .orderedSame
+    account?.user?.isNamed(message.data?.author) == true
   }
 
   private var reply: (() -> Void)? {
-    guard let composeMessage, message.data?.commentDestination == nil, message.data?.name?.hasPrefix("t4_") == true, !isOwn else { return nil }
+    guard let composeMessage, message.identity.kind == .message, !isOwn else { return nil }
     return { composeMessage(.reply(message)) }
   }
 
   var body: some View {
     if let data = message.data {
-      let destination = data.commentDestination
+      let item = InboxItem(data)
+      let destination = item.threadInContext
+      let symbol = Self.symbol(item)
       HStack(alignment: .top) {
-        Image(systemName: icon(data, isComment: destination != nil))
+        Image(systemName: symbol.name)
           .fontSize(24, .bold)
-          .foregroundStyle(iconColor(data, isComment: destination != nil))
+          .foregroundStyle(symbol.color)
         VStack(alignment: .leading, spacing: 2) {
           if destination != nil, let subreddit = data.subreddit {
-            Text("**u/\(data.author ?? "[deleted]")** \(action(data)) in **r/\(subreddit)**")
+            Text("**u/\(data.author ?? Author.deleted.label)** \(Self.action(item)) in **r/\(subreddit)**")
           } else {
             Text(data.subject ?? "Message").fontWeight(.semibold)
             if isOwn, let dest = data.dest {
@@ -35,7 +38,8 @@ struct MessageLink: View {
               Text("from **\(sender)**").fontSize(14).opacity(0.75)
             }
           }
-          Text((data.body ?? "").md()).lineLimit(destination == nil ? nil : 2).fontSize(15).opacity(0.75)
+          let body = data.body ?? ""
+          Text(destination == nil ? body.inline : body.inlineExcerpt).lineLimit(destination == nil ? nil : 2).fontSize(15).opacity(0.75)
         }
       }
       .padding(.horizontal, 16)
@@ -48,9 +52,9 @@ struct MessageLink: View {
       .contentShape(Rectangle())
       .swipyUI(
         onTap: {
-          message.markReadIfNew()
+          message.markReadIfNew(account: account?.credential)
           if let destination {
-            nav.to(destination)
+            nav.to(destination, from: navPlace)
           } else {
             reply?()
           }
@@ -63,14 +67,14 @@ struct MessageLink: View {
           Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
         }
         Button(readToggleTitle(data), systemImage: (data.new ?? false) ? "envelope.open" : "envelope.badge") {
-          Task { _ = await message.toggleRead() }
+          Task { _ = await message.toggleRead(account: account?.credential) }
         }
       }
       .accessibilityAction(named: Text(readToggleTitle(data))) {
-        Task { _ = await message.toggleRead() }
+        Task { _ = await message.toggleRead(account: account?.credential) }
       }
       .task(id: readAll) {
-        guard let data = message.data, readAll.applies(to: data, currentAuthorization: RedditCredentialsManager.shared.selectedCredential?.authorizationID) else { return }
+        guard let data = message.data, readAll.applies(to: data, currentAuthorization: account?.authorization) else { return }
         message.data?.helioReadAllGeneration = readAll.generation
         if message.data?.new == true, (message.data?.created_utc ?? 0) <= readAll.cutoff {
           withAnimation { message.data?.new = false }
@@ -83,11 +87,19 @@ struct MessageLink: View {
     (data.new ?? false) ? "Mark as Read" : "Mark as Unread"
   }
 
-  private func action(_ data: MessageData) -> String {
-    switch data.type {
-    case "post_reply": "commented on your post"
-    case "username_mention": "mentioned you"
-    default: "replied to your comment"
+  private static func symbol(_ item: InboxItem) -> (name: String, color: Color) {
+    switch item {
+    case .privateMessage, .comment(_, _, in: nil): ("envelope.circle.fill", .orange)
+    case .comment(_, .postReply, _): ("message.circle.fill", .accentColor)
+    case .comment: ("arrowshape.turn.up.left.circle.fill", .green)
+    }
+  }
+
+  private static func action(_ item: InboxItem) -> String {
+    switch item {
+    case .comment(_, .postReply, _): "commented on your post"
+    case .comment(_, .mention, _): "mentioned you"
+    case .comment, .privateMessage: "replied to your comment"
     }
   }
 
@@ -96,15 +108,5 @@ struct MessageLink: View {
       return "u/\(author)"
     }
     return data.subreddit_name_prefixed ?? data.subreddit.map { "r/\($0)" }
-  }
-
-  private func icon(_ data: MessageData, isComment: Bool) -> String {
-    guard isComment else { return "envelope.circle.fill" }
-    return data.type == "post_reply" ? "message.circle.fill" : "arrowshape.turn.up.left.circle.fill"
-  }
-
-  private func iconColor(_ data: MessageData, isComment: Bool) -> Color {
-    guard isComment else { return Color.orange }
-    return data.type == "post_reply" ? Color.accentColor : Color.green
   }
 }

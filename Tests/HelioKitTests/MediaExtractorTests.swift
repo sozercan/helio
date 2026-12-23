@@ -17,16 +17,14 @@ struct MediaExtractorTests {
     try mediaExtractor(compact: false, contentWidth: 400, postData(overrides))
   }
 
-  @Test func showsCrosspostsAsTheOriginalPostEvenWithVideoMedia() throws {
+  @Test func aCrosspostHasNoMediaOfItsOwnEvenWithVideoMedia() throws {
     let original = try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData))
     let result = try extract([
       "url": "https://v.redd.it/abc123",
       "preview": ["reddit_video_preview": ["hls_url": "https://v.redd.it/abc123/HLSPlaylist.m3u8", "width": 640, "height": 360]],
       "crosspost_parent_list": [original],
     ])
-    guard case .repost = result else { Issue.record("expected repost, got \(String(describing: result))")
-      return
-    }
+    #expect(result == nil)
   }
 
   @Test func sizesASingleImageToItsWidthAndOneOfUnknownSizeToFillItsSquare() throws {
@@ -77,7 +75,7 @@ struct MediaExtractorTests {
       return
     }
     #expect(video.url.absoluteString == "https://v.redd.it/abc/DASH_720.mp4")
-    #expect(video.size == CGSize(width: 1280, height: 720))
+    #expect(video.size == MediaSize(width: 1280, height: 720))
   }
 
   @Test func usesThePreviewSizeWhenVideoSizeIsMissing() throws {
@@ -90,7 +88,7 @@ struct MediaExtractorTests {
     guard case let .video(video) = result else { Issue.record("expected video, got \(String(describing: result))")
       return
     }
-    #expect(video.size == CGSize(width: 300, height: 200))
+    #expect(video.size == MediaSize(width: 300, height: 200))
   }
 
   @Test func acceptsYouTubeEmbedsWithOnlyAVideoID() throws {
@@ -112,6 +110,16 @@ struct MediaExtractorTests {
       return
     }
     #expect(yt.videoID == "dQw4w9WgXcQ")
+  }
+
+  @Test(arguments: [["width": 640], ["height": 360], ["width": 640, "height": 0], [:]])
+  func sizesAYouTubePlayerOfUnknownShapeAsWidescreen(dimensions: [String: Int]) throws {
+    let embed: [String: Any] = ["html": "<iframe src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\"></iframe>"]
+    let result = try extract(["media": ["type": "youtube.com", "oembed": embed.merging(dimensions) { $1 }]])
+    guard case let .yt(yt) = result else { Issue.record("expected youtube, got \(String(describing: result))")
+      return
+    }
+    #expect(yt.size.height(fittingWidth: 320) == 180)
   }
 
   @Test func keepsTheSignatureOnPreviewImageURLs() throws {
@@ -172,7 +180,7 @@ struct MediaExtractorTests {
       "https://i.redd.it/abc123.png",
       "https://i.redd.it/def456.png",
     ])
-    #expect(imgs.allSatisfy { $0.size == .zero })
+    #expect(imgs.allSatisfy { $0.size == nil })
   }
 
   @Test func repairsFailedGalleryMetadataWithoutThumbnailUsingJpeg() throws {
@@ -218,7 +226,7 @@ struct MediaExtractorTests {
       return
     }
     #expect(imgs.map(\.url.absoluteString) == ["https://i.redd.it/gif123.gif"])
-    #expect(imgs.first?.size == CGSize(width: 480, height: 270))
+    #expect(imgs.first?.size == MediaSize(width: 480, height: 270))
   }
 
   @Test func detectsRedditHostedGIFSourceWithQueryStringAndPreservesMimeOnFailedItem() throws {
@@ -368,30 +376,64 @@ struct DeferredLinkPreviewTests {
     original["url"] = "https://example.com/original-\(UUID().uuidString)"
     original["domain"] = "example.com"
     let data = try postData(["url": "https://example.com/outer", "crosspost_parent_list": [original]])
-    guard case let .repost(embedded) = mediaExtractor(compact: false, contentWidth: 400, data, fetchLinkMetadata: false),
-          case let .link(model) = embedded.helioData?.extractedMedia
-    else {
+    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    guard case let .link(model) = post.helioData?.crosspostOriginal?.helioData?.extractedMedia else {
       Issue.record("expected a crosspost of a link")
       return
     }
     #expect(!model.hasStartedLoading)
   }
 
-  @Test func aDeferredStreamableResolvesOnlyWhenItShows() throws {
+  private func hostedVideo(_ post: Post) -> HostedVideo? {
+    guard case let .hosted(video) = post.helioData?.extractedMedia else { return nil }
+    return video
+  }
+
+  private func streamablePost() throws -> Post {
     let data = try postData(["url": "https://streamable.com/deferred\(UUID().uuidString.prefix(8))", "domain": "streamable.com"])
-    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
-    let helioData = try #require(post.helioData)
-    guard case .streamable = helioData.extractedMedia else {
-      Issue.record("expected a Streamable link")
+    return Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+  }
+
+  @MainActor
+  @Test func aDeferredHostedVideoResolvesOnce() async throws {
+    let post = try streamablePost()
+    let video = try #require(hostedVideo(post))
+    #expect(video.state == .unresolved)
+    let shared = try SharedVideo(url: #require(URL(string: "https://example.com/placeholder.mp4")), size: MediaSize(width: 160, height: 90))
+    let task = post.resolveHostedVideo(video) { _ in .video(shared) }
+    #expect(hostedVideo(post)?.state == .resolving)
+    #expect(hostedVideo(post)?.shouldResolve() == false)
+    post.setupHelioData(theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    #expect(hostedVideo(post)?.state == .resolving)
+    await task.value
+    #expect(hostedVideo(post)?.state == .ready(shared))
+    #expect(hostedVideo(post)?.shouldResolve() == false)
+    #expect(post.helioData?.extractedMedia?.shown == .video(shared))
+    let sameVideo = HostedVideo(.streamable, shortCode: video.shortCode, pageURL: video.pageURL)
+    #expect(sameVideo.state == .ready(shared))
+
+    post.relayout(contentWidth: 900, theme: defaultTheme)
+    #expect(hostedVideo(post)?.state == .ready(shared))
+  }
+
+  @MainActor
+  @Test func aNetworkFailureIsRetriedLaterButAMissingVideoIsNot() async throws {
+    let post = try streamablePost()
+    let video = try #require(hostedVideo(post))
+    await post.resolveHostedVideo(video) { _ in .failed(.transport) }.value
+    let failed = try #require(hostedVideo(post))
+    guard case .failed(.transport, _) = failed.state, case .link = post.helioData?.extractedMedia?.shown else {
+      Issue.record("expected the page's link while the video can't load")
       return
     }
-    #expect(helioData.deferredMedia != nil)
+    #expect(!failed.shouldResolve())
+    #expect(failed.shouldResolve(at: .now.addingTimeInterval(HostedVideo.retryInterval + 1)))
 
-    var resolved = 0
-    helioData.deferredMedia = { resolved += 1 }
-    helioData.resolveDeferredMedia()
-    helioData.resolveDeferredMedia()
-    #expect(resolved == 1)
+    post.relayout(contentWidth: 900, theme: defaultTheme)
+    #expect(hostedVideo(post) == failed)
+
+    await post.resolveHostedVideo(video) { _ in .failed(.notFound) }.value
+    #expect(hostedVideo(post)?.shouldResolve(at: .distantFuture) == false)
   }
 
   @Test(arguments: [
@@ -403,37 +445,55 @@ struct DeferredLinkPreviewTests {
   func aLinkedRedditEntityLoadsOnlyWhenItShows(url: String) throws {
     let data = try postData(["url": url, "domain": "reddit.com"])
     let eager = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
-    #expect(eager.helioData?.deferredMedia == nil)
+    #expect(eager.helioData?.fetchesLinkMetadata == true)
 
     let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
     let helioData = try #require(post.helioData)
-    switch helioData.extractedMediaForcedNormal {
-    case .post, .comment, .user, .subreddit: break
-    default: Issue.record("expected a linked Reddit entity")
+    guard case let .linked(link) = helioData.extractedMediaForcedNormal else {
+      Issue.record("expected a linked Reddit entity")
+      return
     }
-    #expect(helioData.deferredMedia != nil)
-
-    var resolved = 0
-    helioData.deferredMedia = { resolved += 1 }
-    helioData.resolveDeferredMedia()
-    helioData.resolveDeferredMedia()
-    #expect(resolved == 1)
+    #expect(parseRedditURL(link.url.absoluteString) == parseRedditURL(url))
+    #expect(!helioData.fetchesLinkMetadata)
+    post.loadDeferredMedia()
+    #expect(helioData.deferredMediaShown)
 
     post.setupHelioData(theme: defaultTheme, fetchAvatar: false)
     #expect(helioData.fetchesLinkMetadata)
-    #expect(helioData.deferredMedia == nil)
+  }
+
+  @Test(arguments: [
+    "https://www.reddit.com/r/apple/comments/",
+    "https://www.reddit.com/r/apple/comments",
+    "https://www.reddit.com/r/apple/s/placeholder",
+    "https://www.reddit.com/r/apple/wiki/index",
+    "/r/apple/comments/",
+    "/r/apple/s/placeholder",
+    "https://notreddit.com/r/apple/",
+  ])
+  func aRedditURLWithoutAPostOrCommunityStaysALink(url: String) throws {
+    let data = try postData(["url": url, "domain": "reddit.com"])
+    guard case .link = mediaExtractor(compact: false, contentWidth: 400, data, fetchLinkMetadata: false) else {
+      Issue.record("expected a plain link")
+      return
+    }
   }
 }
 
 struct FeedLinkTapTests {
-  @Test func linkedRedditCardsOpenFromTheFeedWhilePicturesFollowTheSetting() {
+  private func linked(_ target: RedditURLType) throws -> MediaExtractedType {
+    try .linked(#require(RedditLink(target)))
+  }
+
+  @Test func linkedRedditCardsOpenFromTheFeedWhilePicturesFollowTheSetting() throws {
     for compact in [false, true] {
-      #expect(MediaExtractedType.post(nil).isTappableInFeed(mediaTappable: false, compact: compact))
-      #expect(MediaExtractedType.subreddit(nil).isTappableInFeed(mediaTappable: false, compact: compact))
-      #expect(MediaExtractedType.user(nil).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.post(id: "abc123", subreddit: "apple")).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.subreddit(name: "apple")).isTappableInFeed(mediaTappable: false, compact: compact))
+      #expect(try linked(.user(username: "placeholder_user")).isTappableInFeed(mediaTappable: false, compact: compact))
       #expect(!MediaExtractedType.imgs([]).isTappableInFeed(mediaTappable: false, compact: compact))
     }
-    #expect(!MediaExtractedType.comment(nil).isTappableInFeed(mediaTappable: false, compact: false))
-    #expect(MediaExtractedType.comment(nil).isTappableInFeed(mediaTappable: false, compact: true))
+    let comment = try linked(.comment(id: "def456", postID: "abc123", subreddit: "apple"))
+    #expect(!comment.isTappableInFeed(mediaTappable: false, compact: false))
+    #expect(comment.isTappableInFeed(mediaTappable: false, compact: true))
   }
 }

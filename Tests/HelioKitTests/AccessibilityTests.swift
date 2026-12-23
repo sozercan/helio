@@ -112,11 +112,22 @@ struct IncreaseContrastTests {
   }
 
   @Test func secondaryTextDarkensWithIncreaseContrast() {
-    let color = themeFontSecondary.uiColor()
-    #expect(hex(color, .light, .normal) == "666666")
-    #expect(hex(color, .light, .high) == "4D4D4D")
-    #expect(hex(color, .dark, .normal) == "94969D")
-    #expect(hex(color, .dark, .high) == "B4B6BC")
+    let theme = ThemePreset.standard.theme(.black)
+    for colors in [theme.postLinks.theme.badge.statsText.color, theme.posts.quoteText, theme.comments.theme.quoteText] {
+      let color = colors.uiColor()
+      #expect(hex(color, .light, .normal) == colors.light.hex)
+      #expect(hex(color, .dark, .normal) == colors.dark.hex)
+      #expect(HexColor.contrast(hex(color, .light, .high), "FFFFFF") >= 7)
+      #expect(HexColor.contrast(hex(color, .dark, .high), "000000") >= 7)
+    }
+  }
+
+  @Test func anImportedThemeKeepsTheStrongerDefaultColors() throws {
+    let plain = #"{"light":{"hex":"6B6E78","alpha":1},"dark":{"hex":"101010","alpha":1}}"#
+    let theme = try JSONDecoder().decode(HelioTheme.self, from: Data(#"{"metadata":{},"posts":{"quoteText":\#(plain)}}"#.utf8))
+    #expect(theme.posts.quoteText.light == defaultTheme.posts.quoteText.light)
+    #expect(theme.posts.quoteText.dark == .init(hex: "101010"))
+    #expect(theme.comments == defaultTheme.comments)
   }
 
   @Test func otherColorsDontChange() {

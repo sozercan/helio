@@ -3,7 +3,7 @@ import Foundation
 
 extension RedditAPI {
   enum CommentWriteResult: Equatable {
-    case submitted(CommentData?)
+    case submitted(CommentData)
     case rejected(String)
     case failed
   }
@@ -41,14 +41,14 @@ extension RedditAPI {
     }
   }
 
-  func newReply(_ message: String, _ destinationID: String, altCredential: RedditCredential? = nil) async -> CommentWriteResult {
+  func newReply(_ message: String, _ destinationID: String, account: RedditCredential) async -> CommentWriteResult {
     let params = NewReplyPayload(text: message, thing_id: destinationID)
     switch await self.doRequest(
       "\(RedditAPI.redditApiURLBase)/api/comment?raw_json=1",
       method: .post,
       params: params,
       decodable: CommentWriteResponse.self,
-      altCredential: altCredential,
+      account: account,
       attempt: Self.withoutTransientRetries,
     ) {
     case let .success(response):

@@ -5,27 +5,26 @@ typealias Message = GenericRedditEntity<MessageData, AnyHashable>
 
 extension Message {
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "t1_")
+    self.init(identity: data.identity, data: data)
   }
 
-  func markReadIfNew() {
+  func markReadIfNew(account: RedditCredential?) {
     guard data?.new == true else { return }
-    Task { _ = await toggleRead() }
+    Task { _ = await toggleRead(account: account) }
   }
 
-  func toggleRead() async -> Bool {
-    if let fullname = data?.name {
+  func toggleRead(account: RedditCredential?) async -> Bool {
+    if let account, let fullname = data?.name {
       let old = data?.new ?? false
-      let credential = await MainActor.run { RedditCredentialsManager.shared.selectedCredential }
       await MainActor.run {
         withAnimation {
           data?.new = !old
         }
       }
-      let result = await old ? ((RedditAPI.shared.readMessage(fullname, altCredential: credential)) ?? false) : ((RedditAPI.shared.unreadMessage(fullname, altCredential: credential)) ?? false)
+      let result = await old ? RedditAPI.shared.readMessage(fullname, account: account) : RedditAPI.shared.unreadMessage(fullname, account: account)
       await MainActor.run {
         if result {
-          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: credential?.authorizationID)
+          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: account.authorizationID)
         } else {
           withAnimation {
             data?.new = old
@@ -49,7 +48,7 @@ struct MessageData: GenericRedditEntityDataType {
   let subreddit_name_prefixed: String?
   var new: Bool?
   let type: String?
-  let body: String?
+  let body: RedditMarkdown?
   let link_title: String?
   let dest: String?
   let was_comment: Bool?
@@ -60,18 +59,9 @@ struct MessageData: GenericRedditEntityDataType {
   let context: String?
   var helioReadAllGeneration: Int?
   var helioFetchedAt: Date?
-}
 
-extension MessageData {
-  var commentDestination: Router.NavDest? {
-    guard let subreddit, let context, let postID = getPostId(from: context) else { return nil }
-    let post = Post(id: postID, subID: subreddit)
-    let parentComment = parent_id.flatMap { $0.hasPrefix("t1_") ? $0 : nil }
-    let ownComment = name.flatMap { $0.hasPrefix("t1_") ? $0 : nil }
-    if let highlightID = parentComment ?? ownComment {
-      return .reddit(.postHighlighted(post, highlightID))
-    }
-    return .reddit(.post(post))
+  var identity: ThingID {
+    name.flatMap { ThingID(fullname: $0) } ?? ThingID(.message, id)
   }
 }
 

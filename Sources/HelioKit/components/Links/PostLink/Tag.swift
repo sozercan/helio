@@ -28,3 +28,9 @@ struct Tag: View {
     .lineLimit(1)
   }
 }
+
+struct SpoilerTag: View {
+  var body: some View {
+    Tag(text: Sensitivity.spoiler.label, backgroundColor: .gray)
+  }
+}

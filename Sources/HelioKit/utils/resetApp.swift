@@ -8,13 +8,12 @@ extension Defaults.Keys {
     .PostLinkDefSettings, .VideoDefSettings, .AppearanceDefSettings, .BehaviorDefSettings,
     .SubredditFeedDefSettings, .CommentLinkDefSettings, .CommentsSectionDefSettings,
     .PostPageDefSettings, .darkBackground, .ContentFilterDefSettings, .contentTextSizeAdjustment,
-    .canvasSubreddits,
   ]
 }
 
 func resetPreferences() {
   Defaults.reset(Defaults.Keys.resettablePreferences)
-  Defaults[.ThemesDefSettings].selectedThemeID = ThemesDefSettings().selectedThemeID
+  Defaults[.ThemesDefSettings].selection = ThemesDefSettings().selection
 }
 
 func resetCaches() {
@@ -64,7 +63,9 @@ func resetCoreData(deleting names: Set<String>? = nil, container: NSPersistentCo
   }
 }
 
+@MainActor
 func clearReadHistory() {
+  ThingMarks.shared.forgetReads()
   resetCoreData(deleting: ["SeenPost"])
   RecentlyReadStore.shared.clearAll()
 }

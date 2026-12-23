@@ -48,7 +48,7 @@ enum CanvasThumbnail {
   }
 
   static func url(for data: PostData, pixelWidth: CGFloat) -> URL? {
-    let data = data.crosspost_parent_list?.first ?? data
+    let data = data.crosspostOriginal ?? data
     guard !data.is_self else { return nil }
     var deferredGalleryRecovery: URL?
     if data.is_gallery == true, let first = data.gallery_data?.items?.first, case let item?? = data.media_metadata?[first.media_id] {
@@ -85,55 +85,22 @@ enum CanvasThumbnail {
     return (usable.first { CGFloat($0.0) >= pixelWidth } ?? usable.last)?.1
   }
 
-  enum Veil: Equatable {
-    case nsfw, spoiler
-  }
-
-  static func accessibilityLabel(for data: PostData) -> String {
-    let posts = [data] + (data.crosspost_parent_list?.prefix(1) ?? [])
-    var parts = [data.title]
-    if posts.contains(where: { $0.over_18 == true }) {
-      parts.append(String(localized: "NSFW"))
+  @MainActor
+  static func kind(of post: Post) -> Kind {
+    let helioData = post.helioData?.crosspostOriginal?.helioData ?? post.helioData
+    return switch helioData?.extractedMedia?.shown {
+    case let .imgs(images): images.count > 1 ? .gallery(images.count) : .image
+    case .video, .yt, .hosted: .video
+    case .link, .linked: .link
+    case nil: .image
     }
-    if posts.contains(where: { $0.spoiler == true }) {
-      parts.append(String(localized: "Spoiler"))
-    }
-    if let flair = flairWithoutEmojis(str: data.link_flair_text)?.joined(separator: " "), !flair.isEmpty {
-      parts.append(flair)
-    }
-    return parts.joined(separator: ", ")
-  }
-
-  static func veil(for data: PostData, blurNSFW: Bool = true, blurSpoiler: Bool = true) -> Veil? {
-    let posts = [data] + (data.crosspost_parent_list?.prefix(1) ?? [])
-    if blurNSFW, posts.contains(where: { $0.over_18 == true }) {
-      return .nsfw
-    }
-    if blurSpoiler, posts.contains(where: { $0.spoiler == true }) {
-      return .spoiler
-    }
-    return nil
-  }
-
-  static func kind(of data: PostData) -> Kind {
-    let data = data.crosspost_parent_list?.first ?? data
-    if data.is_gallery == true {
-      return .gallery(data.gallery_data?.items?.count ?? 0)
-    }
-    if data.is_video == true || data.preview?.reddit_video_preview != nil || data.media?.oembed != nil {
-      return .video
-    }
-    if data.post_hint == "link" {
-      return .link
-    }
-    return .image
   }
 }
 
 struct CanvasTile: View, Equatable {
   @Environment(\.nav) private var nav
   static func == (lhs: CanvasTile, rhs: CanvasTile) -> Bool {
-    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.size == rhs.size && lhs.showSub == rhs.showSub && lhs.blurNSFW == rhs.blurNSFW && lhs.blurSpoiler == rhs.blurSpoiler && lhs.readOnScroll == rhs.readOnScroll && lhs.theme == rhs.theme
+    lhs.post === rhs.post && lhs.sub === rhs.sub && lhs.size == rhs.size && lhs.showSub == rhs.showSub && lhs.veil == rhs.veil && lhs.readOnScroll == rhs.readOnScroll && lhs.theme == rhs.theme
   }
 
   let post: Post
@@ -141,15 +108,14 @@ struct CanvasTile: View, Equatable {
   let size: CGFloat
   let theme: PostLinkTheme
   var showSub = false
-  var blurNSFW = true
-  var blurSpoiler = true
+  var veil: Sensitivity?
   var readOnScroll = false
 
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.displayScale) private var displayScale
 
   private func open() {
-    nav.to(.reddit(.post(post)), from: navColumn)
+    nav.to(.post(post), from: navPlace)
   }
 
   var body: some View {
@@ -173,7 +139,7 @@ struct CanvasTile: View, Equatable {
       } preview: {
         PostLinkContextPreview(post: post, sub: sub)
       }
-      .accessibilityLabel(CanvasThumbnail.accessibilityLabel(for: data))
+      .accessibilityLabel(postTitleAccessibilityLabel(data))
       .accessibilityValue(accessibilityValue(data))
       .accessibilityHint("Opens the post")
       .accessibilityActions { PostMenuItems(post: post) }
@@ -184,8 +150,6 @@ struct CanvasTile: View, Equatable {
 
   private func picture(_ url: URL, data: PostData) -> some View {
     let request = ImageRequest(url: url, processors: [ImageProcessors.Resize(size: CGSize(width: size, height: size), unit: .points, contentMode: .aspectFill, crop: true)])
-    let veil = CanvasThumbnail.veil(for: data, blurNSFW: blurNSFW, blurSpoiler: blurSpoiler)
-    let hidden = veil != nil
     return LazyImageOpt(request: request, transaction: .init(animation: .default)) { state in
       if let image = state.image {
         image
@@ -198,10 +162,10 @@ struct CanvasTile: View, Equatable {
     }
     .onDisappear(.cancel)
     .frame(width: size, height: size)
-    .blur(radius: hidden ? 24 : 0, opaque: true)
+    .blur(radius: veil == nil ? 0 : 24, opaque: true)
     .overlay {
-      if hidden {
-        Text(veil == .nsfw ? "NSFW" : "Spoiler")
+      if let veil {
+        Text(veil.label)
           .font(.caption.weight(.bold))
           .foregroundStyle(.white)
           .padding(.horizontal, 8)
@@ -210,7 +174,7 @@ struct CanvasTile: View, Equatable {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if let glyph = glyph(CanvasThumbnail.kind(of: data)) {
+      if let glyph = glyph(CanvasThumbnail.kind(of: post)) {
         glyph
           .font(.caption.weight(.semibold))
           .foregroundStyle(.white)
@@ -241,7 +205,7 @@ struct CanvasTile: View, Equatable {
         if showSub {
           Text(verbatim: "r/\(data.subreddit)")
         } else {
-          Text("\(Image(systemName: "arrow.up")) \(formatBigNumber(data.ups))  \(Image(systemName: "bubble")) \(formatBigNumber(data.num_comments))")
+          Text("\(Image(systemName: "arrow.up")) \(data.displayedScore.text ?? "")  \(Image(systemName: "bubble")) \(formatBigNumber(data.num_comments))")
         }
       }
       .contentFont(12, .medium, relativeTo: .meta)
@@ -253,12 +217,12 @@ struct CanvasTile: View, Equatable {
     .background(theme.bg.color())
   }
 
-  private func accessibilityValue(_ data: PostData) -> String {
+  func accessibilityValue(_ data: PostData) -> String {
     var parts: [String] = []
     if showSub {
       parts.append("r/\(data.subreddit)")
     }
-    parts.append("\(formatBigNumber(data.ups)) points")
+    parts.append(data.displayedScore.spokenText)
     parts.append("\(formatBigNumber(data.num_comments)) comments")
     return parts.joined(separator: ", ")
   }

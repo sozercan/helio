@@ -14,7 +14,7 @@ enum Bench {
   }
 
   static let scenario: [Step] = {
-    let feed: [Step] = [.wait(6), .mark("home_open"), .open("helioapp://r/home"), .wait(5), .mark("scroll_start")]
+    let feed: [Step] = [.wait(6), .mark("home_open"), .open("helioapp://r/popular"), .wait(5), .mark("scroll_start")]
     let feedScrolls: [Step] = (0 ..< 10).flatMap { _ -> [Step] in [.scroll(seconds: 1.2, speed: 3000), .wait(2.2)] }
     let post: [Step] = [.mark("scroll_end"), .wait(3), .mark("post_open"), .open("helioapp://r/pics/comments/pf0001"), .wait(5),
                         .mark("cscroll_start")]

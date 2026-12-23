@@ -3,7 +3,6 @@ import SwiftUI
 struct PostFloatingPill: View {
   var post: Post
   var subreddit: Subreddit
-  var updateComments: (() -> Void)?
   var showUpVoteRatio: Bool
   var compact: Bool = false
 
@@ -12,6 +11,7 @@ struct PostFloatingPill: View {
   @State private var showReplyModal = false
   @State private var hapticTrigger = 0
   @Environment(\.useTheme) private var selectedTheme
+  @Environment(\.screenAccount) private var account
 
   private func saveLabel(_ data: PostData) -> String {
     data.saved ? "Unsave" : "Save"
@@ -22,12 +22,12 @@ struct PostFloatingPill: View {
   }
 
   private func toggleSave() {
-    Task { await post.saveToggle() }
+    Task { await post.saveToggle(account: account?.credential) }
   }
 
   private func vote(_ action: RedditAPI.VoteAction) {
     hapticTrigger += 1
-    Task(priority: .background) { _ = await post.vote(action) }
+    Task(priority: .background) { _ = await post.vote(action, account: account?.credential) }
   }
 
   private func inlineBar(_ data: PostData, permalink: String) -> some View {
@@ -91,7 +91,7 @@ struct PostFloatingPill: View {
               }
             }
 
-            VotesCluster(votesKit: data.votesKit, voteAction: post.vote, vertical: false, showUpVoteRatio: showUpVoteRatio)
+            VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, vertical: false, showUpVoteRatio: showUpVoteRatio)
               .environment(\.glassVoteButtons, true)
           }
           .padding(.trailing, 14)
@@ -104,7 +104,7 @@ struct PostFloatingPill: View {
     }
     .fontSize(20, .semibold)
     .sheet(isPresented: $showReplyModal) {
-      ReplyModalPost(post: post, updateComments: updateComments)
+      ReplyModalPost(post: post, account: account)
     }
   }
 }

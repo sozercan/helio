@@ -10,14 +10,14 @@ struct UserLinkContainer: View {
 
 struct UserLink: View {
   @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   var noHPad = false
   var user: User
   var body: some View {
     if let data = user.data {
       HStack(spacing: 12) {
         if let icon = data.icon_img {
-          AvatarView(saved: false, url: icon, userID: data.name, avatarSize: 64)
+          AvatarView(saved: false, url: icon, author: Author(data.name), avatarSize: 64)
         }
 
         VStack(alignment: .leading) {
@@ -26,7 +26,7 @@ struct UserLink: View {
           Text("\(formatBigNumber(data.total_karma ?? ((data.link_karma ?? 0) + (data.comment_karma ?? 0)))) karma")
             .fontSize(14).foregroundStyle(Color.secondaryText)
           if let description = data.subreddit?.public_description {
-            Text(description.md()).lineLimit(2)
+            Text(description.inlineExcerpt).lineLimit(2)
               .fontSize(15).opacity(0.75)
           }
         }
@@ -38,7 +38,7 @@ struct UserLink: View {
       .if(noHPad) { $0.mask(RR(20, .black)) }
       .if(!noHPad) { $0.hairlineRowSeparator() }
       .onTapGesture {
-        nav.to(.reddit(.user(user)), from: navColumn)
+        nav.to(.user(user), from: navPlace)
       }
     }
   }

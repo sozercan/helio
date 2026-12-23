@@ -7,32 +7,30 @@ struct PostReplies: View {
   var post: Post
   var subreddit: Subreddit
   var ignoreSpecificComment: Bool
-  var highlightID: String?
+  var highlightID: ThingID?
   var sort: CommentSortOption
   var proxy: ScrollViewProxy
-  var collapseAutoModerator: Bool
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
 
   @Binding var topVisibleCommentId: String?
   @Binding var previousScrollTarget: String?
-  @Binding var comments: [Comment]
+  var thread: CommentThread
   var session: PostSession
   var retry: () -> Void = {}
 
   var body: some View {
     let theme = selectedTheme.comments
     let horPad = theme.theme.outerHPadding
-    let rows = CommentTree.rows(for: comments)
+    let rows = CommentTree.rows(for: thread)
     Group {
-      if commentsLoad.loaded, commentsLoad.failed, !comments.isEmpty {
-        errorView(minHeight: 80)
+      if commentsLoad.loaded, let failure = commentsLoad.failure, !rows.isEmpty {
+        errorView(failure, minHeight: 80)
       }
 
-      let postFullname = post.data?.name ?? ""
       Group {
         ForEach(rows) { row in
-          CommentTreeRowView(row: row, post: post, postFullname: postFullname, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, collapseAutoModerator: collapseAutoModerator, commentSwipeActions: commentSwipeActions, comments: $comments)
+          CommentTreeRowView(row: row, thread: thread, post: post, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, commentSwipeActions: commentSwipeActions)
             .equatable()
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: horPad, bottom: 0, trailing: horPad))
@@ -58,9 +56,9 @@ struct PostReplies: View {
           .frame(maxWidth: .infinity, minHeight: 100)
           .listRowBackground(Color.clear)
           .id("loading-comments")
-      } else if commentsLoad.failed, comments.isEmpty {
-        errorView(minHeight: 200)
-      } else if comments.isEmpty {
+      } else if let failure = commentsLoad.failure, rows.isEmpty {
+        errorView(failure, minHeight: 200)
+      } else if rows.isEmpty {
         Text(QuirkyMessageUtil.noCommentsFoundMessage())
           .frame(maxWidth: .infinity, minHeight: 300)
           .opacity(0.25)
@@ -71,21 +69,10 @@ struct PostReplies: View {
     }
   }
 
-  private func errorView(minHeight: CGFloat) -> some View {
-    VStack(spacing: 12) {
-      if let limitedUntil = RedditRateLimit.shared.limitedUntil(account: RedditAPI.accountID(nil), authorization: RedditAPI.accountAuthorization(nil), host: nil) {
-        Text(RedditRateLimit.retryText(until: limitedUntil))
-          .multilineTextAlignment(.center)
-      } else {
-        Text("Couldn't load comments")
-      }
-      Button("Try again", systemImage: "arrow.clockwise", action: retry)
-        .buttonStyle(.actionSecondary)
-    }
-    .frame(maxWidth: .infinity, minHeight: minHeight)
-    .compositingGroup()
-    .opacity(0.6)
-    .listRowBackground(Color.clear)
-    .id("comments-load-error")
+  private func errorView(_ failure: RequestFailure, minHeight: CGFloat) -> some View {
+    RequestFailureView(failure: failure, text: "Couldn't load comments", retryTitle: "Try again", retry: retry)
+      .frame(maxWidth: .infinity, minHeight: minHeight)
+      .listRowBackground(Color.clear)
+      .id("comments-load-error")
   }
 }

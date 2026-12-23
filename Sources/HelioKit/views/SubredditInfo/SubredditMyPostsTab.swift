@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct SubredditMyPostsTab: View {
@@ -9,20 +8,16 @@ struct SubredditMyPostsTab: View {
   }
 
   @State private var state = LoadState.loading
-  @Default(.GeneralDefSettings) private var generalDefSettings
+  @Environment(\.screenAccount) private var account
+  @Environment(\.windowMetrics) private var windowMetrics
 
   private struct LoadKey: Hashable {
-    let subredditID: String
-    let authorization: RedditCredential.AuthorizationID?
-    let userName: String?
-  }
-
-  private var credential: RedditCredential? {
-    RedditCredentialsManager.shared.selectedCredential(id: generalDefSettings.redditCredentialSelectedID)
+    let feed: Feed
+    let account: ScreenAccount?
   }
 
   private var loadKey: LoadKey {
-    LoadKey(subredditID: subreddit.id, authorization: credential?.authorizationID, userName: credential?.userName)
+    LoadKey(feed: subreddit.feed, account: account)
   }
 
   var body: some View {
@@ -64,24 +59,31 @@ struct SubredditMyPostsTab: View {
   }
 
   private func load() async {
-    let key = loadKey
-    guard let credential, let userName = key.userName, !userName.isEmpty else {
+    guard let credential = account?.credential, let userName = credential.userName else {
       state = .signedOut
       return
     }
-    let name = subreddit.data?.display_name ?? subreddit.id
     state = .loading
-    let search = RedditAPI.AdvancedPostsSearch(subreddit: name, flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
-    let result = await RedditAPI.shared.searchInSubreddit(name, search, altCredential: credential)
-    guard !Task.isCancelled, key == loadKey else { return }
-    guard let (children, _) = result, let children else {
+    let search = RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "author:\(userName)"), sort: .new, limit: 25)
+    let result = await RedditAPI.shared.searchInSubreddit(subreddit.feed, search, account: credential)
+    guard !Task.isCancelled, ScreenAccount.selected?.id == credential.id else { return }
+    guard case let .success(page) = result else {
       withAnimation { state = .failed }
       return
     }
-    let posts = children.compactMap { child -> Post? in
-      guard case let .first(data) = child.data else { return nil }
-      return Post(data: data, sub: subreddit, fetchLinkMetadata: false)
+    let datas = page.items.compactMap { item in
+      if case let .first(data) = item {
+        data
+      } else {
+        nil
+      }
     }
+    let subreddit = subreddit
+    let surface = PostSurface(window: windowMetrics)
+    let posts = await Task.detached(priority: .userInitiated) {
+      Post.initMultiple(datas: datas, account: credential.authorizationID, sub: subreddit, surface: surface, fetchLinkMetadata: false)
+    }.value
+    guard !Task.isCancelled else { return }
     withAnimation { state = .loaded(posts) }
   }
 }

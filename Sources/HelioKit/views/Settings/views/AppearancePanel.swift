@@ -15,7 +15,7 @@ struct AppearancePanel: View {
           .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
       }
       Section("Colors") {
-        NavigationLink(value: Router.NavDest.setting(.themeGallery)) {
+        NavigationLink(value: NavEntry.setting(.themeGallery)) {
           LabeledContent("Theme") {
             HStack(spacing: 7) {
               ThemeSwatch(cell: theme.postLinks.theme.bg.color, accent: theme.general.accentColor)
@@ -30,14 +30,14 @@ struct AppearancePanel: View {
               Text(LocalizedStringKey(option.label)).tag(option)
             }
           }
-          .id("Dark Background")
+          .settingID(.darkBackground)
         }
       }
       .themedListSection()
 
       Section {
         TextSizeControl(adjustment: $textSizeAdjustment)
-          .id("Text Size")
+          .settingID(.textSize)
       } header: {
         HStack {
           Text("Text Size")
@@ -128,12 +128,11 @@ struct ThemeGalleryPanel: View {
     let secondaryText = theme.postLinks.theme.badge.statsText.color()
     List {
       Group {
-        let saved = themesDefSettings.themesPresets.filter { $0.id != defaultTheme.id }
-        if !saved.isEmpty {
+        if !themesDefSettings.themesPresets.isEmpty {
           Section("My Themes") {
-            ForEach(saved) { saved in
+            ForEach(themesDefSettings.themesPresets) { saved in
               ThemeRow(name: saved.metadata.name, description: saved.metadata.description, cell: saved.postLinks.theme.bg.color, accent: saved.general.accentColor, selected: theme.id == saved.id, secondaryText: secondaryText) {
-                themesDefSettings.selectedThemeID = saved.id
+                themesDefSettings.selection = saved.id
               }
             }
           }
@@ -170,13 +169,13 @@ struct ThemeGalleryPanel: View {
 private struct PresetRow: View {
   let preset: ThemePreset
   let darkBackground: DarkBackground
-  let selectedID: String
+  let selectedID: ThemeID
   let secondaryText: Color
 
   var body: some View {
     let palette = preset.palette(darkBackground)
-    ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: selectedID == preset.id, secondaryText: secondaryText) {
-      Defaults[.ThemesDefSettings].selectedThemeID = preset.id
+    ThemeRow(name: preset.name, description: preset.description, cell: palette.cellBG, accent: palette.accent, selected: selectedID == .preset(preset.id), secondaryText: secondaryText) {
+      Defaults[.ThemesDefSettings].selection = .preset(preset.id)
     }
   }
 }

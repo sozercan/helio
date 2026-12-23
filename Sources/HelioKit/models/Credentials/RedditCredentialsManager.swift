@@ -23,8 +23,7 @@ final class InstalledCredentials: Sendable {
   }
 
   func selected(_ id: UUID?) -> RedditCredential? {
-    guard let id else { return nil }
-    return installed(id)
+    current.flatMap { RedditCredentialsManager.selected(id, in: $0) }
   }
 }
 
@@ -47,11 +46,13 @@ final class RedditCredentialsManager {
     return await MainActor.run { getById(credID) }
   }
 
-  nonisolated static func selectedInstalled() async -> RedditCredential? {
-    if let selected = liveInstalled.selected(Defaults[.GeneralDefSettings].redditCredentialSelectedID) {
-      return selected
-    }
-    return await MainActor.run { shared.selectedCredential }
+  nonisolated static var selectedAccountID: UUID? {
+    let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
+    return liveInstalled.selected(id)?.id ?? id
+  }
+
+  nonisolated static func selected(_ id: UUID?, in credentials: [RedditCredential]) -> RedditCredential? {
+    credentials.first { $0.id == id } ?? credentials.first(where: \.isSignedIn) ?? credentials.first
   }
 
   static let oldKeychainServiceString = "com.sertacozercan.helio.reddit-credentials"
@@ -62,12 +63,14 @@ final class RedditCredentialsManager {
   }
 
   private let reloadSelectedProfile: @MainActor () -> Void
+  private let owners: AccountOwners
   private let installed: InstalledCredentials?
   @ObservationIgnored private let authorizations = Mutex<Set<RedditCredential.AuthorizationID>>([])
   private(set) var credentials: [RedditCredential] = []
+  @ObservationIgnored private var unsaved: Set<UUID> = []
   @ObservationIgnored private(set) var savedAccountsAreUnreadable = false
   var validCredentials: [RedditCredential] {
-    credentials.filter { $0.validationStatus == .authorized }
+    credentials.filter(\.isSignedIn)
   }
 
   var selectedCredential: RedditCredential? {
@@ -75,33 +78,59 @@ final class RedditCredentialsManager {
   }
 
   func selectedCredential(id: UUID?) -> RedditCredential? {
-    credentials.first { $0.id == id } ?? credentials.first
+    Self.selected(id, in: credentials)
   }
 
-  var selectionIsSaved: Bool {
-    let id = Defaults[.GeneralDefSettings].redditCredentialSelectedID
-    return credentials.contains { $0.id == id }
-  }
-
-  func syncCredentialsWithKeychain() {
-    guard let persistence else { return }
-    let entries = credentials.compactMap { cred in
-      cred.toStr().map { StoredCredential(id: cred.id.uuidString, value: $0) }
+  private func repairSelection() {
+    if let selected = selectedCredential, selected.id != Defaults[.GeneralDefSettings].redditCredentialSelectedID {
+      Defaults[.GeneralDefSettings].redditCredentialSelectedID = selected.id
     }
+  }
+
+  @discardableResult
+  private func store(_ action: String, _ operation: (CredentialStore) throws -> Void) -> Bool {
+    guard let persistence else { return true }
     do {
-      try persistence.replace(with: entries)
+      try operation(persistence)
+      return true
     } catch {
-      Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Keychain sync failed: \(error.localizedDescription)")
+      Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Keychain \(action, privacy: .public) failed: \(error.localizedDescription)")
+      return false
     }
   }
 
-  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
+  private func persist(_ credential: RedditCredential, _ write: (CredentialStore, StoredCredential) throws -> Void) {
+    let waiting = credentials.filter { unsaved.contains($0.id) && $0.id != credential.id }
+    persistOnly(credential, write)
+    for credential in waiting {
+      persistOnly(credential) { try $0.save($1) }
+    }
+  }
+
+  private func persistOnly(_ credential: RedditCredential, _ write: (CredentialStore, StoredCredential) throws -> Void) {
+    guard let value = credential.toStr() else { return }
+    let entry = StoredCredential(id: credential.id.uuidString, value: value)
+    if store("save", { try write($0, entry) }) {
+      unsaved.remove(credential.id)
+    } else {
+      unsaved.insert(credential.id)
+    }
+  }
+
+  func setCredentialSync(_ isOn: Bool) {
+    Defaults[.syncsCredentials] = isOn
+    store("sync change") { try ($0 as? KeychainCredentialStore)?.setSynced(isOn) }
+  }
+
+  init(credentials: [RedditCredential], installed: InstalledCredentials? = nil, owners: AccountOwners? = nil, reloadSelectedProfile: @escaping @MainActor () -> Void = {}) {
     persistence = nil
     self.installed = installed
     self.reloadSelectedProfile = reloadSelectedProfile
+    self.owners = owners ?? AccountOwners(load: { [:] }, save: { _ in }, forget: { _, _ in })
     self.credentials = credentials
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
     installed?.publish(credentials)
+    credentials.forEach(self.owners.settle)
   }
 
   nonisolated func containsAuthorization(_ authorization: RedditCredential.AuthorizationID) -> Bool {
@@ -124,21 +153,29 @@ final class RedditCredentialsManager {
     installed?.publish(updated)
   }
 
-  func backfillUserName(_ name: String, for authorization: RedditCredential.AuthorizationID) {
-    guard let index = credentials.firstIndex(where: { $0.id == authorization.credentialID }) else { return }
-    var current = credentials[index]
-    guard current.backfillUserName(name, for: authorization) else { return }
+  func confirmUser(_ user: RedditUser, for authorization: RedditCredential.AuthorizationID) {
+    guard let index = credentials.firstIndex(where: { $0.authorizationID == authorization }), credentials[index].user != user else { return }
+    let wasKnown = credentials[index].user != nil
     var updated = credentials
-    updated[index] = current
+    updated[index].user = user
     publishCredentials(updated)
-    syncCredentialsWithKeychain()
+    if wasKnown {
+      owners.record(updated[index])
+    } else {
+      owners.settle(updated[index])
+    }
+    persist(updated[index]) { try $0.refresh($1) }
+  }
+
+  func account(forAPIApp appID: String) -> RedditCredential? {
+    let matches = credentials.filter { $0.apiApp?.id == appID }
+    return matches.first { $0.id == selectedCredential?.id } ?? matches.first { !$0.isSignedIn } ?? matches.first
   }
 
   @discardableResult
   func markSubscriptionsSynced(for credential: RedditCredential, at date: Date = Date()) -> Bool {
     guard let authorization = credential.authorizationID, containsAuthorization(authorization) else { return false }
-    let syncKey = "\(credential.id.uuidString)|\(credential.userName ?? "")"
-    Defaults[.subsSyncedAt][syncKey] = date
+    Defaults[.subsSyncedAt][credential.id.uuidString] = date
     return true
   }
 
@@ -147,6 +184,7 @@ final class RedditCredentialsManager {
     persistence = store
     installed = liveInstalled
     reloadSelectedProfile = { Self.profile.reload() }
+    owners = .live
     let okc = Keychain(service: Self.oldKeychainServiceString)
 
     let oldApiAppID = okc["apiAppID"]
@@ -155,7 +193,7 @@ final class RedditCredentialsManager {
 
     var importedCredential: RedditCredential? = nil
     if oldApiAppID != nil || oldApiAppSecret != nil || oldRefreshToken != nil {
-      importedCredential = .init(apiAppID: oldApiAppID ?? "", apiAppSecret: oldApiAppSecret ?? "", refreshToken: oldRefreshToken)
+      importedCredential = RedditCredential(signIn: .init(app: .init(id: oldApiAppID ?? "", secret: oldApiAppSecret ?? ""), refreshToken: oldRefreshToken))
     }
 
     if let importedCredential {
@@ -163,15 +201,12 @@ final class RedditCredentialsManager {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = importedCredential.id
     }
 
-    try? okc.remove("apiAppID")
-    try? okc.remove("apiAppSecret")
-    try? okc.remove("refreshToken")
-    try? okc.remove("accessToken")
-
     do {
       for entry in try store.load() {
         if let decodedCred = entry.value.toObj(RedditCredential.self) {
           credentials.append(decodedCred)
+        } else {
+          Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Kept a saved account this version can't read")
         }
       }
     } catch {
@@ -179,8 +214,21 @@ final class RedditCredentialsManager {
       Logger(subsystem: "com.sertacozercan.helio", category: "Credentials").error("Couldn't read the saved accounts: \(error.localizedDescription, privacy: .public)")
     }
 
+    if let importedCredential {
+      persist(importedCredential) { try $0.save($1) }
+    }
+    if unsaved.isEmpty {
+      for key in ["apiAppID", "apiAppSecret", "refreshToken", "accessToken"] {
+        try? okc.remove(key)
+      }
+    }
+
     authorizations.withLock { $0 = Set(credentials.compactMap(\.authorizationID)) }
     liveInstalled.publish(credentials)
+    if !savedAccountsAreUnreadable {
+      repairSelection()
+    }
+    credentials.forEach(owners.settle)
   }
 
   static let subsSyncInterval: TimeInterval = 60 * 60
@@ -188,8 +236,7 @@ final class RedditCredentialsManager {
   func updateMe() {
     reloadSelectedProfile()
     guard persistence != nil, let credential = selectedCredential, let authorization = credential.authorizationID else { return }
-    let syncKey = "\(credential.id.uuidString)|\(credential.userName ?? "")"
-    if let syncedAt = Defaults[.subsSyncedAt][syncKey], Date().timeIntervalSince(syncedAt) < Self.subsSyncInterval {
+    if let syncedAt = Defaults[.subsSyncedAt][credential.id.uuidString], Date().timeIntervalSince(syncedAt) < Self.subsSyncInterval {
       return
     }
     guard syncingAccounts.insert(authorization).inserted else { return }
@@ -207,11 +254,9 @@ final class RedditCredentialsManager {
     let index = credentials.firstIndex { $0.id == cred.id }
     guard index != nil || forceCreate else { return }
     let previousAuthorization = selectedCredential?.authorizationID
+    let hadSelection = credentials.contains { $0.id == Defaults[.GeneralDefSettings].redditCredentialSelectedID }
     if persistence != nil, Defaults[.GeneralDefSettings].onboardingState != .dismissed {
-      Defaults[.GeneralDefSettings].onboardingState = .dismissed
-      for window in WindowState.windows {
-        window.nav.presentingSheetsQueue.removeAll { $0 == .onboarding }
-      }
+      AppCoordinator.shared.finishOnboarding()
     }
     var updated = credentials
     if let index {
@@ -220,47 +265,19 @@ final class RedditCredentialsManager {
       updated.append(cred)
     }
     publishCredentials(updated)
-    if !selectionIsSaved {
+    owners.settle(cred)
+    if !hadSelection {
       Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
     }
-    syncCredentialsWithKeychain()
+    persist(cred) { try $0.save($1) }
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()
     }
   }
 
-  func updateCred(_ id: UUID, _ change: (inout RedditCredential) -> Bool) {
-    guard let index = credentials.firstIndex(where: { $0.id == id }) else { return }
-    var current = credentials[index]
-    guard change(&current), current != credentials[index] else { return }
-    let previousAuthorization = selectedCredential?.authorizationID
-    var updated = credentials
-    updated[index] = current
-    publishCredentials(updated)
-    syncCredentialsWithKeychain()
-    if previousAuthorization != selectedCredential?.authorizationID {
-      updateMe()
-    }
-  }
-
-  func saveDraft(_ draft: RedditCredential, openedAs original: RedditCredential) {
-    var draft = draft
-    if let authorization = original.authorizationID,
-       draft.authorizationID == authorization,
-       let current = credentials.first(where: { $0.id == draft.id }),
-       current.authorizationID == authorization,
-       draft.userName == original.userName
-    {
-      draft.userName = current.userName
-    }
-    if let current = credentials.first(where: { $0.id == draft.id }),
-       current.isWebSession, draft.isWebSession, draft.webSessionCookies == original.webSessionCookies
-    {
-      draft.webSessionCookies = current.webSessionCookies
-      draft.accessToken = current.accessToken
-      draft.webSessionID = current.webSessionID
-    }
-    saveCred(draft, forceCreate: true)
+  func saveDraft(_ draft: CredentialDraft) {
+    guard draft.hasChanges else { return }
+    saveCred(draft.account)
   }
 
   func updateWebAccessToken(_ token: RedditCredential.AccessToken?, cookies: String?, renewedFrom: String, for authorization: RedditCredential.AuthorizationID) {
@@ -270,7 +287,7 @@ final class RedditCredentialsManager {
     var updated = credentials
     updated[index] = current
     publishCredentials(updated)
-    syncCredentialsWithKeychain()
+    persist(current) { try $0.refresh($1) }
     if token == nil, selectedCredential?.id == authorization.credentialID {
       reloadSelectedProfile()
     }
@@ -283,7 +300,7 @@ final class RedditCredentialsManager {
     var updated = credentials
     updated[index] = current
     publishCredentials(updated)
-    syncCredentialsWithKeychain()
+    persist(current) { try $0.refresh($1) }
     if token == nil, selectedCredential?.id == authorization.credentialID {
       reloadSelectedProfile()
     }
@@ -294,18 +311,18 @@ final class RedditCredentialsManager {
     withAnimation {
       publishCredentials(credentials.filter { $0.id != cred.id })
     }
-    HiddenContent.shared.forgetBlocks(for: cred.id)
-    if !selectionIsSaved, let fallback = credentials.first {
-      Defaults[.GeneralDefSettings].redditCredentialSelectedID = fallback.id
-    }
-    syncCredentialsWithKeychain()
+    owners.forget(cred)
+    Defaults[.GeneralDefSettings].redditCredentialSelectedID = selectedCredential?.id
+    store("delete") { try $0.delete(cred.id.uuidString) }
     if previousAuthorization != selectedCredential?.authorizationID {
       updateMe()
     }
   }
 
   func wipeAllCredentials() {
+    let removed = credentials
     withAnimation { publishCredentials([]) }
+    removed.forEach(owners.forget)
     reloadSelectedProfile()
     guard let persistence else { return }
     do {

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-struct BadgeTheme: Codable, Hashable {
+struct BadgeTheme: ThemePart {
   var avatar: AvatarTheme
   @Boxed var authorText: ThemeText
   @Boxed var subColor: ColorSchemes<ThemeColor>
@@ -47,17 +47,16 @@ extension Color {
 }
 
 extension BadgeTheme {
-  init(from decoder: Decoder) throws {
-    let t = badgeTheme
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.avatar = try container.decodeIfPresent(AvatarTheme.self, forKey: .avatar) ?? t.avatar
-    self.authorText = try container.decodeIfPresent(ThemeText.self, forKey: .authorText) ?? t.authorText
-    self.subColor = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .subColor) ?? t.subColor
-    self.flairText = try container.decodeIfPresent(ThemeText.self, forKey: .flairText) ?? t.flairText
-    self.flairBackground = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .flairBackground) ?? t.flairBackground
-    self.statsText = try container.decodeIfPresent(ThemeText.self, forKey: .statsText) ?? t.statsText
-    self.spacing = try container.decodeIfPresent(CGFloat.self, forKey: .spacing) ?? t.spacing
-    self.forceSubsAsTags = try container.decodeIfPresent(Bool.self, forKey: .forceSubsAsTags) ?? t.forceSubsAsTags
+    self.avatar = try container.decode(.avatar, over: base.avatar)
+    self.authorText = try container.decode(.authorText, over: base.authorText)
+    self.subColor = try container.decode(.subColor, over: base.subColor)
+    self.flairText = try container.decode(.flairText, over: base.flairText)
+    self.flairBackground = try container.decode(.flairBackground, over: base.flairBackground)
+    self.statsText = try container.decode(.statsText, over: base.statsText)
+    self.spacing = try container.decode(.spacing, over: base.spacing)
+    self.forceSubsAsTags = try container.decode(.forceSubsAsTags, over: base.forceSubsAsTags)
     self.upvoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .upvoteText)
     self.downvoteText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .downvoteText)
     self.newCommentsText = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .newCommentsText)

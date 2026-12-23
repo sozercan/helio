@@ -1,17 +1,16 @@
 import Foundation
 
-struct ListsTheme: Codable, Hashable {
+struct ListsTheme: ThemePart {
   var bg: ThemeBG
   var foreground: ThemeForegroundBG
   var dividersColors: ColorSchemes<ThemeColor>
 }
 
 extension ListsTheme {
-  init(from decoder: Decoder) throws {
-    let t = defaultTheme.lists
+  init(from decoder: Decoder, over base: Self) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    self.bg = try container.decodeIfPresent(ThemeBG.self, forKey: .bg) ?? t.bg
-    self.foreground = try container.decodeIfPresent(ThemeForegroundBG.self, forKey: .foreground) ?? t.foreground
-    self.dividersColors = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .dividersColors) ?? t.dividersColors
+    self.bg = try container.decode(.bg, over: base.bg)
+    self.foreground = try container.decode(.foreground, over: base.foreground)
+    self.dividersColors = try container.decode(.dividersColors, over: base.dividersColors)
   }
 }

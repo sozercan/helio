@@ -4,14 +4,14 @@ import SwiftUI
 
 struct EditReplyModalComment: View {
   var comment: Comment
+  let account: ScreenAccount?
 
-  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard comment.typePrefix != nil else { return .failed }
-    return await comment.edit(text, credential: credential)
+  func action(text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
+    await comment.edit(text, account: account)
   }
 
   var body: some View {
-    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.data?.name ?? "")", action: action, text: comment.data?.body) {
+    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.fullname)", account: account, action: action, text: comment.data?.body.source) {
       EmptyView()
     }
   }
@@ -19,17 +19,17 @@ struct EditReplyModalComment: View {
 
 struct ReplyModalComment: View {
   var comment: Comment
+  let account: ScreenAccount?
 
-  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard comment.typePrefix != nil else { return .failed }
-    return await comment.reply(text, credential: credential)
+  func action(text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
+    await comment.reply(text, account: account)
   }
 
   var body: some View {
-    ReplyModal(draftKey: comment.data?.name ?? "", action: action) {
+    ReplyModal(draftKey: comment.fullname, account: account, action: action) {
       VStack {
         if let commentHelioData = comment.helioData {
-          CommentLink(indentLines: 0, showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+          CommentLink(indentLines: 0, comment: comment, commentHelioData: commentHelioData, hasReplies: commentHelioData.thread?.replies(to: comment).isEmpty == false)
         }
       }
     }
@@ -38,14 +38,14 @@ struct ReplyModalComment: View {
 
 struct ReplyModalPost: View {
   var post: Post
-  var updateComments: (() -> Void)?
+  let account: ScreenAccount?
 
-  func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    await post.reply(text, credential: credential, updateComments: updateComments)
+  func action(text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
+    await post.reply(text, account: account)
   }
 
   var body: some View {
-    ReplyModal(draftKey: post.data?.name ?? "", action: action) {
+    ReplyModal(draftKey: post.data?.name ?? "", account: account, action: action) {
       EmptyView()
     }
   }
@@ -70,10 +70,10 @@ struct ReplyModal<Content: View>: View {
   @State private var submitError: String?
   @State private var selection: PresentationDetent = .medium
   @Environment(\.useTheme) private var selectedTheme
-  @State private var account = ComposerAccount.selected
+  @State private var account: ScreenAccount?
   @State private var offerRecovery = false
 
-  init(title: String = String(localized: "Replying"), loadingLabel: String = String(localized: "Commenting..."), submitBtnLabel: String = String(localized: "Send"), draftKey: String, action: @escaping (String, RedditCredential) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
+  init(title: String = String(localized: "Replying"), loadingLabel: String = String(localized: "Commenting..."), submitBtnLabel: String = String(localized: "Send"), draftKey: String, account: ScreenAccount?, action: @escaping (String, RedditCredential) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
     self.title = title
     self.loadingLabel = loadingLabel
     self.submitBtnLabel = submitBtnLabel
@@ -81,6 +81,7 @@ struct ReplyModal<Content: View>: View {
     self.draftKey = draftKey
     self.initialText = text ?? ""
     self.action = action
+    self._account = State(initialValue: account)
     self._replyText = State(initialValue: text ?? "")
   }
 
@@ -93,7 +94,7 @@ struct ReplyModal<Content: View>: View {
   }
 
   private func loadDraft() {
-    guard currentDraft == nil, let account, account.currentCredential != nil else { return }
+    guard currentDraft == nil, let account, account.credential != nil else { return }
     let keys = account.draftKeys(for: draftKey)
     let draft = storedDraft(keys: keys) ?? ReplyDraft(context: viewContext)
     draft.thingID = keys.first
@@ -107,7 +108,7 @@ struct ReplyModal<Content: View>: View {
   }
 
   private func recoverDraft() {
-    guard account?.currentCredential != nil, let currentDraft, replyText == initialText,
+    guard account?.credential != nil, let currentDraft, replyText == initialText,
           let old = storedDraft(keys: [draftKey]), let text = old.replyText else { return }
     currentDraft.replyText = text
     replyText = text
@@ -116,7 +117,7 @@ struct ReplyModal<Content: View>: View {
   }
 
   private func submit() {
-    guard !loading, let credential = account?.currentCredential else { return }
+    guard !loading, let credential = account?.credential else { return }
     let trimmed = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return }
     submitError = nil
@@ -204,7 +205,7 @@ struct ReplyModal<Content: View>: View {
         MasterButton(icon: "paperplane.fill", label: submitBtnLabel, height: 48, fullWidth: true, cornerRadius: 16) {
           submit()
         }
-        .disabled(account?.currentCredential == nil || loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .disabled(account?.credential == nil || loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .shrinkOnTap()
         .offset(y: loading || selection == collapsedPresentation ? 90 : 0)
         .animation(spring, value: selection)
@@ -274,7 +275,7 @@ struct ReplyModal<Content: View>: View {
       .navigationTitle(title)
     }
     .interactiveDismissDisabled(loading)
-    .commandTarget(CommandTargets.Target(kind: .modal))
+    .coversWindow()
     .if(!selectedTheme.general.modalsBG.blurry) { $0.presentationBackground(selectedTheme.general.modalsBG.color()) }
     .presentationDetents([.large, .fraction(0.75), .medium, collapsedPresentation], selection: $selection)
     .presentationBackgroundInteraction(.enabled)

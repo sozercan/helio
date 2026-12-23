@@ -4,43 +4,50 @@ import SwiftUI
 
 struct PostLink: View, Equatable, Identifiable {
   static func == (lhs: PostLink, rhs: PostLink) -> Bool {
-    lhs.id == rhs.id && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compactPerSubreddit == rhs.compactPerSubreddit && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.forceNSFW == rhs.forceNSFW
+    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compact == rhs.compact && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
   }
 
-  var id: String
+  let post: Post
+  let helioData: PostHelioData
   weak var controller: UIViewController?
   var repostAvatarRequest: ImageRequest?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary = false
-  let compactPerSubreddit: Bool?
+  let compact: Bool
   let contentWidth: CGFloat
   var defSettings: PostLinkDefSettings = CachedDefaults[.PostLinkDefSettings]
-  var forceNSFW = false
+  var veil: Sensitivity?
+
+  var id: String {
+    post.id
+  }
 
   var body: some View {
-    if compactPerSubreddit ?? defSettings.compactMode.enabled {
+    if compact {
       PostLinkCompact(
-        id: id,
+        post: post,
+        helioData: helioData,
         controller: controller,
         theme: theme,
         showSub: showSub,
         secondary: secondary,
         contentWidth: contentWidth,
         defSettings: defSettings,
-        forceNSFW: forceNSFW,
+        veil: veil,
       )
       .equatable()
     } else {
       PostLinkNormal(
-        id: id,
+        post: post,
+        helioData: helioData,
         controller: controller,
         theme: theme,
         showSub: showSub,
         secondary: secondary,
         contentWidth: contentWidth,
         defSettings: defSettings,
-        forceNSFW: forceNSFW,
+        veil: veil,
       )
       .equatable()
     }
@@ -48,19 +55,20 @@ struct PostLink: View, Equatable, Identifiable {
 }
 
 extension View {
+  func readStyle(isRead: Bool, theme: PostLinkTheme) -> some View {
+    overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: isRead, badge: false), alignment: .topTrailing)
+      .opacity(theme.unseenType == .fade && isRead ? theme.unseenFadeOpacity : 1)
+  }
+
   func postLinkStyle(post: Post, sub: Subreddit, theme: PostLinkTheme, secondary: Bool, readPostOnScroll: Bool) -> some View {
-    let seen = (post.data?.helioSeen ?? false)
-    let fadeReadPosts = theme.unseenType == .fade
-    return self
+    self
       .padding(EdgeInsets(top: theme.innerPadding.vertical, leading: theme.innerPadding.horizontal, bottom: theme.innerPadding.vertical, trailing: theme.innerPadding.horizontal))
       .background {
         PostLinkBG(theme: theme, stickied: post.data?.stickied, secondary: secondary)
       }
-      .overlay(PostLinkGlowDot(unseenType: theme.unseenType, seen: seen, badge: false), alignment: .topTrailing)
       .geometryGroup()
-      .task(id: ObjectIdentifier(post)) { post.joinVoteSync() }
       .contentShape(Rectangle())
-      .opacity(fadeReadPosts && seen ? theme.unseenFadeOpacity : 1)
+      .readStyle(isRead: post.isRead, theme: theme)
       .overlay {
         if !secondary {
           OpenPostHighlight(postID: post.id, cornerRadius: theme.cornerRadius)
@@ -89,9 +97,8 @@ struct ReadOnScrollModifier: ViewModifier {
   func body(content: Content) -> some View {
     if enabled {
       content.onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY <= 0 } action: { scrolledPast in
-        guard scrolledPast, !(post.data?.helioSeen ?? false) else { return }
-        let visitContext = Post.SeenVisitContext.current()
-        Task(priority: .background) { await post.toggleSeen(true, optimistic: true, visitContext: visitContext) }
+        guard scrolledPast, !post.isRead else { return }
+        withAnimation { post.markRead() }
       }
     } else {
       content
@@ -136,11 +143,11 @@ struct OpenPostHighlight: View {
   let postID: String
   let cornerRadius: CGFloat
   var outline = false
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
 
   var body: some View {
-    if isOpenBesideFeed(postID: postID, column: navColumn, in: nav) {
+    if isOpenBesideFeed(postID: postID, place: navPlace, in: nav) {
       let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
       Group {
         if outline {
@@ -187,6 +194,6 @@ struct PostLinkBG: View, Equatable {
 }
 
 @MainActor
-func isOpenBesideFeed(postID: String, column: Router.Column?, in nav: Nav) -> Bool {
-  column == .feed && nav[.posts].showsPostBesideFeed && nav[.posts].postColumn.first?.id == postID
+func isOpenBesideFeed(postID: String, place: NavPlace, in nav: Nav) -> Bool {
+  place == .posts(.feed) && nav[.posts].showsPostBesideFeed && nav[.posts].postColumn.first?.route.post?.id.bareID == postID
 }

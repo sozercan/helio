@@ -102,6 +102,16 @@ extension ScreenAction {
     return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down", content: .menu(flat + nested))
   }
 
+  static func sortSearch(_ sorting: SearchSort, set: @escaping (SearchSort) -> Void) -> ScreenAction {
+    let orders: [Entry] = SearchSort.Order.allCases.map { order in
+      .choice(order.label, isOn: sorting.order == order) { set(SearchSort(order, range: sorting.timeRange ?? .all)) }
+    }
+    let ranges: [Entry] = sorting.timeRange == nil ? [] : SearchSort.TimeRange.allCases.map { range in
+      .choice(range.searchLabel, systemImage: range.icon, isOn: sorting.timeRange == range) { set(SearchSort(sorting.order, range: range)) }
+    }
+    return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: "arrow.up.arrow.down", content: .menu(orders + (ranges.isEmpty ? [] : [.submenu(String(localized: "Time range"), systemImage: "clock", ranges)])))
+  }
+
   static func feedOptions(
     layout: PostLayout,
     layouts: [PostLayout] = PostLayout.allCases,
@@ -128,11 +138,10 @@ extension ScreenAction {
       entries.append(.section("Subreddit", preferenceEntries))
     }
     var seen = Set<String>()
-    let shown = (filters.filter { $0.type == .flair } + filters.filter { $0.type == .custom })
-      .filter { seen.insert($0.pickerKey).inserted }
+    let shown = filters.filter { $0.type == .flair && seen.insert($0.text).inserted }
     if !shown.isEmpty || selected != nil {
       entries.append(.section("Flair", [.choice("All Posts", systemImage: "square.stack", isOn: selected == nil) { select(nil) }]
-          + shown.map { filter in .choice(filter.text, isOn: selected?.pickerKey == filter.pickerKey) { select(filter) } }))
+          + shown.map { filter in .choice(filter.text, isOn: selected?.text == filter.text) { select(filter) } }))
     }
     return ScreenAction(id: .feedOptions, title: "Feed Options", systemImage: selected == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill", content: .menu(entries))
   }
@@ -177,9 +186,9 @@ extension ScreenAction {
     ScreenAction(id: .composeMessage, title: String(localized: "New Message"), systemImage: "square.and.pencil", content: .button(start))
   }
 
-  static func subredditInfo(_ sub: Subreddit, column: Router.Column?, nav: Nav) -> ScreenAction {
-    ScreenAction(id: .subredditInfo, title: "About r/\(sub.data?.display_name ?? sub.id)", systemImage: "info.circle", content: .button { [weak nav] in
-      nav?.to(.reddit(.subInfo(sub)), from: column)
+  static func subredditInfo(_ sub: Subreddit, from place: NavPlace, nav: Nav) -> ScreenAction {
+    ScreenAction(id: .subredditInfo, title: "About r/\(sub.name?.name ?? "")", systemImage: "info.circle", content: .button { [weak nav] in
+      nav?.to(.subredditInfo(sub), from: place)
     })
   }
 

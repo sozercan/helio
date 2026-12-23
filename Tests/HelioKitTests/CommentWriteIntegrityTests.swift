@@ -58,7 +58,7 @@ struct CommentWriteIntegrityTests {
       lastRefresh: Date(),
       userName: "placeholder_user",
     )
-    let api = RedditAPI(session: Session(configuration: configuration), currentAccount: { credential })
+    let api = RedditAPI(session: Session(configuration: configuration))
     return (api, credential)
   }
 
@@ -86,14 +86,14 @@ struct CommentWriteIntegrityTests {
     }
     """
     let (api, credential) = makeAPI(stub: .init(statusCode: 200, body: Data(payload.utf8)))
-    let result = await api.newReply("Hello world", "t3_post1", altCredential: credential)
+    let result = await api.newReply("Hello world", "t3_post1", account: credential)
     guard case let .submitted(comment) = result else {
       Issue.record("Expected .submitted, got \(result)")
       return
     }
-    #expect(comment?.id == "abc123")
-    #expect(comment?.name == "t1_abc123")
-    #expect(comment?.body == "Hello world")
+    #expect(comment.id == "abc123")
+    #expect(comment.name == "t1_abc123")
+    #expect(comment.body == "Hello world")
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
 
@@ -108,7 +108,7 @@ struct CommentWriteIntegrityTests {
     }
     """
     let (api, credential) = makeAPI(stub: .init(statusCode: 200, body: Data(payload.utf8)))
-    let result = await api.newReply("Blocked reply", "t3_post1", altCredential: credential)
+    let result = await api.newReply("Blocked reply", "t3_post1", account: credential)
     #expect(result == .rejected("This thread is locked"))
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
@@ -124,26 +124,26 @@ struct CommentWriteIntegrityTests {
     }
     """
     let (api, credential) = makeAPI(stub: .init(statusCode: 200, body: Data(payload.utf8)))
-    let result = await api.edit(fullname: "t1_abc123", newText: "Updated", altCredential: credential)
+    let result = await api.edit(fullname: "t1_abc123", newText: "Updated", account: credential)
     #expect(result == .rejected("That comment is too old to edit"))
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
 
   @Test func replyDoesNotRetryOnTimeoutOrServerError() async {
     let (timeoutAPI, timeoutCredential) = makeAPI(stub: .init(statusCode: 0, body: Data(), error: URLError(.timedOut)))
-    let timeoutResult = await timeoutAPI.newReply("Hello", "t3_post1", altCredential: timeoutCredential)
+    let timeoutResult = await timeoutAPI.newReply("Hello", "t3_post1", account: timeoutCredential)
     #expect(timeoutResult == .failed)
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
 
     let (serverErrorAPI, serverErrorCredential) = makeAPI(stub: .init(statusCode: 503, body: Data()))
-    let serverResult = await serverErrorAPI.newReply("Hello", "t3_post1", altCredential: serverErrorCredential)
+    let serverResult = await serverErrorAPI.newReply("Hello", "t3_post1", account: serverErrorCredential)
     #expect(serverResult == .failed)
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
 
   @Test func editDoesNotRetryOnTimeout() async {
     let (api, credential) = makeAPI(stub: .init(statusCode: 0, body: Data(), error: URLError(.timedOut)))
-    let result = await api.edit(fullname: "t1_abc123", newText: "Updated", altCredential: credential)
+    let result = await api.edit(fullname: "t1_abc123", newText: "Updated", account: credential)
     #expect(result == .failed)
     #expect(CommentWriteTestProtocol.requests.withLock(\.count) == 1)
   }
@@ -153,13 +153,13 @@ struct CommentWriteIntegrityTests {
     let emptyThings = Data(#"{"json":{"errors":[],"data":{"things":[]}}}"#.utf8)
 
     let (api1, cred1) = makeAPI(stub: .init(statusCode: 200, body: emptyObject))
-    #expect(await api1.newReply("Hi", "t3_post1", altCredential: cred1) == .failed)
+    #expect(await api1.newReply("Hi", "t3_post1", account: cred1) == .failed)
 
     let (api2, cred2) = makeAPI(stub: .init(statusCode: 200, body: emptyThings))
-    #expect(await api2.newReply("Hi", "t3_post1", altCredential: cred2) == .failed)
+    #expect(await api2.newReply("Hi", "t3_post1", account: cred2) == .failed)
 
     let (api3, cred3) = makeAPI(stub: .init(statusCode: 200, body: emptyThings))
-    #expect(await api3.edit(fullname: "t1_abc123", newText: "Updated", altCredential: cred3) == .failed)
+    #expect(await api3.edit(fullname: "t1_abc123", newText: "Updated", account: cred3) == .failed)
   }
 
   @Test func stringDoRequestForwardsAttemptWithoutRetrying() async {
@@ -168,7 +168,7 @@ struct CommentWriteIntegrityTests {
       "\(RedditAPI.redditApiURLBase)/api/comment",
       method: .post,
       params: RedditAPI.NewReplyPayload(text: "Hello", thing_id: "t3_post1"),
-      altCredential: credential,
+      account: credential,
       attempt: RedditAPI.withoutTransientRetries,
     )
     if case .success = result {

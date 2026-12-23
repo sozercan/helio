@@ -27,7 +27,10 @@ struct SettingsBackup: FileDocument {
     FileWrapper(regularFileWithContents: data)
   }
 
-  static func restore(_ data: Data, defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared) throws {
+  static func restore(
+    _ data: Data, defaults: UserDefaults = .standard, collections: UserCollectionsStore = .shared,
+    subredditNames: () -> [String: SubredditName] = { CachedSub.namesByFullname() },
+  ) throws {
     let invalid = CocoaError(.fileReadCorruptFile)
     guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw invalid }
     let settings: [String: Any]
@@ -47,7 +50,7 @@ struct SettingsBackup: FileDocument {
       return value
     }
 
-    if let posts = try check(.PostLinkDefSettings), !PostLinkDefSettings.mediaHeightRange.contains(posts.maxMediaHeightScreenPercentage) {
+    if let posts = try check(.PostLinkDefSettings), !posts.maxMediaHeightScreenPercentage.isValid {
       throw invalid
     }
     _ = try check(.VideoDefSettings)
@@ -61,19 +64,13 @@ struct SettingsBackup: FileDocument {
     if let feed = try check(.SubredditFeedDefSettings), !(1 ... 100).contains(feed.chunkLoadSize) {
       throw invalid
     }
-    if var behavior = try check(.BehaviorDefSettings) {
-      let key = Defaults.Keys.BehaviorDefSettings.name
-      let current = defaults.string(forKey: key).flatMap { try? JSONDecoder().decode(BehaviorDefSettings.self, from: Data($0.utf8)) }
-      behavior.iCloudSyncCredentials = (current ?? BehaviorDefSettings()).iCloudSyncCredentials
-      guard let encoded = try String(bytes: JSONEncoder().encode(behavior), encoding: .utf8) else { throw invalid }
-      validated[key] = encoded
-    }
+    _ = try check(.BehaviorDefSettings)
     let size = Defaults.Keys.contentTextSizeAdjustment.name
     if let raw = settings[size] {
       guard let value = raw as? Int, ContentTextScale.adjustmentRange.contains(value) else { throw invalid }
       validated[size] = value
     }
-    let canvas = Defaults.Keys.canvasSubreddits.name
+    let canvas = SubredditFeedDefSettings.canvasKey
     if let raw = settings[canvas] {
       guard let names = raw as? [String] else { throw invalid }
       validated[canvas] = names
@@ -85,5 +82,6 @@ struct SettingsBackup: FileDocument {
     for (key, value) in validated {
       defaults.set(value, forKey: key)
     }
+    SubredditFeedDefSettings.migrateStored(in: defaults, names: subredditNames)
   }
 }

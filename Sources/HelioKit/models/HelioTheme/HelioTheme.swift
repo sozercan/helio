@@ -3,17 +3,32 @@ import Foundation
 
 struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
   enum CodingKeys: String, CodingKey {
-    case metadata, id, postLinks, posts, comments, lists, general
+    case metadata, id, importID, postLinks, posts, comments, lists, general
   }
 
   private struct Parts: Encodable, Hashable {
     var metadata: HelioThemeMeta
-    var id: String
+    var id: ThemeID
+    var fileID: String
     var postLinks: SubPostsListTheme
     var posts: PostTheme
     var comments: CommentsSectionTheme
     var lists: ListsTheme
     var general: GeneralTheme
+
+    func encode(to encoder: Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(metadata, forKey: .metadata)
+      try container.encode(fileID, forKey: .id)
+      if case let .imported(importID) = id {
+        try container.encode(importID, forKey: .importID)
+      }
+      try container.encode(postLinks, forKey: .postLinks)
+      try container.encode(posts, forKey: .posts)
+      try container.encode(comments, forKey: .comments)
+      try container.encode(lists, forKey: .lists)
+      try container.encode(general, forKey: .general)
+    }
   }
 
   @Boxed private var parts: Parts
@@ -23,9 +38,13 @@ struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
     set { parts.metadata = newValue }
   }
 
-  var id: String {
+  var id: ThemeID {
     get { parts.id }
     set { parts.id = newValue }
+  }
+
+  var fileID: String {
+    parts.fileID
   }
 
   var postLinks: SubPostsListTheme {
@@ -55,14 +74,15 @@ struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
 
   init(
     metadata: HelioThemeMeta = HelioThemeMeta(),
-    id: String = UUID().uuidString,
+    id: ThemeID,
+    fileID: String,
     postLinks: SubPostsListTheme,
     posts: PostTheme,
     comments: CommentsSectionTheme,
     lists: ListsTheme,
     general: GeneralTheme,
   ) {
-    parts = Parts(metadata: metadata, id: id, postLinks: postLinks, posts: posts, comments: comments, lists: lists, general: general)
+    parts = Parts(metadata: metadata, id: id, fileID: fileID, postLinks: postLinks, posts: posts, comments: comments, lists: lists, general: general)
   }
 
   func encode(to encoder: Encoder) throws {
@@ -71,14 +91,16 @@ struct HelioTheme: Codable, Identifiable, Hashable, Defaults.Serializable {
 
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    let fileID = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
     try self.init(
       metadata: container.decode(HelioThemeMeta.self, forKey: .metadata),
-      id: container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString,
-      postLinks: container.decodeIfPresent(SubPostsListTheme.self, forKey: .postLinks) ?? defaultTheme.postLinks,
-      posts: container.decodeIfPresent(PostTheme.self, forKey: .posts) ?? defaultTheme.posts,
-      comments: container.decodeIfPresent(CommentsSectionTheme.self, forKey: .comments) ?? defaultTheme.comments,
-      lists: container.decodeIfPresent(ListsTheme.self, forKey: .lists) ?? defaultTheme.lists,
-      general: container.decodeIfPresent(GeneralTheme.self, forKey: .general) ?? defaultTheme.general,
+      id: .imported(container.decodeIfPresent(UUID.self, forKey: .importID) ?? ThemeID.derived(fromFileID: fileID)),
+      fileID: fileID,
+      postLinks: container.decode(.postLinks, over: defaultTheme.postLinks),
+      posts: container.decode(.posts, over: defaultTheme.posts),
+      comments: container.decode(.comments, over: defaultTheme.comments),
+      lists: container.decode(.lists, over: defaultTheme.lists),
+      general: container.decode(.general, over: defaultTheme.general),
     )
   }
 }

@@ -12,34 +12,32 @@ class Nav: Identifiable, Equatable {
     activeRouter.goBack()
   }
 
-  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil) {
-    let signedInUserName: String? = if activeTab == .me, Thread.isMainThread {
+  func to(_ dest: NavEntry, from place: NavPlace) {
+    let signedInUserName: String? = if place.tab == .me, Thread.isMainThread {
       MainActor.assumeIsolated {
-        let account = RedditCredentialsManager.shared.selectedCredential
-        let profile = RedditCredentialsManager.profile
-        return Self.signedInUserName(account: account?.authorizationID, accountName: account?.userName, profile: profile.authorizationID, profileName: profile.user?.data?.name)
+        RedditCredentialsManager.shared.selectedCredential?.userName
       }
     } else {
       nil
     }
-    to(dest, reset, from: column, signedInUserName: signedInUserName)
+    to(dest, from: place, signedInUserName: signedInUserName)
   }
 
-  static func signedInUserName<Authorization: Equatable>(account: Authorization?, accountName: String?, profile: Authorization?, profileName: String?) -> String? {
-    if let accountName {
-      return accountName
-    }
-    guard let account, profile == account else { return nil }
-    return profileName
-  }
-
-  func to(_ dest: Router.NavDest, _ reset: Bool = false, from column: Router.Column? = nil, signedInUserName: String?) {
+  func to(_ dest: NavEntry, from place: NavPlace, signedInUserName: String?) {
     cancelPendingShareLinkResolution()
-    if activeTab == .me, dest.isProfile(of: signedInUserName) {
-      activeRouter.resetNavPath()
+    if place.tab == .me, dest.route.isProfile(of: signedInUserName) {
+      self[.me].resetNavPath()
       return
     }
-    activeRouter.navigateTo(dest, reset, from: column)
+    if place.tab != activeTab {
+      switchTab(to: place.tab)
+    }
+    self[place.tab].open(dest, from: place.column)
+  }
+
+  var frontPlace: NavPlace {
+    let router = activeRouter
+    return NavPlace(tab: activeTab, column: router.showsPostBesideFeed && !router.postColumn.isEmpty ? .post : .feed)
   }
 
   func present(_ content: PresentingSheet?) {
@@ -47,8 +45,10 @@ class Nav: Identifiable, Equatable {
   }
 
   @ObservationIgnored weak var window: UIWindow?
+  let cover = WindowCover()
+  private(set) var sceneID: String?
 
-  @ObservationIgnored private var lastVisitedFeedByAccount: [UUID: (tab: TabIdentifier, feedName: String)] = [:]
+  @ObservationIgnored private var readingSessions: [UUID: ReadingSessionSnapshot] = [:]
   @ObservationIgnored private var lastVisitedFeedByTab: [TabIdentifier: (accountID: UUID, feedName: String)] = [:]
 
   private static func newRouterForTab(_ tab: TabIdentifier, _ id: UUID) -> Router {
@@ -63,31 +63,31 @@ class Nav: Identifiable, Equatable {
     case posts, inbox, me, search, settings
   }
 
-  enum PresentingSheet: Codable, Hashable, Identifiable, Equatable {
+  enum PresentingSheet: Hashable, Identifiable {
     case onboarding
     case whatsNew
     case redditSignIn(RedditCredential?)
-    case editingCredential(RedditCredential)
-    case selectText(String)
+    case editingCredential(CredentialDraft)
+    case selectText(RedditMarkdown)
     case translateText(String)
-    case report(Post)
-    case crosspost(Post)
+    case report(Post, ScreenAccount?)
+    case crosspost(Post, ScreenAccount?, from: NavPlace)
     case userTag(String)
-    case composeMessage(String)
+    case composeMessage(String, ScreenAccount?)
 
     var id: String {
       var newID = ""
       switch self {
-      case let .editingCredential(cred): newID = cred.id.uuidString
+      case let .editingCredential(draft): newID = draft.id.uuidString
       case .onboarding: newID = "onboarding"
       case .whatsNew: newID = "whats-new"
       case let .redditSignIn(cred): newID = "reddit-sign-in-\(cred?.id.uuidString ?? "new")"
       case let .selectText(text): newID = "select-text-\(text.hashValue)"
       case let .translateText(text): newID = "translate-text-\(text.hashValue)"
-      case let .report(post): newID = "report-\(post.id)"
-      case let .crosspost(post): newID = "crosspost-\(post.id)"
+      case let .report(post, _): newID = "report-\(post.id)"
+      case let .crosspost(post, _, _): newID = "crosspost-\(post.id)"
       case let .userTag(name): newID = "user-tag-\(name)"
-      case let .composeMessage(name): newID = "compose-\(name)"
+      case let .composeMessage(name, _): newID = "compose-\(name)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }
@@ -113,7 +113,7 @@ class Nav: Identifiable, Equatable {
     didSet {
       if ReadingSessionStore.latestFeedName(in: self[activeTab].fullPath) != nil,
          let entry = lastVisitedFeedByTab[activeTab],
-         entry.accountID == Defaults[.GeneralDefSettings].redditCredentialSelectedID
+         entry.accountID == RedditCredentialsManager.selectedAccountID
       {
         recordVisitedFeed(entry.feedName, for: activeTab, isExplicitSelection: false)
       }
@@ -133,9 +133,10 @@ class Nav: Identifiable, Equatable {
     }
   }
 
+  @ObservationIgnored var appSheet: () -> PresentingSheet? = { nil }
   var presentingSheetsQueue: [PresentingSheet] = []
   var presentingSheet: PresentingSheet? {
-    get { presentingSheetsQueue.isEmpty ? nil : presentingSheetsQueue[0] }
+    get { presentingSheetsQueue.first ?? appSheet() }
     set {
       if let newValue {
         if !presentingSheetsQueue.isEmpty, presentingSheetsQueue.first == newValue {
@@ -163,6 +164,7 @@ class Nav: Identifiable, Equatable {
     for (tab, router) in routers {
       observeFeedNavigation(on: router, tab: tab)
     }
+    cover.nav = self
   }
 
   private func observeFeedNavigation(on router: Router, tab: TabIdentifier) {
@@ -182,39 +184,65 @@ class Nav: Identifiable, Equatable {
   }
 
   private func recordVisitedFeed(_ feedName: String, for tab: TabIdentifier, isExplicitSelection: Bool) {
-    guard let accountID = Defaults[.GeneralDefSettings].redditCredentialSelectedID else { return }
+    guard let accountID = RedditCredentialsManager.selectedAccountID else { return }
     if !isExplicitSelection, lastVisitedFeedByTab[tab]?.accountID != accountID {
       return
     }
-    lastVisitedFeedByAccount[accountID] = (tab, feedName)
     lastVisitedFeedByTab[tab] = (accountID, feedName)
-    guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return }
-    let openPost = ReadingSessionStore.latestPostReference(in: self[tab].fullPath)
-    ReadingSessionStore.save(feedName: feedName, accountID: accountID, openPost: openPost)
+    let previous = readingSession(for: accountID)
+    keep(ReadingSessionSnapshot(
+      accountID: accountID,
+      feedName: feedName,
+      savedAt: Date(),
+      openPost: ReadingSessionStore.latestPostReference(in: self[tab].fullPath),
+      scrollAnchorID: previous?.feedName == feedName ? previous?.scrollAnchorID : nil,
+    ))
   }
 
-  func currentFeedName(for accountID: UUID?) -> String? {
-    guard let accountID else { return nil }
-    return lastVisitedFeedByAccount[accountID]?.feedName
-  }
-
-  func currentSessionSnapshot(for accountID: UUID?) -> (feedName: String, openPost: ReadingSessionPostRef?)? {
-    guard let accountID, let entry = lastVisitedFeedByAccount[accountID] else { return nil }
-    let tabEntry = lastVisitedFeedByTab[entry.tab]
-    let openPost: ReadingSessionPostRef? = if tabEntry?.accountID == accountID, tabEntry?.feedName == entry.feedName {
-      ReadingSessionStore.latestPostReference(in: self[entry.tab].fullPath)
-    } else {
-      nil
+  private func keep(_ session: ReadingSessionSnapshot) {
+    readingSessions[session.accountID] = session
+    if Defaults[.BehaviorDefSettings].restoreReadingSession {
+      ReadingSessionStore.save(session, window: sceneID)
     }
-    return (entry.feedName, openPost)
   }
 
-  func navigateTo(_ tab: TabIdentifier, _ dest: Router.NavDest, _ reset: Bool = true) {
+  func attach(sceneID: String) -> Bool {
+    guard self.sceneID != sceneID else { return false }
+    self.sceneID = sceneID
+    guard Defaults[.BehaviorDefSettings].restoreReadingSession else { return false }
+    let hasSavedPlace = RedditCredentialsManager.selectedAccountID.flatMap { ReadingSessionStore.windowSession(accountID: $0, window: sceneID) } != nil
+    saveReadingSessions()
+    return hasSavedPlace
+  }
+
+  func readingSession(for accountID: UUID) -> ReadingSessionSnapshot? {
+    if let session = readingSessions[accountID] {
+      return session
+    }
+    return Defaults[.BehaviorDefSettings].restoreReadingSession ? ReadingSessionStore.load(accountID: accountID, window: sceneID) : nil
+  }
+
+  func saveReadingSessions() {
+    readingSessions.values.forEach(keep)
+  }
+
+  func saveScrollAnchor(_ anchorID: String?, in feedName: String) {
+    guard let accountID = RedditCredentialsManager.selectedAccountID, var session = readingSession(for: accountID), session.feedName == feedName else { return }
+    session.scrollAnchorID = anchorID
+    keep(session)
+  }
+
+  func forgetReadingSession(for accountID: UUID) {
+    readingSessions[accountID] = nil
+    lastVisitedFeedByTab = lastVisitedFeedByTab.filter { $0.value.accountID != accountID }
+  }
+
+  func navigateTo(_ tab: TabIdentifier, _ dest: NavEntry, _ reset: Bool = true) {
     cancelPendingShareLinkResolution()
     if tab != activeTab {
       switchTab(to: tab)
     }
-    if tab == .settings, case .setting = dest {
+    if tab == .settings, case .setting = dest.route {
       self[tab].firstSelected = dest
     } else {
       routers[tab]?.navigateTo(dest, reset)
@@ -222,23 +250,23 @@ class Nav: Identifiable, Equatable {
   }
 
   func openIncomingFeed(named name: String) {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: name)))
+    let dest = NavEntry.feed(Subreddit(name: name))
     let router = self[.posts]
     if activeTab == .posts {
-      if router.fullPath.last?.isSameFeed(as: dest) == true {
+      if router.fullPath.last == dest {
         return
       }
-      if router.showsPostBesideFeed, router.feedPanePath.last?.isSameFeed(as: dest) == true {
+      if router.showsPostBesideFeed, router.feedPanePath.last == dest {
         return
       }
-    } else if router.firstSelected?.isSameFeed(as: dest) == true {
+    } else if router.firstSelected == dest {
       selectFeed(dest, popToFeed: true)
       return
     }
     navigateTo(.posts, dest, activeTab != .posts)
   }
 
-  func selectFeed(_ dest: Router.NavDest, popToFeed: Bool = false) {
+  func selectFeed(_ dest: NavEntry, popToFeed: Bool = false) {
     cancelPendingShareLinkResolution()
     if activeTab != .posts {
       switchTab(to: .posts)
@@ -285,24 +313,22 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func webLinkTarget(for url: URL, from column: Router.Column?, source: WebLinkSource) -> WebLinkTarget {
+  func webLinkTarget(for url: URL, from place: NavPlace, source: WebLinkSource) -> WebLinkTarget {
     if source != .incoming, Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser {
       return .system(Self.defaultBrowserURL(for: url))
     }
     guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return .system(url) }
-    if source == .contentWarning || opensWebPageInApp(from: column) {
+    if source == .contentWarning || Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions
+      || (source != .incoming && place.tab == .posts && self[.posts].showsPostBesideFeed)
+    {
       return .webPage
     }
     return .safariView
   }
 
   private static func defaultBrowserURL(for url: URL) -> URL {
-    guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-    if parts.scheme == "helioapp", parts.host?.isEmpty == false {
-      parts.scheme = "https"
-      guard let restored = parts.url, !isImageUrl(restored.absoluteString) else { return url }
-    }
-    guard let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
+    guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+          let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
           let webURL = parts.url else { return url }
     guard var target = URLComponents(string: unwrapRedirectWrapperURL(webURL.absoluteString)),
           let host = target.host?.lowercased(),
@@ -314,12 +340,54 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func openWebFallback(_ url: URL, from column: Router.Column?, source: WebLinkSource = .link) {
-    switch webLinkTarget(for: url, from: column, source: source) {
+  private func openWeb(_ url: URL, from place: NavPlace, source: WebLinkSource = .link) {
+    if isImageUrl(url.absoluteString) {
+      let viewer = UIHostingController(rootView: ImageView(url: url))
+      viewer.overrideUserInterfaceStyle = .dark
+      (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(viewer, animated: true)
+    } else {
+      openWebFallback(url, from: place, source: source)
+    }
+  }
+
+  @MainActor
+  func openIncoming(_ link: AppURL) {
+    switch link {
+    case let .reddit(.subreddit(name)):
+      openIncomingFeed(named: name)
+    case let .reddit(.shareLink(shareURL)):
+      resolveShareLink(shareURL, from: frontPlace) { [weak self] resolved in
+        guard let self, let link = AppURL(resolved) else { return }
+        if case .reddit(.shareLink) = link {
+          self.openWebFallback(shareURL, from: frontPlace, source: .incoming)
+        } else {
+          withAnimation { self.openIncoming(link) }
+        }
+      }
+    case let .reddit(target):
+      if let dest = Self.destination(for: target) {
+        navigateTo(.posts, dest, activeTab != .posts)
+      }
+    case let .web(url):
+      openWeb(url, from: frontPlace, source: .incoming)
+    case let .credential(appID, appSecret):
+      if case .editingCredential = presentingSheet {
+        return
+      }
+      let account = RedditCredentialsManager.shared.account(forAPIApp: appID)
+      present(.editingCredential(CredentialDraft(account ?? RedditCredential(), app: .init(id: appID, secret: appSecret))))
+    case .themeFile:
+      break
+    }
+  }
+
+  @MainActor
+  func openWebFallback(_ url: URL, from place: NavPlace, source: WebLinkSource = .link) {
+    switch webLinkTarget(for: url, from: place, source: source) {
     case let .system(target):
       UIApplication.shared.open(target)
     case .webPage:
-      withAnimation { to(.web(url), from: column) }
+      withAnimation { to(.web(url), from: place) }
     case .safariView:
       let vc = SFSafariViewController(url: url)
       (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(vc, animated: true)
@@ -327,7 +395,7 @@ class Nav: Identifiable, Equatable {
   }
 
   @MainActor
-  func resolveShareLink(_ shareURL: URL, from column: Router.Column?, onResolution: (@MainActor (URL) -> Void)? = nil) {
+  func resolveShareLink(_ shareURL: URL, from place: NavPlace, onResolution: (@MainActor (URL) -> Void)? = nil) {
     cancelPendingShareLinkResolution()
     let generation = shareLinkGeneration
     shareLinkTask = Task { @MainActor [weak self] in
@@ -336,32 +404,36 @@ class Nav: Identifiable, Equatable {
       if let onResolution {
         onResolution(resolved ?? shareURL)
       } else if let resolved, let dest = Self.linkDestination(for: resolved) {
-        if self.activeTab == .posts {
-          withAnimation { self.to(dest, from: column) }
+        if place.tab == .posts {
+          withAnimation { self.to(dest, from: place) }
         } else {
           withAnimation { self.navigateTo(.posts, dest, true) }
         }
       } else {
-        self.openWebFallback(shareURL, from: column)
+        self.openWebFallback(shareURL, from: place)
       }
     }
   }
 
   @MainActor
-  func openLink(_ url: URL, from column: Router.Column?) {
+  func openLink(_ url: URL, from place: NavPlace) {
     cancelPendingShareLinkResolution()
-    let parsed = parseRedditURL(Self.appLink(for: url))
-    if case let .shareLink(shareURL) = parsed {
-      resolveShareLink(shareURL, from: column)
-      return
-    }
-    let dest = Self.linkDestination(for: url)
-    if let dest, activeTab == .posts {
-      withAnimation { to(dest, from: column) }
-    } else if let dest {
-      withAnimation { navigateTo(.posts, dest, true) }
-    } else {
-      openWebFallback(url, from: column)
+    switch AppURL(url) {
+    case let .reddit(.shareLink(shareURL)):
+      resolveShareLink(shareURL, from: place)
+    case let .reddit(target):
+      guard let dest = Self.destination(for: target) else { return }
+      withAnimation {
+        if place.tab == .posts {
+          to(dest, from: place)
+        } else {
+          navigateTo(.posts, dest, true)
+        }
+      }
+    case let .web(webURL):
+      openWeb(webURL, from: place)
+    case .credential, .themeFile, nil:
+      break
     }
   }
 
@@ -373,26 +445,19 @@ class Nav: Identifiable, Equatable {
     #endif
   }()
 
-  @MainActor
-  private func opensWebPageInApp(from column: Router.Column?) -> Bool {
-    if Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions {
-      return true
-    }
-    return column != nil && activeTab == .posts && self[.posts].showsPostBesideFeed
+  static func linkDestination(for url: URL) -> NavEntry? {
+    guard case let .reddit(target) = AppURL(url) else { return nil }
+    return destination(for: target)
   }
 
-  static func linkDestination(for url: URL) -> Router.NavDest? {
-    switch parseRedditURL(appLink(for: url)) {
-    case let .post(postID, subID): .reddit(.post(Post(id: postID, subID: subID)))
-    case let .comment(commentID, postID, subID): .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID))
-    case let .subreddit(name): .reddit(.subFeed(Subreddit(id: name)))
-    case let .user(username): .reddit(.user(User(id: username)))
-    default: nil
+  private static func destination(for target: RedditURLType) -> NavEntry? {
+    switch target {
+    case let .post(postID, subreddit): .post(Post(id: postID, subreddit: subreddit))
+    case let .comment(commentID, postID, subreddit): .post(Post(id: postID, subreddit: subreddit), comment: ThingID(.comment, commentID))
+    case let .subreddit(name): .feed(Subreddit(name: name))
+    case let .user(username): Author(username).profile
+    case .shareLink, .youtube, .other: nil
     }
-  }
-
-  static func appLink(for url: URL) -> String {
-    url.absoluteString.replacingOccurrences(of: #"^https?://(www\.|old\.)?reddit\.com/"#, with: "helioapp://", options: .regularExpression)
   }
 }
 
@@ -403,12 +468,12 @@ extension View {
 }
 
 private struct ColumnLinkOpener: ViewModifier {
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
     content.environment(\.openURL, OpenURLAction { url in
-      nav.openLink(url, from: navColumn)
+      nav.openLink(url, from: navPlace)
       return .handled
     })
   }

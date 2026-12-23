@@ -119,11 +119,8 @@ struct Search: View {
       UserLink(user: user)
     case let .post(post):
       if let helioData = post.helioData {
-        let blur = feedDefSettings.effectiveBlurNSFW(for: post.data, globalDefault: postLinkDefSettings.blurNSFW)
-        PostLink(id: post.id, theme: theme.postLinks, showSub: true, compactPerSubreddit: nil, contentWidth: contentWidth, defSettings: postLinkDefSettings.withBlurNSFW(blur))
-          .environment(\.contextPost, post)
-          .environment(\.contextSubreddit, search.subreddit)
-          .environment(\.contextPostHelioData, helioData)
+        let veil = feedDefSettings.veil(for: post.data, blurNSFW: postLinkDefSettings.blurNSFW, blurSpoilers: postLinkDefSettings.blurNSFW)
+        PostLink(post: post, helioData: helioData, theme: theme.postLinks, showSub: true, compact: helioData.layout == .compact, contentWidth: contentWidth, defSettings: postLinkDefSettings, veil: veil)
       }
     case .multi, .message, .comment:
       EmptyView()
@@ -191,7 +188,7 @@ struct Search: View {
       .listStyle(.plain)
       .modifier(DropsFilteredPosts(manager: search.manager))
       .attachViewControllerToRouter(tabID: .search)
-      .injectInTabDestinations()
+      .injectInTabDestinations(.tab(.search))
       .scrollDismissesKeyboard(.automatic)
       .searchable(text: $query.text, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
       .searchFocused($searchFocused)
@@ -205,8 +202,7 @@ struct Search: View {
       .navigationTitle("Search")
       .readableWidth()
       .relayoutPosts({ search.posts }, contentWidth: contentWidth, theme: theme)
-      .onChange(of: contentWidth, initial: true) { search.manager.contentWidth = contentWidth }
-      .onChange(of: windowMetrics.size.height, initial: true) { search.manager.windowHeight = windowMetrics.size.height }
+      .onChange(of: PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height), initial: true) { search.manager.surface = $1 }
       .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
       .onChange(of: feedDefSettings.preferredSearchSort) { _, value in query.sorting = value }
       .onChange(of: query) { search.run(query) }
@@ -219,7 +215,7 @@ struct Search: View {
           presentSearchField()
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .search, refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
+      .commandTarget(CommandTargets.Target(kind: .search, place: .tab(.search), refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
       .onChange(of: nav.searchFocusRequest) {
         presentSearchField()
       }

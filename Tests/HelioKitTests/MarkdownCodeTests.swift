@@ -18,7 +18,7 @@ struct MarkdownCodeTests {
 
   @Test func leavesURLsInsideCodeAlone() {
     let text = "`https://example.com/page` and https://example.com/other"
-    #expect(MarkdownUtil.formatForMarkdown(text) == "`https://example.com/page` and [https://example.com/other](helioapp://example.com/other)")
+    #expect(MarkdownUtil.formatForMarkdown(text) == "`https://example.com/page` and [https://example.com/other](https://example.com/other)")
     let fenced = "```swift\nlet url = \"https://i.imgur.com/a.gif\"\n```"
     #expect(MarkdownUtil.formatForMarkdown(fenced) == fenced)
   }
@@ -101,7 +101,7 @@ struct MarkdownCodeTests {
   }
 
   @Test func keepsBareURLsOffAdjacentCodeSpans() {
-    #expect(MarkdownUtil.formatForMarkdown("https://example.com` a `tail") == "[https://example.com](helioapp://example.com)` a `tail")
+    #expect(MarkdownUtil.formatForMarkdown("https://example.com` a `tail") == "[https://example.com](https://example.com)` a `tail")
     let image = MarkdownUtil.formatForMarkdown("https://i.imgur.com/a.gif?x=`b`")
     #expect(image.hasSuffix("`b`"))
     #expect(image.components(separatedBy: "`b`").count == 2)
@@ -114,20 +114,20 @@ struct MarkdownCodeTests {
 
 struct MarkdownLinkTextTests {
   @Test func leavesURLsAndMentionsInsideLinkTextAlone() {
-    #expect(MarkdownUtil.formatForMarkdown("[see https://example.com/page](https://example.com/page)") == "[see https://example.com/page](helioapp://example.com/page)")
-    #expect(MarkdownUtil.formatForMarkdown("[ask u/someone in r/swift](https://example.com)") == "[ask u/someone in r/swift](helioapp://example.com)")
-    #expect(MarkdownUtil.formatForMarkdown("[look https://example.com/a.png](https://example.com/a.png)") == "[look https://example.com/a.png](helioapp://example.com/a.png)")
+    #expect(MarkdownUtil.formatForMarkdown("[see https://example.com/page](https://example.com/page)") == "[see https://example.com/page](https://example.com/page)")
+    #expect(MarkdownUtil.formatForMarkdown("[ask u/someone in r/swift](https://example.com)") == "[ask u/someone in r/swift](https://example.com)")
+    #expect(MarkdownUtil.formatForMarkdown("[look https://example.com/a.png](https://example.com/a.png)") == "[look https://example.com/a.png](https://example.com/a.png)")
     let relative = "[see u/someone](/r/swift/wiki)"
     #expect(MarkdownUtil.formatForMarkdown(relative) == relative)
   }
 
   @Test func stillLinksBareURLsAndMentionsBesideLinks() {
     let text = "[docs](https://example.com/docs) then https://example.com/other and u/someone"
-    #expect(MarkdownUtil.formatForMarkdown(text) == "[docs](helioapp://example.com/docs) then [https://example.com/other](helioapp://example.com/other) and [u/someone](helioapp://u/someone)")
+    #expect(MarkdownUtil.formatForMarkdown(text) == "[docs](https://example.com/docs) then [https://example.com/other](https://example.com/other) and [u/someone](helioapp://u/someone)")
   }
 
   @Test func stopsABareURLAtATableCellBorder() {
-    #expect(MarkdownUtil.formatForMarkdown("| https://example.com | b |") == "| [https://example.com](helioapp://example.com) | b |")
+    #expect(MarkdownUtil.formatForMarkdown("| https://example.com | b |") == "| [https://example.com](https://example.com) | b |")
   }
 
   @Test func hidesSpoilersThatWrapOntoAnotherLine() {
@@ -149,6 +149,6 @@ struct MarkdownLinkTextTests {
 struct MarkdownPlainTextTests {
   @Test func copiesTheWordsTheReaderSees() {
     let text = "**Bold** and *italic* with [a link](https://example.com) and >!a secret!<\n\n> quoted"
-    #expect(MarkdownUtil.plainText(text) == "Bold and italic with a link and a secret\n\nquoted")
+    #expect(RedditMarkdown(text).plainText == "Bold and italic with a link and a secret\n\nquoted")
   }
 }

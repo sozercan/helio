@@ -1,22 +1,25 @@
 import Foundation
 
 enum InboxNotificationTarget: Equatable, Sendable {
-  case comment(subreddit: String, postID: String, fullname: String)
+  case comment(PostRef)
   case message(String)
 
   init?(message: MessageData) {
-    self.init(fullname: message.name, subreddit: message.subreddit, postID: message.context.flatMap(getPostId))
+    switch InboxItem(message) {
+    case let .privateMessage(id): self.init(fullname: id.fullname, subreddit: nil, postID: nil)
+    case let .comment(id, _, place): self.init(fullname: id.fullname, subreddit: place?.subreddit, postID: place?.postID)
+    }
   }
 
   init?(fullname: String?, subreddit: String?, postID: String?) {
     guard let fullname else { return nil }
     if fullname.wholeMatch(of: /t4_[a-zA-Z0-9]+/) != nil {
       self = .message(fullname)
-    } else if fullname.wholeMatch(of: /t1_[a-zA-Z0-9]+/) != nil,
+    } else if fullname.wholeMatch(of: /t1_[a-zA-Z0-9]+/) != nil, let comment = ThingID(fullname: fullname),
               let subreddit, subreddit.wholeMatch(of: /[a-zA-Z0-9_-]+/) != nil,
               let postID, postID.wholeMatch(of: /[a-zA-Z0-9]+/) != nil
     {
-      self = .comment(subreddit: subreddit, postID: postID, fullname: fullname)
+      self = .comment(PostRef(postID: postID, subreddit: subreddit, comment: comment))
     } else {
       return nil
     }
@@ -28,8 +31,8 @@ enum InboxNotificationTarget: Equatable, Sendable {
 
   var userInfo: [String: String] {
     switch self {
-    case let .comment(subreddit, postID, fullname):
-      ["subreddit": subreddit, "postID": postID, "fullname": fullname]
+    case let .comment(ref):
+      ["subreddit": ref.subreddit?.name, "postID": ref.id.bareID, "fullname": ref.comment?.fullname].compactMapValues(\.self)
     case let .message(fullname):
       ["fullname": fullname]
     }
@@ -53,7 +56,7 @@ struct InboxRoute {
 
 extension WindowState {
   var isInboxReplyBlocked: Bool {
-    replies.subject != nil || commandTargets.isCoveredObservably(nav: nav)
+    replies.subject != nil || nav.cover.isShown
   }
 
   func takePendingInboxReply(for authorization: RedditCredential.AuthorizationID?, composing: Bool) -> MessageData? {
@@ -73,9 +76,9 @@ extension Nav {
   func openInboxNotification(_ target: InboxNotificationTarget?, for authorization: RedditCredential.AuthorizationID) {
     self[.inbox].fullPath = []
     switch target {
-    case let .comment(subreddit, postID, fullname):
+    case let .comment(ref):
       inboxRoute = InboxRoute()
-      navigateTo(.inbox, .reddit(.postHighlighted(Post(id: postID, subID: subreddit), fullname)))
+      navigateTo(.inbox, NavEntry(.post(ref)))
     case let .message(fullname):
       inboxRoute = InboxRoute(message: fullname, authorization: authorization)
       activeTab = .inbox

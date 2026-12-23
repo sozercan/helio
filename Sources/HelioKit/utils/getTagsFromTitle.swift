@@ -7,12 +7,16 @@ func getTagsFromTitle(_ data: PostData, uncoloredFlair: PostLinkTheme.TitleFlair
 }
 
 func getTagsFromTitleRaw(_ data: PostData, uncoloredFlair: PostLinkTheme.TitleFlair? = nil) -> [PrependTag] {
-  var tags: [PrependTag] = []
-  if data.over_18 ?? false {
-    if let colors = uncoloredFlair, let background = colors.nsfwBackground {
-      tags.append(.init(label: "NSFW", bgColor: background.uiColor(), textColor: colors.text.uiColor()))
-    } else {
-      tags.append(.init(label: "NSFW", bgColor: UIColor(.red.opacity(0.9)), textColor: .white))
+  var tags = data.sensitivity.map { kind in
+    switch kind {
+    case .nsfw:
+      if let colors = uncoloredFlair, let background = colors.nsfwBackground {
+        PrependTag(label: kind.label, bgColor: background.uiColor(), textColor: colors.text.uiColor())
+      } else {
+        PrependTag(label: kind.label, bgColor: UIColor(.red.opacity(0.9)), textColor: .white)
+      }
+    case .spoiler:
+      PrependTag(neutral: kind.label, uncolored: uncoloredFlair)
     }
   }
   if let flair = Post.extractFlairData(data: data, uncolored: uncoloredFlair) {

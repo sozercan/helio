@@ -138,7 +138,7 @@ struct VideoExporterTests {
     let player = try #require(holder.player)
     player.defaultRate = 1.0
 
-    let video = SharedVideo.get(url: url, size: CGSize(width: 1280, height: 720))
+    let video = SharedVideo.get(url: url, size: MediaSize(width: 1280, height: 720))
     let lightbox = LightBoxVideo(video: video, holder: holder)
     lightbox.activate()
     lightbox.playbackRate = 2.0

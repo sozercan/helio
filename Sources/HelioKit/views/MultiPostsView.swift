@@ -3,18 +3,18 @@ import SwiftUI
 
 struct MultiPostsView: View {
   var multi: Multi
+  let state: ScreenState
 
   @Environment(\.useTheme) private var selectedTheme
   @Default(.SubredditFeedDefSettings) var subFeedSettings
 
-  func caller(_ lastElementId: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let sorting, let result = await multi.fetchPosts(sort: sorting, after: lastElementId, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let newPosts = result.0 {
-      return (newPosts, result.1)
+  private static func fetcher(for multi: Multi) -> FeedItemsManager.ItemsFetchFn {
+    { after, sorting, _, _, context in
+      await multi.fetchPosts(sort: sorting ?? .best, after: after, surface: context.surface, limit: context.limit, account: context.credential, visibility: context.visibility)
     }
-    return nil
   }
 
   var body: some View {
-    RedditListingFeed(feedId: multi.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "m/" : "")\(multi.data?.name ?? "Multi")", theme: selectedTheme.postLinks.bg, fetch: caller, initialSorting: subFeedSettings.preferredSort, disableSearch: true, sessionFeedName: ReadingSessionStore.feedIdentifier(for: .reddit(.multiFeed(multi))), hideReadPosts: true, hideFilteredSubreddits: true, hideFilteredContent: true, stateOwner: multi)
+    RedditListingFeed(feedId: multi.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "m/" : "")\(multi.data?.name ?? "Multi")", theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: multi), initialSorting: subFeedSettings.preferredSort, disableSearch: true, sessionFeedName: ReadingSessionStore.feedIdentifier(for: .multi(multi)), hideReadPosts: true, hideFilteredSubreddits: true, hideFilteredContent: true, state: state)
   }
 }

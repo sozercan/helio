@@ -4,9 +4,8 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var openLinksInDefaultBrowser: Bool = false
   var openYoutubeApp: Bool = false
   var enableSwipeAnywhere: Bool = false
-  var preferenceDefaultFeed: String = "subList"
+  var preferenceDefaultFeed: Feed?
   var doLiveText: Bool = true
-  var iCloudSyncCredentials: Bool = true
   var restoreReadingSession: Bool = false
   var haptics: Bool = true
 
@@ -16,7 +15,6 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     case enableSwipeAnywhere
     case preferenceDefaultFeed
     case doLiveText
-    case iCloudSyncCredentials
     case restoreReadingSession
     case haptics
   }
@@ -25,9 +23,8 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     openLinksInDefaultBrowser: Bool = false,
     openYoutubeApp: Bool = false,
     enableSwipeAnywhere: Bool = false,
-    preferenceDefaultFeed: String = "subList",
+    preferenceDefaultFeed: Feed? = nil,
     doLiveText: Bool = true,
-    iCloudSyncCredentials: Bool = true,
     restoreReadingSession: Bool = false,
     haptics: Bool = true,
   ) {
@@ -36,7 +33,6 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     self.enableSwipeAnywhere = enableSwipeAnywhere
     self.preferenceDefaultFeed = preferenceDefaultFeed
     self.doLiveText = doLiveText
-    self.iCloudSyncCredentials = iCloudSyncCredentials
     self.restoreReadingSession = restoreReadingSession
     self.haptics = haptics
   }
@@ -46,9 +42,9 @@ struct BehaviorDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
     openLinksInDefaultBrowser = try container.decodeIfPresent(Bool.self, forKey: .openLinksInDefaultBrowser) ?? false
     openYoutubeApp = try container.decodeIfPresent(Bool.self, forKey: .openYoutubeApp) ?? false
     enableSwipeAnywhere = try container.decodeIfPresent(Bool.self, forKey: .enableSwipeAnywhere) ?? false
-    preferenceDefaultFeed = try container.decodeIfPresent(String.self, forKey: .preferenceDefaultFeed) ?? "subList"
+    let launchFeed = try container.decodeIfPresent(String.self, forKey: .preferenceDefaultFeed) ?? "subList"
+    preferenceDefaultFeed = launchFeed == "subList" ? nil : Feed(key: launchFeed) ?? Feed(named: launchFeed)
     doLiveText = try container.decodeIfPresent(Bool.self, forKey: .doLiveText) ?? true
-    iCloudSyncCredentials = try container.decodeIfPresent(Bool.self, forKey: .iCloudSyncCredentials) ?? true
     restoreReadingSession = try container.decodeIfPresent(Bool.self, forKey: .restoreReadingSession) ?? false
     haptics = try container.decodeIfPresent(Bool.self, forKey: .haptics) ?? true
   }

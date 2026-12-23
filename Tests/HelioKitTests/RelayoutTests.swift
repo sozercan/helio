@@ -1,3 +1,4 @@
+import Defaults
 import Foundation
 import Nuke
 import Testing
@@ -40,8 +41,8 @@ struct RelayoutTests {
   @Test func compactRowsGiveTitlesTheFullLineAtAccessibilitySizes() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    let regular = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .large)
-    let huge = getPostDimensions(post: post, helioData: post.helioData, columnWidth: 400, rawTheme: theme, compact: true, dynamicTypeSize: .accessibility3)
+    let regular = getPostDimensions(post: post, helioData: post.helioData, surface: .fixture(400), rawTheme: theme, compact: true, dynamicTypeSize: .large)
+    let huge = getPostDimensions(post: post, helioData: post.helioData, surface: .fixture(400), rawTheme: theme, compact: true, dynamicTypeSize: .accessibility3)
     let thumb = try #require(regular.mediaSize)
 
     #expect(!regular.compactMediaBelowTitle)
@@ -67,7 +68,7 @@ struct RelayoutTests {
       return
     }
     #expect(after === before)
-    #expect(post.helioData?.layoutWidth == 900)
+    #expect(post.helioData?.surface?.width == 900)
   }
 
   @Test func relayoutKeepsEmbeddedReposts() throws {
@@ -77,16 +78,12 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(before) = post.helioData?.extractedMedia else { Issue.record("expected a repost")
-      return
-    }
+    let before = try #require(post.helioData?.crosspostOriginal)
 
     post.relayout(contentWidth: 900, theme: theme)
-    guard case let .repost(after) = post.helioData?.extractedMedia else { Issue.record("expected a repost")
-      return
-    }
+    let after = try #require(post.helioData?.crosspostOriginal)
     #expect(after === before)
-    #expect(after.helioData?.layoutWidth == 900)
+    #expect(after.helioData?.surface?.width == 900)
   }
 
   @Test func thePostPageRebuildsTheCrosspostAfterARefresh() throws {
@@ -96,14 +93,10 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(before) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let before = try #require(post.pageLayout(on: .fixture(900), theme: theme)?.crosspostOriginal)
 
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(after) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let after = try #require(post.pageLayout(on: .fixture(900), theme: theme)?.crosspostOriginal)
     #expect(after !== before)
   }
 
@@ -114,14 +107,10 @@ struct RelayoutTests {
     let post = Post(id: data.id)
     post.data = data
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    guard case let .repost(original) = post.pageLayout(contentWidth: 900, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let original = try #require(post.pageLayout(on: .fixture(900), theme: theme)?.crosspostOriginal)
     original.data?.saved = true
 
-    guard case let .repost(resized) = post.pageLayout(contentWidth: 700, theme: theme)?.media else { Issue.record("expected a repost")
-      return
-    }
+    let resized = try #require(post.pageLayout(on: .fixture(700), theme: theme)?.crosspostOriginal)
     #expect(resized.data?.saved == true)
   }
 
@@ -147,7 +136,7 @@ struct RelayoutTests {
   @Test func relayoutForAnotherPresentationRecomputes() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    post.relayout(contentWidth: 400, theme: theme, secondary: true)
+    post.relayout(on: PostSurface(width: 400, windowHeight: 844, secondary: true), theme: theme)
     let embedded = try #require(post.helioData?.postDimensions)
     #expect(abs(embedded.contentWidth - getPostContentWidth(contentWidth: 400, secondary: true, theme: theme)) < 0.5)
   }
@@ -168,12 +157,25 @@ struct RelayoutTests {
     #expect(abs(relaid.height - (fresh.height + 1)) < 0.5)
   }
 
-  @Test func settingUpAgainKeepsTheLastWidth() throws {
+  @Test func refreshingAnOpenPostKeepsItsRowsLayout() async throws {
     let post = try post()
-    post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    post.setupHelioData(theme: theme, fetchAvatar: false)
-    let dimensions = try #require(post.helioData?.postDimensions)
-    #expect(abs(dimensions.contentWidth - getPostContentWidth(contentWidth: 400, theme: theme)) < 0.5)
+    post.setupHelioData(surface: .fixture(400, windowHeight: 120), theme: theme, fetchAvatar: false)
+    let row = try #require(post.helioData?.postDimensions)
+    #expect(row.mediaSize?.height == 120)
+    let listing = try JSONSerialization.jsonObject(with: JSONEncoder().encode(#require(post.data)))
+    let answer = try JSONSerialization.data(withJSONObject: [
+      ["kind": "Listing", "data": ["children": [["kind": "t3", "data": listing]]]],
+      ["kind": "Listing", "data": ["children": [Any]()]],
+    ])
+    let response = try JSONDecoder().decode(RedditAPI.FetchPostCommentsResponse.self, from: answer)
+    let account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
+    let result = await post.refreshPost(account: account, surface: .fixture(900, windowHeight: 1200), prefetched: Task { .success(response) })
+    guard case .success = result else {
+      Issue.record("expected comments")
+      return
+    }
+    #expect(post.helioData?.surface == .fixture(400, windowHeight: 120))
+    #expect(post.helioData?.postDimensions.mediaSize == row.mediaSize)
   }
 
   @Test func relayoutAtTheSameWidthKeepsTheExistingLayout() throws {
@@ -189,9 +191,9 @@ struct RelayoutTests {
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
     let row = try #require(post.helioData?.postDimensions)
 
-    let page = try #require(post.pageLayout(contentWidth: 900, theme: theme))
+    let page = try #require(post.pageLayout(on: .fixture(900), theme: theme))
     #expect(post.helioData?.postDimensions == row)
-    #expect(post.helioData?.layoutWidth == 400)
+    #expect(post.helioData?.surface?.width == 400)
     #expect((page.mediaSize?.width ?? 0) > (row.mediaSize?.width ?? 0))
     guard case let .imgs(pageImages) = page.media, case let .imgs(rowImages) = post.helioData?.extractedMediaForcedNormal else {
       Issue.record("expected images")
@@ -203,13 +205,13 @@ struct RelayoutTests {
   @Test func thePostPageKeepsItsLayoutWhenTheRowRelayouts() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    let first = try #require(post.pageLayout(contentWidth: 900, theme: theme))
+    let first = try #require(post.pageLayout(on: .fixture(900), theme: theme))
 
     post.relayout(contentWidth: 500, theme: theme)
-    let second = try #require(post.pageLayout(contentWidth: 900, theme: theme))
+    let second = try #require(post.pageLayout(on: .fixture(900), theme: theme))
     #expect(second.key == first.key)
     #expect(second.mediaSize == first.mediaSize)
-    #expect(post.helioData?.layoutWidth == 500)
+    #expect(post.helioData?.surface?.width == 500)
   }
 
   @Test func eachPostPageHasItsOwnYouTubePlayer() throws {
@@ -217,11 +219,11 @@ struct RelayoutTests {
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
     let rowPlayer = YouTubePlayer(source: .video(id: "abc"))
     let thumbnail = try #require(URL(string: "https://i.ytimg.com/vi/abc/hqdefault.jpg"))
-    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: CGSize(width: 16, height: 9), thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer, author: "", authorURL: thumbnail))
+    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: .widescreen, thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer, author: "", authorURL: thumbnail))
     let page = PageYouTubePlayer()
     let otherPage = PageYouTubePlayer()
     func player(_ owner: PageYouTubePlayer, width: Double) throws -> YouTubePlayer? {
-      let media = try #require(post.pageLayout(contentWidth: width, theme: theme)?.media)
+      let media = try #require(post.pageLayout(on: .fixture(width), theme: theme)?.media)
       guard case let .yt(video) = owner.owning(media) else { return nil }
       return video.player
     }
@@ -236,8 +238,8 @@ struct RelayoutTests {
   @Test func thePostPageFollowsItsColumn() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
-    let wide = try #require(post.pageLayout(contentWidth: 900, theme: theme))
-    let narrow = try #require(post.pageLayout(contentWidth: 600, theme: theme))
+    let wide = try #require(post.pageLayout(on: .fixture(900), theme: theme))
+    let narrow = try #require(post.pageLayout(on: .fixture(600), theme: theme))
     #expect((narrow.mediaSize?.width ?? 0) < (wide.mediaSize?.width ?? 0))
   }
 
@@ -246,17 +248,17 @@ struct RelayoutTests {
     var capturedWidths: [Double] = []
     let fetchedPost = try post()
     var managerRef: FeedItemsManager?
-    let manager = FeedItemsManager(sorting: .best, contentWidth: 400, currentCredential: { credential }, fetchFn: { _, _, _, _, context in
-      capturedWidths.append(context.contentWidth)
-      fetchedPost.setupHelioData(contentWidth: context.contentWidth, theme: self.theme, fetchAvatar: false)
-      managerRef?.contentWidth = 700
-      return ([.post(fetchedPost)], "after-1")
+    let manager = FeedItemsManager(sorting: .best, surface: .fixture(400), currentCredential: { credential }, fetchFn: { _, _, _, _, context in
+      capturedWidths.append(context.surface.width)
+      fetchedPost.setupHelioData(surface: context.surface, theme: self.theme, fetchAvatar: false)
+      managerRef?.surface = .fixture(700)
+      return .page([.post(fetchedPost)], "after-1")
     })
     managerRef = manager
 
     await manager.reload()
     #expect(capturedWidths == [400])
-    #expect(fetchedPost.helioData?.layoutWidth == 700)
+    #expect(fetchedPost.helioData?.surface?.width == 700)
 
     await manager.loadMore()
     #expect(capturedWidths == [400, 700])
@@ -273,15 +275,32 @@ struct RelayoutTests {
     let crosspostData = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: outerJSON))
     let crosspost = Post(data: crosspostData, contentWidth: 500, theme: theme, fetchAvatar: false)
 
-    guard case let .repost(embedded) = crosspost.helioData?.extractedMedia else {
-      Issue.record("expected crosspost to extract as .repost")
-      return
-    }
-    #expect(embedded.helioData?.layoutWidth == 500)
+    #expect(crosspost.helioData?.extractedMedia == nil)
+    let embedded = try #require(crosspost.helioData?.crosspostOriginal)
+    #expect(embedded.helioData?.surface?.width == 500)
     let initialWidth = embedded.helioData?.postDimensions.mediaSize?.width
 
     crosspost.relayout(contentWidth: 500, theme: theme)
-    #expect(embedded.helioData?.layoutWidth == 500)
+    #expect(embedded.helioData?.surface?.width == 500)
     #expect(embedded.helioData?.postDimensions.mediaSize?.width == initialWidth)
+  }
+
+  @Test func aCrosspostedImageIsMeasuredTheWayItIsDrawn() throws {
+    let previous = Defaults[.PostLinkDefSettings]
+    defer { Defaults[.PostLinkDefSettings] = previous }
+    Defaults[.PostLinkDefSettings].compactMode.enabled = true
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["id"] = "outer"
+    json["crosspost_parent_list"] = try [JSONSerialization.jsonObject(with: JSONEncoder().encode(#require(post().data)))]
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let post = Post(data: data, contentWidth: 500, theme: theme, fetchAvatar: false)
+    let inRow = try #require(post.helioData?.crosspostOriginal?.helioData)
+    #expect(!inRow.postDimensions.compact)
+    #expect(inRow.postDimensions == inRow.postDimensionsForcedNormal)
+
+    post.relayout(contentWidth: 600, theme: theme)
+    #expect(!inRow.postDimensions.compact)
+    let onPage = try #require(post.pageLayout(on: .fixture(900), theme: theme)?.crosspostOriginal?.helioData)
+    #expect(onPage.postDimensions.compact)
   }
 }

@@ -147,7 +147,7 @@ extension AccountListSyncAuthorizationTests {
     let manager = RedditCredentialsManager(credentials: [account])
     let context = try context()
     let owner = try #require(AccountListPersistence(account: account, credentialsManager: manager, context: context))
-    #expect(await owner.isSubscribed(fullname: "t5_shared") == false)
+    #expect(await owner.membership(fullname: "t5_shared")?.subscribed == false)
     let data = try subreddit("shared")
     let seeded = await owner.setSubscription(true, subreddit: data)
     #expect(seeded)
@@ -158,6 +158,6 @@ extension AccountListSyncAuthorizationTests {
         try coordinator.remove(store)
       }
     }
-    #expect(await owner.isSubscribed(fullname: data.name) == nil)
+    #expect(await owner.membership(fullname: data.name)?.subscribed == nil)
   }
 }

@@ -51,11 +51,8 @@ struct PostMenuItems: View {
 }
 
 func postTitleAccessibilityLabel(_ data: PostData) -> String {
-  var parts = [data.title]
-  if data.over_18 ?? false {
-    parts.append("NSFW")
-  }
-  if let flair = flairWithoutEmojis(str: data.link_flair_text)?.joined(separator: " "), !flair.isEmpty {
+  var parts = [data.title] + data.sensitivity.map(\.label)
+  if let flair = data.linkFlair?.text {
     parts.append(flair)
   }
   return parts.joined(separator: ", ")
@@ -64,10 +61,10 @@ func postTitleAccessibilityLabel(_ data: PostData) -> String {
 struct OpenPostSelectedTrait: ViewModifier {
   let postID: String
   let marks: Bool
-  @Environment(\.navColumn) private var navColumn
+  @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
 
   func body(content: Content) -> some View {
-    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, column: navColumn, in: nav) ? .isSelected : [])
+    content.accessibilityAddTraits(marks && isOpenBesideFeed(postID: postID, place: navPlace, in: nav) ? .isSelected : [])
   }
 }

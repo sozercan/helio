@@ -62,8 +62,8 @@ enum OnDeviceTranslation {
     return "en"
   }
 
-  static func postTranslationText(title: String, selftext: String?) -> String {
-    let trimmedBody = selftext?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+  static func postTranslationText(title: String, selftext: RedditMarkdown?) -> String {
+    let trimmedBody = selftext?.source.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     if trimmedBody.isEmpty {
       return title
     }

@@ -38,11 +38,13 @@ extension Boxed: Hashable where Value: Hashable {
   }
 }
 
-extension Boxed: Codable where Value: Codable {
+extension Boxed: Decodable where Value: Decodable {
   init(from decoder: Decoder) throws {
     try self.init(wrappedValue: decoder.singleValueContainer().decode(Value.self))
   }
+}
 
+extension Boxed: Encodable where Value: Encodable {
   func encode(to encoder: Encoder) throws {
     var container = encoder.singleValueContainer()
     try container.encode(wrappedValue)

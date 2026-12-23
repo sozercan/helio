@@ -85,7 +85,7 @@ struct RedditInfoLoaderTests {
   @Test func batchesPostsAndSubredditsAndCachesThem() async {
     let calls = Calls()
     let account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-refresh-token")
-    let loader = RedditInfoLoader(currentAccount: { account }, authorizationIsCurrent: { _ in true }, fetch: { fullnames, names, _ in
+    let loader = RedditInfoLoader(authorizationIsCurrent: { _ in true }, fetch: { fullnames, names, _ in
       calls.record(fullnames + names.map { "sr:\($0)" })
       var things = fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
       if names.contains("apple"), let apple = self.subreddit("apple") {
@@ -93,11 +93,11 @@ struct RedditInfoLoaderTests {
       }
       return things
     })
-    async let a = loader.post("t3_a")
-    async let b = loader.post("t3_b")
-    async let sub = loader.subreddit(named: "Apple")
+    async let a = loader.post(ThingID(.post, "a"), account: account)
+    async let b = loader.post(ThingID(.post, "b"), account: account)
+    async let sub = loader.subreddit("Apple", account: account)
     let (postA, postB, apple) = await (a, b, sub)
-    let again = await loader.post("t3_a")
+    let again = await loader.post(ThingID(.post, "a"), account: account)
 
     #expect(postA?.id == "a")
     #expect(postB?.id == "b")
@@ -109,16 +109,13 @@ struct RedditInfoLoaderTests {
   @Test func keepsEachAccountsResultsApart() async {
     let calls = Calls()
     let first = RedditCredential(apiAppID: "first", refreshToken: "placeholder-first-grant"), second = RedditCredential(apiAppID: "second", refreshToken: "placeholder-second-grant")
-    let selected = Mutex(first)
-    let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { _ in true }, fetch: { fullnames, _, account in
-      calls.record(fullnames.map { "\(account.apiAppID):\($0)" })
+    let loader = RedditInfoLoader(authorizationIsCurrent: { _ in true }, fetch: { fullnames, _, account in
+      calls.record(fullnames.map { "\(account.apiApp?.id ?? ""):\($0)" })
       return fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
     })
-    _ = await loader.post("t3_a")
-    selected.withLock { $0 = second }
-    _ = await loader.post("t3_a")
-    selected.withLock { $0 = first }
-    _ = await loader.post("t3_a")
+    for account in [first, second, first] {
+      _ = await loader.post(ThingID(.post, "a"), account: account)
+    }
 
     #expect(calls.all == [["first:t3_a"], ["second:t3_a"]])
   }
@@ -237,7 +234,7 @@ struct AccessTokenRefresherTests {
   @Test func duplicateCredentialRecordsShareTheirOAuthGrant() async throws {
     let first = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-shared-grant")
     var duplicate = first
-    duplicate.id = UUID()
+    duplicate = duplicate.withID(UUID())
     let firstID = try #require(first.authorizationID), duplicateID = try #require(duplicate.authorizationID)
     #expect(firstID != duplicateID)
     let calls = Calls()
@@ -257,8 +254,7 @@ struct AccessTokenRefresherTests {
   @Test func differentClientsNeverShareARefreshTokenCache() async throws {
     let first = RedditCredential(apiAppID: "placeholder-first-client", refreshToken: "placeholder-shared-grant")
     var replacement = first
-    replacement.apiAppID = "placeholder-second-client"
-    replacement.refreshToken = "placeholder-shared-grant"
+    replacement.replaceGrant("placeholder-shared-grant", appID: "placeholder-second-client")
     let firstID = try #require(first.authorizationID), replacementID = try #require(replacement.authorizationID)
     let calls = Calls()
     let refresher = AccessTokenRefresher()
@@ -346,16 +342,10 @@ struct AccessTokenRefresherTests {
 
 struct RetryPolicyTests {
   @Test func retriesOnlyFailuresThatCanSucceedLater() {
-    func status(_ code: Int) -> AFError {
-      .responseValidationFailed(reason: .unacceptableStatusCode(code: code))
-    }
-    #expect(RedditAPI.isTransient(status(503)))
-    #expect(RedditAPI.isTransient(.sessionTaskFailed(error: URLError(.networkConnectionLost))))
-    #expect(!RedditAPI.isTransient(status(404)))
-    #expect(!RedditAPI.isTransient(status(403)))
-    #expect(!RedditAPI.isTransient(status(429)))
-    #expect(!RedditAPI.isTransient(.responseSerializationFailed(reason: .inputDataNilOrZeroLength)))
-    #expect(!RedditAPI.isTransient(.explicitlyCancelled))
+    #expect(RequestFailure.status(503).isTransient)
+    #expect(RequestFailure.network(.networkConnectionLost).isTransient)
+    let permanent: [RequestFailure] = [.status(404), .status(403), .refused, .rateLimited(until: nil), .unreadable, .cancelled, .network(.cancelled)]
+    #expect(permanent.allSatisfy { !$0.isTransient })
   }
 }
 
@@ -372,19 +362,16 @@ extension AvatarLoaderTests {
     let parent = post("placeholder-parent", author: "t2_placeholder-parent")
     let crosspost = post("placeholder-crosspost", author: "t2_placeholder-crosspost")
     let other = post("placeholder-other", author: "t2_placeholder-parent")
-    let normalCrosspost = post("placeholder-normal-crosspost", author: "t2_placeholder-crosspost")
     let nested = post("placeholder-nested", author: "t2_placeholder-nested")
-    parent.helioData?.extractedMedia = .repost(crosspost)
-    parent.helioData?.extractedMediaForcedNormal = .repost(normalCrosspost)
-    crosspost.helioData?.extractedMedia = .repost(nested)
-    other.helioData?.extractedMedia = .repost(crosspost)
+    parent.helioData?.crosspostOriginal = crosspost
+    crosspost.helioData?.crosspostOriginal = nested
+    other.helioData?.crosspostOriginal = crosspost
     let subjects = Post.avatarSubjects(for: [parent, other])
-    #expect(subjects.count == 5)
+    #expect(subjects.count == 4)
     #expect(subjects[0] === parent)
     #expect(subjects[1] === other)
     #expect(subjects[2] === crosspost)
-    #expect(subjects[3] === normalCrosspost)
-    #expect(subjects[4] === nested)
+    #expect(subjects[3] === nested)
     let calls = Calls()
     let loader = AvatarLoader { ids in
       calls.record(ids)
@@ -401,7 +388,7 @@ extension AvatarLoaderTests {
   @Test func relayoutRebindsLoadedEmbeddedAvatarsButFreshPagesWaitForTheirBatch() throws {
     let parent = Post(id: "placeholder-parent")
     let embedded = Post(id: "placeholder-embedded")
-    parent.helioData?.extractedMediaForcedNormal = .repost(embedded)
+    parent.helioData?.crosspostOriginal = embedded
     #expect(!parent.shouldUpdateAvatarFamily(fetchAvatar: false))
     #expect(parent.shouldUpdateAvatarFamily(fetchAvatar: true))
     embedded.helioData?.avatarImageRequest = try ImageRequest(url: #require(URL(string: "https://example.com/avatar.png")))

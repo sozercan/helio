@@ -20,24 +20,25 @@ struct SubItemButton: View, Equatable {
 
 struct SubItem: View, Equatable {
   static func == (lhs: SubItem, rhs: SubItem) -> Bool {
-    lhs.sub == rhs.sub && lhs.sub.data?.user_is_subscriber == rhs.sub.data?.user_is_subscriber && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
+    lhs.sub == rhs.sub && lhs.membership == rhs.membership && lhs.isActive == rhs.isActive && lhs.inSidebar == rhs.inSidebar
   }
 
   var isActive: Bool
   var inSidebar: Bool
   var sub: Subreddit
-  var cachedSub: CachedSub
+  var membership: Membership
   var open: () -> Void
   @Environment(\.backgroundProminence) private var prominence
   @Environment(\.useTheme) private var theme
+  @Environment(\.screenAccount) private var account
 
   func favoriteToggle() {
-    sub.favoriteToggle(entity: cachedSub)
+    sub.favoriteToggle(account: account?.credential)
   }
 
   var body: some View {
     if let data = sub.data {
-      let favorite = cachedSub.user_has_favorited
+      let favorite = membership.favorite
       let name = data.display_name ?? sub.id
       HStack {
         Label {
@@ -65,19 +66,19 @@ struct SubItem: View, Equatable {
       .if(!inSidebar) { $0.listRowBackground(ThemedForegroundBG(theme: theme.lists.foreground, active: isActive)) }
       .contextMenu {
         Button("Open", systemImage: "arrow.forward", action: open)
-        OpenInNewWindowButton(route: .subreddit(name))
+        OpenInNewWindowButton(route: .feed(Feed(named: name)))
         Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: favoriteToggle)
         Button("Share", systemImage: "square.and.arrow.up") {
           ShareUtils.shareItem(item: "https://reddit.com/r/\(name)")
         }
         Divider()
-        if data.user_is_subscriber == true {
+        if membership.subscribed {
           Button("Unsubscribe", systemImage: "minus.circle", role: .destructive) {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         } else {
           Button("Subscribe", systemImage: "plus.circle") {
-            sub.subscribeToggle(optimistic: true)
+            sub.subscribeToggle(optimistic: true, account: account?.credential)
           }
         }
       }

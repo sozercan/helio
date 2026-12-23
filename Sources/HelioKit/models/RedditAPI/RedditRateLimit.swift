@@ -1,4 +1,3 @@
-import Alamofire
 import Foundation
 import Synchronization
 
@@ -56,11 +55,6 @@ final class RedditRateLimit: Sendable {
 
   static let sameWindowSlack: TimeInterval = 5
 
-  func recording<T>(_ response: DataResponse<T, AFError>, account: UUID?, authorization: RedditCredential.AuthorizationID? = nil) -> Result<T, AFError> {
-    record(response.response, account: account, authorization: authorization)
-    return response.result
-  }
-
   func limitedUntil(account: UUID?, authorization: RedditCredential.AuthorizationID? = nil, host: String? = apiHost) -> Date? {
     currentBudgets(account, authorization: authorization, host: host).filter { $0.remaining < 1 }.map(\.resetsAt).max()
   }
@@ -77,8 +71,6 @@ final class RedditRateLimit: Sendable {
       }
     }
   }
-
-  static let limitedError = AFError.responseValidationFailed(reason: .unacceptableStatusCode(code: 429))
 
   static func retryText(until date: Date, now: Date = Date()) -> String {
     let minutes = max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))

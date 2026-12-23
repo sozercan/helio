@@ -14,17 +14,16 @@ enum SpotlightIndex {
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "Spotlight")
 
   static func identifier(for subreddit: String) -> String {
-    prefix + subreddit.lowercased()
+    prefix + (SubredditName(subreddit)?.key ?? "")
   }
 
   static func subreddit(from identifier: String) -> String? {
     guard identifier.hasPrefix(prefix) else { return nil }
-    let name = String(identifier.dropFirst(prefix.count))
-    return name.isEmpty ? nil : name
+    return SubredditName(String(identifier.dropFirst(prefix.count)))?.name
   }
 
   static func items(for subreddits: [String]) -> [CSSearchableItem] {
-    Set(subreddits.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }).sorted().map { name in
+    Set(subreddits.compactMap { SubredditName($0) }).map(\.name).sorted().map { name in
       let attributes = CSSearchableItemAttributeSet(contentType: .content)
       attributes.title = "r/\(name)"
       attributes.keywords = [name, "reddit"]
@@ -50,7 +49,6 @@ final class SpotlightSync {
 
   private var generation = 0
   private var tail: Task<Void, Never>?
-  private var saveObserver: NSObjectProtocol?
   private var pendingRefresh: Task<Void, Never>?
 
   nonisolated static func touchesSubscriptions(_ note: Notification) -> Bool {
@@ -61,8 +59,7 @@ final class SpotlightSync {
   }
 
   func observeSubscriptionChanges() {
-    guard saveObserver == nil else { return }
-    saveObserver = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: nil) { note in
+    NotificationCenter.default.addObserver(forName: .NSManagedObjectContextDidSave, object: nil, queue: nil) { note in
       guard Defaults[.indexSubredditsInSpotlight], Self.touchesSubscriptions(note) else { return }
       Task { @MainActor in
         SpotlightSync.shared.scheduleRefresh()
@@ -91,12 +88,12 @@ final class SpotlightSync {
   }
 
   func refreshFromStore(manager: RedditCredentialsManager = .shared, context: NSManagedObjectContext = PersistenceController.shared.container.viewContext) {
-    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.validationStatus == .authorized else {
+    guard Defaults[.indexSubredditsInSpotlight], let credential = manager.selectedCredential, credential.isSignedIn else {
       update(nil)
       return
     }
     let request = CachedSub.fetchRequest()
-    request.predicate = NSPredicate(format: "helioCredentialID == %@ AND user_is_subscriber == YES", credential.id as CVarArg)
+    request.predicate = CachedSub.joinedCommunities(credentialID: credential.id)
     let names = ((try? context.fetch(request)) ?? []).compactMap(\.display_name)
     update(names)
   }
