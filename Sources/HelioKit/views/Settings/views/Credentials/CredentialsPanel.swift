@@ -24,17 +24,17 @@ struct CredentialsPanel: View {
           Button("Sign in with Reddit", systemImage: "person.fill.badge.plus") {
             nav.present(.redditSignIn(nil))
           }
-          .id("Sign in with Reddit")
+          .settingID(.signIn)
           Button("Use an Existing API Key", systemImage: "key") {
             nav.present(.editingCredential(.init()))
           }
-          .id("Use an Existing API Key")
+          .settingID(.existingAPIKey)
         }
 
         if manager.supportsCredentialSync {
           Section("iCloud") {
             Toggle("Sync credentials", isOn: Binding { syncsCredentials ?? true } set: { manager.setCredentialSync($0) })
-              .id("Sync credentials")
+              .settingID(.syncCredentials)
           }
         }
 

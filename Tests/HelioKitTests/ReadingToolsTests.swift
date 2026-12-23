@@ -30,8 +30,8 @@ struct ReadingToolsTests {
     let categories = SettingsSearchResult.categories
     #expect(Set(categories.map(\.panel)).count == categories.count)
     #expect(SettingsSearchResult.all.allSatisfy { $0.category != nil })
-    #expect(SettingsSearchResult.matching("comment skipper").first?.id == "Jump button")
-    #expect(SettingsSearchResult.matching("jump button mode").first?.id == "Jump button")
+    #expect(SettingsSearchResult.matching("comment skipper").first?.id == .jumpButton)
+    #expect(SettingsSearchResult.matching("jump button mode").first?.id == .jumpButton)
     #expect(SettingsSearchResult.matching("Loading limit").first?.panel == .feeds)
     #expect(SettingsSearchResult.matching("Save sort per subreddit").first?.panel == .feeds)
     #expect(SettingsSearchResult.matching("Navigation everywhere").first?.panel == .gestures)

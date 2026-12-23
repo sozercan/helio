@@ -30,14 +30,14 @@ struct AppearancePanel: View {
               Text(LocalizedStringKey(option.label)).tag(option)
             }
           }
-          .id("Dark Background")
+          .settingID(.darkBackground)
         }
       }
       .themedListSection()
 
       Section {
         TextSizeControl(adjustment: $textSizeAdjustment)
-          .id("Text Size")
+          .settingID(.textSize)
       } header: {
         HStack {
           Text("Text Size")
