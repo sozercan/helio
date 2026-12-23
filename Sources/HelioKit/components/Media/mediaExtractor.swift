@@ -376,45 +376,24 @@ extension URL {
 
 private func extractLinkedRedditEntity(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
   let actualURL = data.url.hasPrefix("/r/") || data.url.hasPrefix("/u/") ? "https://reddit.com\(data.url)" : data.url
-  guard let urlComponents = URLComponents(string: actualURL) else {
-    return nil
-  }
-  let pathComponents = urlComponents.path.components(separatedBy: "/").filter { !$0.isEmpty }
   func linked(_ media: MediaExtractedType) -> MediaExtractedType {
     if fetchLinkMetadata {
       media.loadLinkedEntity()
     }
     return media
   }
-  guard urlComponents.host?.hasSuffix("reddit.com") == true, pathComponents.count > 1 else {
-    return nil
-  }
-  switch pathComponents[0] {
-  case "r":
-    let subredditName = pathComponents[1]
-    if pathComponents.count > 2, pathComponents[2] == "comments" {
-      let postId = pathComponents[3]
-      if pathComponents.count >= 6 {
-        let commentId = pathComponents[5]
-        let comment = Comment(id: commentId, typePrefix: Comment.prefix)
-        return linked(.comment(EntityExtracted(subredditID: subredditName, postID: postId, commentID: commentId, entity: comment)))
-      }
-      let post = Post(id: postId, typePrefix: Post.prefix)
-      return linked(.post(EntityExtracted(subredditID: subredditName, postID: postId, entity: post)))
-    }
-    let sub = Subreddit(id: subredditName)
-    return linked(.subreddit(EntityExtracted(subredditID: subredditName, entity: sub)))
-
-  case "user", "u":
-    let username = pathComponents[1]
-    let user = User(id: username, typePrefix: User.prefix)
-    return linked(.user(EntityExtracted(userID: username, entity: user)))
-
-  default:
-    if !data.is_self, let linkURL = URL(string: data.url) {
-      return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
-    }
-    return nil
+  switch parseRedditURL(actualURL) {
+  case let .comment(id, postID, subreddit):
+    return linked(.comment(EntityExtracted(subredditID: subreddit, postID: postID, commentID: id, entity: Comment(id: id, typePrefix: Comment.prefix))))
+  case let .post(id, subreddit):
+    return linked(.post(EntityExtracted(subredditID: subreddit, postID: id, entity: Post(id: id, typePrefix: Post.prefix))))
+  case let .subreddit(name):
+    return linked(.subreddit(EntityExtracted(subredditID: name, entity: Subreddit(id: name))))
+  case let .user(username):
+    return linked(.user(EntityExtracted(userID: username, entity: User(id: username, typePrefix: User.prefix))))
+  case .shareLink, .youtube, .other:
+    guard actualURL != data.url, let linkURL = URL(string: actualURL) else { return nil }
+    return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
   }
 }
 

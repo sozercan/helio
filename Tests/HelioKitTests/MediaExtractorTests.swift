@@ -423,6 +423,23 @@ struct DeferredLinkPreviewTests {
     #expect(helioData.fetchesLinkMetadata)
     #expect(helioData.deferredMedia == nil)
   }
+
+  @Test(arguments: [
+    "https://www.reddit.com/r/apple/comments/",
+    "https://www.reddit.com/r/apple/comments",
+    "https://www.reddit.com/r/apple/s/placeholder",
+    "https://www.reddit.com/r/apple/wiki/index",
+    "/r/apple/comments/",
+    "/r/apple/s/placeholder",
+    "https://notreddit.com/r/apple/",
+  ])
+  func aRedditURLWithoutAPostOrCommunityStaysALink(url: String) throws {
+    let data = try postData(["url": url, "domain": "reddit.com"])
+    guard case .link = mediaExtractor(compact: false, contentWidth: 400, data, fetchLinkMetadata: false) else {
+      Issue.record("expected a plain link")
+      return
+    }
+  }
 }
 
 struct FeedLinkTapTests {
