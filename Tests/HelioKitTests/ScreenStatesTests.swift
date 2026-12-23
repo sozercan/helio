@@ -277,7 +277,7 @@ struct ScreenStatesTests {
 
   @Test func userViewSessionHandsSelectedSectionOverAcrossLayoutChanges() {
     let states = ScreenStates()
-    let user = User(id: "someone")
+    let user = User(name: "someone")
     let old = states.lease("user", owner: user, now: start) { UserViewSession() }
     old.adopt(in: posts)
     old.model.selectedSection = .submitted

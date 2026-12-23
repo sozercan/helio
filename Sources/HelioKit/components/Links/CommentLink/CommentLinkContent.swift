@@ -29,7 +29,7 @@ struct CommentLinkContent: View {
   static let indentLinesSpacing: Double = 6
 
   var disableBG = false
-  var highlightID: String?
+  var highlightID: ThingID?
   @Environment(\.commentSearchFocusID) private var searchFocusID
   var seenComments: String?
   var isPreview = false
@@ -339,9 +339,8 @@ struct CommentLinkContent: View {
             fallbackSwipeActions = latestSwipeActions
           }
         }
-        if var specificID = highlightID {
-          specificID = specificID.hasPrefix("t1_") ? String(specificID.dropFirst(3)) : specificID
-          if specificID == data.id {
+        if let highlightID {
+          if highlightID == comment.identity {
             withAnimation { highlight = true }
           }
           doThisAfter(0.1) {
@@ -440,7 +439,7 @@ struct CommentHeaderLine: View {
 
       if let author = data.author {
         Button {
-          nav.to(.reddit(.user(User(id: author))), from: navColumn)
+          nav.to(.reddit(.user(User(name: author))), from: navColumn)
         } label: {
           Text(author)
             .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)

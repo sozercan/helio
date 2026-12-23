@@ -55,13 +55,13 @@ enum QuickAction: Equatable {
         nav.activeTab = .search
       }
       nav.searchFocusRequest += 1
-    case .saved: nav.selectFeed(.reddit(.subFeed(Subreddit(id: savedKeyword))), popToFeed: true)
+    case .saved: nav.selectFeed(.reddit(.subFeed(Subreddit(.saved))), popToFeed: true)
     case let .subreddit(name): nav.selectFeed(.reddit(.subFeed(subreddit(name))), popToFeed: true)
     }
   }
 
-  static func subreddit(named name: String) -> Subreddit {
-    builtInFeedIDs.contains(name) ? Subreddit(id: name) : cachedSubreddit(named: name)
+  static func subreddit(for feed: Feed) -> Subreddit {
+    feed.name.map { cachedSubreddit(named: $0.name) } ?? Subreddit(feed)
   }
 
   static func cachedSubreddit(named name: String) -> Subreddit {
@@ -74,7 +74,7 @@ enum QuickAction: Equatable {
         return Subreddit(data: SubredditData(entity: cached))
       }
     }
-    return Subreddit(id: name)
+    return Subreddit(name: name)
   }
 
   static func updateShortcutItems(context: NSManagedObjectContext) {

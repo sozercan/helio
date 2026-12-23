@@ -2,39 +2,39 @@ import SwiftUI
 
 struct FeedSwitcherMenu: View {
   @Environment(\.nav) private var nav
-  let currentID: String
+  let current: Feed
 
-  private struct Feed {
-    let id: String
+  private struct Choice {
+    let feed: Feed
     let title: LocalizedStringKey
     let icon: String
   }
 
-  private static let feeds = [
-    Feed(id: "home", title: "Home", icon: "house"),
-    Feed(id: forYouKeyword, title: "For You", icon: "sparkles"),
-    Feed(id: "popular", title: "Popular", icon: "flame"),
-    Feed(id: "all", title: "All", icon: "globe.americas"),
-    Feed(id: savedKeyword, title: "Saved", icon: "bookmark"),
-    Feed(id: discoverKeyword, title: "Discover", icon: "binoculars"),
+  private static let choices = [
+    Choice(feed: .home, title: "Home", icon: "house"),
+    Choice(feed: .forYou, title: "For You", icon: "sparkles"),
+    Choice(feed: .popular, title: "Popular", icon: "flame"),
+    Choice(feed: .all, title: "All", icon: "globe.americas"),
+    Choice(feed: .saved, title: "Saved", icon: "bookmark"),
+    Choice(feed: .discover, title: "Discover", icon: "binoculars"),
   ]
 
-  static func feedID(for subreddit: Subreddit?) -> String? {
+  static func feed(for subreddit: Subreddit?) -> Feed? {
     #if targetEnvironment(macCatalyst)
       nil
     #else
-      subreddit.flatMap { builtInFeedIDs.contains($0.id) ? $0.id : nil }
+      subreddit.flatMap { $0.feed.isBuiltIn ? $0.feed : nil }
     #endif
   }
 
   var body: some View {
-    Picker("Feed", selection: Binding(get: { currentID }, set: { id in
-      guard id != currentID else { return }
-      nav.selectFeed(.reddit(.subFeed(Subreddit(id: id))), popToFeed: true)
+    Picker("Feed", selection: Binding(get: { current }, set: { feed in
+      guard feed != current else { return }
+      nav.selectFeed(.reddit(.subFeed(Subreddit(feed))), popToFeed: true)
     })) {
       let showsForYou = RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)
-      ForEach(Self.feeds.filter { showsForYou || $0.id != forYouKeyword }, id: \.id) { feed in
-        Label(feed.title, systemImage: feed.icon).tag(feed.id)
+      ForEach(Self.choices.filter { showsForYou || $0.feed != .forYou }, id: \.feed) { choice in
+        Label(choice.title, systemImage: choice.icon).tag(choice.feed)
       }
     }
     .pickerStyle(.inline)
@@ -62,12 +62,12 @@ struct FeedTitleMenuLabel: View {
 
 struct FeedTitleRow: View {
   let title: String
-  let currentID: String
+  let current: Feed
   @Binding var isVisible: Bool
 
   var body: some View {
     Menu {
-      FeedSwitcherMenu(currentID: currentID)
+      FeedSwitcherMenu(current: current)
     } label: {
       FeedTitleMenuLabel(title: title, large: true)
     }
@@ -83,14 +83,14 @@ struct FeedTitleRow: View {
 
 extension View {
   @ViewBuilder
-  func feedTitleBar(title: String, feedID: String?, rowVisible: Bool, inBar: Bool) -> some View {
-    if let feedID {
+  func feedTitleBar(title: String, feed: Feed?, rowVisible: Bool, inBar: Bool) -> some View {
+    if let feed {
       navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .principal) {
             let shown = inBar || !rowVisible
             Menu {
-              FeedSwitcherMenu(currentID: feedID)
+              FeedSwitcherMenu(current: feed)
             } label: {
               FeedTitleMenuLabel(title: title, large: inBar)
             }

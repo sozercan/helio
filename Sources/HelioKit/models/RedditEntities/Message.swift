@@ -5,7 +5,7 @@ typealias Message = GenericRedditEntity<MessageData, AnyHashable>
 
 extension Message {
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "t1_")
+    self.init(identity: data.identity, data: data)
   }
 
   func markReadIfNew() {
@@ -60,16 +60,19 @@ struct MessageData: GenericRedditEntityDataType {
   let context: String?
   var helioReadAllGeneration: Int?
   var helioFetchedAt: Date?
+
+  var identity: ThingID {
+    name.flatMap { ThingID(fullname: $0) } ?? ThingID(.message, id)
+  }
 }
 
 extension MessageData {
   var commentDestination: Router.NavDest? {
     guard let subreddit, let context, let postID = getPostId(from: context) else { return nil }
-    let post = Post(id: postID, subID: subreddit)
-    let parentComment = parent_id.flatMap { $0.hasPrefix("t1_") ? $0 : nil }
-    let ownComment = name.flatMap { $0.hasPrefix("t1_") ? $0 : nil }
-    if let highlightID = parentComment ?? ownComment {
-      return .reddit(.postHighlighted(post, highlightID))
+    let post = Post(id: postID, subreddit: subreddit)
+    let parent = parent_id.flatMap { ThingID(fullname: $0) }
+    if let highlight = [parent, identity].compactMap(\.self).first(where: { $0.kind == .comment }) {
+      return .reddit(.postHighlighted(post, highlight))
     }
     return .reddit(.post(post))
   }

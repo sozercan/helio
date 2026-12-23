@@ -43,7 +43,7 @@ final class GlobalSearch {
       return (page.entities, page.after == after ? nil : page.after)
     },
   )
-  let subreddit = Subreddit(id: "all")
+  let subreddit = Subreddit(.all)
   private var active = Query()
   private var task: Task<Void, Never>?
   private let fetch: Fetch
@@ -72,7 +72,7 @@ final class GlobalSearch {
         context.visibility.tally.add(page.unavailable)
         return (page.users.map { .user(User(data: $0)) }, page.after)
       case .post:
-        guard let (entities, next) = await subreddit.fetchPosts(sort: query.sorting, after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility), let entities else { return nil }
+        guard let (entities, next) = await subreddit.fetchPosts(sort: query.sorting, after: after, searchText: query.text, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential, visibility: context.visibility, layoutScope: .standard), let entities else { return nil }
         let posts = entities.filter { entity in
           if case .post = entity {
             return true

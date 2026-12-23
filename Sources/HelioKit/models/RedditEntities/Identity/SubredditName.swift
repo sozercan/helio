@@ -4,6 +4,11 @@ struct SubredditName: Hashable, Sendable, CustomStringConvertible {
   let name: String
   let key: String
 
+  init(verbatim name: String) {
+    self.name = name
+    self.key = name.lowercased()
+  }
+
   init?(_ raw: String) {
     var parts = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
     if let scheme = parts.range(of: "://") {
@@ -17,8 +22,7 @@ struct SubredditName: Hashable, Sendable, CustomStringConvertible {
     }
     parts = parts.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
     guard !parts.isEmpty else { return nil }
-    name = String(parts)
-    key = name.lowercased()
+    self.init(verbatim: String(parts))
   }
 
   var description: String {

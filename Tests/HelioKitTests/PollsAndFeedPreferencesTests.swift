@@ -51,60 +51,53 @@ struct PollsAndFeedPreferencesTests {
   @Test("Per-subreddit NSFW blur override falls back to global default and matches case-insensitively")
   func perSubredditBlurNSFWResolution() throws {
     var settings = SubredditFeedDefSettings()
-    settings.blurNSFWPerSubreddit = ["t5_2qh1i": false, "PHOTOGRAPHY": true]
+    settings.blurNSFWPerSubreddit[.subreddit("AskReddit")] = false
+    settings.blurNSFWPerSubreddit[.subreddit("PHOTOGRAPHY")] = true
 
-    #expect(settings.effectiveBlurNSFW(for: ["t5_2qh1i", "AskReddit"], globalDefault: true) == false)
-    #expect(settings.effectiveBlurNSFW(for: ["Photography"], globalDefault: false) == true)
-    #expect(settings.effectiveBlurNSFW(for: ["photography"], globalDefault: false) == true)
-    #expect(settings.effectiveBlurNSFW(for: ["swift"], globalDefault: true) == true)
-    #expect(settings.effectiveBlurNSFW(for: ["swift"], globalDefault: false) == false)
-
-    settings.setBlurNSFW(true, canonicalKey: "2qh1i", aliases: ["2qh1i", "t5_2qh1i", "AskReddit"])
-    #expect(settings.effectiveBlurNSFW(for: ["t5_2qh1i", "2qh1i", "AskReddit"], globalDefault: false) == true)
-    #expect(settings.blurNSFWPerSubreddit["t5_2qh1i"] == nil)
+    #expect(!settings.blursNSFW(in: Feed(named: "askreddit"), globalDefault: true))
+    #expect(settings.blursNSFW(in: Feed(named: "Photography"), globalDefault: false))
+    #expect(settings.blursNSFW(in: Feed(named: "swift"), globalDefault: true))
+    #expect(!settings.blursNSFW(in: Feed(named: "swift"), globalDefault: false))
 
     let legacyJSON = #"{"chunkLoadSize": 50}"#
     let decoded = try JSONDecoder().decode(SubredditFeedDefSettings.self, from: Data(legacyJSON.utf8))
     #expect(decoded.chunkLoadSize == 50)
-    #expect(decoded.blurNSFWPerSubreddit.isEmpty)
-    #expect(decoded.showHiddenPerSubreddit.isEmpty)
+    #expect(decoded.blurNSFWPerSubreddit == PerFeed())
+    #expect(decoded.showHiddenPerSubreddit == PerFeed())
 
     var crosspostSettings = SubredditFeedDefSettings()
-    crosspostSettings.blurNSFWPerSubreddit = ["nsfwsub": false, "protectedsub": true]
+    crosspostSettings.blurNSFWPerSubreddit[.subreddit("nsfwsub")] = false
+    crosspostSettings.blurNSFWPerSubreddit[.subreddit("protectedsub")] = true
 
     var sfwOuter = PostData.fixture(id: "outer1", subreddit: "sfwsub")
     sfwOuter.over_18 = false
     var nsfwOriginal = PostData.fixture(id: "orig1", subreddit: "nsfwsub")
     nsfwOriginal.over_18 = true
     sfwOuter.crosspost_parent_list = [nsfwOriginal]
-    #expect(crosspostSettings.effectiveBlurNSFW(for: sfwOuter, globalDefault: true) == false)
+    #expect(crosspostSettings.blursNSFW(for: sfwOuter, globalDefault: true) == false)
 
     var nsfwOuter = PostData.fixture(id: "outer2", subreddit: "nsfwsub")
     nsfwOuter.over_18 = true
     var sfwOriginal = PostData.fixture(id: "orig2", subreddit: "sfwsub")
     sfwOriginal.over_18 = false
     nsfwOuter.crosspost_parent_list = [sfwOriginal]
-    #expect(crosspostSettings.effectiveBlurNSFW(for: nsfwOuter, globalDefault: true) == false)
+    #expect(crosspostSettings.blursNSFW(for: nsfwOuter, globalDefault: true) == false)
 
     var protectedOriginal = PostData.fixture(id: "orig3", subreddit: "protectedsub")
     protectedOriginal.over_18 = true
     nsfwOuter.crosspost_parent_list = [protectedOriginal]
-    #expect(crosspostSettings.effectiveBlurNSFW(for: nsfwOuter, globalDefault: false) == true)
+    #expect(crosspostSettings.blursNSFW(for: nsfwOuter, globalDefault: false) == true)
   }
 
   @Test("show=all parameter is restricted to single-subreddit feeds on API-key accounts")
   func showAllParameterGating() {
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "/r/swift/", showAll: true, isWebSession: false) == "all")
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "swift", showAll: true, isWebSession: false) == "all")
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "swift", showAll: false, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "swift", showAll: true, isWebSession: true) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "", showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "home", showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "all", showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "popular", showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "saved", showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: savedKeyword, showAll: true, isWebSession: false) == nil)
-    #expect(RedditAPI.resolvedShowParameter(subredditPath: "swift+iosprogramming", showAll: true, isWebSession: false) == nil)
+    let swift = Feed.subreddit("swift")
+    #expect(RedditAPI.resolvedShowParameter(feed: swift, showAll: true, isWebSession: false) == "all")
+    #expect(RedditAPI.resolvedShowParameter(feed: swift, showAll: false, isWebSession: false) == nil)
+    #expect(RedditAPI.resolvedShowParameter(feed: swift, showAll: true, isWebSession: true) == nil)
+    for feed in Feed.builtIn + [Feed(named: "swift+iosprogramming")] {
+      #expect(RedditAPI.resolvedShowParameter(feed: feed, showAll: true, isWebSession: false) == nil)
+    }
   }
 
   @Test("Inline translation is offered only when detected language differs from preferred language")

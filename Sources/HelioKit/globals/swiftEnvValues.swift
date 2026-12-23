@@ -3,8 +3,8 @@ import Foundation
 import SwiftUI
 
 private let samplePost = Post(data: postSampleData)
-private let sampleSub = Subreddit(id: postSampleData.subreddit)
-private let samplePostHelioData = samplePost.helioData ?? PostHelioData()
+private let sampleSub = samplePost.subreddit
+private let samplePostHelioData = samplePost.helioData ?? PostHelioData(subreddit: sampleSub)
 
 private struct ContextPostKey: EnvironmentKey {
   static let defaultValue: Post = samplePost

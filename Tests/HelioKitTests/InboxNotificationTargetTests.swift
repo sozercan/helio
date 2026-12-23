@@ -35,7 +35,7 @@ struct InboxNotificationTargetTests {
       return
     }
     #expect(post.id == "p1")
-    #expect(highlight == "t1_abc")
+    #expect(highlight == ThingID(.comment, "abc"))
     #expect(other.activeTab == .posts)
     #expect(other[.inbox].fullPath.isEmpty)
   }

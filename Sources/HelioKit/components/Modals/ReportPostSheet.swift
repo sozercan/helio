@@ -90,7 +90,7 @@ struct ReportPostSheet: View {
     }
     .commandTarget(CommandTargets.Target(kind: .modal))
     .task {
-      guard let subreddit = post.data?.subreddit, let rules = await RedditAPI.shared.fetchSubRules(subreddit) else { return }
+      guard let subreddit = (post.data?.subreddit).flatMap({ SubredditName($0) }), let rules = await RedditAPI.shared.fetchSubRules(subreddit) else { return }
       subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
       if let site = rules.site_rules, !site.isEmpty {
         siteRules = site
@@ -203,7 +203,7 @@ struct CrosspostSheet: View {
     case let .posted(id, url):
       dismiss()
       if let id = id ?? url.flatMap({ getPostId(from: $0.absoluteString) }) {
-        nav.to(.reddit(.post(Post(id: id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id, subID: target))))
+        nav.to(.reddit(.post(Post(id: ThingID(fullname: id)?.bareID ?? id, subreddit: target))))
       }
     case .processing:
       dismiss()

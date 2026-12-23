@@ -14,7 +14,7 @@ extension RedditAPI {
   }
 }
 
-struct Flair: GenericRedditEntityDataType, Identifiable, Defaults.Serializable, Sendable {
+struct Flair: Codable, Hashable, Identifiable, Defaults.Serializable, Sendable {
   let type: String?
   let text_editable: Bool?
   let allowable_content: String?

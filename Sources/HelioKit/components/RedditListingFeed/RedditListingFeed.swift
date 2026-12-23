@@ -41,15 +41,15 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     self.fetch = fetch
     let includesHiddenPosts: @MainActor () -> Bool = { [subreddit] in
       guard let subreddit,
-            subreddit.supportsShowAllParameter,
+            subreddit.feed.community != nil,
             let credential = RedditCredentialsManager.shared.selectedCredential,
             !credential.isWebSession
       else { return false }
-      return CachedDefaults[.SubredditFeedDefSettings].showHiddenEnabled(for: subreddit.settingsLookupKeys)
+      return CachedDefaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[subreddit.feed] ?? false
     }
     let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, fetchFn: fetch) }
     self._lease = .init(initialValue: stateOwner.map { ScreenStates.shared.lease("feed", owner: $0, make: make) } ?? ScreenStateLease(unshared: make()))
-    self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit.flatMap { SubredditName($0.rawSubredditName) }), animation: .default)
+    self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit?.feed.community), animation: .default)
   }
 
   @FetchRequest private var filters: FetchedResults<CachedFilter>
@@ -77,7 +77,6 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
-  @Default(.canvasSubreddits) private var canvasSubreddits
 
   func refetch(clearItems: Bool = false) async {
     restoreAnchorGeneration &+= 1
@@ -94,16 +93,16 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   }
 
   private var supportsShowHiddenForCurrentAccount: Bool {
-    guard let subreddit, subreddit.supportsShowAllParameter, let credential = RedditCredentialsManager.shared.selectedCredential else { return false }
+    guard subreddit?.feed.community != nil, let credential = RedditCredentialsManager.shared.selectedCredential else { return false }
     return !credential.isWebSession
   }
 
   private var supportsPerSubredditPreferences: Bool {
-    subreddit?.supportsShowAllParameter ?? false
+    subreddit?.feed.community != nil
   }
 
   private func offersFeedOptions(_ subreddit: Subreddit, filters: [ShallowCachedFilter]) -> Bool {
-    !PostLayout.available(for: subreddit.settingsKey).isEmpty || !filters.isEmpty || itemsManager.selectedFilter != nil
+    !PostLayout.available(for: subreddit.feed).isEmpty || !filters.isEmpty || itemsManager.selectedFilter != nil
       || supportsPerSubredditPreferences || supportsShowHiddenForCurrentAccount
   }
 
@@ -118,21 +117,16 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 
   private var effectiveShowHidden: Bool {
     guard supportsShowHiddenForCurrentAccount, let subreddit else { return false }
-    return feedDefSettings.showHiddenEnabled(for: subreddit.settingsLookupKeys)
+    return feedDefSettings.showHiddenPerSubreddit[subreddit.feed] ?? false
   }
 
-  private func effectiveBlurNSFW(for post: Post, sub _: Subreddit, feedSnapshot: SubredditFeedDefSettings, globalDefault: Bool) -> Bool {
-    let fallbackKeys = (subreddit?.supportsShowAllParameter == true ? subreddit?.settingsLookupKeys : nil) ?? []
-    return feedSnapshot.effectiveBlurNSFW(for: post.data, fallbackKeys: fallbackKeys, globalDefault: globalDefault)
-  }
-
-  private func rowSettings(for post: Post, sub: Subreddit, feedSnapshot: SubredditFeedDefSettings, base: PostLinkDefSettings) -> PostLinkDefSettings {
-    base.withBlurNSFW(effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: base.blurNSFW))
+  private func rowSettings(for post: Post, feedSnapshot: SubredditFeedDefSettings, base: PostLinkDefSettings) -> PostLinkDefSettings {
+    base.withBlurNSFW(feedSnapshot.blursNSFW(for: post.data, listedIn: subreddit?.feed, globalDefault: base.blurNSFW))
   }
 
   @ViewBuilder
   private var feedErrorSection: some View {
-    let gatedWarning = subreddit.flatMap { GatedSubredditStore.shared.warning(for: $0.rawSubredditName, authorization: selectedAuthorization) }
+    let gatedWarning = (subreddit?.name).flatMap { GatedSubredditStore.shared.warning(for: $0, authorization: selectedAuthorization) }
     Section {
       VStack(spacing: 10) {
         if let warning = gatedWarning {
@@ -182,19 +176,19 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     let _ = itemsManager.contentWidth = contentWidth
     let shallowCachedFilters = filters.map { $0.getShallow() }
     let feedSnapshot = feedDefSettings
-    let compactPerSubreddit = feedSnapshot.compactPerSubreddit
     let postLinkSettings = postLinkDefSettings
     let isThereDivider = selectedTheme.postLinks.divider.style != .no
     let paddingH = selectedTheme.postLinks.theme.outerHPadding
     let paddingV = selectedTheme.postLinks.spacing / (isThereDivider ? 4 : 2)
-    let canvas = subreddit.map { PostLayout.isCanvas($0.settingsKey, canvasSubreddits: canvasSubreddits) } ?? false
-    let switcherFeedID = FeedSwitcherMenu.feedID(for: subreddit)
-    let switcherInBar = switcherFeedID != nil && windowMetrics.usesVerticalBar && paneHingeEdges.isEmpty
-    let switcherRow = switcherFeedID != nil && !switcherInBar
+    let compactByDefault = postLinkSettings.compactMode.enabled
+    let canvas = subreddit.map { feedSnapshot.layout(for: .feed($0.feed), compactByDefault: compactByDefault) } == .canvas
+    let switcherFeed = FeedSwitcherMenu.feed(for: subreddit)
+    let switcherInBar = switcherFeed != nil && windowMetrics.usesVerticalBar && paneHingeEdges.isEmpty
+    let switcherRow = switcherFeed != nil && !switcherInBar
     ScrollViewReader { proxy in
       List {
-        if switcherRow, let switcherFeedID {
-          FeedTitleRow(title: title, currentID: switcherFeedID, isVisible: $titleRowVisible)
+        if switcherRow, let switcherFeed {
+          FeedTitleRow(title: title, current: switcherFeed, isVisible: $titleRowVisible)
         }
         if !disableSearch {
           PaneSearchRow(text: Bindable(itemsManager).searchQuery.value, isPresented: $searchPresented, focused: $searchFocused, inList: switcherRow)
@@ -224,15 +218,15 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                 Group {
                   switch el {
                   case let .post(post):
-                    if let helioData = post.helioData, let sub = helioData.subreddit ?? subreddit {
-                      PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compactPerSubreddit: compactPerSubreddit[sub.settingsKey], contentWidth: contentWidth, defSettings: rowSettings(for: post, sub: sub, feedSnapshot: feedSnapshot, base: postLinkSettings))
+                    if let helioData = post.helioData {
+                      let compact = feedSnapshot.layout(for: helioData.layoutScope, compactByDefault: compactByDefault) == .compact
+                      PostLink(id: post.id, theme: selectedTheme.postLinks, showSub: showSubInPosts, compact: compact, contentWidth: contentWidth, defSettings: rowSettings(for: post, feedSnapshot: feedSnapshot, base: postLinkSettings))
                         .environment(\.contextPost, post)
-                        .environment(\.contextSubreddit, sub)
+                        .environment(\.contextSubreddit, helioData.subreddit)
                         .environment(\.contextPostHelioData, helioData)
                         .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
 
                       if isThereDivider {
-                        let compact = compactPerSubreddit[sub.settingsKey] ?? postLinkSettings.compactMode.enabled
                         Group {
                           if compact, paddingH == 0 {
                             selectedTheme.lists.dividersColors()
@@ -270,9 +264,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                       }
                     }
                     .onTapGesture {
-                      if let data = comment.data, let link_id = data.link_id, let subID = data.subreddit {
-                        let postID = link_id.hasPrefix("t3_") ? String(link_id.dropFirst(3)) : link_id
-                        nav.to(.reddit(.postHighlighted(Post(id: postID, subID: subID), comment.id)), from: navColumn)
+                      if let data = comment.data, let postID = data.link_id.flatMap({ ThingID(fullname: $0) }) {
+                        nav.to(.reddit(.postHighlighted(Post(id: postID.bareID, subreddit: data.subreddit), comment.identity)), from: navColumn)
                       }
                     }
                     .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
@@ -342,7 +335,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       .listStyle(.plain)
       .navigationTitle(title)
       .smallTitleOnMac()
-      .feedTitleBar(title: title, feedID: switcherFeedID, rowVisible: titleRowVisible, inBar: switcherInBar)
+      .feedTitleBar(title: title, feed: switcherFeed, rowVisible: titleRowVisible, inBar: switcherInBar)
       .environment(\.defaultMinListRowHeight, 1)
       .environment(\.feedPostsSource, itemsManager)
       .toolbar {
@@ -361,8 +354,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         if ScreenAction.showsInNavigationBar, let subreddit, offersFeedOptions(subreddit, filters: shallowCachedFilters) {
           ToolbarItem(placement: .topBarTrailing) {
             FeedOptionsMenu(
-              subId: subreddit.settingsKey,
-              subLookupKeys: subreddit.settingsLookupKeys,
+              feed: subreddit.feed,
               canConfigurePerSubreddit: supportsPerSubredditPreferences,
               canShowHidden: supportsShowHiddenForCurrentAccount,
               filters: shallowCachedFilters,
@@ -378,7 +370,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             } label: {
               SubredditIcon(subredditIconKit: data.subredditIconKit)
             }
-            .accessibilityLabel("About r/\(data.display_name ?? sub.id)")
+            .accessibilityLabel("About r/\(sub.name?.name ?? "")")
           }
         }
       }
@@ -389,13 +381,6 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           nil
         }
       } }, contentWidth: contentWidth, theme: selectedTheme)
-      .onChange(of: subreddit?.settingsKey) {
-        withAnimation {
-          for case let .post(post) in itemsManager.entities {
-            post.relayout(contentWidth: contentWidth, theme: selectedTheme, windowHeight: windowMetrics.size.height)
-          }
-        }
-      }
       .refreshable { await refetch() }
       .feedCommandTarget(CommandTargets.Target(
         kind: .feed,
@@ -414,7 +399,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         } },
         canLoadMore: { itemsManager.canLoadMore },
         loadMore: { await itemsManager.loadMore() },
-        actions: actions(filters: shallowCachedFilters, compactPerSubreddit: compactPerSubreddit, compactByDefault: postLinkSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits),
+        actions: actions(filters: shallowCachedFilters, compactByDefault: compactByDefault),
       ))
       .onChange(of: reloadKey) { oldValue, newValue in
         if oldValue.authorization != newValue.authorization {
@@ -584,8 +569,8 @@ extension RedditListingFeed {
   private func canvasRows(grid: CanvasGrid, feedSnapshot: SubredditFeedDefSettings, settings: PostLinkDefSettings) -> some View {
     ForEach(grid.rows(canvasPosts), id: \.first?.id) { row in
       CanvasRow(posts: row, grid: grid) { post in
-        if let sub = post.helioData?.subreddit ?? subreddit {
-          let effectiveBlur = effectiveBlurNSFW(for: post, sub: sub, feedSnapshot: feedSnapshot, globalDefault: settings.blurNSFW)
+        if let sub = post.helioData?.subreddit {
+          let effectiveBlur = feedSnapshot.blursNSFW(for: post.data, listedIn: subreddit?.feed, globalDefault: settings.blurNSFW)
           CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, blurNSFW: effectiveBlur, blurSpoiler: settings.blurNSFW, readOnScroll: settings.readOnScroll)
             .equatable()
             .onAppear {
@@ -602,37 +587,36 @@ extension RedditListingFeed {
   private var sortSelection: Binding<SubListingSortOption>? {
     let manager = itemsManager
     guard let current = manager.sorting else { return nil }
-    return Binding(get: { manager.sorting ?? current }, set: { [subreddit] in manager.selectSort($0, for: subreddit) })
+    return Binding(get: { manager.sorting ?? current }, set: { [subreddit] in manager.selectSort($0, for: subreddit?.feed) })
   }
 
-  private func actions(filters: [ShallowCachedFilter], compactPerSubreddit: [String: Bool], compactByDefault: Bool, canvasSubreddits: Set<String>) -> [ScreenAction] {
+  private func actions(filters: [ShallowCachedFilter], compactByDefault: Bool) -> [ScreenAction] {
     var actions: [ScreenAction] = extraActions
     let manager = itemsManager
     if let sorting = sortSelection {
       actions.append(.sortPosts(sorting.wrappedValue) { sorting.wrappedValue = $0 })
     }
     if let subreddit {
-      let subKey = subreddit.settingsKey
-      let lookupKeys = subreddit.settingsLookupKeys
+      let feed = subreddit.feed
       let canBlurPerSub = supportsPerSubredditPreferences
-      let currentBlur = feedDefSettings.effectiveBlurNSFW(for: lookupKeys, globalDefault: postLinkDefSettings.blurNSFW)
+      let currentBlur = feedDefSettings.blursNSFW(in: feed, globalDefault: postLinkDefSettings.blurNSFW)
       let canShowHidden = supportsShowHiddenForCurrentAccount
-      let currentShowHidden = feedDefSettings.showHiddenEnabled(for: lookupKeys)
+      let currentShowHidden = feedDefSettings.showHiddenPerSubreddit[feed] ?? false
       if offersFeedOptions(subreddit, filters: filters) {
         actions.append(.feedOptions(
-          layout: PostLayout.of(subKey, compactPerSubreddit: compactPerSubreddit, compactByDefault: compactByDefault, canvasSubreddits: canvasSubreddits),
-          layouts: PostLayout.available(for: subKey),
-          setLayout: { $0.save(for: subKey) },
+          layout: feedDefSettings.layout(for: .feed(feed), compactByDefault: compactByDefault),
+          layouts: PostLayout.available(for: feed),
+          setLayout: { Defaults[.SubredditFeedDefSettings].layouts[feed] = $0 },
           filters: filters,
           selected: manager.selectedFilter,
           select: { manager.selectedFilter = $0 },
           blurNSFW: canBlurPerSub ? currentBlur : nil,
           toggleBlurNSFW: canBlurPerSub ? {
-            Defaults[.SubredditFeedDefSettings].setBlurNSFW(!currentBlur, canonicalKey: subKey, aliases: lookupKeys)
+            Defaults[.SubredditFeedDefSettings].blurNSFWPerSubreddit[feed] = !currentBlur
           } : nil,
           showHidden: canShowHidden ? currentShowHidden : nil,
           toggleShowHidden: canShowHidden ? {
-            Defaults[.SubredditFeedDefSettings].setShowHidden(!currentShowHidden, canonicalKey: subKey, aliases: lookupKeys)
+            Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[feed] = !currentShowHidden
           } : nil,
         ))
       }
@@ -680,8 +664,7 @@ struct FeedSortMenu: View {
 }
 
 private struct FeedOptionsMenu: View {
-  var subId: String
-  var subLookupKeys: [String]
+  var feed: Feed
   var canConfigurePerSubreddit: Bool
   var canShowHidden: Bool
   var filters: [ShallowCachedFilter]
@@ -693,29 +676,28 @@ private struct FeedOptionsMenu: View {
 
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
-  @Default(.canvasSubreddits) private var canvasSubreddits
 
   private var layout: Binding<PostLayout> {
     Binding {
-      PostLayout.of(subId, compactPerSubreddit: subredditFeedDefSettings.compactPerSubreddit, compactByDefault: postLinkDefSettings.compactMode.enabled, canvasSubreddits: canvasSubreddits)
+      subredditFeedDefSettings.layout(for: .feed(feed), compactByDefault: postLinkDefSettings.compactMode.enabled)
     } set: {
-      $0.save(for: subId)
+      subredditFeedDefSettings.layouts[feed] = $0
     }
   }
 
   private var blurNSFW: Binding<Bool> {
     Binding {
-      subredditFeedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: postLinkDefSettings.blurNSFW)
+      subredditFeedDefSettings.blursNSFW(in: feed, globalDefault: postLinkDefSettings.blurNSFW)
     } set: { newValue in
-      subredditFeedDefSettings.setBlurNSFW(newValue, canonicalKey: subId, aliases: subLookupKeys)
+      subredditFeedDefSettings.blurNSFWPerSubreddit[feed] = newValue
     }
   }
 
   private var showHidden: Binding<Bool> {
     Binding {
-      subredditFeedDefSettings.showHiddenEnabled(for: subLookupKeys)
+      subredditFeedDefSettings.showHiddenPerSubreddit[feed] ?? false
     } set: { newValue in
-      subredditFeedDefSettings.setShowHidden(newValue, canonicalKey: subId, aliases: subLookupKeys)
+      subredditFeedDefSettings.showHiddenPerSubreddit[feed] = newValue
     }
   }
 
@@ -724,7 +706,7 @@ private struct FeedOptionsMenu: View {
     let custom = filters.filter { $0.type == .custom }
     Menu {
       Picker("Post Layout", selection: layout) {
-        ForEach(PostLayout.available(for: subId)) { layout in
+        ForEach(PostLayout.available(for: feed)) { layout in
           Label(layout.title, systemImage: layout.systemImage)
             .tag(layout)
         }

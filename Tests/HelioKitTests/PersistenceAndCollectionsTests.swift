@@ -159,8 +159,11 @@ struct UserCollectionsStoreTests {
 
     let subA = try makeSubreddit(id: "abc123", name: "swift")
     let subB = try makeSubreddit(id: "def456", name: "ios")
-    let encodedSubA = try #require(String(bytes: JSONEncoder().encode(subA), encoding: .utf8))
-    let encodedSubB = try #require(String(bytes: JSONEncoder().encode(subB), encoding: .utf8))
+    func savedByEarlierVersions(_ id: String, _ name: String) -> String {
+      #"{"_id":"\#(id)","loading":false,"typePrefix":"t5_","data":{"id":"\#(id)","name":"t5_\#(id)","display_name":"\#(name)","url":"\/r\/\#(name)\/","public_description":""}}"#
+    }
+    let encodedSubA = savedByEarlierVersions("abc123", "swift")
+    let encodedSubB = savedByEarlierVersions("def456", "ios")
     defaults.set(["pics", "funny"], forKey: "filteredSubreddits")
     defaults.set([encodedSubA, encodedSubB], forKey: "likedButNotSubbed")
 

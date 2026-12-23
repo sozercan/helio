@@ -20,7 +20,7 @@ struct ShortPostLink: View {
           Spacer()
           Tag(text: "r/\(data.subreddit)")
             .highPriorityGesture(TapGesture().onEnded {
-              nav.to(.reddit(.subFeed(Subreddit(id: data.subreddit))), from: navColumn)
+              nav.to(.reddit(.subFeed(Subreddit(name: data.subreddit))), from: navColumn)
             })
         }
       }

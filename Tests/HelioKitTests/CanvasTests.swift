@@ -3,41 +3,42 @@ import Testing
 @testable import HelioKit
 
 struct PostLayoutTests {
-  @Test func canvasWinsOverCompact() {
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": true], compactByDefault: false, canvasSubreddits: ["pics"]) == .canvas)
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": true], compactByDefault: false, canvasSubreddits: []) == .compact)
-    #expect(PostLayout.of("pics", compactPerSubreddit: [:], compactByDefault: true, canvasSubreddits: []) == .compact)
-    #expect(PostLayout.of("pics", compactPerSubreddit: ["pics": false], compactByDefault: true, canvasSubreddits: []) == .large)
+  private let pics = Feed.subreddit("pics")
+
+  @Test func aFeedUsesItsOwnLayoutOrTheDefault() {
+    var settings = SubredditFeedDefSettings()
+    #expect(settings.layout(for: .feed(pics), compactByDefault: false) == .large)
+    #expect(settings.layout(for: .feed(pics), compactByDefault: true) == .compact)
+    for layout in PostLayout.allCases {
+      settings.layouts[pics] = layout
+      #expect(settings.layout(for: .feed(pics), compactByDefault: true) == layout)
+    }
+    #expect(settings.layout(for: .feed(.home), compactByDefault: true) == .compact)
+    #expect(settings.layout(for: .standard, compactByDefault: false) == .large)
   }
 
-  @Test func applyingALayoutSetsOnlyThatSubreddit() {
-    var compact = ["apple": true]
-    var canvas: Set<String> = []
-    PostLayout.canvas.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(canvas == ["pics"])
-    #expect(compact == ["apple": true])
-    #expect(PostLayout.of("pics", compactPerSubreddit: compact, compactByDefault: false, canvasSubreddits: canvas) == .canvas)
-
-    PostLayout.compact.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(canvas.isEmpty)
-    #expect(compact == ["apple": true, "pics": true])
-
-    PostLayout.large.apply(to: "pics", compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    #expect(PostLayout.of("pics", compactPerSubreddit: compact, compactByDefault: true, canvasSubreddits: canvas) == .large)
+  @Test func theLayoutOutlivesTheSubredditsDetails() throws {
+    var settings = SubredditFeedDefSettings()
+    let sub = Subreddit(name: "pics")
+    settings.layouts[sub.feed] = .canvas
+    let json = #"{"name": "t5_2qh0u", "id": "2qh0u", "display_name": "Pics", "url": "/r/Pics/", "public_description": ""}"#
+    sub.data = try JSONDecoder().decode(SubredditData.self, from: Data(json.utf8))
+    #expect(settings.layout(for: .feed(sub.feed), compactByDefault: false) == .canvas)
   }
 
   @Test func savedOffersNoCanvas() {
-    #expect(PostLayout.available(for: "pics") == PostLayout.allCases)
-    #expect(!PostLayout.available(for: savedKeyword).contains(.canvas))
-    #expect(!PostLayout.isCanvas(savedKeyword, canvasSubreddits: [savedKeyword]))
-    #expect(PostLayout.of(savedKeyword, compactPerSubreddit: [:], compactByDefault: true, canvasSubreddits: [savedKeyword]) == .compact)
+    #expect(PostLayout.available(for: pics) == PostLayout.allCases)
+    #expect(!PostLayout.available(for: .saved).contains(.canvas))
+    var settings = SubredditFeedDefSettings()
+    settings.layouts[.saved] = .canvas
+    #expect(settings.layout(for: .feed(.saved), compactByDefault: true) == .compact)
   }
 }
 
 @MainActor
 struct CanvasTileTests {
   @Test func aRefreshedPostRedrawsItsTile() {
-    let sub = Subreddit(id: "pics")
+    let sub = Subreddit(name: "pics")
     let post = Post(id: "abc")
     let theme = defaultTheme.postLinks.theme
     #expect(CanvasTile(post: post, sub: sub, size: 100, theme: theme) == CanvasTile(post: post, sub: sub, size: 100, theme: theme))

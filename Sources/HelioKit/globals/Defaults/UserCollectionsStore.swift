@@ -19,7 +19,7 @@ final class UserCollectionsStore: @unchecked Sendable {
 
   static func validBackupEntries(_ settings: [String: Any]) -> Bool {
     legacyFilteredKeys.compactMap { settings[$0] }.allSatisfy { decodeLegacyArray(String.self, from: $0) != nil }
-      && legacyLikedKeys.compactMap { settings[$0] }.allSatisfy { decodeLegacyArray(Subreddit.self, from: $0) != nil }
+      && legacyLikedKeys.compactMap { settings[$0] }.allSatisfy { decodeLegacyArray(StoredSubreddit.self, from: $0) != nil }
   }
 
   private struct BackingState {
@@ -93,20 +93,21 @@ final class UserCollectionsStore: @unchecked Sendable {
     )
 
     let loadedLiked = Self.loadCollection(
-      Subreddit.self,
+      StoredSubreddit.self,
       from: directory.appending(path: Self.likedButNotSubbedFileName),
       legacyKeys: shouldCheckLegacy ? Self.legacyLikedKeys : [],
       userDefaults: userDefaults,
     )
 
     filteredSubredditsCache = loadedFiltered.value
-    likedButNotSubbedCache = loadedLiked.value
+    let liked = loadedLiked.value.map(\.subreddit)
+    likedButNotSubbedCache = liked
     state = Mutex(
       BackingState(
         filteredSubreddits: loadedFiltered.value,
         filteredSubredditsSet: Self.subredditNames(loadedFiltered.value),
         filteredLoadFailed: loadedFiltered.fileLoadFailed,
-        likedButNotSubbed: loadedLiked.value,
+        likedButNotSubbed: liked,
         likedLoadFailed: loadedLiked.fileLoadFailed,
       ),
     )
@@ -233,7 +234,7 @@ final class UserCollectionsStore: @unchecked Sendable {
       guard !current.likedLoadFailed else { return nil }
       let wasLiked = current.likedButNotSubbed.contains(subreddit)
       if wasLiked {
-        current.likedButNotSubbed.removeAll { $0.id == subreddit.id }
+        current.likedButNotSubbed.removeAll { $0 == subreddit }
       } else {
         current.likedButNotSubbed.append(subreddit)
       }
@@ -327,7 +328,7 @@ final class UserCollectionsStore: @unchecked Sendable {
     if !snapshot.likedFailed, !hasLegacyLiked {
       let encoder = JSONEncoder()
       let encodedLiked = snapshot.liked.compactMap { sub -> String? in
-        guard let data = try? encoder.encode(sub) else { return nil }
+        guard let data = try? encoder.encode(StoredSubreddit(sub)) else { return nil }
         return String(bytes: data, encoding: .utf8)
       }
       entries["likedButNotSubbed"] = encodedLiked
@@ -351,8 +352,8 @@ final class UserCollectionsStore: @unchecked Sendable {
       }
     }
     for key in Self.legacyLikedKeys {
-      if let raw = jsonObject[key], let decoded = Self.decodeLegacyArray(Subreddit.self, from: raw) {
-        if persistImportedLikedButNotSubbed(decoded) {
+      if let raw = jsonObject[key], let decoded = Self.decodeLegacyArray(StoredSubreddit.self, from: raw) {
+        if persistImportedLikedButNotSubbed(decoded.map(\.subreddit)) {
           for legacyKey in Self.legacyLikedKeys {
             userDefaults.removeObject(forKey: legacyKey)
           }
@@ -404,7 +405,7 @@ final class UserCollectionsStore: @unchecked Sendable {
   private func persistImportedLikedButNotSubbed(_ newValue: [Subreddit]) -> Bool {
     let data: Data
     do {
-      data = try JSONEncoder().encode(newValue)
+      data = try JSONEncoder().encode(newValue.map(StoredSubreddit.init))
     } catch {
       Self.logger.error("Failed to encode \(Self.likedButNotSubbedFileName, privacy: .public): \(error.localizedDescription, privacy: .public)")
       return false
@@ -456,7 +457,7 @@ final class UserCollectionsStore: @unchecked Sendable {
     }
     let likedSnapshot: SnapshotWrite? = liked.flatMap { entry in
       do {
-        return try SnapshotWrite(revision: entry.revision, data: JSONEncoder().encode(entry.value))
+        return try SnapshotWrite(revision: entry.revision, data: JSONEncoder().encode(entry.value.map(StoredSubreddit.init)))
       } catch {
         Self.logger.error("Failed to encode \(Self.likedButNotSubbedFileName, privacy: .public): \(error.localizedDescription, privacy: .public)")
         return nil
@@ -743,5 +744,36 @@ final class UserCollectionsStore: @unchecked Sendable {
     }
 
     return nil
+  }
+}
+
+private struct StoredSubreddit: Codable {
+  let subreddit: Subreddit
+
+  private enum CodingKeys: String, CodingKey {
+    case id = "_id"
+    case loading, typePrefix, kind, data
+  }
+
+  init(_ subreddit: Subreddit) {
+    self.subreddit = subreddit
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    if let data = try container.decodeIfPresent(SubredditData.self, forKey: .data) {
+      subreddit = Subreddit(data: data)
+    } else {
+      subreddit = try Subreddit(name: container.decode(String.self, forKey: .id))
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(subreddit.data?.id ?? subreddit.name?.name ?? subreddit.id, forKey: .id)
+    try container.encode(false, forKey: .loading)
+    try container.encode("t5_", forKey: .typePrefix)
+    try container.encodeNil(forKey: .kind)
+    try container.encode(subreddit.data, forKey: .data)
   }
 }

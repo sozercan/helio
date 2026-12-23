@@ -8,35 +8,28 @@ import Synchronization
 typealias Subreddit = GenericRedditEntity<SubredditData, AnyHashable>
 
 extension Subreddit {
-  static var prefix = "t5"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
   convenience init(data: T) {
-    self.init(data: data, typePrefix: "\(Subreddit.prefix)_")
+    self.init(identity: data.identity, data: data)
   }
 
-  convenience init(id: String) {
-    self.init(id: id, typePrefix: "\(Subreddit.prefix)_")
+  convenience init(_ feed: Feed) {
+    self.init(identity: feed)
   }
 
-  var isFeed: Bool {
-    feedsAndSuch.contains(self.id)
+  convenience init(name: String) {
+    self.init(identity: Feed(named: name))
   }
 
-  var rawSubredditName: String {
-    if let displayName = data?.display_name, !displayName.isEmpty {
-      return displayName
-    }
-    var name = id
-    if name.hasPrefix("/r/") {
-      name = String(name.dropFirst(3))
-    }
-    if name.hasSuffix("/") {
-      name = String(name.dropLast())
-    }
-    return name
+  var feed: Feed {
+    identity
+  }
+
+  var name: SubredditName? {
+    data?.display_name.flatMap { SubredditName($0) } ?? feed.name
+  }
+
+  var iconKit: SubredditIconKit {
+    data?.subredditIconKit ?? SubredditIconKit(url: nil, initialLetter: String((name?.name ?? "").prefix(1)).uppercased(), color: "828282")
   }
 
   @MainActor
@@ -136,30 +129,30 @@ extension Subreddit {
   }
 
   func refreshSubreddit() async {
-    if let data = await (RedditAPI.shared.fetchSub(data?.display_name ?? id))?.data, id != savedKeyword {
+    if let name = feed.community, let data = await RedditAPI.shared.fetchSub(name)?.data {
       await MainActor.run {
         withAnimation {
           self.data = data
         }
       }
+      SubredditFeedDefSettings.learnSubredditNames([data.name: name])
     }
   }
 
   func loadIfNeeded() async {
-    guard data == nil, !feedsAndSuch.contains(id) else { return }
-    if let data = await RedditInfoLoader.shared.subreddit(named: rawSubredditName) {
+    guard data == nil, let name = feed.community else { return }
+    if let data = await RedditInfoLoader.shared.subreddit(name) {
       await MainActor.run {
         self.data = data
       }
+      SubredditFeedDefSettings.learnSubredditNames([data.name: name])
     }
   }
 
   private static let flairsFetched = Mutex<Set<SubredditName>>([])
 
   func fetchAndCacheFlairs() async {
-    guard !isFeed, let name = SubredditName(rawSubredditName),
-          Self.flairsFetched.withLock({ $0.insert(name).inserted })
-    else { return }
+    guard let name = feed.community, Self.flairsFetched.withLock({ $0.insert(name).inserted }) else { return }
     guard let flairs = await RedditAPI.shared.getFlairs(name.name) else {
       Self.flairsFetched.withLock { _ = $0.remove(name) }
       return
@@ -169,10 +162,8 @@ extension Subreddit {
   }
 
   func fetchRules() async -> RedditAPI.FetchSubRulesResponse? {
-    if let data = await RedditAPI.shared.fetchSubRules(data?.display_name ?? id) {
-      return data
-    }
-    return nil
+    guard let name = feed.community else { return nil }
+    return await RedditAPI.shared.fetchSubRules(name)
   }
 
   static func discoverEntities(_ subs: [SubredditData]) -> [RedditEntityType] {
@@ -187,7 +178,7 @@ extension Subreddit {
         flairs[flairText] = (postData.link_flair_text_color, postData.link_flair_background_color)
       }
     }
-    guard !flairs.isEmpty, let name = SubredditName(rawSubredditName) else { return }
+    guard !flairs.isEmpty, let name = feed.community else { return }
     let context = PersistenceController.shared.container.newBackgroundContext()
     await context.perform {
       let fetchRequest = CachedFilter.fetchRequest()
@@ -207,20 +198,20 @@ extension Subreddit {
     }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility()) async -> ([RedditEntityType]?, String?)? {
-    if id == discoverKeyword {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, searchText: String? = nil, contentWidth: CGFloat = .screenW, flair: String? = nil, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, altCredential: RedditCredential? = nil, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> ([RedditEntityType]?, String?)? {
+    if feed == .discover {
       guard let (subs, next) = await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, altCredential: altCredential) else { return nil }
       let entities = Self.discoverEntities(subs)
       visibility.tally.add(subs.count - entities.count)
       return (entities, next)
     }
-    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenEnabled(for: settingsLookupKeys)
-    let response = if id == forYouKeyword {
+    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[feed] ?? false
+    let response = if feed == .forYou {
       await RedditAPI.shared.fetchForYouPosts(after: after, altCredential: altCredential, visibility: visibility)
     } else if flair == nil, searchText == nil {
-      await RedditAPI.shared.fetchSubPosts(data?.url ?? (id == "home" ? "" : id), limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
+      await RedditAPI.shared.fetchSubPosts(feed, limit: limit, sort: sort, after: after, showAll: showAll, altCredential: altCredential)
     } else {
-      await RedditAPI.shared.searchInSubreddit(data?.url ?? (id == "home" ? nil : id), RedditAPI.AdvancedPostsSearch(after: after, subreddit: data?.url ?? (id == "home" ? "" : id), flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
+      await RedditAPI.shared.searchInSubreddit(feed, RedditAPI.AdvancedPostsSearch(after: after, flairs: flair == nil ? nil : [flair!], searchQuery: searchText, sortOption: sort, limit: limit), altCredential: altCredential)
     }
     if let response, let data = response.0 {
       var isMixed = false
@@ -242,7 +233,7 @@ extension Subreddit {
         entities = datas.compactMap {
           switch $0 {
           case let .first(postData):
-            visibility.hides(postData) ? nil : .post(.init(data: postData, contentWidth: contentWidth))
+            visibility.hides(postData) ? nil : .post(.init(data: postData, sub: self, layoutScope: layoutScope, contentWidth: contentWidth))
           case let .second(commentData):
             .comment(.init(data: commentData))
           }
@@ -253,7 +244,7 @@ extension Subreddit {
             return postData
           }
           return nil
-        }), sub: self, contentWidth: contentWidth).map { .post($0) }
+        }), sub: self, layoutScope: layoutScope, contentWidth: contentWidth).map { .post($0) }
       }
 
       Task(priority: .utility) { [entities] in await cacheFlairsFromPosts(entities) }
@@ -347,27 +338,5 @@ enum SubListingSortOption: Codable, Hashable, Defaults.Serializable {
       let nested = try container.nestedContainer(keyedBy: RangeKeys.self, forKey: .top)
       self = try .top(nested.decode(TopListingSortOption.self, forKey: .range))
     }
-  }
-}
-
-extension Subreddit {
-  var settingsKey: String {
-    Self.settingsKey(fullname: data?.name, bareID: data?.id, name: data?.display_name, id: id, saved: CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit)
-  }
-
-  var settingsLookupKeys: [String] {
-    [settingsKey, data?.name, data?.id, data?.display_name, id]
-      .compactMap(\.self)
-      .filter { !$0.isEmpty }
-  }
-
-  var supportsShowAllParameter: Bool {
-    RedditAPI.supportsShowAll(subredditPath: data?.url ?? (id == "home" ? "" : id))
-  }
-
-  static func settingsKey(fullname: String?, bareID: String?, name: String?, id: String, saved: [String: Bool]) -> String {
-    let fullname = fullname.flatMap { $0.isEmpty ? nil : $0 }
-    let keys = [fullname, bareID, name, name?.lowercased(), id].compactMap(\.self)
-    return keys.first { saved[$0] != nil } ?? fullname ?? id
   }
 }

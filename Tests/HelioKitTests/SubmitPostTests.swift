@@ -72,10 +72,10 @@ struct SubmitPostTests {
   }
 
   @Test func offersNewPostOnlyInRealSubreddits() {
-    #expect(SubredditPosts.acceptsPosts(Subreddit(id: "swift")))
-    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "all")))
-    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "/r/all/")))
-    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "/r/Popular/")))
-    #expect(!SubredditPosts.acceptsPosts(Subreddit(id: "home")))
+    #expect(SubredditPosts.acceptsPosts(Subreddit(name: "swift")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(.all)))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(name: "/r/all/")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(name: "/r/Popular/")))
+    #expect(!SubredditPosts.acceptsPosts(Subreddit(.home)))
   }
 }

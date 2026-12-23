@@ -65,7 +65,7 @@ Helio renders dense Reddit feeds, nested comment threads, media lightboxes, and 
   - On relayout, cached avatars are rebound onto rebuilt embedded crosspost `Post` objects without triggering premature lookups on fresh pages; a page's posts and crossposts are registered together in one `updatePostsWithAvatar` call so they stay inside `AvatarLoader`'s coalescing window.
   - Local read state (`helioSeen`) is copied from existing `PostData` on refresh because Reddit does not store it.
 - **Canvas grid rules** (`Sources/HelioKit/globals/PostLayout.swift`, `Sources/HelioKit/components/Links/PostLink/PostCanvas.swift`):
-  - Saved excludes canvas layout because Saved includes comments that canvas tiles cannot render. Switching to canvas preserves the subreddit's underlying compact setting for when canvas is later disabled.
+  - Saved excludes canvas layout because Saved includes comments that canvas tiles cannot render.
   - Across a foldable hinge, canvas forces an even column count (half on each side) so no tile is split by the hinge.
   - Canvas thumbnails validate `http`/`https` scheme and host to reject Reddit's non-URL sentinel strings (`"self"`, `"default"`, `"nsfw"`, `"spoiler"`), select renditions by shorter side (since tiles center-crop to a square), and check NSFW/spoiler flags on both the crosspost and its original post when blurring.
   - `CanvasTile`'s `Equatable` compares `post` and `sub` by reference identity (`===`) so refreshes delivering new model instances for the same IDs still re-render updated scores and votes.

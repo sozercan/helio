@@ -8,7 +8,7 @@ struct WindowStateTests {
     let first = WindowState()
     let second = WindowState()
     first.nav.activeTab = .inbox
-    first.nav[.posts].navigateTo(.reddit(.subFeed(Subreddit(id: "apple"))))
+    first.nav[.posts].navigateTo(.reddit(.subFeed(Subreddit(name: "apple"))))
     #expect(second.nav.activeTab == .posts)
     #expect(second.nav[.posts].fullPath.isEmpty)
     #expect(first.commandTargets !== second.commandTargets)
@@ -24,13 +24,13 @@ struct WindowStateTests {
     #expect(window.nav[.posts].fullPath.isEmpty)
     window.open(.subreddit("apple"))
     #expect(window.nav.activeTab == .posts)
-    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple")))])
   }
 
   @Test func aNewWindowOpensItsRoute() {
     let window = WindowState()
     window.open(.subreddit("apple"))
-    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+    #expect(window.nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple")))])
   }
 
   @Test func aSubredditRouteOpensItsFeed() {
@@ -38,13 +38,13 @@ struct WindowStateTests {
     nav.activeTab = .search
     nav.open(.subreddit("apple"))
     #expect(nav.activeTab == .posts)
-    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple")))])
   }
 
   @Test func aPostRouteOpensThePostOnItsSubredditsFeed() {
     let nav = Nav()
     nav.open(.post(id: "abc123", subreddit: "apple"))
-    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple"))), .reddit(.post(Post(id: "abc123", subID: "apple")))])
+    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple"))), .reddit(.post(Post(id: "abc123", subreddit: "apple")))])
   }
 
   @Test func routesRoundTripForSceneRestoration() throws {

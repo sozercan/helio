@@ -39,7 +39,7 @@ struct FeedRequestTests {
     return Session(configuration: configuration)
   }
 
-  @Test(arguments: [false, true]) func savedUsesOneAccountForItsURLAndAuthorization(legacyFetch: Bool) async throws {
+  @Test func savedUsesOneAccountForItsURLAndAuthorization() async throws {
     let first = account("placeholder_first")
     let second = account("placeholder_second")
     let reads = Mutex(0)
@@ -49,18 +49,12 @@ struct FeedRequestTests {
       }
       return count == 1 ? first : second
     })
-    if legacyFetch {
-      let result = await api.fetchSavedPosts(savedKeyword)
-      #expect(result != nil)
-    } else {
-      let result = await api.fetchSubPosts(savedKeyword, limit: 15)
-      #expect(result != nil)
-    }
+    let result = await api.fetchSubPosts(.saved, limit: 15)
+    #expect(result != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
     #expect(requests.count == 1)
-    let expectedPath = legacyFetch ? "/user/placeholder_first/saved" : "/user/placeholder_first/saved/best.json"
-    #expect(request.url?.path == expectedPath)
+    #expect(request.url?.path == "/user/placeholder_first/saved/best.json")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer placeholder-placeholder_first-access-token")
     let accountReads = reads.withLock { $0 }
     #expect(accountReads == 1)
@@ -69,10 +63,8 @@ struct FeedRequestTests {
   @Test(arguments: [nil, ""] as [String?]) func savedWithoutAUsernameFailsWithoutRequestingHome(name: String?) async {
     let credential = account(name)
     let api = RedditAPI(session: session(), currentAccount: { credential })
-    let feed = await api.fetchSubPosts(savedKeyword)
-    let saved = await api.fetchSavedPosts(savedKeyword)
+    let feed = await api.fetchSubPosts(.saved)
     #expect(feed == nil)
-    #expect(saved == nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.isEmpty)
   }
@@ -85,7 +77,7 @@ struct FeedRequestTests {
     let profile = SelectedAccountProfile(currentAccount: { manager.selectedCredential }, fetch: { _ in data }, persistUserName: { manager.backfillUserName($0, for: $1) })
     await profile.refresh()
     let api = RedditAPI(session: session(), currentAccount: { await manager.selectedCredential })
-    let result = await api.fetchSubPosts(savedKeyword)
+    let result = await api.fetchSubPosts(.saved)
     #expect(result != nil)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     let request = try #require(requests.first)
@@ -97,10 +89,10 @@ struct FeedRequestTests {
   @Test func everyFeedEndpointUsesItsExplicitLimit() async throws {
     let credential = account(nil)
     let api = RedditAPI(session: session(), currentAccount: { credential })
-    _ = await api.fetchSubPosts("", limit: 15)
+    _ = await api.fetchSubPosts(.home, limit: 15)
     _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
     _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: nil, sortOption: .best, limit: 15))
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .best, limit: 15))
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -111,13 +103,24 @@ struct FeedRequestTests {
     #expect(requests.first?.url?.path == "/best.json")
   }
 
+  @Test(arguments: [
+    (Feed.home, "/best.json"), (.popular, "/r/popular/best.json"), (.all, "/r/all/best.json"),
+    (.subreddit("home"), "/r/home/best.json"), (Feed(named: "All"), "/r/all/best.json"), (Feed(named: "one+two"), "/r/one+two/best.json"),
+  ]) func aSubredditNamedLikeAFeedLoadsTheSubreddit(feed: Feed, path: String) async {
+    let credential = account(nil)
+    let api = RedditAPI(session: session(), currentAccount: { credential })
+    _ = await api.fetchSubPosts(feed, limit: 15)
+    let requests = FeedRequestProtocol.requests.withLock { $0 }
+    #expect(requests.map(\.url?.path) == [path])
+  }
+
   @Test func everyFeedEndpointAsksForUnescapedText() async throws {
     let credential = account(nil)
     let api = RedditAPI(session: session(), currentAccount: { credential })
-    _ = await api.fetchSubPosts("", limit: 15)
+    _ = await api.fetchSubPosts(.home, limit: 15)
     _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15)
     _ = await api.fetchUserOverview("placeholder", limit: 15)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: ["A & B"], searchQuery: "cats & dogs", sortOption: .best, limit: 15))
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: ["A & B"], searchQuery: "cats & dogs", sortOption: .best, limit: 15))
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 4)
     for request in requests {
@@ -141,7 +144,7 @@ extension FeedRequestTests {
     })
     let manager = FeedItemsManager(sorting: .best, currentCredential: { selected }, fetchFn: { after, sorting, _, _, context in
       selected = second
-      let result = await api.fetchSubPosts(savedKeyword, limit: context.limit, sort: sorting ?? .best, after: after, altCredential: context.credential)
+      let result = await api.fetchSubPosts(.saved, limit: context.limit, sort: sorting ?? .best, after: after, altCredential: context.credential)
       selected = first
       guard let result else { return nil }
       return ([], result.1)
@@ -164,11 +167,11 @@ extension FeedRequestTests {
       reads.withLock { $0 += 1 }
       return second
     })
-    _ = await api.fetchSubPosts("", limit: 15, altCredential: first)
+    _ = await api.fetchSubPosts(.home, limit: 15, altCredential: first)
     _ = await api.fetchMultiPosts(path: "/user/placeholder_first/m/example", limit: 15, altCredential: first)
     _ = await api.fetchUserOverview("placeholder_first", limit: 15, altCredential: first)
     _ = await api.fetchInbox(limit: 15, altCredential: first)
-    _ = await api.searchInSubreddit("example", RedditAPI.AdvancedPostsSearch(subreddit: "example", flairs: nil, sortOption: .best, limit: 15), altCredential: first)
+    _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(flairs: nil, sortOption: .best, limit: 15), altCredential: first)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
     #expect(requests.count == 5)
     for request in requests {

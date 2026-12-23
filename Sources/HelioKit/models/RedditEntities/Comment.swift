@@ -12,18 +12,12 @@ enum CommentParentElement {
 }
 
 extension Comment {
-  static var prefix = "t1"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
-  convenience init(data: T, kind: String? = nil, parent: [GenericRedditEntity<T, B>]? = nil) {
-    self.init(data: data, typePrefix: "\(Comment.prefix)_")
+  convenience init(data: T, kind: ThingID.Kind = .comment, parent: [GenericRedditEntity<T, B>]? = nil) {
+    self.init(identity: ThingID(kind, data.id), data: data)
     if let parent {
       self.parentHelio = parent
     }
     self.setupHelioData()
-    self.kind = kind
 
     if let replies = self.data?.replies {
       switch replies {
@@ -32,7 +26,7 @@ extension Comment {
       case let .second(listing):
         self.childrenHelio = listing.data?.children?.compactMap { x in
           if let innerData = x.data {
-            return Comment(data: innerData, kind: x.kind, parent: self.childrenHelio)
+            return Comment(data: innerData, kind: Self.kind(x.kind), parent: self.childrenHelio)
           }
           return nil
         } ?? []
@@ -40,10 +34,18 @@ extension Comment {
     }
   }
 
+  static func kind(_ listingKind: String?) -> ThingID.Kind {
+    listingKind == ThingID.Kind.more.rawValue ? .more : .comment
+  }
+
+  var isMore: Bool {
+    identity.kind == .more
+  }
+
   func fetchItself() {
-    let fullname = fullname
+    let identity = identity
     Task(priority: .utility) {
-      if let data = await RedditInfoLoader.shared.comment(fullname) {
+      if let data = await RedditInfoLoader.shared.comment(identity) {
         await MainActor.run {
           withAnimation {
             self.data = data
@@ -62,7 +64,7 @@ extension Comment {
 
   static func initMultiple(datas: [ListingChild<T>], parent: [GenericRedditEntity<T, B>]? = nil) -> [Comment] {
     let comments = datas.compactMap { x in
-      x.data.map { Comment(data: $0, kind: x.kind, parent: parent) }
+      x.data.map { Comment(data: $0, kind: kind(x.kind), parent: parent) }
     }
     func walk(_ comments: [Comment], _ body: (Comment) -> Void) {
       for comment in comments {
@@ -131,12 +133,12 @@ extension Comment {
   }
 
   func loadChildren(parent: CommentParentElement, postFullname: String, avatarSize: Double, post: Post?, sort: CommentSortOption = .confidence) async {
-    if let kind, kind == "more", let data, let count = data.count, let parent_id = data.parent_id, let childrenIDS = data.children {
+    if isMore, let data, let count = data.count, let parentThing = data.parent_id.flatMap({ ThingID(fullname: $0) }), let childrenIDS = data.children {
       let actualID = id
 
       let childrensLimit = RedditAPI.moreChildrenLimit
 
-      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [String(parent_id.dropFirst(3))], moreID: actualID, postFullname: postFullname, sort: sort) {
+      if let children = await RedditAPI.shared.fetchMoreReplies(comments: count > 0 || !childrenIDS.isEmpty ? Array(childrenIDS.prefix(childrensLimit)) : [parentThing.bareID], moreID: actualID, postFullname: postFullname, sort: sort) {
         let parentID = data.parent_id ?? ""
 
         let loadedComments: [Comment] = nestComments(children, parentID: parentID)
@@ -200,8 +202,8 @@ extension Comment {
     if newComment.author?.isEmpty != false {
       newComment.author = author?.name ?? ""
     }
-    newComment.parent_id = newComment.parent_id ?? parentData.name ?? parentID
-    newComment.author_fullname = newComment.author_fullname ?? author.map { "t2_\($0.id)" }
+    newComment.parent_id = newComment.parent_id ?? parentID
+    newComment.author_fullname = newComment.author_fullname ?? author.map { ThingID(.user, $0.id).fullname }
     newComment.body = newComment.body ?? text
     newComment.downs = newComment.downs ?? 0
     newComment.created = newComment.created ?? now
@@ -212,7 +214,7 @@ extension Comment {
     newComment.depth = newComment.depth ?? (parentData.depth ?? 0) + 1
     newComment.ups = newComment.ups ?? 1
     if newComment.name == nil, let serverID = serverComment?.id, !serverID.isEmpty {
-      newComment.name = "t1_\(serverID)"
+      newComment.name = ThingID(.comment, serverID).fullname
     }
     return newComment
   }
@@ -222,10 +224,10 @@ extension Comment {
     let result = await RedditAPI.shared.newReply(text, fullname, altCredential: credential)
     if case let .submitted(serverComment) = result, let data {
       let author = await MainActor.run { RedditCredentialsManager.profile.user?.data }
-      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: id, author: author, text: text)
+      let newComment = Self.mergedReplyData(serverComment: serverComment, parentData: data, parentID: fullname, author: author, text: text)
       await MainActor.run {
         withAnimation {
-          childrenHelio.append(Comment(data: newComment, kind: "t1"))
+          childrenHelio.append(Comment(data: newComment))
         }
       }
     }
@@ -368,6 +370,10 @@ struct CommentData: GenericRedditEntityDataType {
   var ups: Int?
   var helioSelecting: Bool? = false
   var helioAutoCollapsed: Bool? = false
+
+  var identity: ThingID {
+    ThingID(.comment, id)
+  }
 
   var badgeKit: BadgeKit {
     BadgeKit(

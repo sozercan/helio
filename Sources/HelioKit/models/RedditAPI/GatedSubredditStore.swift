@@ -66,9 +66,9 @@ final class GatedSubredditStore: @unchecked Sendable {
     }
   }
 
-  func warning(for subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
+  func warning(for subreddit: SubredditName, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
     _ = revision
-    let key = WarningKey(authorization: authorization, subreddit: SubredditName(subreddit))
+    let key = WarningKey(authorization: authorization, subreddit: subreddit)
     return state.withLock { $0.warnings[key] }
   }
 
@@ -91,9 +91,7 @@ final class GatedSubredditStore: @unchecked Sendable {
     guard let path = URLComponents(string: url)?.path else { return nil }
     let segments = path.split(separator: "/").map(String.init)
     guard segments.count >= 2, segments[0].lowercased() == "r" else { return nil }
-    let sub = segments[1].lowercased()
-    guard !sub.isEmpty, sub != "all", sub != "popular", !sub.contains("+") else { return nil }
-    return sub
+    return Feed(named: segments[1]).community?.key
   }
 
   static func isListingOrSearchURL(_ url: String) -> Bool {

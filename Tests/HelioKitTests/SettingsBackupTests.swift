@@ -21,10 +21,10 @@ struct SettingsBackupTests {
   @Test func roundTripSkipsAccountHistoryAndSessionData() throws {
     try withStore { defaults, collections in
       let dark = Defaults.Key<DarkBackground>(Defaults.Keys.darkBackground.name, default: .dim, suite: defaults)
-      let canvas = Defaults.Key<Set<String>>(Defaults.Keys.canvasSubreddits.name, default: [], suite: defaults)
+      let feeds = Defaults.Key<SubredditFeedDefSettings>(Defaults.Keys.SubredditFeedDefSettings.name, default: .init(), suite: defaults)
       let behavior = Defaults.Key<BehaviorDefSettings>(Defaults.Keys.BehaviorDefSettings.name, default: .init(), suite: defaults)
       Defaults[dark] = .pureBlack
-      Defaults[canvas] = ["example", "other"]
+      Defaults[feeds].layouts[.subreddit("example")] = .canvas
       Defaults[behavior].haptics = false
       Defaults[behavior].openLinksInDefaultBrowser = true
       defaults.set(Data("sample".utf8), forKey: "Helio.ReadingSessionSnapshots.v1")
@@ -38,15 +38,37 @@ struct SettingsBackupTests {
       #expect(settings["searchHistory"] == nil)
       #expect(settings[Defaults.Keys.GeneralDefSettings.name] == nil)
       Defaults[dark] = .dim
-      Defaults[canvas] = []
+      Defaults[feeds] = SubredditFeedDefSettings()
       Defaults[behavior] = BehaviorDefSettings()
       collections.resetAll()
       try SettingsBackup.restore(backup.data, defaults: defaults, collections: collections)
       #expect(Defaults[dark] == .pureBlack)
-      #expect(Defaults[canvas] == ["example", "other"])
+      #expect(Defaults[feeds].layouts[.subreddit("Example")] == .canvas)
       #expect(!Defaults[behavior].haptics)
       #expect(Defaults[behavior].openLinksInDefaultBrowser)
       #expect(collections.filteredSubreddits == ["example"])
+    }
+  }
+
+  @Test func anOlderBackupKeepsItsPerSubredditSettings() throws {
+    try withStore { defaults, collections in
+      let old = #"{"compactPerSubreddit":{"apple":true,"t5_known":false,"t5_unknown":true,"home":true},"blurNSFWPerSubreddit":{"Apple":false},"perSubredditSort":true,"subredditSorts":{"r/home":{"new":{}}}}"#
+      let key = Defaults.Key<SubredditFeedDefSettings>(Defaults.Keys.SubredditFeedDefSettings.name, default: .init(), suite: defaults)
+      let backup: [String: Any] = ["helioSettingsVersion": 1, "settings": [key.name: old, "canvasSubreddits": ["example", "helioDiscover"]]]
+      try SettingsBackup.restore(JSONSerialization.data(withJSONObject: backup), defaults: defaults, collections: collections, subredditNames: { ["t5_known": "Known"] })
+      #expect(defaults.object(forKey: "canvasSubreddits") == nil)
+      let settings = Defaults[key]
+      #expect(settings.layouts[.subreddit("example")] == .canvas)
+      #expect(settings.layouts[.subreddit("Apple")] == .compact)
+      #expect(settings.layouts[.home] == .compact)
+      #expect(settings.blurNSFWPerSubreddit[.subreddit("apple")] == false)
+      #expect(settings.initialSort(for: .subreddit("home")) == .new)
+      #expect(settings.layouts[.subreddit("known")] == .large)
+      #expect(settings.hasSubredditIDs)
+      var learned = settings
+      learned.replaceSubredditIDs(["t5_unknown": "Found"], overwriting: false)
+      #expect(learned.layouts[.subreddit("found")] == .compact)
+      #expect(!learned.hasSubredditIDs)
     }
   }
 

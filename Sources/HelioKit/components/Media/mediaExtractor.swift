@@ -384,13 +384,13 @@ private func extractLinkedRedditEntity(_ data: PostData, compact: Bool, fetchLin
   }
   switch parseRedditURL(actualURL) {
   case let .comment(id, postID, subreddit):
-    return linked(.comment(EntityExtracted(subredditID: subreddit, postID: postID, commentID: id, entity: Comment(id: id, typePrefix: Comment.prefix))))
+    return linked(.comment(EntityExtracted(subredditID: subreddit, postID: postID, commentID: id, entity: Comment(identity: ThingID(.comment, id)))))
   case let .post(id, subreddit):
-    return linked(.post(EntityExtracted(subredditID: subreddit, postID: id, entity: Post(id: id, typePrefix: Post.prefix))))
+    return linked(.post(EntityExtracted(subredditID: subreddit, postID: id, entity: Post(id: id, subreddit: subreddit))))
   case let .subreddit(name):
-    return linked(.subreddit(EntityExtracted(subredditID: name, entity: Subreddit(id: name))))
+    return linked(.subreddit(EntityExtracted(subredditID: name, entity: Subreddit(name: name))))
   case let .user(username):
-    return linked(.user(EntityExtracted(userID: username, entity: User(id: username, typePrefix: User.prefix))))
+    return linked(.user(EntityExtracted(userID: username, entity: User(name: username))))
   case .shareLink, .youtube, .other:
     guard actualURL != data.url, let linkURL = URL(string: actualURL) else { return nil }
     return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))

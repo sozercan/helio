@@ -109,7 +109,7 @@ struct FriendsView: View {
           Section {
             ForEach(model.friends) { friend in
               Button {
-                nav.to(.reddit(.user(User(id: friend.name))), from: navColumn)
+                nav.to(.reddit(.user(User(name: friend.name))), from: navColumn)
               } label: {
                 HStack(spacing: 12) {
                   VStack(alignment: .leading, spacing: 2) {

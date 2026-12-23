@@ -90,7 +90,7 @@ struct LightBoxTimeline: Identifiable {
       let media = LightBoxMedia.of(postHelioData.extractedMedia)
       guard !media.isEmpty else { continue }
       let isNSFW = (data.over_18 ?? false) || (data.crosspost_parent_list?.first?.over_18 ?? false)
-      if isNSFW, feedSettings.effectiveBlurNSFW(for: data, globalDefault: settings.blurNSFW) {
+      if isNSFW, feedSettings.blursNSFW(for: data, globalDefault: settings.blurNSFW) {
         continue
       }
       let markAsSeen: (() async -> Void)? = settings.lightboxReadsPost ? { await post.toggleSeen(true) } : nil

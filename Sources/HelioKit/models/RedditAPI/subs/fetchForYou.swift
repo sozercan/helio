@@ -58,7 +58,7 @@ extension RedditAPI {
     guard let encoded = raw.removingPercentEncoding,
           let data = Data(base64Encoded: encoded),
           let id = String(bytes: data, encoding: .utf8),
-          id.hasPrefix("t3_")
+          ThingID(fullname: id)?.kind == .post
     else { return nil }
     return id
   }
@@ -95,13 +95,13 @@ extension RedditAPI {
       return nil
     }
 
-    var posts: [String: PostData] = [:]
+    var posts: [ThingID: PostData] = [:]
     var hiddenCount = 0
     for case let .post(post) in things {
       if post.hidden {
         hiddenCount += 1
       } else {
-        posts["t3_\(post.id)"] = post
+        posts[post.identity] = post
       }
     }
     guard !posts.isEmpty || hiddenCount > 0 else {
@@ -109,7 +109,7 @@ extension RedditAPI {
       return nil
     }
     visibility?.tally.add(hiddenCount)
-    let children = page.postIDs.compactMap { posts[$0] }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
+    let children = page.postIDs.compactMap { ThingID(fullname: $0).flatMap { posts[$0] } }.map { ListingChild<Either<PostData, CommentData>>(kind: "t3", data: .first($0)) }
     return (children, page.nextCursor)
   }
 

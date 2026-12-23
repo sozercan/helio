@@ -66,22 +66,9 @@ struct Subreddits: View, Equatable {
     var dest: Router.NavDest
     var inFavorites = false
 
-    static func == (lhs: RowSelection, rhs: RowSelection) -> Bool {
-      lhs.inFavorites == rhs.inFavorites && lhs.dest.isSameFeed(as: rhs.dest)
-    }
-
-    func hash(into hasher: inout Hasher) {
-      hasher.combine(inFavorites)
-      if let name = dest.subredditFeedName {
-        hasher.combine(name)
-      } else {
-        hasher.combine(dest)
-      }
-    }
-
     static func row(for dest: Router.NavDest?, chosen: RowSelection?, favoriteShows: (Router.NavDest) -> Bool = { _ in true }) -> RowSelection? {
       guard let dest else { return nil }
-      let inFavorites = chosen.map { $0.inFavorites && $0.dest.isSameFeed(as: dest) } == true && favoriteShows(dest)
+      let inFavorites = chosen.map { $0.inFavorites && $0.dest == dest } == true && favoriteShows(dest)
       return RowSelection(dest: dest, inFavorites: inFavorites)
     }
   }
@@ -100,8 +87,8 @@ struct Subreddits: View, Equatable {
   }
 
   private func favoriteRowShows(_ dest: Router.NavDest) -> Bool {
-    guard searchText.isEmpty, let name = dest.subredditFeedName else { return false }
-    return subreddits.contains { $0.user_has_favorited && $0.user_is_subscriber && $0.display_name?.lowercased() == name }
+    guard searchText.isEmpty, let name = dest.feed?.community else { return false }
+    return subreddits.contains { $0.user_has_favorited && $0.user_is_subscriber && $0.display_name.flatMap { SubredditName($0) } == name }
   }
 
   private func subItem(_ cachedSub: CachedSub, inFavorites: Bool = false, selected: RowSelection?) -> some View {
@@ -113,8 +100,8 @@ struct Subreddits: View, Equatable {
     .tag(row)
   }
 
-  private func feedTile(_ label: String, icon: String, color: Color, id: String) -> some View {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: id)))
+  private func feedTile(_ label: String, icon: String, color: Color, feed: Feed) -> some View {
+    let dest = Router.NavDest.reddit(.subFeed(Subreddit(feed)))
     return ListBigBtn(icon: icon, iconColor: color, label: label, selected: dest == firstDestination) {
       firstDestination = dest
     }
@@ -128,28 +115,28 @@ struct Subreddits: View, Equatable {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
           if RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential(id: currentCredentialID)) {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
-              feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, id: forYouKeyword)
+              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
+              feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, feed: .forYou)
             }
             GridRow {
-              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
-              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
+              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
+              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
             }
             GridRow {
-              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
-              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
+              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
             }
           } else {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, id: "home")
-              feedTile("Popular", icon: "flame.fill", color: .red, id: "popular")
+              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
+              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
             }
             GridRow {
-              feedTile("All", icon: "globe.americas.fill", color: .orange, id: "all")
-              feedTile("Saved", icon: "bookmark.fill", color: .green, id: savedKeyword)
+              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
+              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
             }
             GridRow {
-              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, id: discoverKeyword)
+              feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
             }
           }
         }

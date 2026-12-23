@@ -5,14 +5,14 @@ import SwiftUI
 
 struct PostView: View, Equatable {
   static func == (lhs: PostView, rhs: PostView) -> Bool {
-    lhs.post == rhs.post && lhs.subreddit.id == rhs.subreddit.id
+    lhs.post == rhs.post && lhs.subreddit == rhs.subreddit
   }
 
   var post: Post
   var subreddit: Subreddit
   var forceCollapse: Bool
   var isPreview: Bool
-  var highlightID: String?
+  var highlightID: ThingID?
   @Default(.PostPageDefSettings) private var defSettings
   @Default(.CommentsSectionDefSettings) var commentsSectionDefSettings
   @Default(.CommentLinkDefSettings) private var commentLinkDefSettings
@@ -74,7 +74,7 @@ struct PostView: View, Equatable {
   @State private var findFocusID: String?
   @State private var findMatches: [String] = []
 
-  init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: String? = nil) {
+  init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: ThingID? = nil) {
     self.post = post
     self.subreddit = subreddit
     self.forceCollapse = forceCollapse
@@ -87,7 +87,7 @@ struct PostView: View, Equatable {
     #else
       let startHidden = true
     #endif
-    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID ?? "")", owner: post) { PostSession(sort: sort, hideElements: startHidden) })
+    _lease = State(initialValue: isPreview ? ScreenStateLease(unshared: PostSession(sort: sort, hideElements: startHidden)) : ScreenStates.shared.lease("post|\(highlightID?.rowID ?? "")", owner: post) { PostSession(sort: sort, hideElements: startHidden) })
   }
 
   static func initialSort(for post: Post) -> CommentSortOption {
@@ -101,7 +101,7 @@ struct PostView: View, Equatable {
     let commentID = ignoreSpecificComment ? nil : highlightID
     let prefetch = PostCommentsPrefetch.shared
     let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(postID: post.id, commentID: commentID, sort: sort)) : nil
-    let result = await post.refreshPost(commentID: commentID, sort: sort, subreddit: subreddit.data?.display_name ?? subreddit.id, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    let result = await post.refreshPost(commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     guard commentsLoad.isCurrent(request) else { return }
     guard let result, let newComments = result.0 else {
       commentsLoad.finish(failed: true)
@@ -127,10 +127,9 @@ struct PostView: View, Equatable {
 
   @discardableResult
   func scrollToHighlight(_ proxy: ScrollViewProxy) -> Bool {
-    guard var specificID = highlightID else { return false }
+    guard let highlightID else { return false }
     guard !session.scrolled else { return true }
-    specificID = specificID.hasPrefix("t1_") ? String(specificID.dropFirst(3)) : specificID
-    guard let rowID = CommentTree.rows(for: comments).first(where: { $0.comment.data?.id == specificID })?.id else { return false }
+    guard let rowID = CommentTree.rows(for: comments).first(where: { $0.comment.identity == highlightID })?.id else { return false }
     withAnimation(spring) {
       proxy.scrollTo(rowID, anchor: .center)
     }
@@ -284,7 +283,9 @@ struct PostView: View, Equatable {
         }
 
         Task(priority: .utility) {
-          await subreddit.loadIfNeeded()
+          if post.helioData?.layoutScope == .feed(subreddit.feed) {
+            await subreddit.loadIfNeeded()
+          }
         }
       }
       .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, column: navColumn, refresh: updatePost, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, actions: actions), updatingWith: ObjectIdentifier(post))
@@ -313,7 +314,7 @@ struct PostView: View, Equatable {
       actions.append(.sortComments(sort, jumpMode: jumpMode, setCollapsed: setCollapsed, set: selectSort))
       actions.append(.findInComments(startFinding))
     }
-    if subreddit.data != nil, !feedsAndSuch.contains(subreddit.id) {
+    if subreddit.feed.community != nil {
       actions.append(.subredditInfo(subreddit, column: navColumn, nav: nav))
     }
     return actions
@@ -576,16 +577,16 @@ private struct Toolbar: ToolbarContent {
       .animation(nil, value: sort)
     }
 
-    if let data = subreddit.data, !feedsAndSuch.contains(subreddit.id), !(column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: subreddit.rawSubredditName)) {
+    if let community = subreddit.feed.community, !(column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: community)) {
       ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
       ToolbarItem(id: "postview-sub", placement: .topBarTrailing) {
         Button {
           nav.to(.reddit(.subInfo(subreddit)), from: column)
         } label: {
-          SubredditIcon(subredditIconKit: data.subredditIconKit)
+          SubredditIcon(subredditIconKit: subreddit.iconKit)
         }
-        .accessibilityLabel("About r/\(data.display_name ?? subreddit.id)")
+        .accessibilityLabel("About r/\(subreddit.name ?? community)")
       }
     }
   }

@@ -100,6 +100,10 @@ struct PostData: GenericRedditEntityDataType {
   var helioSeen: Bool?
   var helioHidden: Bool?
 
+  var identity: ThingID {
+    ThingID(.post, id)
+  }
+
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: num_comments,
@@ -147,7 +151,7 @@ struct PostData: GenericRedditEntityDataType {
       ups: 453,
       downs: 0,
       hide_score: false,
-      name: "t3_\(id)",
+      name: ThingID(.post, id).fullname,
       quarantine: false,
       upvote_ratio: 1.0,
       subreddit_type: "public",

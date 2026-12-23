@@ -16,7 +16,7 @@ enum CommentSearch {
   }
 
   private static func appendEntries(_ comment: Comment, into out: inout [Entry]) {
-    guard let data = comment.data, comment.kind != "more" else { return }
+    guard let data = comment.data, !comment.isMore else { return }
     out.append(Entry(id: comment.id, body: data.body ?? "", author: data.author ?? ""))
     for child in comment.childrenHelio {
       appendEntries(child, into: &out)
@@ -46,7 +46,7 @@ enum CommentSearch {
 
   private static func combineContent(_ comment: Comment, into hasher: inout Hasher) {
     hasher.combine(comment.id)
-    hasher.combine(comment.kind)
+    hasher.combine(comment.isMore)
     hasher.combine(comment.data?.body)
     hasher.combine(comment.data?.author)
     for child in comment.childrenHelio {

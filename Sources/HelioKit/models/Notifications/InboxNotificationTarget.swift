@@ -1,7 +1,7 @@
 import Foundation
 
 enum InboxNotificationTarget: Equatable, Sendable {
-  case comment(subreddit: String, postID: String, fullname: String)
+  case comment(subreddit: String, postID: String, comment: ThingID)
   case message(String)
 
   init?(message: MessageData) {
@@ -12,11 +12,11 @@ enum InboxNotificationTarget: Equatable, Sendable {
     guard let fullname else { return nil }
     if fullname.wholeMatch(of: /t4_[a-zA-Z0-9]+/) != nil {
       self = .message(fullname)
-    } else if fullname.wholeMatch(of: /t1_[a-zA-Z0-9]+/) != nil,
+    } else if fullname.wholeMatch(of: /t1_[a-zA-Z0-9]+/) != nil, let comment = ThingID(fullname: fullname),
               let subreddit, subreddit.wholeMatch(of: /[a-zA-Z0-9_-]+/) != nil,
               let postID, postID.wholeMatch(of: /[a-zA-Z0-9]+/) != nil
     {
-      self = .comment(subreddit: subreddit, postID: postID, fullname: fullname)
+      self = .comment(subreddit: subreddit, postID: postID, comment: comment)
     } else {
       return nil
     }
@@ -28,8 +28,8 @@ enum InboxNotificationTarget: Equatable, Sendable {
 
   var userInfo: [String: String] {
     switch self {
-    case let .comment(subreddit, postID, fullname):
-      ["subreddit": subreddit, "postID": postID, "fullname": fullname]
+    case let .comment(subreddit, postID, comment):
+      ["subreddit": subreddit, "postID": postID, "fullname": comment.fullname]
     case let .message(fullname):
       ["fullname": fullname]
     }
@@ -73,9 +73,9 @@ extension Nav {
   func openInboxNotification(_ target: InboxNotificationTarget?, for authorization: RedditCredential.AuthorizationID) {
     self[.inbox].fullPath = []
     switch target {
-    case let .comment(subreddit, postID, fullname):
+    case let .comment(subreddit, postID, comment):
       inboxRoute = InboxRoute()
-      navigateTo(.inbox, .reddit(.postHighlighted(Post(id: postID, subID: subreddit), fullname)))
+      navigateTo(.inbox, .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), comment)))
     case let .message(fullname):
       inboxRoute = InboxRoute(message: fullname, authorization: authorization)
       activeTab = .inbox

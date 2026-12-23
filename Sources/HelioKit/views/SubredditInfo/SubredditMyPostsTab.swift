@@ -12,7 +12,7 @@ struct SubredditMyPostsTab: View {
   @Default(.GeneralDefSettings) private var generalDefSettings
 
   private struct LoadKey: Hashable {
-    let subredditID: String
+    let feed: Feed
     let authorization: RedditCredential.AuthorizationID?
     let userName: String?
   }
@@ -22,7 +22,7 @@ struct SubredditMyPostsTab: View {
   }
 
   private var loadKey: LoadKey {
-    LoadKey(subredditID: subreddit.id, authorization: credential?.authorizationID, userName: credential?.userName)
+    LoadKey(feed: subreddit.feed, authorization: credential?.authorizationID, userName: credential?.userName)
   }
 
   var body: some View {
@@ -69,10 +69,9 @@ struct SubredditMyPostsTab: View {
       state = .signedOut
       return
     }
-    let name = subreddit.data?.display_name ?? subreddit.id
     state = .loading
-    let search = RedditAPI.AdvancedPostsSearch(subreddit: name, flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
-    let result = await RedditAPI.shared.searchInSubreddit(name, search, altCredential: credential)
+    let search = RedditAPI.AdvancedPostsSearch(flairs: nil, searchQuery: "author:\(userName)", sortOption: .new, limit: 25)
+    let result = await RedditAPI.shared.searchInSubreddit(subreddit.feed, search, altCredential: credential)
     guard !Task.isCancelled, key == loadKey else { return }
     guard let (children, _) = result, let children else {
       withAnimation { state = .failed }

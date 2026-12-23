@@ -10,63 +10,54 @@ typealias Post = GenericRedditEntity<PostData, PostHelioData>
 
 extension Post {
   static var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
-  static var prefix = "t3"
-  var selfPrefix: String {
-    Self.prefix
-  }
-
-  convenience init(data: T, sub: Subreddit? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+  convenience init(data: T, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: Double = .screenW, secondary: Bool = false, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let theme = theme ?? InMemoryTheme.shared.currentTheme
     let data = PostVoteSync.shared.reconciled(data)
-    self.init(data: data, typePrefix: "\(Post.prefix)_")
-    setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
+    self.init(identity: data.identity, data: data)
+    let community = Feed(named: data.subreddit)
+    self.helioData = PostHelioData(subreddit: sub.flatMap { $0.feed == community ? $0 : nil } ?? Subreddit(community), listing: layoutScope ?? sub.map { .feed($0.feed) })
+    setupHelioData(data: data, contentWidth: contentWidth, secondary: secondary, theme: theme, fetchAvatar: fetchAvatar, fetchLinkMetadata: fetchLinkMetadata)
   }
 
-  convenience init(id: String, sub: Subreddit? = nil) {
-    self.init(id: id, typePrefix: "\(Post.prefix)_")
-    let newHelioData = PostHelioData()
-    newHelioData.subreddit = sub
-    self.helioData = newHelioData
+  convenience init(id: String, subreddit: String?) {
+    self.init(identity: ThingID(.post, id))
+    self.helioData = PostHelioData(subreddit: subreddit.map { Subreddit(name: $0) } ?? Subreddit(.all))
   }
 
-  convenience init(id: String, subID: String) {
-    self.init(id: id, typePrefix: "\(Post.prefix)_")
-    let newHelioData = PostHelioData()
-    newHelioData._strongSubreddit = Subreddit(id: subID)
-    self.helioData = newHelioData
+  var subreddit: Subreddit {
+    helioData?.subreddit ?? data.map { Subreddit(name: $0.subreddit) } ?? Subreddit(.all)
   }
 
   func fetchItself() {
-    let fullname = fullname
+    let identity = identity
     Task(priority: .utility) {
-      if let data = await RedditInfoLoader.shared.post(fullname) {
+      if let data = await RedditInfoLoader.shared.post(identity) {
         let data = PostVoteSync.shared.reconciled(data)
         await MainActor.run {
           withAnimation {
             self.data = data
-            if self.helioData == nil {
-              self.helioData = PostHelioData()
-            }
-            if self.helioData?.subreddit == nil {
-              self.helioData?._strongSubreddit = Subreddit(id: data.subreddit)
-            }
+            self.joinCommunity(of: data)
           }
         }
       }
     }
   }
 
+  private func joinCommunity(of data: PostData) {
+    let community = Feed(named: data.subreddit)
+    if let helioData, helioData.subreddit.feed == community {
+      return
+    }
+    if let helioData {
+      helioData.subreddit = Subreddit(community)
+    } else {
+      helioData = PostHelioData(subreddit: Subreddit(community))
+    }
+  }
+
   func layoutIfNeeded(contentWidth: Double? = nil) {
     guard let data, helioData?.layoutWidth ?? 0 == 0 else { return }
-    setupHelioData(data: data, contentWidth: contentWidth, theme: InMemoryTheme.shared.currentTheme, sub: helioData?.subreddit)
-  }
-
-  static func isCompact(_ data: PostData, sub: Subreddit?) -> Bool {
-    CachedDefaults[.SubredditFeedDefSettings].compactPerSubreddit[sub?.settingsKey ?? data.subreddit_id ?? ""] ?? CachedDefaults[.PostLinkDefSettings].compactMode.enabled
-  }
-
-  static func fetchesLinkMetadata(_ data: PostData, sub: Subreddit?) -> Bool {
-    !PostLayout.isCanvas(sub?.settingsKey ?? data.subreddit_id ?? "", canvasSubreddits: CachedDefaults[.canvasSubreddits])
+    setupHelioData(data: data, contentWidth: contentWidth, theme: InMemoryTheme.shared.currentTheme)
   }
 
   func shouldUpdateAvatarFamily(fetchAvatar: Bool) -> Bool {
@@ -77,17 +68,16 @@ extension Post {
     return Self.avatarSubjects(for: [self]).contains { $0.helioData?.avatarImageRequest != nil }
   }
 
-  func setupHelioData(data: PostData? = nil, contentWidth: Double? = nil, secondary: Bool = false, theme: HelioTheme, sub: Subreddit? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
+  func setupHelioData(data: PostData? = nil, contentWidth: Double? = nil, secondary: Bool = false, theme: HelioTheme, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let updateAvatarFamily = shouldUpdateAvatarFamily(fetchAvatar: fetchAvatar)
     let lastWidth = self.helioData?.layoutWidth ?? 0
     let contentWidth = contentWidth ?? (lastWidth > 0 ? lastWidth : .screenW)
     let textSize = ContentTextScale.dynamicTypeSize
     if let data = data ?? self.data {
-      let compact = Post.isCompact(data, sub: sub)
-      let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || Post.fetchesLinkMetadata(data, sub: sub))
-      if self.helioData == nil {
-        self.helioData = .init()
-      }
+      joinCommunity(of: data)
+      let layout = self.helioData?.layout ?? .large
+      let compact = layout == .compact
+      let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || layout != .canvas)
       self.helioData?.fetchesLinkMetadata = fetchLinkMetadata
       self.helioData?.deferredMedia = nil
 
@@ -105,7 +95,7 @@ extension Post {
           extractedMediaForcedNormal = .video(sharedVideo)
         } else {
           let resolve: () -> Void = { [weak self] in
-            self?.resolveStreamable(streamable, contentWidth: contentWidth, secondary: secondary, theme: theme, sub: sub)
+            self?.resolveStreamable(streamable, contentWidth: contentWidth, secondary: secondary, theme: theme)
           }
           if fetchLinkMetadata, streamable.provider == .streamable {
             resolve()
@@ -129,7 +119,7 @@ extension Post {
       self.helioData?.extractedMedia = extractedMedia
       self.helioData?.extractedMediaForcedNormal = extractedMediaForcedNormal
 
-      self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize)
+      self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, dynamicTypeSize: textSize)
       self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, columnWidth: contentWidth, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
       self.helioData?.layoutWidth = contentWidth
       self.helioData?.layoutDynamicTypeSize = textSize
@@ -139,12 +129,6 @@ extension Post {
 
       self.helioData?.titleAttr = createTitleTagsAttrString(titleTheme: theme.postLinks.theme.titleText, postData: data, textColor: theme.postLinks.theme.titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleFlair, dynamicTypeSize: textSize)
       self.helioData?.layoutTitleStyle = theme.postLinks.theme.titleStyle
-
-      if let sub {
-        self.helioData?.subreddit = sub
-      } else {
-        self.helioData?._strongSubreddit = Subreddit(id: data.subreddit)
-      }
 
       if updateAvatarFamily {
         Task(priority: .utility) {
@@ -184,7 +168,8 @@ extension Post {
     return subjects
   }
 
-  static func initMultiple(datas: [T], sub: Subreddit? = nil, contentWidth: CGFloat = 0) -> [Post] {
+  static func initMultiple(datas: [T], sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, contentWidth: CGFloat = 0) -> [Post] {
+    SubredditFeedDefSettings.learnSubredditNames(Dictionary(datas.compactMap { data in data.subreddit_id.flatMap { id in SubredditName(data.subreddit).map { (id, $0) } } }, uniquingKeysWith: { $1 }))
     let context = PersistenceController.shared.container.newBackgroundContext()
     let fetchRequest = NSFetchRequest<SeenPost>(entityName: "SeenPost")
     fetchRequest.predicate = NSPredicate(format: "postID IN %@", datas.map(\.id))
@@ -197,7 +182,7 @@ extension Post {
 
       let posts = Array(datas.enumerated()).concurrentMap { _, data in
         let seen = seenByID[data.id]
-        let newPost = Post(data: data, sub: sub, contentWidth: contentWidth, theme: theme, fetchAvatar: false)
+        let newPost = Post(data: data, sub: sub, layoutScope: layoutScope, contentWidth: contentWidth, theme: theme, fetchAvatar: false)
         newPost.data?.helioSeen = seen != nil
 
         if let seen {
@@ -218,7 +203,7 @@ extension Post {
     return []
   }
 
-  private func resolveStreamable(_ streamable: StreamableExtracted, contentWidth: Double, secondary: Bool, theme: HelioTheme, sub: Subreddit?) {
+  private func resolveStreamable(_ streamable: StreamableExtracted, contentWidth: Double, secondary: Bool, theme: HelioTheme) {
     Task(priority: .utility) {
       let video = await self.loadStreamableMedia(streamable: streamable)
       let media: MediaExtractedType
@@ -239,7 +224,7 @@ extension Post {
           let width = self.helioData?.layoutWidth ?? contentWidth
           let textSize = self.helioData?.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
           let windowHeight = self.helioData.map { $0.layoutWindowHeight > 0 ? $0.layoutWindowHeight : .screenH } ?? .screenH
-          self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: width, secondary: secondary, rawTheme: theme, subId: sub?.settingsKey, dynamicTypeSize: textSize, windowHeight: windowHeight)
+          self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, columnWidth: width, secondary: secondary, rawTheme: theme, dynamicTypeSize: textSize, windowHeight: windowHeight)
           self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, columnWidth: width, secondary: secondary, rawTheme: theme, compact: false, dynamicTypeSize: textSize, windowHeight: windowHeight)
         }
       }
@@ -472,7 +457,7 @@ extension Post {
 
     if let children = comments?.children {
       for child in children {
-        if child.kind == "more" {
+        if Comment.kind(child.kind) == .more {
           continue
         }
 
@@ -508,14 +493,14 @@ extension Post {
   }
 
   func refreshPost(
-    commentID: String? = nil,
+    commentID: ThingID? = nil,
     sort: CommentSortOption = .confidence,
     subreddit: String? = nil,
     full: Bool = true,
     prefetched: Task<RedditAPI.FetchPostCommentsResponse?, Never>? = nil,
     appliesDetails: @MainActor @escaping () -> Bool = { true },
   ) async -> ([Comment]?, String?)? {
-    guard let subreddit = data?.subreddit ?? subreddit else { return nil }
+    let subreddit = data?.subreddit ?? subreddit
     let fetched = if let prefetched {
       await prefetched.value
     } else {

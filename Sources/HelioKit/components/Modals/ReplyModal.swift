@@ -6,8 +6,7 @@ struct EditReplyModalComment: View {
   var comment: Comment
 
   func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard comment.typePrefix != nil else { return .failed }
-    return await comment.edit(text, credential: credential)
+    await comment.edit(text, credential: credential)
   }
 
   var body: some View {
@@ -21,8 +20,7 @@ struct ReplyModalComment: View {
   var comment: Comment
 
   func action(text: String, credential: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    guard comment.typePrefix != nil else { return .failed }
-    return await comment.reply(text, credential: credential)
+    await comment.reply(text, credential: credential)
   }
 
   var body: some View {

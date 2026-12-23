@@ -20,9 +20,9 @@ struct SystemIntegrationTests {
   }
 
   @Test func opensSubredditsNamedLikeBuiltInFeedsAsSubreddits() {
-    #expect(!Subreddit.named("home").isFeed)
-    #expect(Subreddit.named("home").rawSubredditName == "home")
-    #expect(Subreddit.named("swift").id == "swift")
+    #expect(Subreddit(name: "home").feed == .subreddit("home"))
+    #expect(Subreddit(name: "home").id != Subreddit(.home).id)
+    #expect(Subreddit(name: "All").feed == .all)
   }
 
   @MainActor

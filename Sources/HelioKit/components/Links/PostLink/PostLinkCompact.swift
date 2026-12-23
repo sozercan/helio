@@ -53,7 +53,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
     }
   }
 

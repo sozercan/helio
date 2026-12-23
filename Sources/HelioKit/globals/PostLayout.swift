@@ -1,6 +1,6 @@
 import Defaults
 
-enum PostLayout: String, CaseIterable, Identifiable {
+enum PostLayout: String, Codable, CaseIterable, Identifiable {
   case large
   case compact
   case canvas
@@ -25,44 +25,25 @@ enum PostLayout: String, CaseIterable, Identifiable {
     }
   }
 
-  static func available(for subId: String) -> [PostLayout] {
-    switch subId {
-    case savedKeyword: [.large, .compact]
-    case discoverKeyword: []
+  static func available(for feed: Feed) -> [PostLayout] {
+    switch feed {
+    case .saved: [.large, .compact]
+    case .discover: []
     default: allCases
     }
   }
+}
 
-  static func isCanvas(_ subId: String, canvasSubreddits: Set<String>) -> Bool {
-    canvasSubreddits.contains(subId) && available(for: subId).contains(.canvas)
-  }
+enum PostLayoutScope: Hashable, Sendable {
+  case feed(Feed)
+  case standard
+}
 
-  static func of(_ subId: String, compactPerSubreddit: [String: Bool], compactByDefault: Bool, canvasSubreddits: Set<String>) -> PostLayout {
-    if isCanvas(subId, canvasSubreddits: canvasSubreddits) {
-      return .canvas
+extension SubredditFeedDefSettings {
+  func layout(for scope: PostLayoutScope, compactByDefault: Bool) -> PostLayout {
+    if case let .feed(feed) = scope, let saved = layouts[feed], PostLayout.available(for: feed).contains(saved) {
+      return saved
     }
-    return (compactPerSubreddit[subId] ?? compactByDefault) ? .compact : .large
-  }
-
-  func apply(to subId: String, compactPerSubreddit: inout [String: Bool], canvasSubreddits: inout Set<String>) {
-    switch self {
-    case .canvas:
-      canvasSubreddits.insert(subId)
-    case .large, .compact:
-      canvasSubreddits.remove(subId)
-      compactPerSubreddit[subId] = self == .compact
-    }
-  }
-
-  func save(for subId: String) {
-    var compact = Defaults[.SubredditFeedDefSettings].compactPerSubreddit
-    var canvas = Defaults[.canvasSubreddits]
-    apply(to: subId, compactPerSubreddit: &compact, canvasSubreddits: &canvas)
-    if compact != Defaults[.SubredditFeedDefSettings].compactPerSubreddit {
-      Defaults[.SubredditFeedDefSettings].compactPerSubreddit = compact
-    }
-    if canvas != Defaults[.canvasSubreddits] {
-      Defaults[.canvasSubreddits] = canvas
-    }
+    return compactByDefault ? .compact : .large
   }
 }

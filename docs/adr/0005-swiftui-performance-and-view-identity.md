@@ -12,8 +12,8 @@ This ADR captures the performance, view-identity, text-scaling, and layout invar
 
 ### Entity Identity and Observation
 
-- **Keep entity identity `@ObservationIgnored` and pre-join `joinedID`**: In `Sources/HelioKit/models/RedditEntities/GenericRedditEntity.swift`, `_id` is marked `@ObservationIgnored` and `joinedID` (`_id + kind`) is updated in `didSet` rather than concatenated on every read.
-  - *Why*: Views do not observe identity changes, and reading an observed property on a generic `@Observable` class constructs a key path at runtime on every access—a cost that rows, `ForEach`, and `==` would otherwise pay on every `id` lookup. Caching `joinedID` also eliminates repeated string allocations on the hot `Identifiable` path.
+- **Entity identity is a pair of constants**: In `Sources/HelioKit/models/RedditEntities/GenericRedditEntity.swift`, `identity` and its joined `id` are `let`s set at init.
+  - *Why*: Views do not observe identity changes, and reading an observed property on a generic `@Observable` class constructs a key path at runtime on every access—a cost that rows, `ForEach`, and `==` would otherwise pay on every `id` lookup. Storing the joined `id` also eliminates repeated string allocations on the hot `Identifiable` path.
 
 ### Post Relayout, Media Reuse, and Multi-Column Isolation
 

@@ -2,14 +2,11 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func fetchPost(subreddit: String, postID: String, commentID: String? = nil, sort: CommentSortOption = .confidence, altCredential: RedditCredential? = nil) async -> FetchPostCommentsResponse? {
+  func fetchPost(subreddit: String?, postID: String, commentID: ThingID? = nil, sort: CommentSortOption = .confidence, altCredential: RedditCredential? = nil) async -> FetchPostCommentsResponse? {
     let params = FetchPostCommentsPayload(sort: sort.rawVal.value, limit: 100, depth: 15)
-    var specificComment = ""
-    if let commentID {
-      specificComment = "/comment/\(commentID.hasPrefix("t1_") ? String(commentID.dropFirst(3)) : commentID)"
-    }
+    let specificComment = commentID.map { "/comment/\($0.bareID)" } ?? ""
     switch await self.doRequest(
-      "\(RedditAPI.redditApiURLBase)/r/\(subreddit)/comments/\(postID.hasPrefix("t3_") ? String(postID.dropFirst(3)) : postID)\(specificComment).json",
+      "\(RedditAPI.redditApiURLBase)/r/\(subreddit ?? "all")/comments/\(postID)\(specificComment).json",
       method: .get,
       params: params,
       paramsLocation: .queryString,

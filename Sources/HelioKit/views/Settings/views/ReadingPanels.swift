@@ -16,11 +16,11 @@ struct FeedsPanel: View {
       Group {
         Section("On launch") {
           Picker("Launch feed", selection: $behavior.preferenceDefaultFeed) {
-            Text("Home").tag("home")
-            Text("For You").tag(forYouKeyword)
-            Text("Popular").tag("popular")
-            Text("All").tag("all")
-            Text("Subscription List").tag("subList")
+            Text("Home").tag(Feed?.some(.home))
+            Text("For You").tag(Feed?.some(.forYou))
+            Text("Popular").tag(Feed?.some(.popular))
+            Text("All").tag(Feed?.some(.all))
+            Text("Subscription List").tag(Feed?.none)
           }
           .id("Launch feed")
 

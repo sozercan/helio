@@ -3,14 +3,10 @@ import Defaults
 import Foundation
 
 extension RedditAPI {
-  func searchInSubreddit(_ subreddit: String?, _ advanced: AdvancedPostsSearch, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
-    var url = "\(RedditAPI.redditApiURLBase)"
-    if let subreddit, let subName = SubredditName(subreddit)?.name {
-      url += "/r/\(subName)"
-    }
-    url += "/search.json"
+  func searchInSubreddit(_ feed: Feed, _ advanced: AdvancedPostsSearch, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
+    guard let path = feed.path(userName: nil) else { return nil }
     switch await self.doRequest(
-      url,
+      "\(RedditAPI.redditApiURLBase)\(path)search.json",
       method: .get,
       params: advanced,
       paramsLocation: .queryString,
@@ -26,7 +22,6 @@ extension RedditAPI {
   }
 
   struct AdvancedPostsSearch: Encodable {
-    let subreddit: String
     var flairs: [String]?
     var searchQuery: String
     var restrictSr: String
@@ -35,9 +30,8 @@ extension RedditAPI {
     var limit: String
     var after: String
 
-    init(after: String? = nil, subreddit: String, flairs: [String]?, searchQuery: String? = nil, restrictSr: String = "true", sortOption: SubListingSortOption, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize) {
+    init(after: String? = nil, flairs: [String]?, searchQuery: String? = nil, restrictSr: String = "true", sortOption: SubListingSortOption, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize) {
       self.after = after ?? ""
-      self.subreddit = subreddit
       self.flairs = flairs
       self.searchQuery = searchQuery ?? "*"
       self.restrictSr = restrictSr

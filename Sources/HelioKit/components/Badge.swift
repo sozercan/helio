@@ -108,7 +108,7 @@ struct BadgeView: View, Equatable {
   @State private var showAbsoluteTimestamp = false
 
   nonisolated func openUser() {
-    nav.to(.reddit(.user(User(id: author))), from: navColumn)
+    nav.to(.reddit(.user(User(name: author))), from: navColumn)
   }
 
   var body: some View {

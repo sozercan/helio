@@ -14,7 +14,7 @@ private func signalWhenCancelled(_ signal: AsyncStream<Void>.Continuation) async
 struct PostCommentsPrefetchTests {
   private final class Requests: Sendable {
     struct Sent {
-      let subreddit: String
+      let subreddit: String?
       let credential: UUID?
     }
 
@@ -25,7 +25,7 @@ struct PostCommentsPrefetchTests {
       sent.withLock { $0.count }
     }
 
-    var subreddits: [String] {
+    var subreddits: [String?] {
       sent.withLock { $0.map(\.subreddit) }
     }
 
@@ -33,7 +33,7 @@ struct PostCommentsPrefetchTests {
       sent.withLock { $0.map(\.credential) }
     }
 
-    func record(_ subreddit: String, _ request: PostCommentsPrefetch.Request, _ credential: RedditCredential?) {
+    func record(_ subreddit: String?, _ request: PostCommentsPrefetch.Request, _ credential: RedditCredential?) {
       sent.withLock { $0.append(Sent(subreddit: subreddit, credential: credential?.id)) }
       firstSent.signal()
     }
@@ -50,7 +50,7 @@ struct PostCommentsPrefetchTests {
   }
 
   private func post(_ id: String = "abc") -> Post {
-    Post(id: id, subID: "apple")
+    Post(id: id, subreddit: "apple")
   }
 
   @Test func openingAPostSendsItsCommentsRequestOnceAndHandsItToThePage() async {
@@ -73,9 +73,9 @@ struct PostCommentsPrefetchTests {
     let prefetch = prefetch(requests)
     let opened = post()
     let sort = PostView.initialSort(for: opened)
-    prefetch.start(for: .reddit(.postHighlighted(opened, "c1")))
+    prefetch.start(for: .reddit(.postHighlighted(opened, ThingID(.comment, "c1"))))
     #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: nil, sort: sort)) == nil)
-    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: "c1", sort: sort)) != nil)
+    #expect(prefetch.take(prefetch.request(postID: opened.id, commentID: ThingID(.comment, "c1"), sort: sort)) != nil)
   }
 
   @Test func aPageAskingForAnotherSortOrAccountLoadsItsOwn() {
@@ -104,8 +104,8 @@ struct PostCommentsPrefetchTests {
   @Test func otherScreensDontPrefetch() {
     let requests = Requests()
     let prefetch = prefetch(requests)
-    prefetch.start(for: .reddit(.subFeed(Subreddit(id: "apple"))))
-    prefetch.start(for: .reddit(.user(User(id: "someone"))))
+    prefetch.start(for: .reddit(.subFeed(Subreddit(name: "apple"))))
+    prefetch.start(for: .reddit(.user(User(name: "someone"))))
     #expect(requests.subreddits.isEmpty)
   }
 
@@ -189,7 +189,7 @@ struct PostCommentsPrefetchTests {
 
   @Test func reselectingAPostAlreadyOnScreenSendsNothing() {
     let router = Router(id: "test")
-    router.firstSelected = .reddit(.subFeed(Subreddit(id: "apple")))
+    router.firstSelected = .reddit(.subFeed(Subreddit(name: "apple")))
     router.showsPostBesideFeed = true
     var opened: [Router.NavDest] = []
     router.onOpen = { opened.append($0) }

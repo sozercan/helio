@@ -13,14 +13,14 @@ private struct OpenFromWebListener: ViewModifier {
     let reset = nav.activeTab != .posts
     withAnimation {
       switch parsed {
-      case let .post(postID, subID):
-        nav.navigateTo(.posts, .reddit(.post(Post(id: postID, subID: subID))), reset)
-      case let .comment(commentID, postID, subID):
-        nav.navigateTo(.posts, .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID)), reset)
+      case let .post(postID, subreddit):
+        nav.navigateTo(.posts, .reddit(.post(Post(id: postID, subreddit: subreddit))), reset)
+      case let .comment(commentID, postID, subreddit):
+        nav.navigateTo(.posts, .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), ThingID(.comment, commentID))), reset)
       case let .subreddit(name):
         nav.openIncomingFeed(named: name)
       case let .user(username):
-        nav.navigateTo(.posts, .reddit(.user(User(id: username))), reset)
+        nav.navigateTo(.posts, .reddit(.user(User(name: username))), reset)
       case let .shareLink(shareURL):
         nav.resolveShareLink(shareURL, from: nil) { resolved in
           let resolvedParsed = parseRedditURL(resolved.absoluteString)

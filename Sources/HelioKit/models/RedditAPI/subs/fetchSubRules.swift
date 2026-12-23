@@ -2,8 +2,8 @@ import Alamofire
 import Foundation
 
 extension RedditAPI {
-  func fetchSubRules(_ id: String) async -> FetchSubRulesResponse? {
-    switch await self.doRequest("\(RedditAPI.redditApiURLBase)\(id.hasPrefix("/r/") ? id : "/r/\(id)/")about/rules.json?raw_json=1", method: .get, decodable: FetchSubRulesResponse.self) {
+  func fetchSubRules(_ name: SubredditName) async -> FetchSubRulesResponse? {
+    switch await self.doRequest("\(RedditAPI.redditApiURLBase)/r/\(name)/about/rules.json?raw_json=1", method: .get, decodable: FetchSubRulesResponse.self) {
     case let .success(data):
       return data
     case let .failure(error):

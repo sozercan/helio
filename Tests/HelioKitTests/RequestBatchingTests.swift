@@ -93,11 +93,11 @@ struct RedditInfoLoaderTests {
       }
       return things
     })
-    async let a = loader.post("t3_a")
-    async let b = loader.post("t3_b")
-    async let sub = loader.subreddit(named: "Apple")
+    async let a = loader.post(ThingID(.post, "a"))
+    async let b = loader.post(ThingID(.post, "b"))
+    async let sub = loader.subreddit("Apple")
     let (postA, postB, apple) = await (a, b, sub)
-    let again = await loader.post("t3_a")
+    let again = await loader.post(ThingID(.post, "a"))
 
     #expect(postA?.id == "a")
     #expect(postB?.id == "b")
@@ -114,11 +114,11 @@ struct RedditInfoLoaderTests {
       calls.record(fullnames.map { "\(account.apiAppID):\($0)" })
       return fullnames.compactMap { self.post(String($0.dropFirst(3))).map(RedditInfoLoader.Thing.post) }
     })
-    _ = await loader.post("t3_a")
+    _ = await loader.post(ThingID(.post, "a"))
     selected.withLock { $0 = second }
-    _ = await loader.post("t3_a")
+    _ = await loader.post(ThingID(.post, "a"))
     selected.withLock { $0 = first }
-    _ = await loader.post("t3_a")
+    _ = await loader.post(ThingID(.post, "a"))
 
     #expect(calls.all == [["first:t3_a"], ["second:t3_a"]])
   }

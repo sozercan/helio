@@ -280,7 +280,7 @@ struct RecentlyReadView: View {
         List {
           ForEach(results) { entry in
             Button {
-              let post = Post(id: entry.postID, subID: entry.subreddit)
+              let post = Post(id: entry.postID, subreddit: entry.subreddit)
               nav.to(.reddit(.post(post)), from: navColumn)
             } label: {
               VStack(alignment: .leading, spacing: 4) {

@@ -10,12 +10,8 @@ class PostHelioData: Hashable {
   var permaURL: URL?
   var extractedMedia: MediaExtractedType?
   var extractedMediaForcedNormal: MediaExtractedType?
-  var _strongSubreddit: Subreddit?
-  weak var _weakSubreddit: Subreddit?
-  var subreddit: Subreddit? {
-    get { _weakSubreddit ?? _strongSubreddit }
-    set { _weakSubreddit = newValue }
-  }
+  var subreddit: Subreddit
+  private let listing: PostLayoutScope?
 
   var mediaImageRequest: [ImageRequest] = []
   var avatarImageRequest: ImageRequest?
@@ -44,6 +40,19 @@ class PostHelioData: Hashable {
   var postBodyAttr: NSAttributedString?
   var seenCommentsCount: Int?
   var seenComments: String?
+
+  init(subreddit: Subreddit, listing: PostLayoutScope? = nil) {
+    self.subreddit = subreddit
+    self.listing = listing
+  }
+
+  var layoutScope: PostLayoutScope {
+    listing ?? .feed(subreddit.feed)
+  }
+
+  var layout: PostLayout {
+    CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled)
+  }
 
   func resolveDeferredMedia() {
     deferredMediaShown = true

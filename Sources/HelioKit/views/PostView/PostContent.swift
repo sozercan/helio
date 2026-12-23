@@ -29,7 +29,7 @@ struct PostContent: View, Equatable {
 
   func openSubreddit() {
     if let subName = post.data?.subreddit {
-      nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+      nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
     }
   }
 
@@ -38,8 +38,7 @@ struct PostContent: View, Equatable {
     let isCollapsed = forceCollapse || collapsed
     let data = post.data ?? emptyPostData
     let over18 = data.over_18 ?? false
-    let subLookupKeys = SubredditFeedDefSettings.postSubredditLookupKeys(subredditID: data.subreddit_id, subredditName: data.subreddit)
-    let effectiveBlur = feedDefSettings.effectiveBlurNSFW(for: subLookupKeys, globalDefault: defSettings.blurNSFW)
+    let effectiveBlur = feedDefSettings.blursNSFW(in: Feed(named: data.subreddit), globalDefault: defSettings.blurNSFW)
     let hasHiddenSpoiler = !showSpoiler && MarkdownUtil.containsSpoiler(data.selftext ?? "")
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
@@ -90,12 +89,12 @@ struct PostContent: View, Equatable {
                   MediaPresenter(helioData: helioData, fullPage: true, pageMediaSize: layout.mediaSize, controller: nil, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: {}, cornerRadius: selectedTheme.postLinks.theme.mediaCornerRadius, blurPostLinkNSFW: effectiveBlur, media: extractedMedia, over18: over18, compact: false, contentWidth: (layout.mediaSize?.width ?? 0) - fullBleedInset, maxMediaHeightScreenPercentage: CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage)
                     .environment(\.lightBoxPostEntity, post)
 
-                  if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
-                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compactPerSubreddit: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, forceNSFW: over18)
+                  if case let .repost(repost) = pageMedia, let repostHelioData = repost.helioData {
+                    PostLink(id: repost.id, controller: nil, theme: selectedTheme.postLinks, showSub: true, secondary: true, compact: repostHelioData.layoutCompact ?? false, contentWidth: contentWidth, forceNSFW: over18)
                       .background(Color.primary.opacity(0.05))
                       .cornerRadius(selectedTheme.postLinks.theme.mediaCornerRadius)
                       .environment(\.contextPost, repost)
-                      .environment(\.contextSubreddit, repostSub)
+                      .environment(\.contextSubreddit, repostHelioData.subreddit)
                       .environment(\.contextPostHelioData, repostHelioData)
                   }
                 }

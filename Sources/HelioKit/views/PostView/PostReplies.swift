@@ -7,7 +7,7 @@ struct PostReplies: View {
   var post: Post
   var subreddit: Subreddit
   var ignoreSpecificComment: Bool
-  var highlightID: String?
+  var highlightID: ThingID?
   var sort: CommentSortOption
   var proxy: ScrollViewProxy
   var collapseAutoModerator: Bool

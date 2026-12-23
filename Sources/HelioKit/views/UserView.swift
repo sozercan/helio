@@ -43,10 +43,7 @@ struct UserView: View {
           currentAccount.authorizationID == selectedAuthorization
     else { return false }
     let currentName = currentAccount.userName ?? RedditCredentialsManager.profile.user?.data?.name
-    guard let currentName,
-          let profileName = user.data?.name ?? (user.id.isEmpty ? nil : user.id)
-    else { return false }
-    return currentName.caseInsensitiveCompare(profileName) == .orderedSame
+    return currentName.map { Username($0) } == user.identity
   }
 
   private var availableSections: [UserListingSection] {
@@ -54,19 +51,9 @@ struct UserView: View {
   }
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ searchQuery: String?, _ flair: String?, _ context: FeedItemsManager.FetchContext) async -> ([RedditEntityType]?, String?)? {
-    if let overviewDataResult = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential), let overviewData = overviewDataResult.0 {
-      Task { await user.redditAPI.updateOverviewSubjectsWithAvatar(subjects: overviewData, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
-
-      let newData: [RedditEntityType]? = overviewData.compactMap {
-        if case let .first(post) = $0 {
-          return .post(post)
-        } else if case let .second(comment) = $0 {
-          return .comment(comment)
-        }
-        return nil
-      }
-
-      return (newData, overviewDataResult.1)
+    if let (entities, after) = await user.refetchOverview(section: selectedSection, after, contentWidth: context.contentWidth, limit: context.limit, altCredential: context.credential) {
+      Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: entities, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size) }
+      return (entities, after)
     }
     return nil
   }
@@ -99,7 +86,7 @@ struct UserView: View {
     refreshingUser = true
     profileRefreshFailed = false
     user.data?.is_friend = nil
-    let userName = user.data?.name ?? user.id
+    let userName = user.name
     let fetched = await RedditAPI.shared.fetchUser(userName, altCredential: account)
     guard userFetchID == fetchID,
           !Task.isCancelled,
@@ -115,7 +102,7 @@ struct UserView: View {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: user.fullname, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: fetcher, header: {
+    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: fetcher, header: {
       VStack(spacing: 16) {
         if let data = user.data {
           Group {

@@ -178,7 +178,7 @@ extension ScreenAction {
   }
 
   static func subredditInfo(_ sub: Subreddit, column: Router.Column?, nav: Nav) -> ScreenAction {
-    ScreenAction(id: .subredditInfo, title: "About r/\(sub.data?.display_name ?? sub.id)", systemImage: "info.circle", content: .button { [weak nav] in
+    ScreenAction(id: .subredditInfo, title: "About r/\(sub.name?.name ?? "")", systemImage: "info.circle", content: .button { [weak nav] in
       nav?.to(.reddit(.subInfo(sub)), from: column)
     })
   }

@@ -83,6 +83,10 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     return SubredditIconKit(url: iconURLStr, initialLetter: String(name.prefix(1)).uppercased(), color: String((firstNonEmptyString(color, "#828282") ?? "").dropFirst(1)))
   }
 
+  var identity: Feed {
+    Feed(named: [display_name, url].compactMap(\.self).lazy.compactMap { SubredditName($0) }.first ?? SubredditName(verbatim: name))
+  }
+
   func takingAccountState(from cached: SubredditData) -> SubredditData {
     var data = self
     data.user_has_favorited = cached.user_has_favorited ?? data.user_has_favorited
@@ -189,7 +193,7 @@ struct SubredditData: Codable, GenericRedditEntityDataType, Defaults.Serializabl
     self.title = x.title
     self.url = x.url ?? ""
     self.user_flair_background_color = x.user_flair_background_color
-    self.id = x.uuid ?? UUID().uuidString
+    self.id = x.uuid.map { ThingID(fullname: $0)?.bareID ?? $0 } ?? UUID().uuidString
     self.subscribers = Int(x.subscribers)
   }
 

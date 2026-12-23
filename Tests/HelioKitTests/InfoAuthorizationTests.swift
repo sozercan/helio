@@ -26,9 +26,9 @@ struct InfoAuthorizationTests {
       calls.withLock { $0 += 1 }
       return [.post(candidate.refreshToken == "placeholder-first-grant" ? old : new)]
     })
-    let first = await loader.post("t3_a")
+    let first = await loader.post(ThingID(.post, "a"))
     selected.withLock { $0.refreshToken = "placeholder-replacement-grant" }
-    let second = await loader.post("t3_a")
+    let second = await loader.post(ThingID(.post, "a"))
     #expect(first?.likes == true)
     #expect(second?.likes == false)
     let observed1 = calls.withLock { $0 }
@@ -43,9 +43,9 @@ struct InfoAuthorizationTests {
       calls.withLock { $0 += 1 }
       return [.post(data)]
     })
-    _ = await loader.post("t3_a")
+    _ = await loader.post(ThingID(.post, "a"))
     selected.withLock { $0.accessToken = .init(token: "placeholder-new-access-token", expiration: 3600, lastRefresh: Date()) }
-    _ = await loader.post("t3_a")
+    _ = await loader.post(ThingID(.post, "a"))
     let observed2 = calls.withLock { $0 }
     #expect(observed2 == 1)
   }
@@ -58,12 +58,12 @@ struct InfoAuthorizationTests {
       calls.withLock { $0 += 1 }
       return [.post(data)]
     })
-    let missing = await loader.post("t3_a")
+    let missing = await loader.post(ThingID(.post, "a"))
     #expect(missing == nil)
     let observed3 = calls.withLock { $0 }
     #expect(observed3 == 0)
     selected.withLock { $0 = account() }
-    let found = await loader.post("t3_a")
+    let found = await loader.post(ThingID(.post, "a"))
     #expect(found?.id == "a")
     let observed4 = calls.withLock { $0 }
     #expect(observed4 == 1)
@@ -105,14 +105,14 @@ struct InfoAuthorizationTests {
     let loader = RedditInfoLoader(currentAccount: { selected.withLock { $0 } }, authorizationIsCurrent: { candidate in
       selected.withLock { $0?.authorizationID == candidate.authorizationID }
     }, fetch: { _, _, _ in await fetch.call() })
-    let first = Task { await loader.post("t3_a") }
+    let first = Task { await loader.post(ThingID(.post, "a")) }
     await fetch.waitForCalls(1)
     selected.withLock { $0 = nil }
     await fetch.complete(0, with: [.post(data)])
     let removed = await first.value
     #expect(removed == nil)
     selected.withLock { $0 = credential }
-    let second = Task { await loader.post("t3_a") }
+    let second = Task { await loader.post(ThingID(.post, "a")) }
     await fetch.waitForCalls(2)
     await fetch.complete(1, with: [.post(data)])
     let restored = await second.value
@@ -160,7 +160,7 @@ struct InfoAuthorizationTests {
       calls.withLock { $0 += 1 }
       return []
     })
-    let task = Task { await loader.post("t3_a") }
+    let task = Task { await loader.post(ThingID(.post, "a")) }
     await gate.waitForCheck()
     selected.withLock { $0 = nil }
     await gate.release()

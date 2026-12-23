@@ -63,7 +63,7 @@ class Nav: Identifiable, Equatable {
     case posts, inbox, me, search, settings
   }
 
-  enum PresentingSheet: Codable, Hashable, Identifiable, Equatable {
+  enum PresentingSheet: Hashable, Identifiable, Equatable {
     case onboarding
     case whatsNew
     case redditSignIn(RedditCredential?)
@@ -222,16 +222,16 @@ class Nav: Identifiable, Equatable {
   }
 
   func openIncomingFeed(named name: String) {
-    let dest = Router.NavDest.reddit(.subFeed(Subreddit(id: name)))
+    let dest = Router.NavDest.reddit(.subFeed(Subreddit(name: name)))
     let router = self[.posts]
     if activeTab == .posts {
-      if router.fullPath.last?.isSameFeed(as: dest) == true {
+      if router.fullPath.last == dest {
         return
       }
-      if router.showsPostBesideFeed, router.feedPanePath.last?.isSameFeed(as: dest) == true {
+      if router.showsPostBesideFeed, router.feedPanePath.last == dest {
         return
       }
-    } else if router.firstSelected?.isSameFeed(as: dest) == true {
+    } else if router.firstSelected == dest {
       selectFeed(dest, popToFeed: true)
       return
     }
@@ -383,10 +383,10 @@ class Nav: Identifiable, Equatable {
 
   static func linkDestination(for url: URL) -> Router.NavDest? {
     switch parseRedditURL(appLink(for: url)) {
-    case let .post(postID, subID): .reddit(.post(Post(id: postID, subID: subID)))
-    case let .comment(commentID, postID, subID): .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID))
-    case let .subreddit(name): .reddit(.subFeed(Subreddit(id: name)))
-    case let .user(username): .reddit(.user(User(id: username)))
+    case let .post(postID, subreddit): .reddit(.post(Post(id: postID, subreddit: subreddit)))
+    case let .comment(commentID, postID, subreddit): .reddit(.postHighlighted(Post(id: postID, subreddit: subreddit), ThingID(.comment, commentID)))
+    case let .subreddit(name): .reddit(.subFeed(Subreddit(name: name)))
+    case let .user(username): .reddit(.user(User(name: username)))
     default: nil
     }
   }

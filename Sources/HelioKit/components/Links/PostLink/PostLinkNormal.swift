@@ -47,7 +47,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
   func openSubreddit() {
     if let subName = post.data?.subreddit {
       withAnimation {
-        nav.to(.reddit(.subFeed(Subreddit(id: subName))), from: navColumn)
+        nav.to(.reddit(.subFeed(Subreddit(name: subName))), from: navColumn)
       }
     }
   }
@@ -66,14 +66,14 @@ struct PostLinkNormal: View, Equatable, Identifiable {
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
 
         if case let .repost(repost) = extractedMedia {
-          if let repostHelioData = repost.helioData, let repostSub = repostHelioData.subreddit {
+          if let repostHelioData = repost.helioData {
             PostLink(
               id: repost.id,
               controller: controller,
               theme: theme,
               showSub: true,
               secondary: true,
-              compactPerSubreddit: false,
+              compact: false,
               contentWidth: contentWidth,
               defSettings: defSettings,
               forceNSFW: over18,
@@ -81,7 +81,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
             .background(Color.primary.opacity(0.05))
             .cornerRadius(theme.theme.mediaCornerRadius)
             .environment(\.contextPost, repost)
-            .environment(\.contextSubreddit, repostSub)
+            .environment(\.contextSubreddit, repostHelioData.subreddit)
             .environment(\.contextPostHelioData, repostHelioData)
           }
         }

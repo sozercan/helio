@@ -34,26 +34,26 @@ struct QuickActionTests {
 
   @Test func subredditActionOpensTheFeedInPosts() {
     let nav = Nav()
-    nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(id: "pics")))
-    nav[.posts].navigateTo(.reddit(.user(User(id: "someone"))))
-    QuickAction.subreddit("apple").perform(on: nav) { Subreddit(id: $0) }
+    nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(name: "pics")))
+    nav[.posts].navigateTo(.reddit(.user(User(name: "someone"))))
+    QuickAction.subreddit("apple").perform(on: nav) { Subreddit(name: $0) }
     #expect(nav.activeTab == .posts)
-    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple")))])
   }
 
   @Test func subredditActionClosesScreensOnTheSameFeed() {
     let nav = Nav()
-    nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(id: "apple")))
-    nav[.posts].navigateTo(.reddit(.user(User(id: "someone"))))
-    QuickAction.subreddit("apple").perform(on: nav) { Subreddit(id: $0) }
-    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(id: "apple")))])
+    nav[.posts].firstSelected = .reddit(.subFeed(Subreddit(name: "apple")))
+    nav[.posts].navigateTo(.reddit(.user(User(name: "someone"))))
+    QuickAction.subreddit("apple").perform(on: nav) { Subreddit(name: $0) }
+    #expect(nav[.posts].fullPath == [.reddit(.subFeed(Subreddit(name: "apple")))])
   }
 
   @Test func searchActionOpensSearchAtItsRoot() {
     let nav = Nav()
     nav.activeTab = .posts
-    nav[.search].navigateTo(.reddit(.user(User(id: "someone"))))
-    QuickAction.search.perform(on: nav) { Subreddit(id: $0) }
+    nav[.search].navigateTo(.reddit(.user(User(name: "someone"))))
+    QuickAction.search.perform(on: nav) { Subreddit(name: $0) }
     #expect(nav.activeTab == .search)
     #expect(nav[.search].fullPath.isEmpty)
   }
@@ -61,8 +61,8 @@ struct QuickActionTests {
   @Test func searchActionAsksForTheFieldEachTime() {
     let nav = Nav()
     let before = nav.searchFocusRequest
-    QuickAction.search.perform(on: nav) { Subreddit(id: $0) }
-    QuickAction.search.perform(on: nav) { Subreddit(id: $0) }
+    QuickAction.search.perform(on: nav) { Subreddit(name: $0) }
+    QuickAction.search.perform(on: nav) { Subreddit(name: $0) }
     #expect(nav.searchFocusRequest == before + 2)
   }
 }

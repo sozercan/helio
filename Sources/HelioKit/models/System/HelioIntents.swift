@@ -20,7 +20,7 @@ public struct OpenSubredditIntent: AppIntent {
   @MainActor
   public func perform() async throws -> some IntentResult {
     guard let subreddit = SubredditName(name) else { return .result() }
-    WindowState.active.nav.navigateTo(.posts, .reddit(.subFeed(Subreddit.named(subreddit.name))), true)
+    WindowState.active.nav.navigateTo(.posts, .reddit(.subFeed(Subreddit(.init(named: subreddit)))), true)
     return .result()
   }
 }
@@ -52,11 +52,5 @@ public struct SearchRedditIntent: AppIntent {
   public func perform() async throws -> some IntentResult {
     QuickAction.search.perform()
     return .result()
-  }
-}
-
-extension Subreddit {
-  static func named(_ name: String) -> Subreddit {
-    Subreddit(id: feedsAndSuch.contains(name.lowercased()) ? "/r/\(name)/" : name)
   }
 }

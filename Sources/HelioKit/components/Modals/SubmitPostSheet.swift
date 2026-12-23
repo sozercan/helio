@@ -162,8 +162,7 @@ struct SubmitPostSheet: View {
     deleteDraft()
     dismiss()
     if let id {
-      let postID = id.hasPrefix("t3_") ? String(id.dropFirst(3)) : id
-      nav.to(.reddit(.post(Post(id: postID, subID: subreddit))))
+      nav.to(.reddit(.post(Post(id: ThingID(fullname: id)?.bareID ?? id, subreddit: subreddit))))
     }
   }
 

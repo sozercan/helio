@@ -12,9 +12,9 @@ struct RedditURLParserTests {
   }
 
   @Test func parsesBareReddItAndGalleryLinks() {
-    #expect(parseRedditURL("https://redd.it/abc123") == .post(id: "abc123", subreddit: "all"))
-    #expect(parseRedditURL("helioapp://redd.it/abc123") == .post(id: "abc123", subreddit: "all"))
-    #expect(parseRedditURL("https://www.reddit.com/gallery/xyz789") == .post(id: "xyz789", subreddit: "all"))
+    #expect(parseRedditURL("https://redd.it/abc123") == .post(id: "abc123", subreddit: nil))
+    #expect(parseRedditURL("helioapp://redd.it/abc123") == .post(id: "abc123", subreddit: nil))
+    #expect(parseRedditURL("https://www.reddit.com/gallery/xyz789") == .post(id: "xyz789", subreddit: nil))
     #expect(parseRedditURL("https://i.redd.it/abc123.jpg") == .other(link: "https://i.redd.it/abc123.jpg"))
   }
 

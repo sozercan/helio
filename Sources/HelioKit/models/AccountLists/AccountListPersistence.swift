@@ -124,6 +124,7 @@ struct AccountListPersistence {
     guard snapshot.authorization == authorization else { return false }
     let revisions = Self.stateRevisions
     let credentialID = credential.id
+    SubredditFeedDefSettings.learnSubredditNames(Dictionary(subscriptions.compactMap { data in data.identity.community.map { (data.name, $0) } }, uniquingKeysWith: { $1 }))
     return await bulkTransaction { context in
       let request = CachedSub.fetchRequest()
       request.predicate = predicateForAccount(credentialID)

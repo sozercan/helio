@@ -17,25 +17,28 @@ extension RedditAPI {
     }
   }
 
-  func updateOverviewSubjectsWithAvatar(subjects: [Either<Post, Comment>], avatarSize: Double) async {
+  func updateOverviewSubjectsWithAvatar(subjects: [RedditEntityType], avatarSize: Double) async {
     let names = subjects.compactMap { subject in
       switch subject {
-      case let .first(post): post.data?.author_fullname
-      case let .second(comment): comment.data?.author_fullname
+      case let .post(post): post.data?.author_fullname
+      case let .comment(comment): comment.data?.author_fullname
+      default: nil
       }
     }
     let avatarsDict = await updateAvatarURL(names: names, avatarSize: avatarSize)
     await MainActor.run {
       for subject in subjects {
         switch subject {
-        case let .first(post):
+        case let .post(post):
           if let author = post.data?.author_fullname {
             post.helioData?.avatarImageRequest = avatarsDict[author]
           }
-        case let .second(comment):
+        case let .comment(comment):
           if let author = comment.data?.author_fullname {
             comment.helioData?.avatarImageRequest = avatarsDict[author]
           }
+        default:
+          break
         }
       }
     }

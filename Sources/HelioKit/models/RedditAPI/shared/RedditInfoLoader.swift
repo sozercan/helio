@@ -16,7 +16,7 @@ actor RedditInfoLoader {
   }
 
   enum Target: Hashable, Sendable {
-    case fullname(String)
+    case thing(ThingID)
     case subredditName(SubredditName)
   }
 
@@ -52,24 +52,24 @@ actor RedditInfoLoader {
     self.fetch = fetch
   }
 
-  func post(_ fullname: String) async -> PostData? {
-    if case let .post(data) = await thing(.fullname(fullname)) {
+  func post(_ id: ThingID) async -> PostData? {
+    if case let .post(data) = await thing(.thing(id)) {
       data
     } else {
       nil
     }
   }
 
-  func comment(_ fullname: String) async -> CommentData? {
-    if case let .comment(data) = await thing(.fullname(fullname)) {
+  func comment(_ id: ThingID) async -> CommentData? {
+    if case let .comment(data) = await thing(.thing(id)) {
       data
     } else {
       nil
     }
   }
 
-  func subreddit(named name: String) async -> SubredditData? {
-    if let name = SubredditName(name), case let .subreddit(data) = await thing(.subredditName(name)) {
+  func subreddit(_ name: SubredditName) async -> SubredditData? {
+    if case let .subreddit(data) = await thing(.subredditName(name)) {
       data
     } else {
       nil
@@ -124,7 +124,7 @@ actor RedditInfoLoader {
       var names: [String] = []
       for key in accountKeys {
         switch key.target {
-        case let .fullname(fullname): fullnames.append(fullname)
+        case let .thing(id): fullnames.append(id.fullname)
         case let .subredditName(name): names.append(name.key)
         }
       }
@@ -157,9 +157,9 @@ actor RedditInfoLoader {
 
   static func targets(of thing: Thing) -> [Target] {
     switch thing {
-    case let .post(data): [.fullname("t3_\(data.id)")]
-    case let .comment(data): [.fullname("t1_\(data.id)")]
-    case let .subreddit(data): [.fullname(data.name)] + (data.display_name.flatMap { SubredditName($0) }.map { [.subredditName($0)] } ?? [])
+    case let .post(data): [.thing(data.identity)]
+    case let .comment(data): [.thing(data.identity)]
+    case let .subreddit(data): [ThingID(fullname: data.name).map(Target.thing), data.identity.name.map(Target.subredditName)].compactMap(\.self)
     }
   }
 }

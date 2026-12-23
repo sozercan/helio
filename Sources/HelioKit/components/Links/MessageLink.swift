@@ -13,7 +13,7 @@ struct MessageLink: View {
   }
 
   private var reply: (() -> Void)? {
-    guard let composeMessage, message.data?.commentDestination == nil, message.data?.name?.hasPrefix("t4_") == true, !isOwn else { return nil }
+    guard let composeMessage, message.data?.commentDestination == nil, message.identity.kind == .message, !isOwn else { return nil }
     return { composeMessage(.reply(message)) }
   }
 

@@ -41,7 +41,7 @@ struct CommentLink: View, Equatable {
   }
 
   var lineLimit: Int?
-  var highlightID: String?
+  var highlightID: ThingID?
   var post: Post?
   var subreddit: Subreddit?
   var arrowKinds: [ArrowKind] = []
@@ -63,7 +63,7 @@ struct CommentLink: View, Equatable {
       let collapsed = data.collapsed ?? false
       Group {
         Group {
-          if let kind = comment.kind, kind == "more" {
+          if comment.isMore {
             if data.id == "_" {
               if let post {
                 CommentLinkFull(post: post, arrowKinds: arrowKinds, comment: comment, indentLines: indentLines)

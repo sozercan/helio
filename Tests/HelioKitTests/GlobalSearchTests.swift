@@ -35,9 +35,9 @@ struct GlobalSearchTests {
           pending = continuation
           signal.yield(())
         }
-        return ([.subreddit(Subreddit(id: "old"))], nil)
+        return ([.subreddit(Subreddit(name: "old"))], nil)
       }
-      return ([.user(User(id: "new"))], nil)
+      return ([.user(User(name: "new"))], nil)
     })
     let old = search.run(.init(text: "same"), trigger: .submit)
     _ = await iterator.next()
@@ -146,7 +146,7 @@ struct GlobalSearchTests {
         context.visibility.tally.add(1)
         return ([], "cursor-\(calls)")
       }
-      return ([.user(User(id: "visible"))], nil)
+      return ([.user(User(name: "visible"))], nil)
     })
     await search.run(.init(text: "sample", type: .user), trigger: .submit)?.value
     #expect(search.manager.displayMode == .onlyHiddenPosts)
@@ -159,7 +159,7 @@ struct GlobalSearchTests {
   @Test func searchOrdersUseRedditSortAndTimeParameters() {
     typealias Order = SearchSortMenu.Order
     for order in Order.allCases {
-      let payload = RedditAPI.AdvancedPostsSearch(after: "next", subreddit: "all", flairs: nil, searchQuery: "term", sortOption: order.option(.month))
+      let payload = RedditAPI.AdvancedPostsSearch(after: "next", flairs: nil, searchQuery: "term", sortOption: order.option(.month))
       #expect(payload.sort == order.rawValue)
       #expect(payload.after == "next")
       #expect(payload.time == (order == .top || order == .relevance ? "month" : ""))

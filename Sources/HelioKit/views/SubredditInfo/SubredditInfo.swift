@@ -18,6 +18,7 @@ struct SubredditInfo: View {
 
   @State private var selectedTab: SubInfoTabs = .info
 
+  @State private var loadFailed = false
   @State private var addedToFavs = false
   private let userCollections = UserCollectionsStore.shared
   @Environment(\.useTheme) private var theme
@@ -84,11 +85,33 @@ struct SubredditInfo: View {
           case .wiki:
             SubredditWikiTab(subreddit: subreddit)
           }
+        } else if loadFailed {
+          VStack(spacing: 12) {
+            Text("There was an error")
+              .foregroundStyle(Color.secondaryText)
+            Button("Try again", systemImage: "arrow.clockwise") {
+              Task { await load() }
+            }
+            .buttonStyle(.actionSecondary)
+          }
+          .frame(maxWidth: .infinity, minHeight: 200)
+          .listRowBackground(Color.clear)
+        } else {
+          ProgressView()
+            .frame(maxWidth: .infinity, minHeight: 200)
+            .listRowBackground(Color.clear)
         }
       }
       .listRowSeparator(.hidden)
     }
     .themedListBG(theme.lists.bg)
     .navigationBarTitleDisplayMode(.inline)
+    .task { await load() }
+  }
+
+  private func load() async {
+    loadFailed = false
+    await subreddit.loadIfNeeded()
+    loadFailed = subreddit.data == nil
   }
 }

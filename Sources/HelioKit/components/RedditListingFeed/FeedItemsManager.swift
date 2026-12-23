@@ -146,10 +146,10 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
   }
 
-  func selectSort(_ sort: SubListingSortOption, for subreddit: Subreddit?) {
+  func selectSort(_ sort: SubListingSortOption, for feed: Feed?) {
     sorting = sort
-    guard let subreddit, let key = Defaults[.SubredditFeedDefSettings].sortKey(for: subreddit) else { return }
-    Defaults[.SubredditFeedDefSettings].subredditSorts[key] = sort
+    guard let feed, Defaults[.SubredditFeedDefSettings].remembersSort(for: feed) else { return }
+    Defaults[.SubredditFeedDefSettings].subredditSorts[feed] = sort
   }
 
   func discardResults() {
@@ -291,7 +291,7 @@ final class FeedItemsManager {
       listQuery = request.query
       loadedEntitiesIds = []
     }
-    let unique = shownEntities.filter { loadedEntitiesIds.insert($0.fullname).inserted }
+    let unique = shownEntities.filter { loadedEntitiesIds.insert($0.id).inserted }
     entities = cursor == nil ? unique : entities + unique
     lastElementId = after
     if reachedEnd {
