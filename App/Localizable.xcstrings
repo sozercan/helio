@@ -14460,6 +14460,28 @@
         }
       }
     },
+    "Shows what's blurred" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, was unscharf ist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche ce qui est flouté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra ciò che è sfocato"
+          }
+        }
+      }
+    },
     "Small" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -15006,7 +15028,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tocca per sfocare"
+            "value" : "Tocca per togliere la sfocatura"
           }
         },
         "fr" : {

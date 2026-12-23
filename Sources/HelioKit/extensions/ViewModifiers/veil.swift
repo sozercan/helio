@@ -14,16 +14,28 @@ private struct VeilModifier: ViewModifier {
         .opacity(blur ? 0.75 : 1)
         .blur(radius: blur ? 30 : 0)
         .allowsHitTesting(!blur)
+        .accessibilityHidden(blur)
         .mask(RR(blur ? squareSize / 2 : 0, .black).frame(width: blur ? squareSize : size?.width, height: blur ? squareSize : size?.height).blur(radius: blur ? smallIcon ? 12 : 24 : 0))
         .scaleEffect(blur ? 0.95 : 1)
-        .overlay(
-          !blur
-            ? nil
-            : VeilOverlay(veil: veil, smallIcon: smallIcon).transition(.scaleAndBlur).highPriorityGesture(blur ? TapGesture().onEnded { withAnimation(.spring) { revealed = true } } : nil),
-        )
+        .overlay {
+          if blur {
+            VeilOverlay(veil: veil, smallIcon: smallIcon)
+              .transition(.scaleAndBlur)
+              .highPriorityGesture(TapGesture().onEnded(reveal))
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel(veil.label)
+              .accessibilityHint("Shows what's blurred")
+              .accessibilityAddTraits(.isButton)
+              .accessibilityAction(.default, reveal)
+          }
+        }
     } else {
       content
     }
+  }
+
+  private func reveal() {
+    withAnimation(.spring) { revealed = true }
   }
 }
 
@@ -35,7 +47,6 @@ private struct VeilOverlay: View, Equatable {
       Group {
         if smallIcon {
           Image(systemName: veil == .nsfw ? "18.circle" : "eye.slash")
-            .accessibilityLabel(veil.label)
         } else {
           Text(veil.label)
         }

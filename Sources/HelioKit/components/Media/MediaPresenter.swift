@@ -30,7 +30,7 @@ struct OnlyURL: View {
 
 struct MediaPresenter: View, Equatable {
   static func == (lhs: MediaPresenter, rhs: MediaPresenter) -> Bool {
-    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize && lhs.veil == rhs.veil
+    lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.media == rhs.media && lhs.pageMediaSize == rhs.pageMediaSize && lhs.veil == rhs.veil && lhs.isTappable == rhs.isTappable
   }
 
   var post: Post
@@ -46,12 +46,14 @@ struct MediaPresenter: View, Equatable {
   var showURLInstead = false
   let media: MediaExtractedType
   var veil: Sensitivity?
+  var isTappable = true
   let compact: Bool
   let contentWidth: CGFloat
   let maxMediaHeightScreenPercentage: MediaHeightLimit
 
   var body: some View {
     content
+      .allowsHitTesting(isTappable)
       .veiled(showURLInstead ? nil : veil, smallIcon: compact, size: fullPage ? pageMediaSize : helioData.postDimensions.mediaSize)
       .task(id: hostedState) {
         if loadsWhenShown {
