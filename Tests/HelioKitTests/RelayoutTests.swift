@@ -205,7 +205,7 @@ struct RelayoutTests {
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
     let rowPlayer = YouTubePlayer(source: .video(id: "abc"))
     let thumbnail = try #require(URL(string: "https://i.ytimg.com/vi/abc/hqdefault.jpg"))
-    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: CGSize(width: 16, height: 9), thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer, author: "", authorURL: thumbnail))
+    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: .widescreen, thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer, author: "", authorURL: thumbnail))
     let page = PageYouTubePlayer()
     let otherPage = PageYouTubePlayer()
     func player(_ owner: PageYouTubePlayer, width: Double) throws -> YouTubePlayer? {

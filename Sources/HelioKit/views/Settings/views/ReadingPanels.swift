@@ -148,11 +148,11 @@ struct MediaPanel: View {
             HStack {
               Text("Maximum media height")
               Spacer()
-              let height = post.mediaHeightForSlider
-              Text(height == PostLinkDefSettings.mediaHeightRange.upperBound ? "Original" : "\(Int(height))%")
+              let limit = post.maxMediaHeightScreenPercentage
+              Text(limit == .original ? "Original" : "\(Int(limit.sliderValue))%")
                 .foregroundStyle(Color.secondaryText)
             }
-            Slider(value: $post.mediaHeightForSlider, in: PostLinkDefSettings.mediaHeightRange, step: 10) { Text("Maximum media height") }
+            Slider(value: $post.maxMediaHeightScreenPercentage.sliderValue, in: MediaHeightLimit.sliderRange, step: 10) { Text("Maximum media height") }
           }
           .settingID(.maximumMediaHeight)
         }

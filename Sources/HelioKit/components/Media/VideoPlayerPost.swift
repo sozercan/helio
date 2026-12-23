@@ -161,16 +161,16 @@ struct SharedVideo: Equatable {
   }
 
   var url: URL
-  var size: CGSize
+  var size: MediaSize?
   var posterURL: URL?
   var dashURL: URL?
   var fallbackURL: URL?
 
-  static func get(url: URL, size: CGSize, posterURL: URL? = nil, dashURL: URL? = nil, fallbackURL: URL? = nil) -> SharedVideo {
+  static func get(url: URL, size: MediaSize?, posterURL: URL? = nil, dashURL: URL? = nil, fallbackURL: URL? = nil) -> SharedVideo {
     SharedVideo(url: url, size: size, posterURL: posterURL, dashURL: dashURL, fallbackURL: fallbackURL)
   }
 
-  init(url: URL, size: CGSize, posterURL: URL? = nil, dashURL: URL? = nil, fallbackURL: URL? = nil) {
+  init(url: URL, size: MediaSize?, posterURL: URL? = nil, dashURL: URL? = nil, fallbackURL: URL? = nil) {
     self.url = url
     self.size = size
     self.posterURL = posterURL
@@ -205,8 +205,8 @@ struct VideoPlayerPost: View, Equatable {
   var compact = false
   var contentWidth: CGFloat
   var url: URL
-  var size: CGSize
-  var maxMediaHeightScreenPercentage: CGFloat
+  var size: MediaSize?
+  var maxMediaHeightScreenPercentage: MediaHeightLimit
   var cornerRadius: CGFloat = 12
   var lightboxPost: LightBoxPost
   var feedPost: PostHelioData?
@@ -254,14 +254,14 @@ struct VideoPlayerPost: View, Equatable {
     }
   }
 
-  init(controller: UIViewController?, cachedVideo: SharedVideo?, markAsSeen: (() async -> Void)?, compact: Bool = false, contentWidth: CGFloat, url: URL, maxMediaHeightScreenPercentage: CGFloat, cornerRadius: CGFloat = 12, lightboxPost: LightBoxPost? = nil, feedPost: PostHelioData? = nil) {
+  init(controller: UIViewController?, cachedVideo: SharedVideo?, markAsSeen: (() async -> Void)?, compact: Bool = false, contentWidth: CGFloat, url: URL, maxMediaHeightScreenPercentage: MediaHeightLimit, cornerRadius: CGFloat = 12, lightboxPost: LightBoxPost? = nil, feedPost: PostHelioData? = nil) {
     self.controller = controller
     self.sharedVideo = cachedVideo
     self.markAsSeen = markAsSeen
     self.compact = compact
     self.contentWidth = contentWidth
     self.url = url
-    self.size = cachedVideo?.size ?? .zero
+    self.size = cachedVideo?.size
     self.maxMediaHeightScreenPercentage = maxMediaHeightScreenPercentage
     self.cornerRadius = cornerRadius
     self.lightboxPost = lightboxPost ?? LightBoxPost(key: "opened", markAsSeen: markAsSeen)
@@ -270,12 +270,8 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   var body: some View {
-    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * windowMetrics.size.height
-    let knownSize = size.width > 0 && size.height > 0
-    let sourceWidth = knownSize ? size.width : contentWidth
-    let sourceHeight = knownSize ? size.height : contentWidth
-    let propHeight = (contentWidth * sourceHeight) / sourceWidth
-    let finalHeight = maxMediaHeightScreenPercentage != 110 ? Double(min(maxHeight, propHeight)) : Double(propHeight)
+    let propHeight = (size ?? .square).height(fittingWidth: contentWidth)
+    let finalHeight = maxMediaHeightScreenPercentage.height(propHeight, windowHeight: windowMetrics.size.height)
 
     if let sharedVideo, let player = holder.player {
       if let controller {

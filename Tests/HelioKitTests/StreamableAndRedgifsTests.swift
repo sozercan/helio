@@ -46,7 +46,7 @@ struct StreamableAndRedgifsTests {
     let ready = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(readyJSON.utf8))
     let playable = try #require(ready.playableVideo)
     #expect(playable.url.absoluteString == "https://cdn.streamable.com/video/mp4/abc.mp4")
-    #expect(playable.size == CGSize(width: 1280, height: 720))
+    #expect(playable.size == MediaSize(width: 1280, height: 720))
 
     let processingJSON = #"{"status":1,"files":{"mp4":{"url":"//cdn.streamable.com/video/mp4/abc.mp4","width":1280,"height":720}}}"#
     let processing = try JSONDecoder().decode(StreamableAPIResponse.self, from: Data(processingJSON.utf8))

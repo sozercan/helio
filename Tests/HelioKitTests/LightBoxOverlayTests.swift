@@ -51,7 +51,7 @@ struct LightBoxOverlayTests {
 
   @Test func liveTextFollowsTheImageEvenWhenPagesShareAURL() throws {
     let url = try #require(URL(string: "https://example.com/photo.jpg"))
-    let image = ImgExtracted(url: url, size: CGSize(width: 400, height: 500), request: .init(url: url))
+    let image = ImgExtracted(url: url, size: MediaSize(width: 400, height: 500), request: .init(url: url))
     let post = LightBoxPost(key: "gallery", title: "Gallery", badgeKit: postSampleData.badgeKit)
     let standalone = LightBoxPost(key: "standalone")
     let media = LightBoxMediaStore(pages: post.pages([image, image]) + standalone.pages([image]))

@@ -54,30 +54,43 @@ struct SettingsBackupTests {
   func validatesMediaHeightBeforeApplyingAnyChanges(height: Double, legacy: Bool) throws {
     try withStore { defaults, collections in
       let key = Defaults.Key<PostLinkDefSettings>(Defaults.Keys.PostLinkDefSettings.name, default: .init(), suite: defaults)
-      Defaults[key].maxMediaHeightScreenPercentage = 80
-      let posts = PostLinkDefSettings(maxMediaHeightScreenPercentage: height)
+      Defaults[key].maxMediaHeightScreenPercentage = .percent(80)
+      let posts = PostLinkDefSettings(maxMediaHeightScreenPercentage: .percent(height))
       let encoded = try #require(try String(bytes: JSONEncoder().encode(posts), encoding: .utf8))
       let settings: [String: Any] = [key.name: encoded, "filteredSubreddits": ["example"]]
       let payload: [String: Any] = legacy ? settings : ["helioSettingsVersion": 1, "settings": settings]
       let data = try JSONSerialization.data(withJSONObject: payload)
       if height == 10 || height == 110 {
         try SettingsBackup.restore(data, defaults: defaults, collections: collections)
-        #expect(Defaults[key].maxMediaHeightScreenPercentage == height)
+        #expect(Defaults[key].maxMediaHeightScreenPercentage == (height == 110 ? .original : .percent(height)))
         #expect(collections.filteredSubreddits == ["example"])
       } else {
         #expect(throws: CocoaError(.fileReadCorruptFile)) { try SettingsBackup.restore(data, defaults: defaults, collections: collections) }
-        #expect(Defaults[key].maxMediaHeightScreenPercentage == 80)
+        #expect(Defaults[key].maxMediaHeightScreenPercentage == .percent(80))
         #expect(collections.filteredSubreddits.isEmpty)
       }
     }
   }
 
-  @Test func mediaHeightSliderRecoversFromAnInvalidSavedValue() {
-    var posts = PostLinkDefSettings(maxMediaHeightScreenPercentage: 1e100)
-    #expect(posts.mediaHeightForSlider == 100)
-    posts.mediaHeightForSlider = 110
-    #expect(posts.maxMediaHeightScreenPercentage == 110)
-    #expect(posts.mediaHeightForSlider == 110)
+  @Test func mediaHeightKeepsItsStoredNumber() throws {
+    func stored(_ settings: PostLinkDefSettings) throws -> [String: Any] {
+      try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as? [String: Any])
+    }
+    func load(_ height: Double) throws -> PostLinkDefSettings {
+      var json = try stored(PostLinkDefSettings())
+      json["maxMediaHeightScreenPercentage"] = height
+      return try JSONDecoder().decode(PostLinkDefSettings.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+    #expect(try load(110).maxMediaHeightScreenPercentage == .original)
+    #expect(try load(70).maxMediaHeightScreenPercentage == .percent(70))
+    #expect(try stored(load(110))["maxMediaHeightScreenPercentage"] as? Double == 110)
+    #expect(try stored(load(70))["maxMediaHeightScreenPercentage"] as? Double == 70)
+
+    var broken = try load(1e100)
+    #expect(broken.maxMediaHeightScreenPercentage.sliderValue == 100)
+    broken.maxMediaHeightScreenPercentage.sliderValue = 110
+    #expect(broken.maxMediaHeightScreenPercentage == .original)
+    #expect(broken.maxMediaHeightScreenPercentage.sliderValue == 110)
   }
 
   @Test func validatesAllSettingsAndCollectionsBeforeWriting() throws {

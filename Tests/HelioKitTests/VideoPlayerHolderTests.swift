@@ -167,7 +167,7 @@ struct VideoPlayerHolderTests {
         }
       },
     )
-    let video = LightBoxVideo(video: SharedVideo(url: hls, size: CGSize(width: 720, height: 1280)), holder: holder)
+    let video = LightBoxVideo(video: SharedVideo(url: hls, size: MediaSize(width: 720, height: 1280)), holder: holder)
     video.activate()
     video.retry()
     await waitUntil { recoveryContinuation != nil }
@@ -193,7 +193,7 @@ struct VideoPlayerHolderTests {
         }
       },
     )
-    let video = LightBoxVideo(video: SharedVideo(url: hls, size: CGSize(width: 720, height: 1280)), holder: holder)
+    let video = LightBoxVideo(video: SharedVideo(url: hls, size: MediaSize(width: 720, height: 1280)), holder: holder)
     video.activate()
     video.retry()
     await waitUntil { recoveryContinuation != nil }

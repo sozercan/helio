@@ -6,6 +6,6 @@ struct ImageView: View {
   @Namespace var presentationNamespace
 
   var body: some View {
-    LightBoxImage(i: 0, imagesArr: [ImgExtracted(url: url, size: CGSize(width: 100, height: 100), request: ImageRequest(url: url))])
+    LightBoxImage(i: 0, imagesArr: [ImgExtracted(url: url, size: nil, request: ImageRequest(url: url))])
   }
 }

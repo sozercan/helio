@@ -75,7 +75,7 @@ struct MediaExtractorTests {
       return
     }
     #expect(video.url.absoluteString == "https://v.redd.it/abc/DASH_720.mp4")
-    #expect(video.size == CGSize(width: 1280, height: 720))
+    #expect(video.size == MediaSize(width: 1280, height: 720))
   }
 
   @Test func usesThePreviewSizeWhenVideoSizeIsMissing() throws {
@@ -88,7 +88,7 @@ struct MediaExtractorTests {
     guard case let .video(video) = result else { Issue.record("expected video, got \(String(describing: result))")
       return
     }
-    #expect(video.size == CGSize(width: 300, height: 200))
+    #expect(video.size == MediaSize(width: 300, height: 200))
   }
 
   @Test func acceptsYouTubeEmbedsWithOnlyAVideoID() throws {
@@ -110,6 +110,16 @@ struct MediaExtractorTests {
       return
     }
     #expect(yt.videoID == "dQw4w9WgXcQ")
+  }
+
+  @Test(arguments: [["width": 640], ["height": 360], ["width": 640, "height": 0], [:]])
+  func sizesAYouTubePlayerOfUnknownShapeAsWidescreen(dimensions: [String: Int]) throws {
+    let embed: [String: Any] = ["html": "<iframe src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\"></iframe>"]
+    let result = try extract(["media": ["type": "youtube.com", "oembed": embed.merging(dimensions) { $1 }]])
+    guard case let .yt(yt) = result else { Issue.record("expected youtube, got \(String(describing: result))")
+      return
+    }
+    #expect(yt.size.height(fittingWidth: 320) == 180)
   }
 
   @Test func keepsTheSignatureOnPreviewImageURLs() throws {
@@ -170,7 +180,7 @@ struct MediaExtractorTests {
       "https://i.redd.it/abc123.png",
       "https://i.redd.it/def456.png",
     ])
-    #expect(imgs.allSatisfy { $0.size == .zero })
+    #expect(imgs.allSatisfy { $0.size == nil })
   }
 
   @Test func repairsFailedGalleryMetadataWithoutThumbnailUsingJpeg() throws {
@@ -216,7 +226,7 @@ struct MediaExtractorTests {
       return
     }
     #expect(imgs.map(\.url.absoluteString) == ["https://i.redd.it/gif123.gif"])
-    #expect(imgs.first?.size == CGSize(width: 480, height: 270))
+    #expect(imgs.first?.size == MediaSize(width: 480, height: 270))
   }
 
   @Test func detectsRedditHostedGIFSourceWithQueryStringAndPreservesMimeOnFailedItem() throws {
@@ -389,7 +399,7 @@ struct DeferredLinkPreviewTests {
     let post = try streamablePost()
     let video = try #require(hostedVideo(post))
     #expect(video.state == .unresolved)
-    let shared = try SharedVideo(url: #require(URL(string: "https://example.com/placeholder.mp4")), size: CGSize(width: 160, height: 90))
+    let shared = try SharedVideo(url: #require(URL(string: "https://example.com/placeholder.mp4")), size: MediaSize(width: 160, height: 90))
     let task = post.resolveHostedVideo(video) { _ in .video(shared) }
     #expect(hostedVideo(post)?.state == .resolving)
     #expect(hostedVideo(post)?.shouldResolve() == false)

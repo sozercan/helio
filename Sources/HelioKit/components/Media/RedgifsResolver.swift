@@ -77,13 +77,13 @@ actor RedgifsResolver {
     return .transport
   }
 
-  static func video(from response: GifResponse) -> (url: URL, size: CGSize)? {
+  static func video(from response: GifResponse) -> (url: URL, size: MediaSize?)? {
     guard response.gif.type != 2,
           let raw = response.gif.urls.hd ?? response.gif.urls.sd,
           let url = URL(string: raw),
           url.scheme == "https"
     else { return nil }
-    return (url, CGSize(width: response.gif.width ?? 0, height: response.gif.height ?? 0))
+    return (url, MediaSize(width: response.gif.width, height: response.gif.height))
   }
 
   func resolve(id: String) async -> HostedVideo.Resolution {

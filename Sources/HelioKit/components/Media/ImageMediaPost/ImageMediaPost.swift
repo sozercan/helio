@@ -30,7 +30,7 @@ struct ImageMediaPost: View, Equatable {
   var compact = false
   var images: [ImgExtracted]
   var contentWidth: CGFloat
-  var maxMediaHeightScreenPercentage: CGFloat
+  var maxMediaHeightScreenPercentage: MediaHeightLimit
   var feedPost: PostHelioData?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
@@ -51,19 +51,14 @@ struct ImageMediaPost: View, Equatable {
   }
 
   var body: some View {
-    let maxHeight: CGFloat = (maxMediaHeightScreenPercentage / 100) * windowMetrics.size.height
     VStack {
       if images.count == 1 || compact && !images.isEmpty {
         let img = images[0]
-        let knownSize = img.size.width > 0 && img.size.height > 0
-        let sourceHeight = knownSize ? img.size.height : contentWidth
-        let sourceWidth = knownSize ? img.size.width : contentWidth
+        let propHeight = (img.size ?? .square).height(fittingWidth: contentWidth)
+        let finalHeight = maxMediaHeightScreenPercentage.height(propHeight, windowHeight: windowMetrics.size.height)
 
-        let propHeight = (contentWidth * sourceHeight) / sourceWidth
-        let finalHeight = maxMediaHeightScreenPercentage != 110 ? Double(min(maxHeight, propHeight)) : Double(propHeight)
-
-        let capped = !compact && knownSize && finalHeight < propHeight - 1
-        let thumbWidth = compact ? scaledCompactModeThumbSize() : capped ? (finalHeight * sourceWidth) / sourceHeight : contentWidth
+        let capped = !compact && img.size != nil && finalHeight < propHeight - 1
+        let thumbWidth = compact ? scaledCompactModeThumbSize() : capped ? contentWidth * finalHeight / propHeight : contentWidth
         GalleryThumb(cornerRadius: capped ? 0 : cornerRadius, width: thumbWidth, height: compact ? scaledCompactModeThumbSize() : finalHeight, url: img.url, imgRequest: !images.isEmpty ? images[0].request : nil, posterURL: img.posterURL)
           .equatable()
           .frame(width: capped ? contentWidth : nil)

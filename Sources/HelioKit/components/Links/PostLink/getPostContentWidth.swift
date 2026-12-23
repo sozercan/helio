@@ -175,11 +175,10 @@ func getPostDimensions(post: Post, helioData: PostHelioData? = nil, columnWidth:
 }
 
 private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, mediaWidth: CGFloat, windowHeight: Double) -> CGSize {
-  func fitted(_ size: CGSize) -> CGSize {
-    let known = size.width > 0 && size.height > 0 ? size : CGSize(width: mediaWidth, height: mediaWidth)
-    let height = mediaWidth * known.height / (known.width == 0 ? 1 : known.width)
+  func fitted(_ size: MediaSize?) -> CGSize {
+    let height = (size ?? .square).height(fittingWidth: mediaWidth)
     let limit = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage
-    return CGSize(width: mediaWidth, height: limit != 110 ? min(limit / 100 * windowHeight, height) : height)
+    return CGSize(width: mediaWidth, height: limit.height(height, windowHeight: windowHeight))
   }
 
   switch media.shown {
@@ -196,7 +195,7 @@ private func fullMediaSize(_ media: MediaExtractedType, contentWidth: CGFloat, m
   case .hosted:
     return CGSize(width: contentWidth, height: 100)
   case let .yt(video):
-    return CGSize(width: contentWidth, height: contentWidth * video.size.height / video.size.width)
+    return CGSize(width: contentWidth, height: video.size.height(fittingWidth: contentWidth))
   case .link:
     return CGSize(width: contentWidth, height: PreviewLinkContentRaw.height)
   case .linked:

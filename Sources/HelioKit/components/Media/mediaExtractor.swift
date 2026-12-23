@@ -11,7 +11,7 @@ struct ImgExtracted: Equatable, Identifiable {
   }
 
   let url: URL
-  let size: CGSize
+  let size: MediaSize?
   let request: ImageRequest
   var posterURL: URL?
   var id: String {
@@ -25,7 +25,7 @@ struct YTMediaExtracted: Equatable, Identifiable {
   }
 
   let videoID: String
-  let size: CGSize
+  let size: MediaSize
   let thumbnailURL: URL
   let thumbnailRequest: ImageRequest
   let player: YouTubePlayer
@@ -39,7 +39,7 @@ struct YTMediaExtracted: Equatable, Identifiable {
 
   init(
     videoID: String,
-    size: CGSize,
+    size: MediaSize,
     thumbnailURL: URL,
     thumbnailRequest: ImageRequest,
     player: YouTubePlayer,
@@ -71,7 +71,7 @@ func imgurGifvVideoURL(_ urlString: String) -> URL? {
 
 struct StreamableCached: Equatable {
   let url: URL
-  let size: CGSize
+  let size: MediaSize?
 }
 
 enum MediaExtractedType: Equatable {
@@ -195,7 +195,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    let size = CGSize(width: CGFloat(oembed.width ?? 16), height: CGFloat(oembed.height ?? 9))
+    let size = MediaSize(width: oembed.width, height: oembed.height) ?? .widescreen
     return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
 
@@ -208,7 +208,7 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    return YTMediaExtracted(videoID: ytID, size: CGSize(width: 16, height: 9), thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
+    return YTMediaExtracted(videoID: ytID, size: .widescreen, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
   }
   return nil
 }
@@ -243,22 +243,18 @@ func mediaExtractor(compact: Bool, contentWidth: Double = .screenW, _ data: Post
   }
 
   if let url = directImageURL(data) {
-    var actualWidth = 0
-    var actualHeight = 0
-    if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let width = image.width, let height = image.height {
-      actualWidth = width
-      actualHeight = height
-    }
-
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: actualWidth > 0 && actualHeight > 0)
+    let source = data.preview?.images?.first?.source
+    let size = MediaSize(width: source?.width, height: source?.height)
+    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: size != nil)
     let posterURL = url.isGIF ? previewPosterURL(data) : nil
-    let imgExtracted = ImgExtracted(url: url, size: CGSize(width: actualWidth, height: actualHeight), request: ImageRequest(url: url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
+    let imgExtracted = ImgExtracted(url: url, size: size, request: ImageRequest(url: url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
     return .imgs([imgExtracted])
   }
 
   if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let rawSrc = image.url, !rawSrc.contains("external-preview"), let imgURL = rootURL(rawSrc.replacing("/preview.", with: "/i.").escape) ?? loadableMediaURL(rawSrc.escape), let width = image.width, let height = image.height {
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, compactThumbnailsGIFs: true)
-    let imgExtracted = ImgExtracted(url: imgURL, size: CGSize(width: width, height: height), request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
+    let size = MediaSize(width: width, height: height)
+    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, knownSize: size != nil, compactThumbnailsGIFs: true)
+    let imgExtracted = ImgExtracted(url: imgURL, size: size, request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
     return .imgs([imgExtracted])
   }
 
@@ -408,14 +404,13 @@ private func resolvedGalleryImage(
   itemMeta: MediaMetadataItem,
   thumbnailInfo: (mediaID: String, extension: String)?,
   fallbackExtension: String,
-) -> (url: URL, size: CGSize)? {
+) -> (url: URL, size: MediaSize?)? {
   if let extArr = itemMeta.m?.split(separator: "/"), let rawExt = extArr.last, !rawExt.isEmpty, let size = itemMeta.s, let imgURL = URL(string: "https://i.redd.it/\(mediaID).\(rawExt)") {
-    return (imgURL, CGSize(width: size.x, height: size.y))
+    return (imgURL, MediaSize(width: size.x, height: size.y))
   }
 
   if isRedditHostedGIFMetadata(mediaID: mediaID, item: itemMeta), isPlainRedditMediaID(mediaID), let gifURL = URL(string: "https://i.redd.it/\(mediaID).gif") {
-    let size = itemMeta.s.map { CGSize(width: $0.x, height: $0.y) } ?? .zero
-    return (gifURL, size)
+    return (gifURL, MediaSize(width: itemMeta.s?.x, height: itemMeta.s?.y))
   }
 
   guard itemMeta.status.lowercased() == "failed", isPlainRedditMediaID(mediaID) else {
@@ -427,7 +422,7 @@ private func resolvedGalleryImage(
   guard let imgURL = URL(string: "https://i.redd.it/\(mediaID).\(ext)") else {
     return nil
   }
-  return (imgURL, .zero)
+  return (imgURL, nil)
 }
 
 func directImageURL(_ data: PostData) -> URL? {
@@ -443,12 +438,9 @@ func previewPosterURL(_ data: PostData) -> URL? {
   data.preview?.images?.first?.source?.url.flatMap { loadableMediaURL($0.escape) }
 }
 
-private func videoSize(_ data: PostData, width: Double?, height: Double?) -> CGSize {
-  if let width, let height, width > 0, height > 0 {
-    return CGSize(width: width, height: height)
-  }
+private func videoSize(_ data: PostData, width: Double?, height: Double?) -> MediaSize? {
   let source = data.preview?.images?.first?.source
-  return CGSize(width: source?.width ?? 0, height: source?.height ?? 0)
+  return MediaSize(width: width, height: height) ?? MediaSize(width: source?.width, height: source?.height)
 }
 
 private func loadableMediaURL(_ url: URL) -> URL {
@@ -481,11 +473,11 @@ struct StreamableAPIResponse: Codable {
   let status: Int?
   let files: StreamableAPIFiles?
 
-  var playableVideo: (url: URL, size: CGSize)? {
+  var playableVideo: (url: URL, size: MediaSize?)? {
     guard status == 2, let mp4 = files?.mp4 ?? files?.mp4Mobile else { return nil }
     let normalized = mp4.url.hasPrefix("//") ? "https:\(mp4.url)" : mp4.url
     guard let url = URL(string: normalized), url.scheme?.lowercased() == "https" else { return nil }
-    return (url, CGSize(width: mp4.width, height: mp4.height))
+    return (url, MediaSize(width: mp4.width, height: mp4.height))
   }
 }
 

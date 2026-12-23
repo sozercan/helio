@@ -48,7 +48,7 @@ struct MediaPresenter: View, Equatable {
   var veil: Sensitivity?
   let compact: Bool
   let contentWidth: CGFloat
-  let maxMediaHeightScreenPercentage: CGFloat
+  let maxMediaHeightScreenPercentage: MediaHeightLimit
 
   var body: some View {
     content

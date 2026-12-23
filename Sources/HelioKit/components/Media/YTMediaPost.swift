@@ -19,7 +19,7 @@ struct YTMediaPostPlayer: View, Equatable {
 
   var body: some View {
     let openYoutubeApp = behaviorDefSettings.openYoutubeApp
-    let actualHeight = (contentWidth * CGFloat(ytMediaExtracted.size.height)) / CGFloat(ytMediaExtracted.size.width)
+    let actualHeight = ytMediaExtracted.size.height(fittingWidth: contentWidth)
 
     Group {
       if !showPlayer {

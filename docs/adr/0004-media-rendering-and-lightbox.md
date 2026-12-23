@@ -27,6 +27,8 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
   - GIFs are excluded from ImageIO thumbnail downsampling because it strips animation frames (`compactThumbnailsGIFs` preserves compact GIF thumbnail decoding).
   - Single images resize by `contentWidth` (narrower when height-capped) rather than square `aspectFill` (used by gallery cells), avoiding multi-fold pixel/memory blowup on wide images. Compact thumbnails and images without Reddit-supplied dimensions use a square frame.
 - **Layout stability and no-crop tall images**:
+  - `MediaSize` only holds positive sizes, so a missing width or height is `nil` instead of zero. An unknown YouTube size is 16:9.
+  - The media height limit is `MediaHeightLimit.original` or a percentage of the window. Settings and backups still store it as one number, where 110 means original.
   - When Reddit omits image or video dimensions, media defaults to a square frame matching `getPostDimensions` so feed rows do not jump in height once media loads (`ImageMediaPost.swift`, `VideoPlayerPost.swift`).
   - Images taller than the height cap (common in landscape where the window is short) are letterboxed narrower and centered on a band rather than cropping their top and bottom.
 - **Post-page media size isolation**: `MediaPresenter` receives `pageMediaSize` from the post page's own layout rather than reading the shared post cache, preventing two open pages of the same post in different columns from overwriting each other's layout dimensions.

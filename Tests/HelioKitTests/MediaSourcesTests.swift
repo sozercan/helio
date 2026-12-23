@@ -40,7 +40,7 @@ struct MediaSourcesTests {
     let response = try JSONDecoder().decode(RedgifsResolver.GifResponse.self, from: Data(json.utf8))
     let video = try #require(RedgifsResolver.video(from: response))
     #expect(video.url.absoluteString == "https://media.redgifs.com/Abc.mp4")
-    #expect(video.size == CGSize(width: 720, height: 1280))
+    #expect(video.size == MediaSize(width: 720, height: 1280))
   }
 
   @Test func expandsEachBareGifLinkOnALineSeparately() {
