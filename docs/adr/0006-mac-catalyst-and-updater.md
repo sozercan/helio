@@ -93,5 +93,5 @@ Implemented in `Sources/HelioKit/models/Credentials/CredentialStore.swift`, `Sou
 
 - Mac Catalyst gains stable window toolbar geometry, column-aligned actions, and modal-safe enablement without private framework linking (aside from the KVC `controlRepresentation` hint on the toolbar item group).
 - In-app browsing supports user-installed web extensions while keeping site data isolated from Reddit sign-in state and wiped on every launch.
-- Extension enable/disable/remove changes require an app relaunch by WebKit design, and the `@objc` selector contract between `MacUpdater.swift` and `HelioMacUpdater` must be kept strictly in sync.
+- Extension changes need an app relaunch by WebKit design, so Settings asks for one while the enabled extensions differ from the loaded ones (`WebExtensionRuntime.needsRelaunch`), and the `@objc` selector contract between `MacUpdater.swift` and `HelioMacUpdater` must be kept strictly in sync.
 - The Mac release build keeps its Reddit sign-in across launches and updates without a paid developer account. Releases must keep being signed with an Apple Development certificate of the same name, or Mac users are asked for their keychain password after that update. Settings and search hide "Sync credentials" when the service stores accounts in the local login keychain. Provisioned builds using the regular keychain retain the option.
