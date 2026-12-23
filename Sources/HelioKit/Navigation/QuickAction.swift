@@ -10,12 +10,12 @@ enum QuickAction: Equatable {
   static let maxSubreddits = 2
 
   static func list(favorites: [String]) -> [QuickAction] {
-    var seen = Set<String>()
+    var seen = Set<SubredditName>()
     let subs = favorites
-      .map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+      .compactMap { SubredditName($0) }
+      .filter { seen.insert($0).inserted }
       .prefix(maxSubreddits)
-      .map(QuickAction.subreddit)
+      .map { QuickAction.subreddit($0.name) }
     return [.search, .saved] + subs
   }
 

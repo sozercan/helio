@@ -24,7 +24,7 @@ final class UserCollectionsStore: @unchecked Sendable {
 
   private struct BackingState {
     var filteredSubreddits: [String]
-    var filteredSubredditsSet: Set<String>
+    var filteredSubredditsSet: Set<SubredditName>
     var filteredLoadFailed: Bool
     var filteredRevision: UInt64 = 0
     var likedButNotSubbed: [Subreddit]
@@ -104,7 +104,7 @@ final class UserCollectionsStore: @unchecked Sendable {
     state = Mutex(
       BackingState(
         filteredSubreddits: loadedFiltered.value,
-        filteredSubredditsSet: Self.filterKeys(loadedFiltered.value),
+        filteredSubredditsSet: Self.subredditNames(loadedFiltered.value),
         filteredLoadFailed: loadedFiltered.fileLoadFailed,
         likedButNotSubbed: loadedLiked.value,
         likedLoadFailed: loadedLiked.fileLoadFailed,
@@ -150,10 +150,11 @@ final class UserCollectionsStore: @unchecked Sendable {
 
   func isSubredditFiltered(_ subreddit: String) -> Bool {
     access(keyPath: \.filteredSubredditsCache)
-    return state.withLock { $0.filteredSubredditsSet.contains(Self.filterKey(subreddit)) }
+    guard let name = SubredditName(subreddit) else { return false }
+    return state.withLock { $0.filteredSubredditsSet.contains(name) }
   }
 
-  var filteredSubredditKeys: Set<String> {
+  var filteredSubredditNames: Set<SubredditName> {
     access(keyPath: \.filteredSubredditsCache)
     return state.withLock(\.filteredSubredditsSet)
   }
@@ -164,12 +165,11 @@ final class UserCollectionsStore: @unchecked Sendable {
   }
 
   func addFilteredSubreddit(_ name: String) {
-    let subreddit = Self.cleanedSubredditName(name)
-    guard !subreddit.isEmpty else { return }
+    guard let subreddit = SubredditName(name) else { return }
     let updated: RevisionedValue<[String]>? = state.withLock { current in
-      guard !current.filteredLoadFailed, !current.filteredSubredditsSet.contains(Self.filterKey(subreddit)) else { return nil }
-      current.filteredSubreddits.append(subreddit)
-      current.filteredSubredditsSet.insert(Self.filterKey(subreddit))
+      guard !current.filteredLoadFailed, !current.filteredSubredditsSet.contains(subreddit) else { return nil }
+      current.filteredSubreddits.append(subreddit.name)
+      current.filteredSubredditsSet.insert(subreddit)
       current.filteredRevision += 1
       return RevisionedValue(value: current.filteredSubreddits, revision: current.filteredRevision)
     }
@@ -181,10 +181,8 @@ final class UserCollectionsStore: @unchecked Sendable {
   func removeFilteredSubreddit(at index: Int) {
     let updated: RevisionedValue<[String]>? = state.withLock { current in
       guard !current.filteredLoadFailed, current.filteredSubreddits.indices.contains(index) else { return nil }
-      let removed = Self.filterKey(current.filteredSubreddits.remove(at: index))
-      if !current.filteredSubreddits.contains(where: { Self.filterKey($0) == removed }) {
-        current.filteredSubredditsSet.remove(removed)
-      }
+      current.filteredSubreddits.remove(at: index)
+      current.filteredSubredditsSet = Self.subredditNames(current.filteredSubreddits)
       current.filteredRevision += 1
       return RevisionedValue(value: current.filteredSubreddits, revision: current.filteredRevision)
     }
@@ -195,17 +193,16 @@ final class UserCollectionsStore: @unchecked Sendable {
 
   @discardableResult
   func toggleFilteredSubreddit(_ subreddit: String) -> Bool {
+    guard let name = SubredditName(subreddit) else { return false }
     let result: (isFiltered: Bool, updated: RevisionedValue<[String]>)? = state.withLock { current in
       guard !current.filteredLoadFailed else { return nil }
       current.filteredRevision += 1
-      let key = Self.filterKey(subreddit)
-      if current.filteredSubredditsSet.contains(key) {
-        current.filteredSubreddits.removeAll { Self.filterKey($0) == key }
-        current.filteredSubredditsSet.remove(key)
+      if current.filteredSubredditsSet.remove(name) != nil {
+        current.filteredSubreddits.removeAll { SubredditName($0) == name }
         return (false, RevisionedValue(value: current.filteredSubreddits, revision: current.filteredRevision))
       }
-      current.filteredSubreddits.append(subreddit)
-      current.filteredSubredditsSet.insert(key)
+      current.filteredSubreddits.append(name.name)
+      current.filteredSubredditsSet.insert(name)
       return (true, RevisionedValue(value: current.filteredSubreddits, revision: current.filteredRevision))
     }
     guard let result else { return false }
@@ -221,7 +218,7 @@ final class UserCollectionsStore: @unchecked Sendable {
       }
       current.filteredLoadFailed = false
       current.filteredSubreddits = newValue
-      current.filteredSubredditsSet = Self.filterKeys(newValue)
+      current.filteredSubredditsSet = Self.subredditNames(newValue)
       current.filteredRevision += 1
       return RevisionedValue(value: current.filteredSubreddits, revision: current.filteredRevision)
     }
@@ -388,7 +385,7 @@ final class UserCollectionsStore: @unchecked Sendable {
       current.filteredRevision = nextRevision
       current.filteredLoadFailed = false
       current.filteredSubreddits = newValue
-      current.filteredSubredditsSet = Self.filterKeys(newValue)
+      current.filteredSubredditsSet = Self.subredditNames(newValue)
       return nextRevision
     }
     guard let committedRevision else { return false }
@@ -625,21 +622,8 @@ final class UserCollectionsStore: @unchecked Sendable {
     let hasUndecodableLegacy: Bool
   }
 
-  static func cleanedSubredditName(_ name: String) -> String {
-    var cleaned = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    for prefix in ["/r/", "r/"] where cleaned.lowercased().hasPrefix(prefix) {
-      cleaned = String(cleaned.dropFirst(prefix.count))
-      break
-    }
-    return cleaned
-  }
-
-  static func filterKey(_ name: String) -> String {
-    cleanedSubredditName(name).lowercased()
-  }
-
-  private static func filterKeys(_ names: [String]) -> Set<String> {
-    Set(names.map(filterKey))
+  private static func subredditNames(_ names: [String]) -> Set<SubredditName> {
+    Set(names.compactMap { SubredditName($0) })
   }
 
   private static func loadCollection<Element: Decodable>(

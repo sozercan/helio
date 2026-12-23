@@ -14,7 +14,7 @@ struct PostVisibility: Sendable {
     }
   }
 
-  var filteredSubreddits: Set<String> = []
+  var filteredSubreddits: Set<SubredditName> = []
   var content = ContentFilter.none
   var hiddenPostIDs: Set<String> = []
   var blockedAuthors: Set<String> = []
@@ -25,7 +25,7 @@ struct PostVisibility: Sendable {
   }
 
   func hides(_ data: PostData) -> Bool {
-    filteredSubreddits.contains(data.subreddit.lowercased())
+    (!filteredSubreddits.isEmpty && SubredditName(data.subreddit).map(filteredSubreddits.contains) == true)
       || content.hides(data)
       || hiddenPostIDs.contains(data.name)
       || blockedAuthors.contains(data.author.lowercased())

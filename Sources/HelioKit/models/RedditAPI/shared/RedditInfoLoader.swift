@@ -17,7 +17,7 @@ actor RedditInfoLoader {
 
   enum Target: Hashable, Sendable {
     case fullname(String)
-    case subredditName(String)
+    case subredditName(SubredditName)
   }
 
   struct Key: Hashable, Sendable {
@@ -69,7 +69,7 @@ actor RedditInfoLoader {
   }
 
   func subreddit(named name: String) async -> SubredditData? {
-    if case let .subreddit(data) = await thing(.subredditName(name.lowercased())) {
+    if let name = SubredditName(name), case let .subreddit(data) = await thing(.subredditName(name)) {
       data
     } else {
       nil
@@ -125,7 +125,7 @@ actor RedditInfoLoader {
       for key in accountKeys {
         switch key.target {
         case let .fullname(fullname): fullnames.append(fullname)
-        case let .subredditName(name): names.append(name)
+        case let .subredditName(name): names.append(name.key)
         }
       }
       requests += batches(fullnames).map { Request(account: account, fullnames: $0, names: []) }
@@ -159,7 +159,7 @@ actor RedditInfoLoader {
     switch thing {
     case let .post(data): [.fullname("t3_\(data.id)")]
     case let .comment(data): [.fullname("t1_\(data.id)")]
-    case let .subreddit(data): [.fullname(data.name), .subredditName((data.display_name ?? "").lowercased())]
+    case let .subreddit(data): [.fullname(data.name)] + (data.display_name.flatMap { SubredditName($0) }.map { [.subredditName($0)] } ?? [])
     }
   }
 }

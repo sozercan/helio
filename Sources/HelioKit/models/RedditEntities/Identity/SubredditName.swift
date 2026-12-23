@@ -1,0 +1,35 @@
+import Foundation
+
+struct SubredditName: Hashable, Sendable, CustomStringConvertible {
+  let name: String
+  let key: String
+
+  init?(_ raw: String) {
+    var parts = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
+    if let scheme = parts.range(of: "://") {
+      parts = parts[scheme.upperBound...].drop { $0 != "/" }
+    }
+    while parts.first == "/" {
+      parts.removeFirst()
+    }
+    if parts.lowercased().hasPrefix("r/") {
+      parts.removeFirst(2)
+    }
+    parts = parts.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
+    guard !parts.isEmpty else { return nil }
+    name = String(parts)
+    key = name.lowercased()
+  }
+
+  var description: String {
+    name
+  }
+
+  static func == (lhs: SubredditName, rhs: SubredditName) -> Bool {
+    lhs.key == rhs.key
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(key)
+  }
+}

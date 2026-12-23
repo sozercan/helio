@@ -14,17 +14,16 @@ enum SpotlightIndex {
   private static let logger = Logger(subsystem: "com.sertacozercan.helio", category: "Spotlight")
 
   static func identifier(for subreddit: String) -> String {
-    prefix + subreddit.lowercased()
+    prefix + (SubredditName(subreddit)?.key ?? "")
   }
 
   static func subreddit(from identifier: String) -> String? {
     guard identifier.hasPrefix(prefix) else { return nil }
-    let name = String(identifier.dropFirst(prefix.count))
-    return name.isEmpty ? nil : name
+    return SubredditName(String(identifier.dropFirst(prefix.count)))?.name
   }
 
   static func items(for subreddits: [String]) -> [CSSearchableItem] {
-    Set(subreddits.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }).sorted().map { name in
+    Set(subreddits.compactMap { SubredditName($0) }).map(\.name).sorted().map { name in
       let attributes = CSSearchableItemAttributeSet(contentType: .content)
       attributes.title = "r/\(name)"
       attributes.keywords = [name, "reddit"]

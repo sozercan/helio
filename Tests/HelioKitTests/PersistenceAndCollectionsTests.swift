@@ -240,7 +240,7 @@ struct UserCollectionsStoreTests {
     store.addFilteredSubreddit("pics")
     #expect(store.filteredSubreddits == ["Pics"])
     #expect(store.isSubredditFiltered("PICS"))
-    #expect(store.filteredSubredditKeys == ["pics"])
+    #expect(store.filteredSubredditNames == ["pics"])
     #expect(!store.toggleFilteredSubreddit("pics"))
     #expect(store.filteredSubreddits.isEmpty)
   }

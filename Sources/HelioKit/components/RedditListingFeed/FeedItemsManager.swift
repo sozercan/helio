@@ -92,7 +92,7 @@ final class FeedItemsManager {
   private let prefetchRange = 2
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
-  private let filteredSubreddits: @MainActor () -> Set<String>
+  private let filteredSubreddits: @MainActor () -> Set<SubredditName>
   private let hideFilteredContent: Bool
   private let contentFilter: @MainActor () -> ContentFilter
   private let hiddenContent: @MainActor () -> HiddenContent.Snapshot
@@ -105,7 +105,7 @@ final class FeedItemsManager {
     sorting: SubListingSortOption?,
     hideReadPosts: Bool = false,
     hideFilteredSubreddits: Bool = false,
-    filteredSubreddits: @escaping @MainActor () -> Set<String> = { UserCollectionsStore.shared.filteredSubredditKeys },
+    filteredSubreddits: @escaping @MainActor () -> Set<SubredditName> = { UserCollectionsStore.shared.filteredSubredditNames },
     hideFilteredContent: Bool = false,
     contentFilter: @escaping @MainActor () -> ContentFilter = { ContentFilter(CachedDefaults[.ContentFilterDefSettings]) },
     hiddenContent: @escaping @MainActor () -> HiddenContent.Snapshot = { HiddenContent.shared.snapshot },

@@ -14,7 +14,7 @@ final class GatedSubredditStore: @unchecked Sendable {
 
   private struct WarningKey: Hashable, Sendable {
     let authorization: RedditCredential.AuthorizationID?
-    let subreddit: String
+    let subreddit: SubredditName?
   }
 
   @ObservationIgnored private let state = Mutex<State>(State())
@@ -37,10 +37,8 @@ final class GatedSubredditStore: @unchecked Sendable {
   static func parse(from data: Data?, subreddit: String) -> GatedSubredditWarning? {
     guard let data, !data.isEmpty,
           let payload = try? JSONDecoder().decode(GatedPayload.self, from: data),
-          payload.reason?.lowercased() == "gated"
-    else { return nil }
-    let normalized = Self.normalize(subreddit)
-    guard !normalized.isEmpty else { return nil }
+          payload.reason?.lowercased() == "gated",
+          let normalized = SubredditName(subreddit)?.key else { return nil }
     let text = payload.interstitial_warning_message?.trimmingCharacters(in: .whitespacesAndNewlines)
     let fallback = "r/\(normalized) requires acknowledging Reddit's content warning before viewing."
     let displayMessage = (text?.isEmpty == false ? text : nil) ?? fallback
@@ -48,22 +46,8 @@ final class GatedSubredditStore: @unchecked Sendable {
     return GatedSubredditWarning(subreddit: normalized, message: displayMessage, webURL: webURL)
   }
 
-  static func normalize(_ raw: String) -> String {
-    var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    if value.hasPrefix("/") {
-      value.removeFirst()
-    }
-    if value.lowercased().hasPrefix("r/") {
-      value.removeFirst(2)
-    }
-    if let slash = value.firstIndex(of: "/") {
-      value = String(value[..<slash])
-    }
-    return value.lowercased()
-  }
-
   func record(_ warning: GatedSubredditWarning, authorization: RedditCredential.AuthorizationID? = nil) {
-    let key = WarningKey(authorization: authorization, subreddit: warning.subreddit)
+    let key = WarningKey(authorization: authorization, subreddit: SubredditName(warning.subreddit))
     let changed = state.withLock { store -> Bool in
       guard store.warnings[key] != warning else { return false }
       store.warnings[key] = warning
@@ -75,7 +59,7 @@ final class GatedSubredditStore: @unchecked Sendable {
   }
 
   func clear(subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) {
-    let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
+    let key = WarningKey(authorization: authorization, subreddit: SubredditName(subreddit))
     let changed = state.withLock { $0.warnings.removeValue(forKey: key) != nil }
     if changed {
       bumpRevision()
@@ -84,7 +68,7 @@ final class GatedSubredditStore: @unchecked Sendable {
 
   func warning(for subreddit: String, authorization: RedditCredential.AuthorizationID? = nil) -> GatedSubredditWarning? {
     _ = revision
-    let key = WarningKey(authorization: authorization, subreddit: Self.normalize(subreddit))
+    let key = WarningKey(authorization: authorization, subreddit: SubredditName(subreddit))
     return state.withLock { $0.warnings[key] }
   }
 

@@ -142,7 +142,7 @@ struct CrosspostSheet: View {
   @State private var error: String?
 
   private var target: String {
-    UserCollectionsStore.cleanedSubredditName(subreddit)
+    SubredditName(subreddit)?.name ?? ""
   }
 
   var body: some View {

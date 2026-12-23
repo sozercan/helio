@@ -71,7 +71,7 @@ struct FeedFilteredSubredditTests {
   }
 
   @Test func dropsLoadedPostsWhenASubredditIsFiltered() async {
-    var filtered: Set<String> = []
+    var filtered: Set<SubredditName> = []
     let manager = FeedItemsManager(
       sorting: nil,
       hideFilteredSubreddits: true,

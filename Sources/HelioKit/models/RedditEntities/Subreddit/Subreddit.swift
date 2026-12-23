@@ -154,34 +154,18 @@ extension Subreddit {
     }
   }
 
-  private static let flairsFetched = Mutex<Set<String>>([])
+  private static let flairsFetched = Mutex<Set<SubredditName>>([])
 
-  static func fetchAndCacheFlairsFrom(_ subID: String) async {
-    let key = subID.lowercased()
-    guard flairsFetched.withLock({ $0.insert(key).inserted }) else { return }
-    guard let flairs = await RedditAPI.shared.getFlairs(subID) else {
-      flairsFetched.withLock { _ = $0.remove(key) }
+  func fetchAndCacheFlairs() async {
+    guard !isFeed, let name = SubredditName(rawSubredditName),
+          Self.flairsFetched.withLock({ $0.insert(name).inserted })
+    else { return }
+    guard let flairs = await RedditAPI.shared.getFlairs(name.name) else {
+      Self.flairsFetched.withLock { _ = $0.remove(name) }
       return
     }
     let context = PersistenceController.shared.container.viewContext
-    await context.perform {
-      let fetchRequest = NSFetchRequest<CachedFilter>(entityName: "CachedFilter")
-      fetchRequest.predicate = NSPredicate(format: "subID == %@", subID)
-      let existentFlairs = (try? context.fetch(fetchRequest)) ?? []
-      for flair in flairs {
-        if let foundFlair = existentFlairs.first(where: { $0.text == flair.text }) {
-          foundFlair.update(flair)
-        } else {
-          _ = CachedFilter(context: context, subID: subID, flair)
-        }
-      }
-      try? context.save()
-    }
-  }
-
-  func fetchAndCacheFlairs() async {
-    guard !isFeed else { return }
-    await Self.fetchAndCacheFlairsFrom(rawSubredditName)
+    await context.perform { CachedFilter.store(flairs, for: name, in: context) }
   }
 
   func fetchRules() async -> RedditAPI.FetchSubRulesResponse? {
@@ -203,18 +187,17 @@ extension Subreddit {
         flairs[flairText] = (postData.link_flair_text_color, postData.link_flair_background_color)
       }
     }
-    guard !flairs.isEmpty else { return }
-    let subID = rawSubredditName
+    guard !flairs.isEmpty, let name = SubredditName(rawSubredditName) else { return }
     let context = PersistenceController.shared.container.newBackgroundContext()
     await context.perform {
       let fetchRequest = CachedFilter.fetchRequest()
-      fetchRequest.predicate = NSPredicate(format: "subID == %@", subID)
+      fetchRequest.predicate = CachedFilter.predicate(for: name)
       let existing = Set(((try? context.fetch(fetchRequest)) ?? []).compactMap(\.text))
       let new = flairs.filter { !existing.contains($0.key) }
       guard !new.isEmpty else { return }
       for (text, colors) in new {
         let newFilter = CachedFilter(context: context)
-        newFilter.subID = subID
+        newFilter.subID = name.key
         newFilter.type = .modFlair
         newFilter.text = text
         newFilter.textColor = colors.textColor

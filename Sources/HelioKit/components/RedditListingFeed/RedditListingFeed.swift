@@ -49,7 +49,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     }
     let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, fetchFn: fetch) }
     self._lease = .init(initialValue: stateOwner.map { ScreenStates.shared.lease("feed", owner: $0, make: make) } ?? ScreenStateLease(unshared: make()))
-    self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: NSPredicate(format: "subID == %@", (subreddit?.rawSubredditName ?? feedId) as CVarArg), animation: .default)
+    self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit.flatMap { SubredditName($0.rawSubredditName) }), animation: .default)
   }
 
   @FetchRequest private var filters: FetchedResults<CachedFilter>
@@ -789,7 +789,7 @@ struct DropsFilteredPosts: ViewModifier {
   @Default(.ContentFilterDefSettings) private var contentFilterSettings
 
   private struct Snapshot: Equatable {
-    let subreddits: Set<String>
+    let subreddits: Set<SubredditName>
     let content: ContentFilterDefSettings
     let hiddenPosts: Set<String>
     let blockedAuthors: Set<String>
@@ -797,7 +797,7 @@ struct DropsFilteredPosts: ViewModifier {
 
   func body(content: Content) -> some View {
     let hidden = HiddenContent.shared.snapshot
-    let snapshot = Snapshot(subreddits: UserCollectionsStore.shared.filteredSubredditKeys, content: contentFilterSettings, hiddenPosts: hidden.postIDs.union(hidden.unhiddenIDs.map { "-" + $0 }), blockedAuthors: hidden.authors)
+    let snapshot = Snapshot(subreddits: UserCollectionsStore.shared.filteredSubredditNames, content: contentFilterSettings, hiddenPosts: hidden.postIDs.union(hidden.unhiddenIDs.map { "-" + $0 }), blockedAuthors: hidden.authors)
     content.onChange(of: snapshot) {
       Task { await manager.dropFilteredPosts() }
     }

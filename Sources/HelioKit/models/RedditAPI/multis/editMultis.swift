@@ -105,25 +105,25 @@ extension RedditAPI {
   }
 
   func addSubreddit(_ subreddit: String, toMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
-    let name = UserCollectionsStore.cleanedSubredditName(subreddit)
-    guard !name.isEmpty, let model = multiModel(["name": name]) else { return false }
-    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name), method: .put, payload: model, altCredential: altCredential) {
+    guard let name = SubredditName(subreddit), let model = multiModel(["name": name.name]) else { return false }
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .put, payload: model, altCredential: altCredential) {
       return true
     }
-    return await multiSubredditNames(path, altCredential: altCredential)?.contains(name.lowercased()) == true
+    return await multiSubredditNames(path, altCredential: altCredential)?.contains(name) == true
   }
 
   func removeSubreddit(_ subreddit: String, fromMulti path: String, altCredential: RedditCredential? = nil) async -> Bool {
-    if await runMultiRequest(Self.multiEndpoint(path, subreddit: subreddit), method: .delete, payload: nil, altCredential: altCredential) {
+    guard let name = SubredditName(subreddit) else { return false }
+    if await runMultiRequest(Self.multiEndpoint(path, subreddit: name.name), method: .delete, payload: nil, altCredential: altCredential) {
       return true
     }
     guard let names = await multiSubredditNames(path, altCredential: altCredential) else { return false }
-    return !names.contains(subreddit.lowercased())
+    return !names.contains(name)
   }
 
-  private func multiSubredditNames(_ path: String, altCredential: RedditCredential?) async -> Set<String>? {
+  private func multiSubredditNames(_ path: String, altCredential: RedditCredential?) async -> Set<SubredditName>? {
     switch await doRequest("\(RedditAPI.redditApiURLBase)\(Self.multiEndpoint(path))", method: .get, decodable: MultiContainerResponse.self, altCredential: altCredential) {
-    case let .success(response): response.data.map { Set(($0.subreddits ?? []).map { $0.name.lowercased() }) }
+    case let .success(response): response.data.map { Set(($0.subreddits ?? []).compactMap { SubredditName($0.name) }) }
     case .failure: nil
     }
   }

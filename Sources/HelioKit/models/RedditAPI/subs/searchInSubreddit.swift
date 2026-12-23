@@ -5,7 +5,7 @@ import Foundation
 extension RedditAPI {
   func searchInSubreddit(_ subreddit: String?, _ advanced: AdvancedPostsSearch, altCredential: RedditCredential? = nil) async -> ([ListingChild<Either<PostData, CommentData>>]?, String?)? {
     var url = "\(RedditAPI.redditApiURLBase)"
-    if let subreddit, let subName = SubMetaFormatter(name: subreddit).name {
+    if let subreddit, let subName = SubredditName(subreddit)?.name {
       url += "/r/\(subName)"
     }
     url += "/search.json"

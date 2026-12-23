@@ -86,16 +86,15 @@ struct MultiInfoView: View {
   }
 
   private func add(_ name: String) async {
-    let cleaned = UserCollectionsStore.cleanedSubredditName(name)
-    guard !cleaned.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(cleaned) == .orderedSame }), let credential else { return }
+    guard let cleaned = SubredditName(name), !names.contains(where: { SubredditName($0) == cleaned }), let credential else { return }
     working = true
     defer { working = false }
-    if await RedditAPI.shared.addSubreddit(cleaned, toMulti: path, altCredential: credential) {
+    if await RedditAPI.shared.addSubreddit(cleaned.name, toMulti: path, altCredential: credential) {
       error = nil
-      names.append(cleaned)
+      names.append(cleaned.name)
       await resync(credential)
     } else {
-      error = String(localized: "Couldn't add r/\(cleaned). Check the name and try again.")
+      error = String(localized: "Couldn't add r/\(cleaned.name). Check the name and try again.")
     }
   }
 
