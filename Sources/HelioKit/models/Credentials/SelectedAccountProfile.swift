@@ -42,6 +42,10 @@ final class SelectedAccountProfile {
     return "This Reddit account is suspended."
   }
 
+  func suspensionMessage(for authorization: RedditCredential.AuthorizationID?) -> String? {
+    authorization == authorizationID ? suspensionMessage : nil
+  }
+
   enum InboxChange: Equatable, Sendable {
     case readAll
     case delta(Int)

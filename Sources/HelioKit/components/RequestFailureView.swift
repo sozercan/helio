@@ -7,6 +7,7 @@ struct RequestFailureView: View {
   let retry: () -> Void
   @Environment(\.nav) private var nav
   @Environment(\.navPlace) private var navPlace
+  @Environment(\.screenAccount) private var account
 
   var body: some View {
     VStack(spacing: 10) {
@@ -55,7 +56,7 @@ struct RequestFailureView: View {
   }
 
   private var explanation: String? {
-    if failure.explanation == nil || failure == .status(403), let suspension = RedditCredentialsManager.profile.suspensionMessage {
+    if failure.explanation == nil || failure == .status(403), let suspension = RedditCredentialsManager.profile.suspensionMessage(for: account?.authorization) {
       return suspension
     }
     return failure.explanation

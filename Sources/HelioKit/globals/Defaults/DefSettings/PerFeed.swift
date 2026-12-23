@@ -16,7 +16,7 @@ struct PerFeed<Value: Codable & Hashable>: Encodable, Hashable {
         values[key] = value
       } else if let name = SubredditName(key) {
         values[Feed.subreddit(name).key] = value
-        if key.wholeMatch(of: /(?=.*[0-9])[a-z0-9]{5,7}/) != nil {
+        if key.wholeMatch(of: /[a-z0-9]{5,7}/) != nil {
           values[Self.idPrefix + key] = value
         }
       }

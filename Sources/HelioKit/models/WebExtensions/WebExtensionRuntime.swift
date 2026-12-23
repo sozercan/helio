@@ -39,9 +39,10 @@ final class WebExtensionRuntime: NSObject {
   func start(store: WebExtensionStore = .shared) async {
     if startTask == nil {
       enabledAtStart = store.enabledIDs
+      let folders = store.enabledFolders
       startTask = Task {
         await WebPageStorage.clear()
-        for (id, url) in store.enabledFolders {
+        for (id, url) in folders {
           await load(id: id, from: url)
         }
       }

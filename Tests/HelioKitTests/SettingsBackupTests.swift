@@ -68,13 +68,15 @@ struct SettingsBackupTests {
       #expect(settings.layouts[.subreddit("known")] == .large)
       #expect(settings.hasSubredditIDs)
       var learned = settings
-      learned.replaceSubredditIDs(["t5_unknown": "Found"], overwriting: false)
+      learned.replaceSubredditIDs(["t5_unknown": "Found", "t5_apple": "Fruit", "t5_example": "Sample"], overwriting: false)
       #expect(learned.layouts[.subreddit("found")] == .compact)
+      #expect(learned.layouts[.subreddit("apple")] == .compact)
+      #expect(learned.layouts[.subreddit("fruit")] == .compact)
       #expect(!learned.hasSubredditIDs)
     }
   }
 
-  @Test(arguments: ["t5_placeholder", "a1b2c"]) func aBlurChoiceStoredByIDAppliesBeforeItsNameIsKnown(id: String) throws {
+  @Test(arguments: ["t5_placeholder", "a1b2c", "abcde"]) func aBlurChoiceStoredByIDAppliesBeforeItsNameIsKnown(id: String) throws {
     let settings = try JSONDecoder().decode(SubredditFeedDefSettings.self, from: Data(#"{"blurNSFWPerSubreddit":{"\#(id)":true}}"#.utf8))
     var data = PostData.fixture(id: "a")
     data.over_18 = true
