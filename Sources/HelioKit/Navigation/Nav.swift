@@ -435,7 +435,7 @@ class Nav: Identifiable, Equatable {
     case let .post(postID, subID): .reddit(.post(Post(id: postID, subID: subID)))
     case let .comment(commentID, postID, subID): .reddit(.postHighlighted(Post(id: postID, subID: subID), commentID))
     case let .subreddit(name): .reddit(.subFeed(Subreddit(id: name)))
-    case let .user(username): .reddit(.user(User(id: username)))
+    case let .user(username): Author(username).profile
     case .shareLink, .youtube, .other: nil
     }
   }

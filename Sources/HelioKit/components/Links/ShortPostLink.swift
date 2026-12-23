@@ -16,7 +16,7 @@ struct ShortPostLink: View {
         Text((data.selftext ?? "").md()).lineLimit(2)
           .fontSize(15).opacity(0.75)
         HStack {
-          Badge(showVotes: true, post: post, theme: selectedTheme.postLinks.theme.badge)
+          Badge(post: post, theme: selectedTheme.postLinks.theme.badge)
           Spacer()
           Tag(text: "r/\(data.subreddit)")
             .highPriorityGesture(TapGesture().onEnded {

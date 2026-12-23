@@ -9,22 +9,22 @@ struct AvatarView: View, Equatable {
 
   var saved: Bool
   var avatarImgRequest: ImageRequest?
-  var userID: String
+  var author: Author
   var theme: AvatarTheme?
   var avatarSize: CGFloat?
 
-  init(saved: Bool, avatarImgRequest: ImageRequest? = nil, userID: String, theme: AvatarTheme? = nil, avatarSize: CGFloat? = nil) {
+  init(saved: Bool, avatarImgRequest: ImageRequest? = nil, author: Author, theme: AvatarTheme? = nil, avatarSize: CGFloat? = nil) {
     self.saved = saved
     self.avatarImgRequest = avatarImgRequest
-    self.userID = userID
+    self.author = author
     self.theme = theme
     self.avatarSize = avatarSize
   }
 
-  init(saved: Bool, url: String, userID: String, theme: AvatarTheme? = nil, avatarSize: CGFloat? = nil) {
+  init(saved: Bool, url: String, author: Author, theme: AvatarTheme? = nil, avatarSize: CGFloat? = nil) {
     self.saved = saved
     self.avatarImgRequest = .init(stringLiteral: url)
-    self.userID = userID
+    self.author = author
     self.theme = theme
     self.avatarSize = avatarSize
   }
@@ -33,14 +33,14 @@ struct AvatarView: View, Equatable {
     let avatarSize = avatarSize ?? theme?.size ?? 0
     let cornerRadius = (theme?.cornerRadius ?? (avatarSize / 2))
     Group {
-      if userID == "[deleted]" {
+      if author == .deleted {
         Image(systemName: "trash")
           .foregroundColor(.red)
       } else {
         if let avatarImgRequest {
           ThumbReqImage(imgRequest: avatarImgRequest)
         } else {
-          Text(userID.prefix(1).uppercased())
+          Text(author.label.prefix(1).uppercased())
             .fontSize(avatarSize / 2)
         }
       }

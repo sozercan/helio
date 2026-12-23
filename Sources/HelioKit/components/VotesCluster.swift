@@ -3,11 +3,10 @@ import Pow
 import SwiftUI
 
 struct VotesKit: Equatable, Identifiable {
-  let ups: Int
+  let score: Score
   let ratio: Double
   let likes: Bool?
   let id: String
-  var scoreHidden = false
 }
 
 struct VotesCluster: View, Equatable {
@@ -48,7 +47,7 @@ struct VotesCluster: View, Equatable {
           VoteButton(active: !(votesKit.likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", action: downvote)
         }
       } else {
-        VotesClusterHorizontal(id: votesKit.id, likes: votesKit.likes, ups: votesKit.ups, scoreHidden: votesKit.scoreHidden, upvote_ratio: votesKit.ratio, upvote: upvote, downvote: downvote, showUpVoteRatio: showUpVoteRatio)
+        VotesClusterHorizontal(id: votesKit.id, likes: votesKit.likes, score: votesKit.score, upvote_ratio: votesKit.ratio, upvote: upvote, downvote: downvote, showUpVoteRatio: showUpVoteRatio)
       }
     }
     .appSensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
@@ -57,13 +56,12 @@ struct VotesCluster: View, Equatable {
 
 struct VotesClusterHorizontal: View, Equatable {
   static func == (lhs: VotesClusterHorizontal, rhs: VotesClusterHorizontal) -> Bool {
-    lhs.id == rhs.id && lhs.likes == rhs.likes && lhs.ups == rhs.ups && lhs.scoreHidden == rhs.scoreHidden && lhs.upvote_ratio == rhs.upvote_ratio && lhs.showUpVoteRatio == rhs.showUpVoteRatio
+    lhs.id == rhs.id && lhs.likes == rhs.likes && lhs.score == rhs.score && lhs.upvote_ratio == rhs.upvote_ratio && lhs.showUpVoteRatio == rhs.showUpVoteRatio
   }
 
   let id: String
   let likes: Bool?
-  let ups: Int
-  var scoreHidden = false
+  let score: Score
   let upvote_ratio: Double
   let upvote: () -> Void
   let downvote: () -> Void
@@ -75,7 +73,7 @@ struct VotesClusterHorizontal: View, Equatable {
     HStack(spacing: controlSize == .small ? 0 : showUpVoteRatio ? 4 : 8) {
       VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
 
-      VotesClusterInfo(ups: ups, scoreHidden: scoreHidden, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)
+      VotesClusterInfo(score: score, likes: likes, likeRatio: upvote_ratio, showUpVoteRatio: showUpVoteRatio)
         .allowsHitTesting(false)
         .id(id)
 
@@ -112,8 +110,7 @@ struct FlyingNumberInfo: Equatable {
 }
 
 struct VotesClusterInfo: View {
-  var ups: Int
-  var scoreHidden = false
+  var score: Score
   var likes: Bool?
   var likeRatio: CGFloat?
   var showUpVoteRatio: Bool
@@ -122,9 +119,8 @@ struct VotesClusterInfo: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.useTheme) private var theme
 
-  init(ups: Int, scoreHidden: Bool = false, likes: Bool? = nil, likeRatio: CGFloat? = nil, showUpVoteRatio: Bool) {
-    self.ups = ups
-    self.scoreHidden = scoreHidden
+  init(score: Score, likes: Bool? = nil, likeRatio: CGFloat? = nil, showUpVoteRatio: Bool) {
+    self.score = score
     self.likes = likes
     self.likeRatio = likeRatio
     self.showUpVoteRatio = showUpVoteRatio
@@ -133,11 +129,11 @@ struct VotesClusterInfo: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Text(scoreHidden ? " " : formatBigNumber(ups))
+      Text(score.text ?? " ")
         .contentTransition(.numericText())
         .foregroundStyle(theme.posts.badge.voteColor(likes, neutral: theme.posts.badge.neutralScoreColor))
         .fontSize(16, .semibold)
-        .accessibilityLabel(scoreHidden ? String(localized: "Score hidden") : "\(formatBigNumber(ups)) points")
+        .accessibilityLabel(score.spokenText)
         .changeEffect(
           .rise(origin: UnitPoint(x: 0.75, y: 0.25)) {
             Text(flyingNumber.value > 0 ? "+\(flyingNumber.value)" : "\(flyingNumber.value)")
@@ -145,7 +141,7 @@ struct VotesClusterInfo: View {
               .font(.system(size: 12, weight: .semibold))
           },
           value: flyingNumber,
-          isEnabled: !reduceMotion && !scoreHidden,
+          isEnabled: !reduceMotion && score != .hidden,
         )
       if showUpVoteRatio {
         if likeRatio != nil, let ratio = likeRatio {
@@ -158,7 +154,8 @@ struct VotesClusterInfo: View {
         }
       }
     }
-    .onChange(of: ups) { oldValue, newValue in
+    .onChange(of: score) { old, new in
+      guard let oldValue = old.points, let newValue = new.points else { return }
       flyingNumber.counter += 1
       flyingNumber.value = newValue - oldValue
       flyingNumber.color = likes

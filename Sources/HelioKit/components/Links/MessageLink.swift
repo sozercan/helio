@@ -26,7 +26,7 @@ struct MessageLink: View {
           .foregroundStyle(iconColor(data, isComment: destination != nil))
         VStack(alignment: .leading, spacing: 2) {
           if destination != nil, let subreddit = data.subreddit {
-            Text("**u/\(data.author ?? "[deleted]")** \(action(data)) in **r/\(subreddit)**")
+            Text("**u/\(data.author ?? Author.deleted.label)** \(action(data)) in **r/\(subreddit)**")
           } else {
             Text(data.subject ?? "Message").fontWeight(.semibold)
             if isOwn, let dest = data.dest {

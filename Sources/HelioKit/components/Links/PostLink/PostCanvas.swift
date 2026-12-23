@@ -208,7 +208,7 @@ struct CanvasTile: View, Equatable {
         if showSub {
           Text(verbatim: "r/\(data.subreddit)")
         } else {
-          Text("\(Image(systemName: "arrow.up")) \(formatBigNumber(data.ups))  \(Image(systemName: "bubble")) \(formatBigNumber(data.num_comments))")
+          Text("\(Image(systemName: "arrow.up")) \(data.displayedScore.text ?? "")  \(Image(systemName: "bubble")) \(formatBigNumber(data.num_comments))")
         }
       }
       .contentFont(12, .medium, relativeTo: .meta)
@@ -220,12 +220,12 @@ struct CanvasTile: View, Equatable {
     .background(theme.bg.color())
   }
 
-  private func accessibilityValue(_ data: PostData) -> String {
+  func accessibilityValue(_ data: PostData) -> String {
     var parts: [String] = []
     if showSub {
       parts.append("r/\(data.subreddit)")
     }
-    parts.append("\(formatBigNumber(data.ups)) points")
+    parts.append(data.displayedScore.spokenText)
     parts.append("\(formatBigNumber(data.num_comments)) comments")
     return parts.joined(separator: ", ")
   }

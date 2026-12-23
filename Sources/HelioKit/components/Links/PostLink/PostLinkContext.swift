@@ -46,7 +46,7 @@ struct PostLinkContext: View {
         Button("Report…", systemImage: "flag") {
           nav.present(.report(post))
         }
-        if PostModerationMenu.canBlock(author: data.author) {
+        if PostModerationMenu.canBlock(Author(data.author)) {
           Button("Tag u/\(data.author)…", systemImage: "tag") {
             nav.present(.userTag(data.author))
           }

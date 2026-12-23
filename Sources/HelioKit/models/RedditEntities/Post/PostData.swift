@@ -103,9 +103,8 @@ struct PostData: GenericRedditEntityDataType {
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: num_comments,
-      ups: ups,
       saved: saved,
-      author: author,
+      author: Author(author),
       authorFullname: author_fullname ?? "",
       userFlair: author_flair_text ?? "",
       userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
@@ -113,12 +112,12 @@ struct PostData: GenericRedditEntityDataType {
     )
   }
 
-  var displayedScore: String {
-    hide_score ? "" : formatBigNumber(ups)
+  var displayedScore: Score {
+    Score(ups, isHidden: hide_score)
   }
 
   var votesKit: VotesKit {
-    VotesKit(ups: ups, ratio: upvote_ratio, likes: likes, id: id, scoreHidden: hide_score)
+    VotesKit(score: displayedScore, ratio: upvote_ratio, likes: likes, id: id)
   }
 
   var acceptsReplies: Bool {

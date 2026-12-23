@@ -17,7 +17,7 @@ struct UserLink: View {
     if let data = user.data {
       HStack(spacing: 12) {
         if let icon = data.icon_img {
-          AvatarView(saved: false, url: icon, userID: data.name, avatarSize: 64)
+          AvatarView(saved: false, url: icon, author: .user(data.name), avatarSize: 64)
         }
 
         VStack(alignment: .leading) {

@@ -86,10 +86,11 @@ struct CommentLinkContent: View {
             }
           }
           HStack(spacing: 8) {
+            let isOP = data.badgeKit.author.isSameUser(as: post?.data.map { Author($0.author) })
             if bars {
-              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: (post?.data?.author ?? "") == data.author, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
-            } else if let author = data.author {
-              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: (post?.data?.author ?? "") == author ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
+              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: isOP, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
+            } else if data.author != nil {
+              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, userFlairEmojis: data.badgeKit.userFlairEmojis, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
             }
 
             Spacer()
@@ -149,7 +150,7 @@ struct CommentLinkContent: View {
                 .onTapGesture {
                   showAbsoluteTimestamp.toggle()
                 }
-            } else if let ups = data.ups {
+            } else if let score = data.displayedScore {
               HStack(alignment: .center, spacing: 4) {
                 Button {
                   voteHapticTrigger += 1
@@ -164,9 +165,8 @@ struct CommentLinkContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Upvote")
 
-                let downup = Int(ups)
-                Text(data.score_hidden == true ? " " : formatBigNumber(downup))
-                  .accessibilityLabel(data.score_hidden == true ? "Score hidden" : "\(downup) points")
+                Text(score.text ?? " ")
+                  .accessibilityLabel(score.spokenText)
                   .foregroundStyle(theme.theme.badge.voteColor(data.likes, neutral: .gray))
                   .contentTransition(.numericText())
                   .contentFont(14, .semibold, relativeTo: .meta)
@@ -397,7 +397,7 @@ struct CommentLinkActions: View {
       }
     }
 
-    if let author = data.author, PostModerationMenu.canBlock(author: author) {
+    if let author = data.author, PostModerationMenu.canBlock(Author(author)) {
       Button("Tag u/\(author)…", systemImage: "tag") {
         nav.present(.userTag(author))
       }
@@ -423,8 +423,6 @@ struct SpoilerToggle: View {
 }
 
 struct CommentHeaderLine: View {
-  @Environment(\.nav) private var nav
-  @Environment(\.navColumn) private var navColumn
   var data: CommentData
   var avatarRequest: ImageRequest?
   var isOP: Bool
@@ -434,23 +432,16 @@ struct CommentHeaderLine: View {
   var body: some View {
     let badge = theme.badge
     HStack(alignment: .center, spacing: 6) {
-      if badge.avatar.visible, let author = data.author {
-        AvatarView(saved: data.saved ?? false, avatarImgRequest: avatarRequest, userID: author, theme: badge.avatar)
+      let author = data.author.map { Author($0) }
+      if badge.avatar.visible, let author {
+        AvatarView(saved: data.saved ?? false, avatarImgRequest: avatarRequest, author: author, theme: badge.avatar)
       }
 
-      if let author = data.author {
-        Button {
-          nav.to(.reddit(.user(User(id: author))), from: navColumn)
-        } label: {
-          Text(author)
-            .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)
-            .foregroundStyle(author == "[deleted]" ? .red : isOP ? badge.subColor() : badge.authorText.color())
-            .lineLimit(1)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isOP ? "u/\(author), OP" : "u/\(author)")
+      if let author {
+        AuthorLink(author: author, color: isOP ? badge.subColor() : badge.authorText.color(), isOP: isOP)
+          .contentFont(badge.authorText.size, badge.authorText.weight.t, relativeTo: .meta)
 
-        if let tag = UserTags.shared.tag(for: author) {
+        if let tag = UserTags.shared.tag(for: author.label) {
           UserTagChip(tag: tag, fontSize: badge.authorText.size)
         }
       }
@@ -463,8 +454,8 @@ struct CommentHeaderLine: View {
         UserFlair(flair: flair, emojiURLs: FlairParser.emojiURLs(in: data.author_flair_richtext), flairText: badge.flairText, flairBackground: badge.flairBackground).equatable()
       }
 
-      if let ups = data.ups {
-        BadgeStat(icon: data.likes == false ? "arrow.down" : "arrow.up", text: data.score_hidden == true ? "–" : formatBigNumber(ups), label: data.score_hidden == true ? "Score hidden" : "\(formatBigNumber(ups)) points\(data.likes == nil ? "" : data.likes == true ? ", upvoted" : ", downvoted")")
+      if let score = data.displayedScore {
+        BadgeStat(icon: data.likes == false ? "arrow.down" : "arrow.up", text: score.text ?? "–", label: "\(score.spokenText)\(data.likes == nil ? "" : data.likes == true ? ", upvoted" : ", downvoted")")
           .contentFont(badge.statsText.size, badge.statsText.weight.t, relativeTo: .meta)
           .foregroundStyle(badge.voteColor(data.likes, neutral: badge.statsText.color()))
       }

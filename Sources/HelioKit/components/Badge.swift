@@ -54,9 +54,8 @@ struct UserFlair: View, Equatable {
 
 struct BadgeKit: Equatable {
   let numComments: Int
-  let ups: Int
   let saved: Bool
-  let author: String
+  let author: Author
   let authorFullname: String
   let userFlair: String
   var userFlairEmojis: [String: URL] = [:]
@@ -81,7 +80,7 @@ struct BadgeView: View, Equatable {
   @Environment(\.navColumn) private var navColumn
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
-    lhs.avatarURL == rhs.avatarURL && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.votesCount == rhs.votesCount && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.userFlairEmojis == rhs.userFlairEmojis && lhs.subName == rhs.subName
+    lhs.avatarURL == rhs.avatarURL && lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.userFlairEmojis == rhs.userFlairEmojis && lhs.subName == rhs.subName
   }
 
   var avatarRequest: ImageRequest?
@@ -89,7 +88,7 @@ struct BadgeView: View, Equatable {
   var saved = false
   var unseen = false
   var usernameColor: Color?
-  var author: String
+  var author: Author
   var userFlair: String?
   var userFlairEmojis: [String: URL] = [:]
   var created: Double
@@ -98,7 +97,7 @@ struct BadgeView: View, Equatable {
   var commentTheme: CommentTheme?
   var commentsCount: String?
   var newCommentsCount: Int?
-  var votesCount: String?
+  var score: Score?
   var likes: Bool?
   var openSub: (() -> Void)?
   var subName: String?
@@ -107,8 +106,10 @@ struct BadgeView: View, Equatable {
   var bylineStyle = false
   @State private var showAbsoluteTimestamp = false
 
-  nonisolated func openUser() {
-    nav.to(.reddit(.user(User(id: author))), from: navColumn)
+  private func openUser() {
+    if let profile = author.profile {
+      nav.to(profile, from: navColumn)
+    }
   }
 
   var body: some View {
@@ -118,8 +119,8 @@ struct BadgeView: View, Equatable {
     let showsFirstLine = showAuthorOnPostLinks || (showSubName && !theme.forceSubsAsTags)
     HStack(spacing: theme.spacing) {
       if showAvatar {
-        AvatarView(saved: saved, avatarImgRequest: avatarRequest, userID: author, theme: theme.avatar)
-          .highPriorityGesture(TapGesture().onEnded(openUser))
+        AvatarView(saved: saved, avatarImgRequest: avatarRequest, author: author, theme: theme.avatar)
+          .highPriorityGesture(TapGesture().onEnded(openUser), isEnabled: author != .deleted)
       }
 
       VStack(alignment: .leading, spacing: BadgeView.authorStatsSpacing) {
@@ -145,16 +146,10 @@ struct BadgeView: View, Equatable {
                 Text("·").foregroundStyle(theme.authorText.color().opacity(0.6))
                   .accessibilityHidden(true)
               }
-              Button(action: openUser) {
-                Text(author)
-                  .contentFont(theme.authorText.size, showSubName ? .regular : theme.authorText.weight.t, relativeTo: .meta)
-                  .foregroundStyle(author == "[deleted]" ? .red : usernameColor ?? theme.authorText.color())
-                  .lineLimit(1)
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel("u/\(author)")
+              AuthorLink(author: author, color: usernameColor ?? theme.authorText.color())
+                .contentFont(theme.authorText.size, showSubName ? .regular : theme.authorText.weight.t, relativeTo: .meta)
 
-              if let tag = UserTags.shared.tag(for: author) {
+              if let tag = UserTags.shared.tag(for: author.label) {
                 UserTagChip(tag: tag, fontSize: theme.authorText.size)
               }
 
@@ -186,9 +181,9 @@ struct BadgeView: View, Equatable {
           }
 
           HStack(alignment: .center, spacing: theme.statsText.size * 0.62) {
-            if let votesCount {
-              let points = votesCount.contains(where: \.isNumber) ? "\(votesCount) points" : String(localized: "Score hidden")
-              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: votesCount, label: likes == nil ? points : "\(points), \(likes == true ? "upvoted" : "downvoted")")
+            if let score {
+              let points = score.spokenText
+              BadgeStat(icon: likes == false ? "arrow.down" : "arrow.up", text: score.text ?? "", label: likes == nil ? points : "\(points), \(likes == true ? "upvoted" : "downvoted")")
                 .foregroundStyle(theme.voteColor(likes, neutral: defaultIconColor))
             }
 
@@ -251,12 +246,9 @@ private extension BadgeView {
       .buttonStyle(.plain)
       .accessibilityLabel("r/\(subName)")
       Text("by").foregroundStyle(theme.authorText.color())
-      Button(action: openUser) {
-        Text(author).fontWeight(.medium).foregroundStyle(author == "[deleted]" ? .red : linkColor).lineLimit(1)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("u/\(author)")
-      if let tag = UserTags.shared.tag(for: author) {
+      AuthorLink(author: author, color: linkColor)
+        .fontWeight(.medium)
+      if let tag = UserTags.shared.tag(for: author.label) {
         UserTagChip(tag: tag, fontSize: theme.authorText.size)
       }
       if let userFlair, !FlairParser.parse(userFlair).isEmpty {
@@ -270,6 +262,29 @@ private extension BadgeView {
       }
     }
     .contentFont(theme.authorText.size, relativeTo: .meta)
+  }
+}
+
+struct AuthorLink: View {
+  @Environment(\.nav) private var nav
+  @Environment(\.navColumn) private var navColumn
+  let author: Author
+  let color: Color
+  var isOP = false
+
+  var body: some View {
+    Group {
+      if let profile = author.profile {
+        Button { nav.to(profile, from: navColumn) } label: {
+          Text(author.label).foregroundStyle(color)
+        }
+        .buttonStyle(.plain)
+      } else {
+        Text(author.label).foregroundStyle(.red)
+      }
+    }
+    .lineLimit(1)
+    .accessibilityLabel(isOP ? "u/\(author.label), OP" : "u/\(author.label)")
   }
 }
 
@@ -291,7 +306,6 @@ struct BadgeStat: View {
 }
 
 struct Badge: View {
-  var showVotes = false
   var post: Post
   var usernameColor: Color?
   var avatarURL: String?
@@ -299,26 +313,7 @@ struct Badge: View {
 
   var body: some View {
     if let data = post.data {
-      BadgeView(saved: data.saved, usernameColor: usernameColor, author: data.author, userFlair: data.author_flair_text, userFlairEmojis: FlairParser.emojiURLs(in: data.author_flair_richtext), created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), votesCount: !showVotes ? nil : formatBigNumber(data.ups), subName: data.subreddit)
+      BadgeView(saved: data.saved, usernameColor: usernameColor, author: Author(data.author), userFlair: data.author_flair_text, userFlairEmojis: FlairParser.emojiURLs(in: data.author_flair_richtext), created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), score: data.displayedScore, subName: data.subreddit)
     }
-  }
-}
-
-struct BadgeOpt: View, Equatable {
-  static func == (lhs: BadgeOpt, rhs: BadgeOpt) -> Bool {
-    lhs.badgeKit == rhs.badgeKit && lhs.theme == rhs.theme && lhs.avatarRequest?.url == rhs.avatarRequest?.url
-  }
-
-  var avatarRequest: ImageRequest?
-  let badgeKit: BadgeKit
-  var showVotes = false
-  var usernameColor: Color?
-  var avatarURL: String?
-  var theme: BadgeTheme
-  var openSub: (() -> Void)?
-  var subName: String?
-
-  var body: some View {
-    BadgeView(avatarRequest: avatarRequest, saved: badgeKit.saved, usernameColor: usernameColor, author: badgeKit.author, userFlair: badgeKit.userFlair, userFlairEmojis: badgeKit.userFlairEmojis, created: badgeKit.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(badgeKit.numComments), votesCount: !showVotes ? nil : formatBigNumber(badgeKit.ups), openSub: openSub, subName: subName)
   }
 }

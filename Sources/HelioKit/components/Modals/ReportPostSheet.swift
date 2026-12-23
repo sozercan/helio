@@ -2,9 +2,10 @@ import SwiftUI
 
 enum PostModerationMenu {
   @MainActor
-  static func canBlock(author: String) -> Bool {
+  static func canBlock(_ author: Author) -> Bool {
+    guard let name = author.name, !name.isEmpty else { return false }
     let me = RedditCredentialsManager.profile.user?.data?.name ?? RedditCredentialsManager.shared.selectedCredential?.userName
-    return author != "[deleted]" && !author.isEmpty && author.caseInsensitiveCompare(me ?? "") != .orderedSame
+    return name.caseInsensitiveCompare(me ?? "") != .orderedSame
   }
 
   @MainActor

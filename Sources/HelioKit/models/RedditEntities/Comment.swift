@@ -372,9 +372,8 @@ struct CommentData: GenericRedditEntityDataType {
   var badgeKit: BadgeKit {
     BadgeKit(
       numComments: 0,
-      ups: ups ?? 0,
       saved: saved ?? false,
-      author: author ?? "",
+      author: Author(author ?? ""),
       authorFullname: author_fullname ?? "",
       userFlair: author_flair_text ?? "",
       userFlairEmojis: FlairParser.emojiURLs(in: author_flair_richtext),
@@ -382,8 +381,8 @@ struct CommentData: GenericRedditEntityDataType {
     )
   }
 
-  var votesKit: VotesKit {
-    VotesKit(ups: ups ?? 0, ratio: 0, likes: likes, id: id, scoreHidden: score_hidden == true)
+  var displayedScore: Score? {
+    ups.map { Score($0, isHidden: score_hidden == true) }
   }
 }
 
