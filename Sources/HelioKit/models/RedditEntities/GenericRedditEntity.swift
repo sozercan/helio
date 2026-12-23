@@ -14,8 +14,6 @@ class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifi
   var data: T?
   var helioData: B?
   var loading = false
-  var childrenHelio: [GenericRedditEntity<T, B>] = []
-  var parentHelio: [GenericRedditEntity<T, B>]?
 
   init(identity: T.Identity, data: T? = nil) {
     self.identity = identity

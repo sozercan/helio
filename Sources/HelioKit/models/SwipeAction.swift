@@ -170,13 +170,13 @@ enum CommentSwipe: String, SwipeAction {
         comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
     case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
-        UIPasteboard.general.string = comment.data?.body?.plainText ?? ""
+        UIPasteboard.general.string = comment.data?.body.plainText ?? ""
       }
     case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, context in
         _ = await comment.del(account: context.account?.credential)
       }
     case .collapse: .init(.init("Collapse comment", "eye.slash.fill", color: "FFFFFF", background: "FEA00A", activeBackground: "FF463B")) { comment, _ in
-        comment.toggleCollapsed(optimistic: true)
+        comment.toggleCollapsed()
       }
     case .none: .none
     }

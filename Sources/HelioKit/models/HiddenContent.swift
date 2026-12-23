@@ -44,7 +44,7 @@ final class HiddenContent {
   }
 
   func isBlocked(_ author: String?) -> Bool {
-    guard let author, !author.isEmpty else { return false }
+    guard !blockedAuthors.isEmpty, let author, !author.isEmpty else { return false }
     return currentBlockedAuthors.contains(author.lowercased())
   }
 

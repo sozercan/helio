@@ -11,7 +11,31 @@ extension Post {
 }
 
 extension HelioKit.Comment {
-  convenience init(data: CommentData, kind: ThingID.Kind = .comment) {
-    self.init(data: data, account: nil, kind: kind)
+  convenience init(data: CommentData) {
+    self.init(data: data, account: nil)
+  }
+}
+
+extension CommentItem {
+  static func comment(_ id: String, body: String = "", author: String = "someone", collapsed: Bool = false, parent: ThingID? = nil, replies: [CommentItem] = []) -> CommentItem {
+    var data = CommentData(id: id)
+    data.author = author
+    data.body = RedditMarkdown(body)
+    data.collapsed = collapsed
+    data.parent_id = parent?.fullname
+    var children = ListingData<CommentItem>(after: nil, dist: nil, modhash: nil, geo_filter: nil)
+    children.children = replies.map { ListingChild(kind: nil, data: $0) }
+    data.replies = .second(Listing(kind: "Listing", data: children))
+    return .comment(data)
+  }
+
+  static func more(_ id: String, under parent: ThingID, count: Int = 0, children: [String] = [], depth: Int = 1) -> CommentItem {
+    .more(MoreComments(id: id, parent_id: parent.fullname, depth: depth, count: count, children: children))
+  }
+}
+
+extension CommentThread {
+  func comment(_ id: String) -> HelioKit.Comment {
+    comments.first { $0.identity.bareID == id }!
   }
 }

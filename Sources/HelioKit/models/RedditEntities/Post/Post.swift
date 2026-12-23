@@ -274,44 +274,22 @@ extension Post {
     await ThingMarks.shared.showRead(id)
   }
 
-  func getCommentIds(comments: ListingData<CommentData>?) -> [String] {
-    var ids = [String]()
-
-    if let children = comments?.children {
-      for child in children {
-        if Comment.kind(child.kind) == .more {
-          continue
-        }
-
-        if let commentId = child.data?.id {
-          ids.append(commentId)
-        }
-
-        if let replies = child.data?.replies {
-          switch replies {
-          case .first:
-            break
-          case let .second(actualData):
-            ids += getCommentIds(comments: actualData.data)
-          }
-        }
-      }
-    }
-
-    return ids
-  }
-
-  func reply(_ text: String, account: RedditCredential, updateComments: (() -> Void)? = nil) async -> RedditAPI.CommentWriteResult {
-    guard let fullname = data?.name else { return .failed }
+  func reply(_ text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
     let result = await RedditAPI.shared.newReply(text, fullname, account: account)
-    if case .submitted = result, let updateComments {
+    if case let .submitted(sent) = result {
+      let reply = sent.filled(author: account.user, depth: 0, link: fullname, subreddit: data?.subreddit)
       await MainActor.run {
-        withAnimation {
-          updateComments()
-        }
+        withAnimation { showReply(reply, account: account.authorizationID) }
       }
     }
     return result
+  }
+
+  @MainActor
+  func showReply(_ reply: CommentData, account: RedditCredential.AuthorizationID?) {
+    for thread in helioData?.openThreads.allObjects ?? [] {
+      thread.insert(Comment(data: reply, account: account), under: nil)
+    }
   }
 
   func refreshPost(
@@ -322,7 +300,7 @@ extension Post {
     full: Bool = true,
     prefetched: Task<Result<RedditAPI.FetchPostCommentsResponse, RequestFailure>, Never>? = nil,
     appliesDetails: @MainActor @escaping () -> Bool = { true },
-  ) async -> Result<[Comment], RequestFailure> {
+  ) async -> Result<CommentThread, RequestFailure> {
     let subreddit = data?.subreddit ?? subreddit
     let fetched = if let prefetched {
       await prefetched.value
@@ -352,32 +330,27 @@ extension Post {
       }
     }
 
-    if let data = response.comments?.data, let children = data.children {
-      let comments = Comment.initMultiple(datas: children, account: account.authorizationID)
-      Self.prewarmCommentMarkdown(comments)
+    if let items = response.comments?.data?.children?.compactMap(\.data) {
+      let thread = CommentThread(items, account: account.authorizationID)
+      Self.prewarmCommentMarkdown(thread)
+      let ids = thread.comments.map(\.identity.bareID)
       Task(priority: .background) { [weak self] in
-        guard let self else { return }
-        await saveSeenComments(getCommentIds(comments: data))
+        await self?.saveSeenComments(ids)
       }
-      return .success(comments)
+      return .success(thread)
     }
     return .failure(.unreadable)
   }
 
-  private static func prewarmCommentMarkdown(_ roots: [Comment], limit: Int = 40) {
+  private static func prewarmCommentMarkdown(_ thread: CommentThread, limit: Int = 40) {
     var count = 0
-    func walk(_ comments: [Comment]) {
-      for comment in comments {
-        guard count < limit else { return }
-        if let body = comment.data?.body, !body.isEmpty {
-          body.content()
-          count += 1
-        }
-        if !(comment.data?.collapsed ?? false) {
-          walk(comment.childrenHelio)
-        }
+    thread.visit { comment in
+      guard count < limit else { return false }
+      if let body = comment.data?.body, !body.isEmpty {
+        body.content()
+        count += 1
       }
+      return !(comment.helioData?.userCollapse ?? comment.helioData?.startsCollapsed ?? false)
     }
-    walk(roots)
   }
 }

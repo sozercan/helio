@@ -5,7 +5,7 @@ struct SeenPostStore {
   var context: () -> NSManagedObjectContext = { PersistenceController.shared.primaryBGContext }
 
   func load(_ ids: [String]) -> [String: ReadMark] {
-    guard let context = usableContext, !ids.isEmpty else { return [:] }
+    guard let context = context().ifKnows("SeenPost"), !ids.isEmpty else { return [:] }
     let request = NSFetchRequest<NSDictionary>(entityName: "SeenPost")
     request.predicate = NSPredicate(format: "postID IN %@", ids)
     request.resultType = .dictionaryResultType
@@ -17,7 +17,7 @@ struct SeenPostStore {
   }
 
   func save(_ id: String, _ mark: @escaping () -> ReadMark??) {
-    guard let context = usableContext else { return }
+    guard let context = context().ifKnows("SeenPost") else { return }
     context.perform {
       guard let mark = mark() else { return }
       let request = SeenPost.fetchRequest()
@@ -37,10 +37,5 @@ struct SeenPostStore {
         context.rollback()
       }
     }
-  }
-
-  private var usableContext: NSManagedObjectContext? {
-    let context = context()
-    return context.persistentStoreCoordinator?.managedObjectModel.entitiesByName["SeenPost"] == nil ? nil : context
   }
 }

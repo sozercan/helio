@@ -32,20 +32,20 @@ struct ListingDecodingTests {
   }
 
   @Test func aListingOfAnotherTypeStillFailsSoEitherFallsBack() throws {
-    let comment = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(getCommentSampleData(false))) as? [String: Any])
+    let comment = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(getCommentSampleData())) as? [String: Any])
     let response = try JSONSerialization.data(withJSONObject: [
       ["kind": "Listing", "data": ["children": [["kind": "t3", "data": postJSON(["id": "p"])]]]],
       ["kind": "Listing", "data": ["children": [["kind": "t1", "data": comment]]]],
     ])
 
-    let decoded = try JSONDecoder().decode([Either<Listing<PostData>, Listing<CommentData>>?].self, from: response)
+    let decoded = try JSONDecoder().decode([Either<Listing<PostData>, Listing<CommentItem>>?].self, from: response)
 
     guard decoded.count == 2, case let .first(posts) = decoded[0], case let .second(comments) = decoded[1] else {
       Issue.record("Expected a post listing then a comment listing, got \(decoded)")
       return
     }
     #expect(posts.data?.children?.compactMap(\.data?.id) == ["p"])
-    #expect(comments.data?.children?.compactMap(\.data?.id) == ["helioSample"])
+    #expect(CommentThread(comments.data?.children?.compactMap(\.data) ?? []).comments.map(\.identity.bareID) == ["helioSample"])
   }
 
   @Test func postCommentsResponseDecodesEmptySecondListingAsEmptyComments() throws {
@@ -73,12 +73,12 @@ struct ListingDecodingTests {
 
   @MainActor
   @Test func collectsCommentIDsPastAnEmptyRepliesListing() throws {
-    var comment = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(getCommentSampleData(false))) as? [String: Any])
+    var comment = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(getCommentSampleData())) as? [String: Any])
     comment["id"] = "c1"
     comment["replies"] = ["kind": "Listing", "data": ["children": [Any]()]]
     let data = try JSONSerialization.data(withJSONObject: ["kind": "Listing", "data": ["children": [["kind": "t1", "data": comment]]]])
-    let listing = try JSONDecoder().decode(Listing<CommentData>.self, from: data)
+    let listing = try JSONDecoder().decode(Listing<CommentItem>.self, from: data)
 
-    #expect(Post(id: "p", subreddit: "pics").getCommentIds(comments: listing.data) == ["c1"])
+    #expect(CommentThread(listing.data?.children?.compactMap(\.data) ?? []).comments.map(\.id) == ["c1t1"])
   }
 }

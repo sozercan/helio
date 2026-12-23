@@ -11,7 +11,7 @@ struct EditReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.data?.name ?? "")", account: account, action: action, text: comment.data?.body?.source) {
+    ReplyModal(title: String(localized: "Editing"), loadingLabel: String(localized: "Updating..."), submitBtnLabel: String(localized: "Update comment"), draftKey: "edit:\(comment.fullname)", account: account, action: action, text: comment.data?.body.source) {
       EmptyView()
     }
   }
@@ -26,10 +26,10 @@ struct ReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(draftKey: comment.data?.name ?? "", account: account, action: action) {
+    ReplyModal(draftKey: comment.fullname, account: account, action: action) {
       VStack {
         if let commentHelioData = comment.helioData {
-          CommentLink(indentLines: 0, showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+          CommentLink(indentLines: 0, comment: comment, commentHelioData: commentHelioData, hasReplies: commentHelioData.thread?.replies(to: comment).isEmpty == false)
         }
       }
     }
@@ -39,10 +39,9 @@ struct ReplyModalComment: View {
 struct ReplyModalPost: View {
   var post: Post
   let account: ScreenAccount?
-  var updateComments: (() -> Void)?
 
   func action(text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
-    await post.reply(text, account: account, updateComments: updateComments)
+    await post.reply(text, account: account)
   }
 
   var body: some View {

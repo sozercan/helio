@@ -48,6 +48,7 @@
     </entity>
     <entity name="CollapsedComment" representedClassName="CollapsedComment" syncable="YES">
         <attribute name="commentID" optional="YES" attributeType="String"/>
+        <attribute name="expanded" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
     </entity>
     <entity name="PostDraft" representedClassName="PostDraft" syncable="YES">
         <attribute name="flairID" optional="YES" attributeType="String"/>

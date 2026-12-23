@@ -11,7 +11,6 @@ struct ThingID: EntityIdentity {
     case post = "t3"
     case message = "t4"
     case subreddit = "t5"
-    case more
   }
 
   let kind: Kind
@@ -23,19 +22,19 @@ struct ThingID: EntityIdentity {
   }
 
   init?(fullname: String) {
-    guard let separator = fullname.firstIndex(of: "_"), let kind = Kind(rawValue: String(fullname[..<separator])), kind != .more else { return nil }
+    guard let separator = fullname.firstIndex(of: "_"), let kind = Kind(rawValue: String(fullname[..<separator])) else { return nil }
     let bareID = fullname[fullname.index(after: separator)...]
     guard !bareID.isEmpty else { return nil }
     self.init(kind, String(bareID))
   }
 
   var fullname: String {
-    "\(kind == .more ? Kind.comment.rawValue : kind.rawValue)_\(bareID)"
+    "\(kind.rawValue)_\(bareID)"
   }
 
   var rowID: String {
     switch kind {
-    case .comment, .more: bareID + kind.rawValue
+    case .comment: bareID + kind.rawValue
     case .user, .post, .message, .subreddit: bareID
     }
   }

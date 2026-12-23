@@ -205,7 +205,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                       ShortCommentPostLink(comment: comment)
                         .padding(.horizontal, 12)
                       if let commentHelioData = comment.helioData {
-                        CommentLink(showReplies: false, comment: comment, commentHelioData: commentHelioData, children: comment.childrenHelio)
+                        CommentLink(comment: comment, commentHelioData: commentHelioData)
                       }
                     }
                     .padding(.vertical, 12)

@@ -35,6 +35,7 @@ class PostHelioData: Hashable {
   }
 
   @ObservationIgnored var pendingVisit: PendingVisit?
+  @ObservationIgnored let openThreads = NSHashTable<CommentThread>.weakObjects()
   @ObservationIgnored var account: RedditCredential.AuthorizationID?
   var linkMedia: PreviewModel?
   var videoMedia: SharedVideo?
