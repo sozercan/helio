@@ -6,13 +6,9 @@ struct AppContent: View {
   @Environment(\.scenePhase) var scenePhase
   @Environment(\.managedObjectContext) private var managedObjectContext
 
-  @Default(.GeneralDefSettings) private var generalDefSettings
   @Default(.AppearanceDefSettings) private var appearanceDefSettings
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
 
-  let biometrics = Biometrics()
-  @State private var isAuthenticating = false
-  @State private var lockBlur: Int = 0
   @State private var restartAlert = false
 
   var body: some View {
@@ -39,23 +35,6 @@ struct AppContent: View {
       Text("This theme changes a few settings (like the visuals of tab/nav bars) that requires an app restart to take effect.")
     }
     .onChange(of: scenePhase) { _, newPhase in
-      if Biometrics.supportsAppLock, generalDefSettings.useAuth {
-        if !isAuthenticating, newPhase == .active, lockBlur != 0 {
-          isAuthenticating = true
-          biometrics.authenticateUser { success in
-            isAuthenticating = false
-            if success {
-              lockBlur = 0
-            }
-          }
-        } else if newPhase != .active {
-          lockBlur = 50
-        }
-      } else {
-        lockBlur = 0
-        isAuthenticating = false
-      }
-
       switch newPhase {
       case .active:
         window.performPendingQuickAction()
@@ -65,7 +44,6 @@ struct AppContent: View {
         break
       }
     }
-    .blur(radius: CGFloat(lockBlur))
     .preferredColorScheme(appearanceDefSettings.colorScheme.colorScheme)
   }
 }

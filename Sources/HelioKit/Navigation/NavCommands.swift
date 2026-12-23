@@ -2,8 +2,12 @@ import Defaults
 import SwiftUI
 
 struct NavCommands: Commands {
-  @FocusedValue(\.windowState) private var window
+  @FocusedValue(\.windowState) private var focusedWindow
   @Default(.GeneralDefSettings) private var generalDefSettings
+
+  private var window: WindowState? {
+    AppLock.shared.state == .unlocked ? focusedWindow : nil
+  }
 
   private func screenAction(_ id: ScreenAction.ID) -> ScreenAction? {
     guard let window, !covered, let action = window.commandTargets.action(id) else { return nil }

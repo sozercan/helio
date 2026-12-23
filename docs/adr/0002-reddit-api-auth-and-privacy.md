@@ -106,6 +106,15 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 - Images are decoded and re-encoded as JPEG before upload, which removes EXIF metadata such as GPS location.
 - `/api/submit` answers an image post with a `websocket_url` on `*.redditmedia.com` instead of a post ID. Helio opens that socket (`wss` to that host only) and waits up to 30 s for a `success` message carrying the new post's URL or a `failed` one. The draft is kept until one arrives.
 
+### 8. App Lock
+
+- **One lock for the app** (`Sources/HelioKit/models/System/AppLock.swift`): `AppLock` is locked, authenticating or unlocked for every window at once. With the setting on it starts locked, and it locks whenever the app stops being active.
+- **When it asks**: once each time the app becomes active after being left. The system prompt itself makes the app inactive, so that doesn't count as leaving, and after a cancelled or failed prompt only the Unlock button asks again. Going to the background during a prompt voids its answer.
+- **An opaque window covers each scene** (`AppLockCover`), above sheets, alerts and the media viewer. It is the key window, so taps and the keyboard can't reach the content, and the covered windows are hidden from VoiceOver. It also covers a scene that isn't active, which keeps content out of the app switcher.
+- **What waits**: links, Spotlight results, notification taps, Home Screen quick actions and App Intents run through `AppLock.whenUnlocked`, which queues them in order. Menu commands see no window while locked.
+- **No passcode on the device**: there is nothing to authenticate with, so Helio unlocks instead of locking its owner out. Any other failure stays locked.
+- Mac Catalyst doesn't offer the lock.
+
 ## Consequences
 
 - **Strong privacy and account isolation**: Session cookies never enter the shared cookie store, caches and requests are strictly scoped to captured accounts, and `AuthorizationID` avoids retaining raw secrets.

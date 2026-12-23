@@ -71,7 +71,7 @@ final class WindowState {
 
   func performPendingQuickAction() {
     guard let session = window?.windowScene?.session.persistentIdentifier, let action = pendingQuickActions.removeValue(forKey: session) else { return }
-    action.perform(on: nav)
+    AppLock.shared.whenUnlocked { [nav] in action.perform(on: nav) }
   }
 
   func activate() {

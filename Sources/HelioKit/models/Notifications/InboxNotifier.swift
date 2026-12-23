@@ -343,7 +343,7 @@ final class InboxNotifier: NSObject, UNUserNotificationCenterDelegate {
     let account = (userInfo[Self.accountKey] as? String).flatMap(UUID.init(uuidString:))
     let authorization = userInfo[Self.authorizationKey] as? String
     await MainActor.run {
-      Self.openNotification(target, account: account, authorization: authorization, in: .shared)
+      AppLock.shared.whenUnlocked { Self.openNotification(target, account: account, authorization: authorization, in: .shared) }
     }
   }
 

@@ -51,7 +51,7 @@ private struct OpenFromWebListener: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onOpenURL { url in
+      .onOpenURLWhenUnlocked { url in
         nav.cancelPendingShareLinkResolution()
         let parsed = parseRedditURL(url.absoluteString)
         routeParsed(parsed, originalURL: url)

@@ -15,7 +15,7 @@ struct ThemeImportingListenerModifier: ViewModifier {
       } message: {
         Text("The theme was imported successfully. Enable it in \"Themes\" section in the Settings tab.")
       }
-      .onOpenURL { url in
+      .onOpenURLWhenUnlocked { url in
         if url.absoluteString.hasSuffix(".helio") || url.absoluteString.hasSuffix(".zip") {
           globalLoaderStart("Importing...")
           let result = importTheme(at: url)
