@@ -16,6 +16,8 @@ final class WebExtensionRuntime: NSObject {
     return WKWebExtensionController(configuration: configuration)
   }()
 
+  static let urlScheme = "safari-web-extension"
+
   private static let extensionPagesStoreID = UUID(uuidString: "8E3B1F64-2C7D-4A95-B0E8-6D4F2A9C1E73")!
 
   @ObservationIgnored private let window = HostWindow()
@@ -59,11 +61,24 @@ final class WebExtensionRuntime: NSObject {
     return !enabled.isSubset(of: enabledAtStart) || !loaded.isSubset(of: enabled)
   }
 
+  private static let registerURLScheme: Void = WKWebExtension.MatchPattern.registerCustomURLScheme(urlScheme)
+
+  static func makeContext(for webExtension: WKWebExtension, id: String) -> WKWebExtensionContext {
+    _ = registerURLScheme
+    let context = WKWebExtensionContext(for: webExtension)
+    context.uniqueIdentifier = id
+    var baseURL = URLComponents(url: context.baseURL, resolvingAgainstBaseURL: false)
+    baseURL?.scheme = urlScheme
+    if let url = baseURL?.url {
+      context.baseURL = url
+    }
+    return context
+  }
+
   private func load(id: String, from url: URL) async {
     do {
       let webExtension = try await WKWebExtension(resourceBaseURL: url)
-      let context = WKWebExtensionContext(for: webExtension)
-      context.uniqueIdentifier = id
+      let context = Self.makeContext(for: webExtension, id: id)
       for permission in webExtension.requestedPermissions.union(webExtension.optionalPermissions) {
         context.setPermissionStatus(.grantedExplicitly, for: permission)
       }

@@ -38,7 +38,7 @@ Implemented in `Sources/HelioKit/views/WebPageScreen.swift`:
   - The unloaded branch renders `Color.clear` instead of an empty `Group`, because an empty SwiftUI `Group` never triggers `onAppear`/`task` and the page would never be constructed.
 - **Navigation security and `target="_blank"` handling**:
   - External-app URL schemes (such as `mailto:`) are forwarded only for user-activated main-frame clicks; pages cannot launch other apps via redirects, scripts, or subframes.
-  - `webkit-extension:` URLs may load in frames, but not as top-level page navigations, because WebKit only loads extension pages in a `WKWebView` created from the extension's own `WKWebViewConfiguration`.
+  - Extension URLs (`safari-web-extension:`) may load in frames, but not as top-level page navigations, because WebKit only loads extension pages in a `WKWebView` created from the extension's own `WKWebViewConfiguration`.
   - `target="_blank"` links load in place because there is no secondary window to host a new `WKWebView`.
 - **Chrome, contrast, and safe-area presentation**:
   - `PageView` ignores the bottom safe area because `WKWebView` already insets for the home indicator; staying inside the safe area leaves a black band beneath the page.
@@ -54,7 +54,8 @@ Implemented in `Sources/HelioKit/models/WebExtensions/WebExtensionRuntime.swift`
 - **Two-store isolation and stable extension identity (`WebExtensionRuntime`)**:
   - The controller's default data store (accessed by extensions' cookie and data APIs) is `WebPageStorage`, never the app's Reddit auth store.
   - Extensions' own pages (background, settings) use a separate persistent `WKWebsiteDataStore` identified by a fixed `extensionPagesStoreID` UUID so clearing `WebPageStorage` at launch leaves extension configuration intact.
-  - Each extension's `context.uniqueIdentifier` is pinned to its persistent `id` so its storage and page origin remain stable across launches.
+  - Each extension's `context.uniqueIdentifier` is pinned to its persistent `id` so its storage is kept across launches.
+- **Safari's URL scheme for extension pages (`WebExtensionRuntime.makeContext`)**: Extension base URLs use `safari-web-extension:` instead of WebKit's default `webkit-extension:`, because extensions recognize Safari by it. Under the default scheme uBlock Origin Lite took Helio for Chrome and added strict-blocking session rules at every start. Session rules don't outlive a launch, so WebKit's saved compiled rule list never matched and was compiled again each launch (about 19 s of CPU and a 580 MB peak, against 2 s and 230 MB when it is reused). The scheme must be registered as a match pattern scheme before a context's base URL can use it. Only the scheme changes: the host stays the random one WebKit picks per launch, so a page that sees an extension URL can't use it to recognize the user later. WebKit moves the extension's stored data to the new origin.
 - **Up-front permission grants (`WebExtensionRuntime`)**: User-added extensions are granted both requested and optional permissions up front because Helio has no runtime permission-prompt UI and extensions such as uBlock Origin Lite need host access across sites to hide page elements (not just block requests).
 - **Copied storage, deferred deletion, and atomic list persistence (`WebExtensionStore`)**:
   - No extensions are bundled or preinstalled. Each user-added extension is copied into `Application Support/Helio/WebExtensions` (explicitly scoped under the app's own subfolder because `Application Support` is shared across apps on macOS) so it does not depend on the original folder remaining in place, with the manifest list stored beside the copies.

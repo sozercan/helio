@@ -193,7 +193,7 @@ private final class WebPageModel: NSObject, WKNavigationDelegate, WKUIDelegate {
     guard let url = action.request.url, let scheme = url.scheme?.lowercased(),
           !["http", "https", "about", "data", "blob"].contains(scheme) else { return .allow }
     let mainFrame = action.targetFrame?.isMainFrame ?? true
-    if scheme == "webkit-extension" {
+    if scheme == WebExtensionRuntime.urlScheme {
       return mainFrame ? .cancel : .allow
     }
     if action.navigationType == .linkActivated, mainFrame {
