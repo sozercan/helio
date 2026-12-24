@@ -107,8 +107,12 @@ jobs:
             -project App/Helio.xcodeproj \
             -scheme Helio \
             -destination '${{ matrix.destination }}' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
             -clonedSourcePackagesDirPath .spm \
             -disableAutomaticPackageResolution \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Check the build has no code coverage
+        run: .github/scripts/check-no-coverage.sh "$RUNNER_TEMP"/build/Build/Products/Debug-*/Helio.app
