@@ -16,7 +16,6 @@
 		65E45A6E2AFD3C1D007DBBFC /* changelog.json in Resources */ = {isa = PBXBuildFile; fileRef = 65E45A6D2AFD3C1D007DBBFC /* changelog.json */; };
 		93CC68DA4C8E17458DCB81E8 /* HelioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D6A0F8510E59A6EE7607767 /* HelioApp.swift */; };
 		EC051C472ACAF2DC00E9D9ED /* themeFileIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */; };
-		EC13D4482BB06E1D00741E39 /* blackhole.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = EC13D4472BB06E1D00741E39 /* blackhole.mp4 */; };
 		EC1AC99A2B1FEB0200674B31 /* openInHelio.92b5b04e.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */; };
 		EC1AC99B2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css */; };
 		EC1AC99C2B1FEB0200674B31 /* HelioApiHelper.eb60403a.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9802B1FEB0200674B31 /* HelioApiHelper.eb60403a.js */; };
@@ -75,10 +74,8 @@
 		ECAA8B7D2A75261000D9D636 /* helio-everywhere.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = ECAA8B652A75261000D9D636 /* helio-everywhere.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		ECAD01B62BC8738B008C18C0 /* book-opening.json in Resources */ = {isa = PBXBuildFile; fileRef = ECAD01B52BC8738B008C18C0 /* book-opening.json */; };
 		ECAD01B82BC87E29008C18C0 /* article.json in Resources */ = {isa = PBXBuildFile; fileRef = ECAD01B72BC87E29008C18C0 /* article.json */; };
-		ECD77F7D2BAFECE1006382F7 /* supernova.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = ECD77F7C2BAFECE1006382F7 /* supernova.mp4 */; };
 		ECE5AE122B11F66D00DA2020 /* Wave.metal in Sources */ = {isa = PBXBuildFile; fileRef = ECE5AE112B11F66C00DA2020 /* Wave.metal */; };
 		ECE5AE152B11FD0A00DA2020 /* Dust.sks in Resources */ = {isa = PBXBuildFile; fileRef = ECE5AE132B11FD0A00DA2020 /* Dust.sks */; };
-		ECED2EB72B282AAF00F4D25F /* particle.mov in Resources */ = {isa = PBXBuildFile; fileRef = ECED2EB62B282AAF00F4D25F /* particle.mov */; };
 		ECF72AE72B267CE20078AD0B /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = ECF72AE62B267CE20078AD0B /* _locales */; };
 		617000D6948C897F40573FCA /* HelioMacUpdater in Frameworks */ = {isa = PBXBuildFile; productRef = F1200317C05303A733D436F9 /* HelioMacUpdater */; };
 		748283D8B3F61420CED239C0 /* HelioMacUpdater.bundle in Embed Mac Updater */ = {isa = PBXBuildFile; fileRef = 63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */; platformFilter = maccatalyst; };
@@ -170,7 +167,6 @@
 		7448FB6DD4714375AB558491 /* SmokeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmokeUITests.swift; sourceTree = "<group>"; };
 		EC051C2A2ACAEFC500E9D9ED /* QuickLookThumbnailing.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLookThumbnailing.framework; path = System/Library/Frameworks/QuickLookThumbnailing.framework; sourceTree = SDKROOT; };
 		EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = themeFileIcon.png; sourceTree = "<group>"; };
-		EC13D4472BB06E1D00741E39 /* blackhole.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = blackhole.mp4; sourceTree = "<group>"; };
 		EC1AC8962B1B6DA600674B31 /* src */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = src; path = "helio-everywhere/src"; sourceTree = SOURCE_ROOT; };
 		EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openInHelio.92b5b04e.js; sourceTree = "<group>"; };
 		EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = HelioApiHelper.7dea448f.css; sourceTree = "<group>"; };
@@ -238,10 +234,8 @@
 		ECAA8B7A2A75261000D9D636 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		ECAD01B52BC8738B008C18C0 /* book-opening.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "book-opening.json"; sourceTree = "<group>"; };
 		ECAD01B72BC87E29008C18C0 /* article.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = article.json; sourceTree = "<group>"; };
-		ECD77F7C2BAFECE1006382F7 /* supernova.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = supernova.mp4; sourceTree = "<group>"; };
 		ECE5AE112B11F66C00DA2020 /* Wave.metal */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.metal; path = Wave.metal; sourceTree = "<group>"; };
 		ECE5AE132B11FD0A00DA2020 /* Dust.sks */ = {isa = PBXFileReference; lastKnownFileType = file.sks; path = Dust.sks; sourceTree = "<group>"; };
-		ECED2EB62B282AAF00F4D25F /* particle.mov */ = {isa = PBXFileReference; lastKnownFileType = video.quicktime; path = particle.mov; sourceTree = "<group>"; };
 		ECEFC26C2A5E0E440003C6C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ECF72AE62B267CE20078AD0B /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
 		63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioMacUpdater.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -313,10 +307,7 @@
 		EC143B272B222A50008A567F /* videos */ = {
 			isa = PBXGroup;
 			children = (
-				EC13D4472BB06E1D00741E39 /* blackhole.mp4 */,
-				ECD77F7C2BAFECE1006382F7 /* supernova.mp4 */,
 				ECA3700A2B47D68900C73CB0 /* auth-ext.mov */,
-				ECED2EB62B282AAF00F4D25F /* particle.mov */,
 			);
 			path = videos;
 			sourceTree = "<group>";
@@ -680,7 +671,6 @@
 				65C3A1C72B136430004609CA /* InfoPlist.strings in Resources */,
 				EC982A382B4A6BE200FFE582 /* confetti.json in Resources */,
 				EC6081342B43F4F6001A1077 /* checkmark.json in Resources */,
-				ECED2EB72B282AAF00F4D25F /* particle.mov in Resources */,
 				EC4792F12B468AA000487AEE /* list.json in Resources */,
 				EC593ADC2A4673B3002D6454 /* Assets.xcassets in Resources */,
 				EC6CBE332A7D6BF80089EAA0 /* README.md in Resources */,
@@ -703,10 +693,8 @@
 				EC982A2F2B4A267200FFE582 /* edit-appear.json in Resources */,
 				EC6081422B4403A4001A1077 /* thumbdown-appear.json in Resources */,
 				EC60812C2B43C2EA001A1077 /* keys.json in Resources */,
-				EC13D4482BB06E1D00741E39 /* blackhole.mp4 in Resources */,
 				EC61D8752B4B478900B236FF /* party-appear.json in Resources */,
 				ECAD01B62BC8738B008C18C0 /* book-opening.json in Resources */,
-				ECD77F7D2BAFECE1006382F7 /* supernova.mp4 in Resources */,
 				EC051C472ACAF2DC00E9D9ED /* themeFileIcon.png in Resources */,
 				EC61D8772B4B47E200B236FF /* spinner.json in Resources */,
 			);

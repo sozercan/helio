@@ -80,9 +80,15 @@ private struct ColumnContentWidth: ViewModifier {
     let width = frame.width > 0 ? (visible > 0 ? visible : frame.width) : metrics.contentWidth
     let nextContent = ReadableWidth.contentWidth(column: frame.width > 0 ? frame : contentFrame, visibleWidth: width, division: divisionFrame)
     let nextInset = ((width - nextContent) / 2).rounded(.down)
-    if contentWidth == 0 {
+    #if targetEnvironment(macCatalyst)
+      let slidingIn = visible > 0 && visible < frame.width
+    #else
+      let slidingIn = false
+    #endif
+    if contentWidth == 0, !slidingIn {
       contentWidth = nextContent
       readableInset = nextInset
+      pendingContentWidth = nil
     } else {
       #if targetEnvironment(macCatalyst)
         if nextInset != readableInset {

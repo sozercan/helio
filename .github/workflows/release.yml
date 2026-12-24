@@ -97,6 +97,9 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD"
           echo "MAC_APP=$RUNNER_TEMP/build/Build/Products/Release-maccatalyst/Helio.app" >> "$GITHUB_ENV"
 
+      - name: Check the build has no code coverage
+        run: .github/scripts/check-no-coverage.sh "${MAC_APP:-$RUNNER_TEMP/Helio.xcarchive/Products/Applications/Helio.app}"
+
       # Unsigned: sideloading tools (SideStore, AltStore, Sideloadly) re-sign it with the
       # user's Apple ID. Feed metadata is read from the built app.
       - name: Package IPA
