@@ -16,10 +16,10 @@ extension View {
     self.modifier(AttachViewControllerToRouterModifier(tabID: tabID))
   }
 
-  func injectInTabDestinations(_ place: NavPlace, measuringFeeds: Bool = false) -> some View {
+  func injectInTabDestinations(_ place: NavPlace, measuresWidth: Bool = false) -> some View {
     navigationDestination(for: NavEntry.self) { dest in
       RouterDestinationView(dest: dest, place: place)
-        .if(measuringFeeds && dest.route.isFeed) { $0.columnContentWidth() }
+        .if(measuresWidth) { $0.columnContentWidth() }
     }
   }
 }

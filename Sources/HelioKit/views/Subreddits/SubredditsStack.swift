@@ -102,7 +102,7 @@ struct SubredditsStack: View {
     } content: {
       NavigationStack(path: $router.feedPath) {
         feedRoot
-          .injectInTabDestinations(.posts(.feed), measuringFeeds: true)
+          .injectInTabDestinations(.posts(.feed), measuresWidth: true)
           .hidesSidebarToggleOnMac()
       }
       .environment(\.navPlace, .posts(.feed))
@@ -188,7 +188,7 @@ struct SubredditsStack: View {
       }
       .ignoresPaneHingeInsets()
       .attachViewControllerToRouter(tabID: .posts)
-      .injectInTabDestinations(.posts(.post), measuringFeeds: true)
+      .injectInTabDestinations(.posts(.post), measuresWidth: true)
     }
     .environment(\.navPlace, .posts(.post))
     .columnContentWidth()
