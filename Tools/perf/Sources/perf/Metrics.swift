@@ -45,6 +45,11 @@ struct RunLog {
   func value(_ key: String, at time: Double) -> Double {
     (samples.last { $0.time <= time } ?? samples.first)?.values[key] ?? 0
   }
+
+  func isIdle(for duration: Double, cpuShare: Double = 0.05) -> Bool {
+    guard let last = samples.last, let first = samples.first, last.time - first.time >= duration else { return false }
+    return value("cpu", at: last.time) - value("cpu", at: last.time - duration) <= duration * cpuShare
+  }
 }
 
 enum Metrics {
@@ -93,7 +98,10 @@ enum Metrics {
       }
     }
     out["peak_mb"] = log.value("peak", at: end)
+    out["end_mb"] = log.value("fp", at: end)
+    out["total_cpu_ms"] = log.value("cpu", at: end)
     out["launch_main_ms"] = log.marks["home_open"].map { log.value("main", at: $0) }
+    out["launch_cpu_ms"] = log.marks["home_open"].map { log.value("cpu", at: $0) }
     if let open = log.marks["post_open"] {
       out["post_request_ms"] = log.requests.first { category(method: $0.method, url: $0.url) == "comments" && $0.time >= open && $0.time <= end }.map { $0.time - open } ?? -1
     }

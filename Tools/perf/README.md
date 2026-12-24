@@ -20,6 +20,7 @@ perf callers head _swift_getKeyPath
 perf build mac-head --mac          # Mac Catalyst build; bench, compare, stalls and callers then run on this Mac
 perf bench mac-head
 perf stalls mac-head --from resize_start --to resize_end
+perf bench mac-head --extension ../uBOLite.safari   # with that web extension installed
 ```
 
 Don't build while a benchmark runs: the build takes the CPU the measurement needs.
@@ -43,6 +44,8 @@ Each run starts from an empty home folder (`CFFIXED_USER_HOME`, which holds the 
 The Mac scenario sets a 1440×900 window and runs the iPhone one (`feed`, `post`), then two things only the Mac does: `resize` drags the window from 1440 to 820 points wide and back, twice, which lays every column out again each frame, and `switch` opens six posts one after another through links, each stacking on the post column (last, as the stacked pages stay alive). Its `all` window covers these too, so don't compare Mac and simulator labels.
 
 Resize steps set the AppKit window's frame (as dragging its edge does) and log their count and average time as `resize_steps=`. The window comes to the front during a run. Leave the Mac alone until it finishes: other apps take CPU, and a covered window stops drawing frames.
+
+`--extension DIR` installs the web extension in that folder (the one holding `manifest.json`) before each run. The setup launch then stays open until the app has been idle for 8 s, so the extension's first-time work, such as compiling its block lists, isn't measured, and what a returning user pays at every launch is. Runs without it load no extension, so compare only labels benchmarked with the same one. Look at `launch_cpu_ms` (CPU of every thread in the first 6 s), `total_cpu_ms`, `peak_mb` and `end_mb`; extension work happens off the main thread and doesn't show in `main_ms`.
 
 ## Reading results
 

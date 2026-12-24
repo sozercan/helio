@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import HelioKit
 
 @MainActor
@@ -43,6 +44,18 @@ struct WebExtensionStoreTests {
     #expect(!needsRelaunch(["broken"], atStart: ["broken"], loaded: []))
     #expect(!needsRelaunch([], atStart: ["broken"], loaded: []))
     #expect(!needsRelaunch(["a"], atStart: nil, loaded: []))
+  }
+
+  @Test func extensionsSeeSafarisSchemeAndANewHostEachLaunch() async throws {
+    let source = try extensionFolder(["name": "Blocker", "version": "1.2", "manifest_version": 3])
+    let webExtension = try await WKWebExtension(resourceBaseURL: source)
+    let first = WebExtensionRuntime.makeContext(for: webExtension, id: "blocker")
+    let second = WebExtensionRuntime.makeContext(for: webExtension, id: "blocker")
+
+    #expect(first.baseURL.scheme == "safari-web-extension")
+    #expect(first.uniqueIdentifier == "blocker")
+    #expect(first.baseURL.host() != nil)
+    #expect(first.baseURL.host() != second.baseURL.host())
   }
 
   @Test func aFolderWithoutAManifestIsRefused() throws {
