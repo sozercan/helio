@@ -27,6 +27,16 @@ struct MetricsTests {
     }
   }
 
+  @Test func idleNeedsAWholeQuietStretch() {
+    func log(_ cpu: [Int]) -> RunLog {
+      RunLog(text: cpu.enumerated().map { "M \($0 * 1000) cpu=\($1) main=0" }.joined(separator: "\n"))
+    }
+    #expect(!RunLog(text: "").isIdle(for: 3000))
+    #expect(!log([100, 110]).isIdle(for: 3000))
+    #expect(!log([100, 1100, 1110, 1120]).isIdle(for: 3000))
+    #expect(log([100, 1100, 1110, 1120, 1130]).isIdle(for: 3000))
+  }
+
   @Test func measuresWindowsAndCountsRequestsUntilTheEnd() throws {
     let log = RunLog(text: """
     S 1000 start

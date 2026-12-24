@@ -118,10 +118,14 @@ enum Bench {
     return out
   }
 
-  static func run(label: String, runs: Int, profile: Bool) {
-    if isMac(label) {
-      return runMac(label: label, runs: runs, profile: profile)
+  static func run(label: String, runs: Int, profile: Bool, webExtension: URL?) {
+    if let webExtension, !FileManager.default.fileExists(atPath: webExtension.appendingPathComponent("manifest.json").path) {
+      fail("no manifest.json in \(webExtension.path)")
     }
+    if isMac(label) {
+      return runMac(label: label, runs: runs, profile: profile, webExtension: webExtension)
+    }
+    guard webExtension == nil else { fail("--extension needs a Mac build (perf build \(label) --mac)") }
     let dir = Paths.label(label)
     let products = dir.appendingPathComponent("build/Build/Products")
     guard let xctestrun = (try? FileManager.default.contentsOfDirectory(atPath: products.path))?.first(where: { $0.hasSuffix(".xctestrun") }) else {
@@ -206,7 +210,33 @@ enum Bench {
     return true
   }
 
-  static func runMac(label: String, runs: Int, profile: Bool) {
+  static let webExtensionID = "22222222-2222-2222-2222-222222222222"
+
+  static func webExtensionLoaded(home: URL) -> Bool {
+    let state = "Library/WebKit/\(macBundleID)/WebExtensions/Default/\(webExtensionID)/State.plist"
+    return FileManager.default.fileExists(atPath: home.appendingPathComponent(state).path)
+  }
+
+  static func install(_ webExtension: URL, home: URL) throws {
+    let folder = home.appendingPathComponent("Library/Application Support/Helio/WebExtensions")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try FileManager.default.copyItem(at: webExtension, to: folder.appendingPathComponent(webExtensionID))
+    let list: [[String: Any]] = [["id": webExtensionID, "name": webExtension.lastPathComponent, "isEnabled": true]]
+    try JSONSerialization.data(withJSONObject: list).write(to: folder.appendingPathComponent("extensions.json"))
+  }
+
+  static func waitUntilIdle(log: URL, timeout: TimeInterval) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if let text = try? String(contentsOf: log, encoding: .utf8), RunLog(text: text).isIdle(for: 8000) {
+        return true
+      }
+      Thread.sleep(forTimeInterval: 1)
+    }
+    return false
+  }
+
+  static func runMac(label: String, runs: Int, profile: Bool, webExtension: URL?) {
     let dir = Paths.label(label), app = macApp(label)
     let executable = app.appendingPathComponent("Contents/MacOS/Helio")
     let shim = shim(mac: true).path, fixtures = Fixtures.ensure().path
@@ -220,6 +250,13 @@ enum Bench {
       quitMac(executable)
       try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
       shell(["defaults", "delete", macBundleID], check: false)
+      if let webExtension {
+        do {
+          try install(webExtension, home: home)
+        } catch {
+          fail("can't install \(webExtension.path): \(error)")
+        }
+      }
       let env = ["DYLD_INSERT_LIBRARIES": shim, "PERF_FIXTURES": fixtures, "PERF_SEED_CREDENTIAL": "1", "PERF_MEMORY_KEYCHAIN": "1",
                  "PERF_SKIP_WHATS_NEW": "1", "CFFIXED_USER_HOME": home.path]
 
@@ -229,10 +266,19 @@ enum Bench {
       try? FileManager.default.removeItem(at: setupLog)
       let setup = launchMac(executable, env: env.merging(["PERF_LOG": setupLog.path, "PERF_CMD": setupCommands.path]) { $1 })
       let signedIn = waitForMacSetup(log: setupLog, commands: setupCommands, timeout: 15)
+      let settled = webExtension == nil || !signedIn || waitUntilIdle(log: setupLog, timeout: 180)
       quitMac(executable, setup)
       guard signedIn else {
         print("run \(i): the setup launch didn't load the account, see \(setupLog.path)")
         continue
+      }
+
+      guard settled else {
+        print("run \(i): the extension was still busy 180 s after its first launch, see \(setupLog.path)")
+        continue
+      }
+      guard webExtension == nil || webExtensionLoaded(home: home) else {
+        fail("WebKit didn't load the extension in \(webExtension?.path ?? "")")
       }
 
       try? FileManager.default.removeItem(at: home.appendingPathComponent("Library/Saved Application State"))

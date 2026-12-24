@@ -5,7 +5,9 @@ Measures Helio in the iOS simulator or on this Mac against fixture Reddit data. 
 
   perf build <label> [--repo DIR] [--spm DIR] [--mac]
                                                  Release build of a checkout, for the simulator or Mac
-  perf bench <label> [--runs N] [--profile]      run the benchmark on that build (default 3 runs)
+  perf bench <label> [--runs N] [--profile] [--extension DIR]
+                                                 run the benchmark on that build (default 3 runs), on Mac
+                                                 optionally with a web extension installed
   perf summary <label>                           medians of the runs
   perf compare <base> <new>                      two labels side by side
   perf check <label> [--budget FILE]             fail if Reddit requests exceed the budget
@@ -57,7 +59,8 @@ case "build":
   Bench.build(label: args.positional(0), repo: args.options["repo"].map { URL(fileURLWithPath: $0) } ?? Paths.repo, spm: args.options["spm"],
               mac: args.options["mac"] != nil)
 case "bench":
-  Bench.run(label: args.positional(0), runs: args.int("runs", 3), profile: args.options["profile"] != nil)
+  Bench.run(label: args.positional(0), runs: args.int("runs", 3), profile: args.options["profile"] != nil,
+            webExtension: args.options["extension"].map { URL(fileURLWithPath: $0) })
 case "summary":
   Metrics.printSummary(args.positional(0))
 case "compare":
