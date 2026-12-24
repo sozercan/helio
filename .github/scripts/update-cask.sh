@@ -22,7 +22,7 @@ if [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -1)" != "$version" 
 fi
 
 cat > "$cask_file" <<EOT
-cask "helio-reddit" do
+cask "helio" do
   version "$version"
   sha256 "$sha256"
 
@@ -32,7 +32,6 @@ cask "helio-reddit" do
   homepage "https://github.com/sozercan/helio"
 
   auto_updates true
-  conflicts_with cask: "helio"
   depends_on macos: :tahoe
 
   app "Helio.app"

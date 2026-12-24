@@ -46,15 +46,15 @@ jobs:
         run: |
           digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VERSION" \
             | jq -er --arg name "Helio-$VERSION-mac.zip" '.assets[] | select(.name == $name) | .digest')
-          .github/scripts/update-cask.sh --cask tap/Casks/helio-reddit.rb \
+          .github/scripts/update-cask.sh --cask tap/Casks/helio.rb \
             --version "$VERSION" --sha256 "${digest#sha256:}"
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/helio-reddit.rb
+          git add Casks/helio.rb
           if git diff --cached --quiet; then
             echo "Nothing to update"
             exit 0
           fi
-          git commit -m "Update helio-reddit to v$VERSION"
+          git commit -m "Update helio to v$VERSION"
           git push origin HEAD
