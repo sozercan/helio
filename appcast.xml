@@ -12,52 +12,48 @@
       <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>https://github.com/sozercan/helio/releases/tag/v0.3.0</sparkle:fullReleaseNotesLink>
-      <description sparkle:format="markdown"><![CDATA[## What's Changed
-* fix: keep the Reddit sign-in in the Mac release build across launches by @sozercan in https://github.com/sozercan/helio/pull/113
-* fix: stretch the search field across the feed pane on an open iPhone Duo by @sozercan in https://github.com/sozercan/helio/pull/115
-* perf: show posts and comments faster and remove redundant list work by @sozercan in https://github.com/sozercan/helio/pull/114
-* perf: cut Mac window resize time and lighten comment and feed rows by @sozercan in https://github.com/sozercan/helio/pull/116
-* fix(mac): hide toolbar actions in image lightbox by @sozercan in https://github.com/sozercan/helio/pull/118
-* fix: keep reply drafts on refusal and stop duplicate comment posts by @sozercan in https://github.com/sozercan/helio/pull/120
-* fix: classify route refusals, show gated warnings and suspension status by @sozercan in https://github.com/sozercan/helio/pull/121
-* fix: preserve original GIF and PNG bytes when saving or sharing images by @sozercan in https://github.com/sozercan/helio/pull/122
-* fix: repair Safari Open in Helio banner and route /s/, redd.it and comment links by @sozercan in https://github.com/sozercan/helio/pull/123
-* fix: bound link previews, decode HTML charsets, and gate GIF gallery autoplay by @sozercan in https://github.com/sozercan/helio/pull/124
-* fix: normalize Streamable and RedGIFs URLs and response handling by @sozercan in https://github.com/sozercan/helio/pull/125
-* feat: add video save and share, playback speed, and hide poster error flashes by @sozercan in https://github.com/sozercan/helio/pull/126
-* fix: preserve animated GIFs on upload, resolve Processing img and plain YouTube links by @sozercan in https://github.com/sozercan/helio/pull/127
-* feat: add read-only polls, per-subreddit NSFW blur, show=all, and inline translation by @sozercan in https://github.com/sozercan/helio/pull/128
-* feat: persist open post and scroll anchor, add recently read history, and export redacted diagnostics by @sozercan in https://github.com/sozercan/helio/pull/129
-* feat: add Apollo-inspired Liquid Glass chrome by @sozercan in https://github.com/sozercan/helio/pull/130
-* build: enforce repo rules in CI checks instead of agent instructions by @sozercan in https://github.com/sozercan/helio/pull/119
-* fix(lightbox): keep the folded iPhone Duo layout on screen and open comments from the lightbox by @sozercan in https://github.com/sozercan/helio/pull/131
-* feat: add inline post actions setting by @sozercan in https://github.com/sozercan/helio/pull/132
-* feat: remove the Apollo read history import by @sozercan in https://github.com/sozercan/helio/pull/134
-* perf: reduce Reddit API calls and isolate rate limits by @sozercan in https://github.com/sozercan/helio/pull/133
-* fix: preserve votes, blocks, drafts, and copied text by @sozercan in https://github.com/sozercan/helio/pull/135
-* fix: keep a full-screen video paused when its stream recovers by @sozercan in https://github.com/sozercan/helio/pull/137
-* fix: load posts and subreddits when Reddit answers a cookie request with a web page by @sozercan in https://github.com/sozercan/helio/pull/139
-* fix: show an error instead of signed-out posts when a Reddit session goes stale by @sozercan in https://github.com/sozercan/helio/pull/140
-* feat: add Reddit's For You feed by @sozercan in https://github.com/sozercan/helio/pull/138
-* feat: add a Discover button that lists Reddit's popular communities by @sozercan in https://github.com/sozercan/helio/pull/141
-* refactor: simplify feed retries, swipe actions and themes by @sozercan in https://github.com/sozercan/helio/pull/142
-* perf: load a post's comments as soon as it opens by @sozercan in https://github.com/sozercan/helio/pull/143
-* fix: keep the account switcher when you tap your own name on Me by @sozercan in https://github.com/sozercan/helio/pull/144
-* fix: protect drafts and settings and make search reliable by @sozercan in https://github.com/sozercan/helio/pull/145
-* feat: search history and settings and jump to relevant discussions by @sozercan in https://github.com/sozercan/helio/pull/146
-* fix: reuse the CI iPhone between test runs by @sozercan in https://github.com/sozercan/helio/pull/148
-* feat: open web links in the default browser by @sozercan in https://github.com/sozercan/helio/pull/149
-* feat(settings): reorganize settings and appearance controls by @sozercan in https://github.com/sozercan/helio/pull/150
-* fix: improve image viewer overlays by @sozercan in https://github.com/sozercan/helio/pull/151
-* docs: refresh README screenshots by @sozercan in https://github.com/sozercan/helio/pull/152
-* fix: reuse visible feeds and constrain pushed feed width by @sozercan in https://github.com/sozercan/helio/pull/153
-* chore: use the shared autoreview skill instead of a vendored copy by @sozercan in https://github.com/sozercan/helio/pull/154
-* fix: give ids, accounts, feeds, posts and navigation their own types by @sozercan in https://github.com/sozercan/helio/pull/155
-* fix(ci): publish the Mac app again when a release is tagged by @sozercan in https://github.com/sozercan/helio/pull/156
-* feat: install the Mac app with Homebrew by @sozercan in https://github.com/sozercan/helio/pull/157
+      <description sparkle:format="markdown"><![CDATA[### New
+- **For You and Discover:** Reddit's personalized For You feed, when you're signed in with Reddit, and a Discover button that lists popular communities you haven't joined
+- **New look:** Liquid Glass styling for posts, comments, voting and the image viewer, plus a feed switcher for moving between feeds
+- **Search:** page through posts, communities and users, and sort posts. You can also search your recently read posts, and find a setting by name
+- **Comments:** jump between replies from the original poster, and collapse or expand all loaded threads
+- **Video:** save and share videos, and play them at 0.5× to 2× speed
+- **Recently Read:** a list of the posts you've opened, on the Me tab. With session restore on, Helio also reopens the post you were reading
+- **Settings:** reorganized into clearer sections, with one theme gallery and a live text-size preview
+- **Links:** an option to open web links in your default browser
+- **Posts:** polls show in the app, with results once they close or you've voted. Voting still happens on Reddit. Posts in another language can be translated in place, on your device
+- **Filters:** mute a keyword for 24 hours or 7 days, and choose NSFW blurring for each subreddit
+- **Post actions:** a setting to show vote, save, reply and share buttons in a bar under the post instead of floating over it
+- **Troubleshooting:** export a diagnostic log with account details removed. It stays on your device unless you share it
+- **Mac:** install with Homebrew
 
+### Faster
+- Comments start loading as soon as you tap a post, and appear sooner on Mac and in side-by-side layouts
+- Resizing the Mac window is smoother
+- Helio makes fewer requests to Reddit, so you're less likely to hit its rate limits
 
-**Full Changelog**: https://github.com/sozercan/helio/compare/v0.2.0...v0.3.0]]></description>
+### Fixed
+- **Mac sign-in:** Helio now remembers your Reddit sign-in between launches
+- **Accounts:** votes, reports and posts always go out from the account you opened the screen with. Each account's history, blocks and saved lists stay separate
+- **Drafts:** a reply stays open until Reddit accepts it, and a slow connection no longer posts it twice. Drafts stay with the account that wrote them, and clearing caches keeps them
+- **App lock:** it now covers the whole app until you unlock it
+- **Loading:** posts and subreddits load when Reddit answers with a web page instead of data. If your Reddit session expires, you see an error instead of signed-out posts
+- **Crash:** certain Reddit links in a feed no longer crash the app
+- **Images and GIFs:** saving and sharing keep the original file, so GIFs stay animated, as do GIFs you upload
+- **Media:** more Streamable, Redgifs and YouTube links play in the app. A video you pause in full screen stays paused
+- **Spoilers:** spoiler posts are blurred everywhere, and one tap uncovers them
+- **Reddit links:** share links and short `redd.it` links open in Helio, and the Safari extension's "Open in Helio" banner works again
+- **Restricted communities:** Helio shows Reddit's warning for gated subreddits, and tells you if your account is suspended
+- **iPhone Duo:** the image viewer fits the folded screen, and the search field fills the feed pane when the phone is open
+
+### Removed
+- Importing read history from Apollo. Your existing read history isn't affected.
+
+### Before you update
+- **Mac:** sign in to Reddit once more after updating from 0.2.0. Helio remembers it from then on.
+- Helio upgrades its local database the first time 0.3.0 opens. Going back to 0.2.0 after that hasn't been tested.
+
+**Full release notes:** https://github.com/sozercan/helio/releases/tag/v0.3.0]]></description>
       <enclosure url="https://github.com/sozercan/helio/releases/download/v0.3.0/Helio-0.3.0-mac.zip" length="37183888" type="application/octet-stream" sparkle:edSignature="bw/D3j33PCmygxb3XUreUyUGNMSWQSH6gXRsXwU7bbhExx/iod+argZnDpqbIG0ptwhtXKLwsa95pgzABfu4Aw=="/>
     </item>
   </channel>
