@@ -72,7 +72,9 @@ struct LoopingVideo: View {
         playback?.player.pause()
       }
       .onChange(of: scenePhase) { _, phase in
-        if phase == .active, isVisible {
+        if phase == .background {
+          playback?.player.pause()
+        } else if phase == .active, isVisible {
           playback?.player.play()
         }
       }

@@ -3,10 +3,6 @@ import Nuke
 import SwiftUI
 
 struct GalleryThumb: View, Equatable {
-  static func == (lhs: GalleryThumb, rhs: GalleryThumb) -> Bool {
-    lhs.image == rhs.image && lhs.image.videoURL == rhs.image.videoURL && lhs.width == rhs.width && lhs.height == rhs.height && lhs.cornerRadius == rhs.cornerRadius
-  }
-
   var cornerRadius: Double
   var width: CGFloat
   var height: CGFloat

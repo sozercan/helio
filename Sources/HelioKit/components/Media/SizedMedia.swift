@@ -17,9 +17,14 @@ struct SizedMedia: Equatable {
     .sorted { $0.width < $1.width }
   }
 
-  static func width(filling side: Double, size: MediaSize?) -> Double {
-    guard let size else { return side }
-    return side * max(1, size.width / size.height)
+  static func width(filling cell: CGSize, size: MediaSize?) -> Double {
+    guard let size else { return cell.width }
+    return max(cell.width, cell.height * size.width / size.height)
+  }
+
+  static func width(fitting size: MediaSize?, contentWidth: Double, height: Double) -> Double {
+    guard let size else { return contentWidth }
+    return min(contentWidth, height * size.width / size.height)
   }
 }
 

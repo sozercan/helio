@@ -7,7 +7,7 @@ import YouTubePlayerKit
 
 struct ImgExtracted: Equatable, Identifiable {
   static func == (lhs: ImgExtracted, rhs: ImgExtracted) -> Bool {
-    lhs.id == rhs.id && lhs.size == rhs.size
+    lhs.id == rhs.id && lhs.size == rhs.size && lhs.request.url == rhs.request.url && lhs.posterURL == rhs.posterURL && lhs.videoURL == rhs.videoURL && lhs.previewURLs == rhs.previewURLs
   }
 
   let url: URL
@@ -219,12 +219,25 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
   return nil
 }
 
-func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
+private struct MediaSpace {
+  let compact: Bool
+  let contentWidth: Double
+  let windowHeight: Double
+  let displayScale: Double
+
+  func uncroppedWidth(of size: MediaSize?) -> Double {
+    let isCapped = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage != .original && windowHeight > 0
+    return isCapped ? SizedMedia.width(fitting: size, contentWidth: contentWidth, height: windowHeight) : contentWidth
+  }
+}
+
+func mediaExtractor(compact: Bool, contentWidth: Double, windowHeight: Double = .infinity, displayScale: Double = CGFloat.screenScale, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
   guard !data.is_self, data.crosspostOriginal == nil else { return nil }
 
   let contentWidth = contentWidth - ((theme?.postLinks.theme.innerPadding.horizontal ?? 0) * 2) - ((theme?.postLinks.theme.outerHPadding ?? 0) * 2)
+  let space = MediaSpace(compact: compact, contentWidth: contentWidth, windowHeight: windowHeight, displayScale: displayScale)
 
-  if let gallery = extractGalleryImages(data, compact: compact, contentWidth: contentWidth) {
+  if let gallery = extractGalleryImages(data, in: space) {
     return .imgs(gallery)
   }
 
@@ -250,11 +263,11 @@ func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme
 
   if let url = directImageURL(data) {
     let source = data.preview?.images?.first?.source
-    return .imgs([extractSingleImage(data, url: url, size: MediaSize(width: source?.width, height: source?.height), compact: compact, contentWidth: contentWidth)])
+    return .imgs([extractSingleImage(data, url: url, size: MediaSize(width: source?.width, height: source?.height), in: space)])
   }
 
   if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let rawSrc = image.url, !rawSrc.contains("external-preview"), let imgURL = rootURL(rawSrc.replacing("/preview.", with: "/i.").escape) ?? loadableMediaURL(rawSrc.escape), let width = image.width, let height = image.height {
-    return .imgs([extractSingleImage(data, url: imgURL, size: MediaSize(width: width, height: height), compact: compact, contentWidth: contentWidth, compactThumbnailsGIFs: true)])
+    return .imgs([extractSingleImage(data, url: imgURL, size: MediaSize(width: width, height: height), in: space, compactThumbnailsGIFs: true)])
   }
 
   if VIDEOS_FORMATS.contains(where: { data.url.hasSuffix($0) }), let url = URL(string: data.url) {
@@ -268,12 +281,14 @@ func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme
   return extractLink(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata)
 }
 
-private func extractSingleImage(_ data: PostData, url: URL, size: MediaSize?, compact: Bool, contentWidth: Double, compactThumbnailsGIFs: Bool = false) -> ImgExtracted {
+private func extractSingleImage(_ data: PostData, url: URL, size: MediaSize?, in space: MediaSpace, compactThumbnailsGIFs: Bool = false) -> ImgExtracted {
+  let compact = space.compact
+  let contentWidth = compact ? space.contentWidth : space.uncroppedWidth(of: size)
   let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: size != nil, compactThumbnailsGIFs: compactThumbnailsGIFs)
   let preview = data.preview?.images?.first
   let previews = SizedMedia.uncropped(preview?.resolutions ?? [], of: size)
-  let widthShown = compact ? SizedMedia.width(filling: scaledCompactModeThumbSize(), size: size) : contentWidth
-  let pixels = widthShown * CGFloat.screenScale
+  let widthShown = compact ? SizedMedia.width(filling: CGSize(scaledCompactModeThumbSize()), size: size) : contentWidth
+  let pixels = widthShown * space.displayScale
   let sizedURL = previews.smallest(covering: pixels)?.url
   let isGIF = url.isGIF
   let videoURL: URL? = if isGIF, let mp4 = preview?.variants?.mp4 {
@@ -314,10 +329,12 @@ extension URL {
   }
 }
 
-private func extractGalleryImages(_ data: PostData, compact: Bool, contentWidth: Double) -> [ImgExtracted]? {
+private func extractGalleryImages(_ data: PostData, in space: MediaSpace) -> [ImgExtracted]? {
   guard data.is_gallery == true, let galleryData = data.gallery_data?.items, let metadata = data.media_metadata else {
     return nil
   }
+  let compact = space.compact
+  let contentWidth = space.contentWidth
   let halfWidth = (contentWidth - ImageMediaPost.gallerySpacing) / 2
   let sizes = [
     1: [0: contentWidth],
@@ -351,7 +368,9 @@ private func extractGalleryImages(_ data: PostData, compact: Bool, contentWidth:
     }
     let isGIF = resolved.url.isGIF
     let previews = SizedMedia.uncropped((itemMeta.p ?? []).map { PreviewImg(url: $0.u, width: $0.x, height: $0.y, id: nil) }, of: resolved.size)
-    let sizedURL = previews.smallest(covering: SizedMedia.width(filling: sizeSimple, size: resolved.size) * CGFloat.screenScale)?.url
+    let cell = CGSize(width: sizeSimple, height: compact ? sizeSimple : halfWidth)
+    let widthShown = galleryData.count == 1 && !compact ? space.uncroppedWidth(of: resolved.size) : SizedMedia.width(filling: cell, size: resolved.size)
+    let sizedURL = previews.smallest(covering: widthShown * space.displayScale)?.url
     return ImgExtracted(
       url: resolved.url,
       size: resolved.size,
