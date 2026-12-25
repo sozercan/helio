@@ -19,8 +19,8 @@ extension Post {
 }
 
 extension PostSurface {
-  static func fixture(_ width: Double = 400, windowHeight: Double = 844) -> PostSurface {
-    PostSurface(width: width, windowHeight: windowHeight)
+  static func fixture(_ width: Double = 400, windowHeight: Double = 844, displayScale: Double = 3) -> PostSurface {
+    PostSurface(width: width, windowHeight: windowHeight, displayScale: displayScale)
   }
 }
 

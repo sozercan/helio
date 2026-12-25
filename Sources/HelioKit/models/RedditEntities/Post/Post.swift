@@ -91,8 +91,8 @@ extension Post {
 
       self.helioData?.permaURL = URL(string: "https://reddit.com\(data.permalink.urlEncoded)")
 
-      let extractedMedia = mediaExtractor(compact: compact, contentWidth: surface.width, heightLimit: surface.mediaHeightLimit, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
-      let extractedMediaForcedNormal = compact ? mediaExtractor(compact: false, contentWidth: surface.width, heightLimit: surface.mediaHeightLimit, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata) : extractedMedia
+      let extractedMedia = mediaExtractor(compact: compact, contentWidth: surface.width, heightLimit: surface.mediaHeightLimit, displayScale: surface.displayScale, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
+      let extractedMediaForcedNormal = compact ? mediaExtractor(compact: false, contentWidth: surface.width, heightLimit: surface.mediaHeightLimit, displayScale: surface.displayScale, data, theme: theme, fetchLinkMetadata: fetchLinkMetadata) : extractedMedia
 
       let previousMedia = self.helioData?.extractedMediaForcedNormal
       self.helioData?.extractedMedia = extractedMedia

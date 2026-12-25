@@ -442,7 +442,7 @@ private struct FeedSurfaceSync: View {
   @Environment(\.windowMetrics) private var windowMetrics
 
   var body: some View {
-    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
+    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
     Color.clear
       .allowsHitTesting(false)
       .accessibilityHidden(true)

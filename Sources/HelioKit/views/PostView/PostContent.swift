@@ -75,7 +75,7 @@ struct PostContent: View, Equatable {
   }
 
   private var surface: PostSurface {
-    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
+    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
   }
 
   @ViewBuilder
