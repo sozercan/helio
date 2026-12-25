@@ -500,6 +500,36 @@ struct MediaExtractorTests {
     #expect(try fetched(1, 0) == 960)
   }
 
+  @Test func sizesAGalleryByTheImagesItCanShow() throws {
+    let sizes: [[String: Any]] = [320, 640, 960, 1080].map { ["x": $0, "y": $0, "u": "https://preview.redd.it/a.jpg?width=\($0)&amp;s=sig"] }
+    let media = try extract([
+      "is_gallery": true,
+      "gallery_data": ["items": [["media_id": "missing", "id": 1], ["media_id": "shown", "id": 2]]],
+      "media_metadata": ["shown": ["status": "valid", "e": "Image", "m": "image/jpg", "p": sizes, "s": ["x": 3000, "y": 3000]]],
+    ])
+    guard case let .imgs(images) = media else { Issue.record("expected images, got \(String(describing: media))")
+      return
+    }
+    #expect(images.map { fetchedWidth($0.request.url) } == [960])
+  }
+
+  @Test func sizesFeedImagesForTheWholeRowWhenTheyRunEdgeToEdge() throws {
+    var theme = defaultTheme
+    theme.postLinks.theme.outerHPadding = 0
+    theme.postLinks.theme.innerPadding.horizontal = 16
+    let data = try postData([
+      "url": "https://i.redd.it/abc.jpg",
+      "preview": ["images": [["source": ["url": "https://preview.redd.it/abc.jpg?s=sig", "width": 4000, "height": 3000], "resolutions": sizes("abc.jpg", format: "pjpg", width: 4000, height: 3000)]]],
+    ])
+    func fetched() -> Double? {
+      guard case let .imgs(images) = mediaExtractor(compact: false, contentWidth: 416, displayScale: 2, data, theme: theme) else { return nil }
+      return fetchedWidth(images.first?.request.url)
+    }
+    #expect(fetched() == 960)
+    theme.postLinks.theme.outerHPadding = 8
+    #expect(fetched() == 640)
+  }
+
   @Test func recognizesGIFsByPathExtension() throws {
     #expect(try #require(URL(string: "https://i.redd.it/abc.gif")?.isGIF))
     #expect(try #require(URL(string: "https://i.redd.it/abc.GIF")?.isGIF))
