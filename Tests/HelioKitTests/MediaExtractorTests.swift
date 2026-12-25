@@ -372,7 +372,7 @@ struct MediaExtractorTests {
       "url": "https://i.redd.it/abc.jpg",
       "preview": ["images": [["source": ["url": "https://preview.redd.it/abc.jpg?s=sig", "width": 3000, "height": 4500], "resolutions": sizes("abc.jpg", format: "pjpg", width: 3000, height: 4500)]]],
     ])
-    guard case let .imgs(tall) = mediaExtractor(compact: false, contentWidth: 800, displayScale: 2, data), case let .imgs(capped) = mediaExtractor(compact: false, contentWidth: 800, windowHeight: 600, displayScale: 2, data) else {
+    guard case let .imgs(tall) = mediaExtractor(compact: false, contentWidth: 800, displayScale: 2, data), case let .imgs(capped) = mediaExtractor(compact: false, contentWidth: 800, heightLimit: 600, displayScale: 2, data) else {
       Issue.record("expected images")
       return
     }
@@ -384,7 +384,7 @@ struct MediaExtractorTests {
       "gallery_data": ["items": [["media_id": "only", "id": 1]]],
       "media_metadata": ["only": ["status": "valid", "e": "Image", "m": "image/jpg", "p": [["x": 640, "y": 960, "u": "https://preview.redd.it/only.jpg?width=640&amp;s=sig"]], "s": ["x": 3000, "y": 4500]]],
     ])
-    guard case let .imgs(only) = mediaExtractor(compact: false, contentWidth: 800, windowHeight: 600, displayScale: 2, gallery) else {
+    guard case let .imgs(only) = mediaExtractor(compact: false, contentWidth: 800, heightLimit: 600, displayScale: 2, gallery) else {
       Issue.record("expected images")
       return
     }

@@ -223,22 +223,21 @@ private struct MediaSpace {
   let compact: Bool
   let contentWidth: Double
   let widestShown: Double
-  let windowHeight: Double
+  let heightLimit: Double
   let displayScale: Double
 
   func uncroppedWidth(of size: MediaSize?, in width: Double) -> Double {
-    let isCapped = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage != .original && windowHeight > 0
-    return isCapped ? SizedMedia.width(fitting: size, contentWidth: width, height: windowHeight) : width
+    SizedMedia.width(fitting: size, contentWidth: width, height: heightLimit)
   }
 }
 
-func mediaExtractor(compact: Bool, contentWidth: Double, windowHeight: Double = .infinity, displayScale: Double = CGFloat.screenScale, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
+func mediaExtractor(compact: Bool, contentWidth: Double, heightLimit: Double = .infinity, displayScale: Double = CGFloat.screenScale, _ data: PostData, theme: HelioTheme? = nil, fetchLinkMetadata: Bool = true) -> MediaExtractedType? {
   guard !data.is_self, data.crosspostOriginal == nil else { return nil }
 
   let rowWidth = contentWidth
   let contentWidth = contentWidth - ((theme?.postLinks.theme.innerPadding.horizontal ?? 0) * 2) - ((theme?.postLinks.theme.outerHPadding ?? 0) * 2)
   let isFullBleed = theme?.postLinks.theme.outerHPadding == 0
-  let space = MediaSpace(compact: compact, contentWidth: contentWidth, widestShown: isFullBleed ? rowWidth : contentWidth, windowHeight: windowHeight, displayScale: displayScale)
+  let space = MediaSpace(compact: compact, contentWidth: contentWidth, widestShown: isFullBleed ? rowWidth : contentWidth, heightLimit: heightLimit, displayScale: displayScale)
 
   if let gallery = extractGalleryImages(data, in: space) {
     return .imgs(gallery)

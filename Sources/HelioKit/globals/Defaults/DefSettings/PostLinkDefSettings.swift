@@ -55,6 +55,10 @@ enum MediaHeightLimit: Hashable, Codable {
     try container.encode(stored)
   }
 
+  var isCap: Bool {
+    self != .original
+  }
+
   private var stored: Double {
     switch self {
     case .original: Self.storedOriginal

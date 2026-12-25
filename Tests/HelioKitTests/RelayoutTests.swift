@@ -133,6 +133,30 @@ struct RelayoutTests {
     #expect(after.thumbnailRequest.processors.map(\.identifier) != before.thumbnailRequest.processors.map(\.identifier))
   }
 
+  @Test func removingTheHeightCapFetchesASharperImage() throws {
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    let sizes: [[String: Any]] = [108, 216, 320, 640, 960, 1080].map { ["url": "https://preview.redd.it/tall.jpg?width=\($0)&s=sig", "width": $0, "height": $0 * 3 / 2] }
+    json["url"] = "https://i.redd.it/tall.jpg"
+    json["preview"] = ["images": [["source": ["url": "https://preview.redd.it/tall.jpg?s=sig", "width": 3000, "height": 4500], "resolutions": sizes]]]
+    let post = Post(id: "tall")
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    post.data = data
+    let capped = PostSurface(width: 2000, windowHeight: 300, capsMediaHeight: true)
+    let uncapped = PostSurface(width: 2000, windowHeight: 300, capsMediaHeight: false)
+    func fetched(_ media: MediaExtractedType?) -> URL? {
+      guard case let .imgs(images) = media else { return nil }
+      return images.first?.request.url
+    }
+
+    post.setupHelioData(surface: capped, theme: theme, fetchAvatar: false)
+    #expect(fetched(post.helioData?.extractedMedia)?.host() == "preview.redd.it")
+    #expect(fetched(post.pageLayout(on: capped, theme: theme)?.media)?.host() == "preview.redd.it")
+
+    #expect(fetched(post.pageLayout(on: uncapped, theme: theme)?.media)?.host() == "i.redd.it")
+    post.relayout(on: uncapped, theme: theme)
+    #expect(fetched(post.helioData?.extractedMedia)?.host() == "i.redd.it")
+  }
+
   @Test func relayoutForAnotherPresentationRecomputes() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)

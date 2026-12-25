@@ -54,12 +54,12 @@ extension Post {
     guard mediaChanged || titleChanged else { return }
     if mediaChanged {
       if (compactChanged && helioData.extractedMedia?.dependsOnCompact == true) || helioData.extractedMedia?.dependsOnWidth == true {
-        helioData.extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, windowHeight: surface.windowHeight, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+        helioData.extractedMedia = mediaExtractor(compact: compact, contentWidth: contentWidth, heightLimit: surface.mediaHeightLimit, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
       } else {
         helioData.extractedMedia = helioData.extractedMedia?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
       if helioData.extractedMediaForcedNormal?.dependsOnWidth == true {
-        helioData.extractedMediaForcedNormal = mediaExtractor(compact: false, contentWidth: contentWidth, windowHeight: surface.windowHeight, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
+        helioData.extractedMediaForcedNormal = mediaExtractor(compact: false, contentWidth: contentWidth, heightLimit: surface.mediaHeightLimit, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
       } else {
         helioData.extractedMediaForcedNormal = helioData.extractedMediaForcedNormal?.relayoutingParts(contentWidth: contentWidth, theme: theme)
       }
@@ -100,7 +100,7 @@ extension Post {
     if let layout = helioData.pageLayout, layout.key == key {
       return layout
     }
-    let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, windowHeight: surface.windowHeight, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
+    let media = source?.dependsOnWidth == true ? mediaExtractor(compact: false, contentWidth: contentWidth, heightLimit: surface.mediaHeightLimit, data, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata) : source?.relayoutingParts(contentWidth: contentWidth, theme: theme)
     let original = Self.crosspostOriginal(of: data, account: helioData.account, surface: surface.crosspostOnPage, theme: theme, fetchLinkMetadata: helioData.fetchesLinkMetadata)
     if let original, let previous = helioData.pageLayout, previous.key.original == key.original, let pageOwned = previous.crosspostOriginal, pageOwned.id == original.id {
       original.data = pageOwned.data
@@ -150,7 +150,7 @@ private struct RelayoutPostsModifier: ViewModifier {
   @Environment(\.windowMetrics) private var windowMetrics
 
   func body(content: Content) -> some View {
-    let surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, secondary: secondary)
+    let surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap, secondary: secondary)
     return content
       .onChange(of: dynamicTypeSize) { _, size in
         ContentTextScale.dynamicTypeSize = size
