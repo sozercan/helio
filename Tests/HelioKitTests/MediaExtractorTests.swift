@@ -321,6 +321,134 @@ struct MediaExtractorTests {
     #expect(stills.first?.posterURL == nil)
   }
 
+  private func sizes(_ path: String, format: String, width: Int, height: Int, cropped: Bool = false) -> [[String: Any]] {
+    [108, 216, 320, 640, 960, 1080].map { option in
+      ["url": "https://preview.redd.it/\(path)?width=\(option)&amp;format=\(format)&amp;s=sig", "width": option, "height": cropped ? option * 2 : option * height / width]
+    }
+  }
+
+  private func fetchedWidth(_ url: URL?) -> Double? {
+    url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?.queryItems?.first { $0.name == "width" }?.value.flatMap(Double.init)
+  }
+
+  private func singleImage(_ overrides: [String: Any]) throws -> ImgExtracted {
+    let media = try extract(overrides)
+    guard case let .imgs(images) = media else { throw URLError(.badURL) }
+    return try #require(images.first)
+  }
+
+  @Test func picksTheSmallestSizeThatStaysSharp() {
+    let options = [1080, 320, 640].map { PreviewImg(url: "https://preview.redd.it/a.jpg?width=\($0)", width: $0, height: $0 / 2, id: nil) }
+    let sized = SizedMedia.uncropped(options, of: MediaSize(width: 4000, height: 2000))
+    #expect(sized.map(\.width) == [320, 640, 1080])
+    #expect(sized.smallest(covering: 640)?.width == 640)
+    #expect(sized.smallest(covering: 700)?.width == 640)
+    #expect(sized.smallest(covering: 900)?.width == 1080)
+    #expect(sized.smallest(covering: 1206)?.width == 1080)
+    #expect(sized.smallest(covering: 1400) == nil)
+    #expect(sized.smallest(covering: 0) == nil)
+    #expect(SizedMedia.width(filling: 100, size: MediaSize(width: 300, height: 100)) == 300)
+    #expect(SizedMedia.width(filling: 100, size: MediaSize(width: 100, height: 300)) == 100)
+  }
+
+  @Test func fetchesASizedImageButKeepsTheOriginalForSaving() throws {
+    let image = try singleImage([
+      "url": "https://i.redd.it/abc.jpg",
+      "preview": ["images": [["source": ["url": "https://preview.redd.it/abc.jpg?s=sig", "width": 4000, "height": 3000], "resolutions": sizes("abc.jpg", format: "pjpg", width: 4000, height: 3000)]]],
+    ])
+    #expect(image.url.absoluteString == "https://i.redd.it/abc.jpg")
+    let width = try #require(fetchedWidth(image.request.url))
+    #expect(width >= min(1080, 400 * CGFloat.screenScale * SizedMedia.acceptableSharpness))
+    #expect(image.request.url?.query?.contains("s=sig") == true)
+    #expect(image.previewURLs.count == 6)
+    #expect(image.videoURL == nil)
+  }
+
+  @Test func fetchesTheOriginalWhenRedditCropsItsSizesOrHasNone() throws {
+    let source: [String: Any] = ["url": "https://preview.redd.it/tall.jpg?s=sig", "width": 1000, "height": 9000]
+    let cropped = try singleImage([
+      "url": "https://i.redd.it/tall.jpg",
+      "preview": ["images": [["source": source, "resolutions": sizes("tall.jpg", format: "pjpg", width: 1000, height: 9000, cropped: true)]]],
+    ])
+    #expect(cropped.request.url == cropped.url)
+    #expect(cropped.previewURLs.isEmpty)
+
+    let unsized = try singleImage(["url": "https://i.redd.it/tall.jpg", "preview": ["images": [["source": source]]]])
+    #expect(unsized.request.url == unsized.url)
+  }
+
+  @Test func findsTheLargestSizeAlreadyDownloaded() async throws {
+    let name = "previews-\(UUID().uuidString)"
+    let cache = try DataCache(name: name)
+    defer { try? FileManager.default.removeItem(at: cache.path) }
+    let pipeline = ImagePipeline { $0.dataCache = cache }
+    let urls = try [320, 640, 1080].map { try #require(URL(string: "https://preview.redd.it/a.jpg?width=\($0)&s=sig")) }
+    #expect(await largestCachedImage(of: urls, in: pipeline) == nil)
+    for url in urls.dropLast() {
+      pipeline.cache.storeCachedData(Data("image".utf8), for: ImageRequest(url: url))
+    }
+    #expect(await largestCachedImage(of: urls, in: pipeline) == urls[1])
+  }
+
+  @Test func playsAGIFAsRedditsVideoAndKeepsTheGIF() throws {
+    let source: [String: Any] = ["url": "https://preview.redd.it/abc.gif?format=png8&amp;s=sig", "width": 1200, "height": 900]
+    let mp4: [String: Any] = ["source": ["url": "https://preview.redd.it/abc.gif?format=mp4&amp;s=full", "width": 1200, "height": 900], "resolutions": sizes("abc.gif", format: "mp4", width: 1200, height: 900)]
+    let gif = try singleImage([
+      "url": "https://i.redd.it/abc.gif",
+      "preview": ["images": [["source": source, "resolutions": sizes("abc.gif", format: "png8", width: 1200, height: 900), "variants": ["mp4": mp4]]]],
+    ])
+    #expect(gif.url.absoluteString == "https://i.redd.it/abc.gif")
+    #expect(gif.request.url == gif.url)
+    #expect(gif.videoURL?.query?.contains("format=mp4&s=sig") == true)
+    #expect(gif.posterURL?.query?.contains("format=png8") == true)
+    #expect(gif.prefetchRequest?.url == gif.posterURL)
+
+    let withoutVideo = try singleImage(["url": "https://i.redd.it/abc.gif", "preview": ["images": [["source": source, "variants": [String: Any]()]]]])
+    #expect(withoutVideo.videoURL == nil)
+    #expect(withoutVideo.prefetchRequest?.url == withoutVideo.url)
+  }
+
+  @Test func sizesGalleryImagesAndPlaysGalleryGIFsAsVideo() throws {
+    func previews(_ id: String, _ height: Int) -> [[String: Any]] {
+      [108, 216, 320, 640, 960, 1080].map { ["x": $0, "y": $0 * height / 2000, "u": "https://preview.redd.it/\(id)?width=\($0)&amp;s=sig"] }
+    }
+    let media = try extract([
+      "is_gallery": true,
+      "gallery_data": ["items": [["media_id": "still", "id": 1], ["media_id": "moving", "id": 2]]],
+      "media_metadata": [
+        "still": ["status": "valid", "e": "Image", "m": "image/jpg", "p": previews("still.jpg", 1000), "s": ["x": 2000, "y": 1000, "u": "https://preview.redd.it/still.jpg?s=sig"]],
+        "moving": ["status": "valid", "e": "AnimatedImage", "m": "image/gif", "p": previews("moving.gif", 2000), "s": ["x": 2000, "y": 2000, "gif": "https://i.redd.it/moving.gif", "mp4": "https://preview.redd.it/moving.gif?format=mp4&amp;s=sig"]],
+      ],
+    ])
+    guard case let .imgs(images) = media else { Issue.record("expected images, got \(String(describing: media))")
+      return
+    }
+    #expect(images.map(\.url.absoluteString) == ["https://i.redd.it/still.jpg", "https://i.redd.it/moving.gif"])
+    let stillWidth = try #require(fetchedWidth(images[0].request.url))
+    #expect(stillWidth >= min(1080, 196 * 2 * CGFloat.screenScale * SizedMedia.acceptableSharpness))
+    #expect(images[0].videoURL == nil)
+    #expect(images[1].videoURL?.absoluteString == "https://preview.redd.it/moving.gif?format=mp4&s=sig")
+    #expect(images[1].request.url == images[1].url)
+  }
+
+  @Test func sizesTheThirdOfThreeGalleryImagesForTheFullWidth() throws {
+    let ids = ["a", "b", "c"]
+    let sizes: [[String: Any]] = [108, 216, 320, 640, 960, 1080].map { ["x": $0, "y": $0, "u": "https://preview.redd.it/a.jpg?width=\($0)&amp;s=sig"] }
+    let media = try extract([
+      "is_gallery": true,
+      "gallery_data": ["items": ids.enumerated().map { ["media_id": $1, "id": $0] }],
+      "media_metadata": Dictionary(uniqueKeysWithValues: ids.map { ($0, ["status": "valid", "e": "Image", "m": "image/jpg", "p": sizes, "s": ["x": 3000, "y": 3000]] as [String: Any]) }),
+    ])
+    guard case let .imgs(images) = media else { Issue.record("expected images, got \(String(describing: media))")
+      return
+    }
+    let sharpEnough = CGFloat.screenScale * SizedMedia.acceptableSharpness
+    let widths = images.map { fetchedWidth($0.request.url) }
+    #expect(widths.count == 3)
+    #expect(widths[0] == [108, 216, 320, 640, 960, 1080].first { $0 >= 196 * sharpEnough })
+    #expect(widths[2] == [108, 216, 320, 640, 960, 1080].first { $0 >= 400 * sharpEnough })
+  }
+
   @Test func recognizesGIFsByPathExtension() throws {
     #expect(try #require(URL(string: "https://i.redd.it/abc.gif")?.isGIF))
     #expect(try #require(URL(string: "https://i.redd.it/abc.GIF")?.isGIF))

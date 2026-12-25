@@ -4,18 +4,16 @@ import SwiftUI
 
 struct GalleryThumb: View, Equatable {
   static func == (lhs: GalleryThumb, rhs: GalleryThumb) -> Bool {
-    lhs.url == rhs.url && lhs.width == rhs.width && lhs.height == rhs.height && lhs.cornerRadius == rhs.cornerRadius
+    lhs.image == rhs.image && lhs.image.videoURL == rhs.image.videoURL && lhs.width == rhs.width && lhs.height == rhs.height && lhs.cornerRadius == rhs.cornerRadius
   }
 
   var cornerRadius: Double
   var width: CGFloat
   var height: CGFloat
-  var url: URL
-  var imgRequest: ImageRequest?
-  var posterURL: URL?
+  var image: ImgExtracted
 
   var body: some View {
-    URLImage(url: url, imgRequest: imgRequest, processors: [.resize(width: width)], size: CGSize(width: width, height: height), posterURL: posterURL)
+    URLImage(url: image.url, imgRequest: image.request, processors: [.resize(width: width)], size: CGSize(width: width, height: height), posterURL: image.posterURL, videoURL: image.videoURL, previewURLs: image.previewURLs)
       .scaledToFill()
       .zIndex(1)
       .allowsHitTesting(false)

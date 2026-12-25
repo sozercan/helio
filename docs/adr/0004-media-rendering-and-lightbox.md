@@ -26,6 +26,15 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
   - Static images and thumbnails use ImageIO downsampling so large images are decoded directly at display size rather than decoded full-size and redrawn smaller.
   - GIFs are excluded from ImageIO thumbnail downsampling because it strips animation frames (`compactThumbnailsGIFs` preserves compact GIF thumbnail decoding).
   - Single images resize by `contentWidth` (narrower when height-capped) rather than square `aspectFill` (used by gallery cells), avoiding multi-fold pixel/memory blowup on wide images. Compact thumbnails and images without Reddit-supplied dimensions use a square frame.
+- **Sized images instead of originals** (`SizedMedia.swift`):
+  - `ImgExtracted.url` is always the original, used by fullscreen, Save and Share. `ImgExtracted.request` is what the feed and post page fetch: the smallest size Reddit offers (108 to 1080 pixels wide) that covers at least 80% of the pixels shown. The 80% lets a full-width image on a 3x iPhone (about 1200 pixels) use 1080. Anything needing more, such as a wide post page on Mac, fetches the original.
+  - Reddit crops its sizes of very tall images to 1:2, so a size whose shape differs from the original's is ignored.
+  - The original is therefore no longer in the cache when a post or the fullscreen viewer opens. The largest size already in the cache is shown until it loads, and stays if it can't. If a sized image fails to load, the original is fetched instead.
+- **GIFs play as video** (`LoopingVideo.swift`):
+  - In the feed and on post pages a GIF plays from the mp4 Reddit makes of it (`preview.images[].variants.mp4`, or `s.mp4` in a gallery), because decoding GIF frames costs about ten times the main-thread time. It is silent, always loops, never keeps the display awake, and follows the GIF autoplay setting. A GIF without an mp4, or whose mp4 can't play, plays as a GIF.
+  - The mp4's address ends in `.gif`, so the asset is given its MIME type explicitly.
+  - It stays an image (`MediaExtractedType.imgs`), not a video, so galleries, Save and Share keep the GIF. Fullscreen shows the video while the GIF loads, then switches to the GIF, whose frames `ScrubbableGIF` decodes off the main thread.
+  - Prefetching a GIF that has an mp4 fetches only its poster.
 - **Layout stability and no-crop tall images**:
   - `MediaSize` only holds positive sizes, so a missing width or height is `nil` instead of zero. An unknown YouTube size is 16:9.
   - The media height limit is `MediaHeightLimit.original` or a percentage of the window. Settings and backups still store it as one number, where 110 means original.

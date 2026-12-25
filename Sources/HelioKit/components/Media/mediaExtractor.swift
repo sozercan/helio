@@ -14,8 +14,14 @@ struct ImgExtracted: Equatable, Identifiable {
   let size: MediaSize?
   let request: ImageRequest
   var posterURL: URL?
+  var videoURL: URL?
+  var previewURLs: [URL] = []
   var id: String {
     self.url.absoluteString
+  }
+
+  var prefetchRequest: ImageRequest? {
+    videoURL == nil ? request : posterURL.map { ImageRequest(url: $0) }
   }
 }
 
@@ -244,18 +250,11 @@ func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme
 
   if let url = directImageURL(data) {
     let source = data.preview?.images?.first?.source
-    let size = MediaSize(width: source?.width, height: source?.height)
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: size != nil)
-    let posterURL = url.isGIF ? previewPosterURL(data) : nil
-    let imgExtracted = ImgExtracted(url: url, size: size, request: ImageRequest(url: url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
-    return .imgs([imgExtracted])
+    return .imgs([extractSingleImage(data, url: url, size: MediaSize(width: source?.width, height: source?.height), compact: compact, contentWidth: contentWidth)])
   }
 
   if let images = data.preview?.images, !images.isEmpty, let image = images[0].source, let rawSrc = image.url, !rawSrc.contains("external-preview"), let imgURL = rootURL(rawSrc.replacing("/preview.", with: "/i.").escape) ?? loadableMediaURL(rawSrc.escape), let width = image.width, let height = image.height {
-    let size = MediaSize(width: width, height: height)
-    let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: imgURL, knownSize: size != nil, compactThumbnailsGIFs: true)
-    let imgExtracted = ImgExtracted(url: imgURL, size: size, request: ImageRequest(url: imgURL, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo))
-    return .imgs([imgExtracted])
+    return .imgs([extractSingleImage(data, url: imgURL, size: MediaSize(width: width, height: height), compact: compact, contentWidth: contentWidth, compactThumbnailsGIFs: true)])
   }
 
   if VIDEOS_FORMATS.contains(where: { data.url.hasSuffix($0) }), let url = URL(string: data.url) {
@@ -267,6 +266,29 @@ func mediaExtractor(compact: Bool, contentWidth: Double, _ data: PostData, theme
   }
 
   return extractLink(data, compact: compact, fetchLinkMetadata: fetchLinkMetadata)
+}
+
+private func extractSingleImage(_ data: PostData, url: URL, size: MediaSize?, compact: Bool, contentWidth: Double, compactThumbnailsGIFs: Bool = false) -> ImgExtracted {
+  let (processors, userInfo) = singleImageProcessing(compact: compact, contentWidth: contentWidth, url: url, knownSize: size != nil, compactThumbnailsGIFs: compactThumbnailsGIFs)
+  let preview = data.preview?.images?.first
+  let previews = SizedMedia.uncropped(preview?.resolutions ?? [], of: size)
+  let widthShown = compact ? SizedMedia.width(filling: scaledCompactModeThumbSize(), size: size) : contentWidth
+  let pixels = widthShown * CGFloat.screenScale
+  let sizedURL = previews.smallest(covering: pixels)?.url
+  let isGIF = url.isGIF
+  let videoURL: URL? = if isGIF, let mp4 = preview?.variants?.mp4 {
+    SizedMedia.uncropped(mp4.resolutions ?? [], of: size).smallest(covering: pixels)?.url ?? mp4.source?.url.flatMap { loadableMediaURL($0.escape) }
+  } else {
+    nil
+  }
+  return ImgExtracted(
+    url: url,
+    size: size,
+    request: ImageRequest(url: isGIF ? url : sizedURL ?? url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo),
+    posterURL: isGIF ? sizedURL ?? previewPosterURL(data) : nil,
+    videoURL: videoURL,
+    previewURLs: isGIF ? [] : previews.map(\.url),
+  )
 }
 
 private func extractLink(_ data: PostData, compact: Bool, fetchLinkMetadata: Bool) -> MediaExtractedType? {
@@ -327,12 +349,17 @@ private func extractGalleryImages(_ data: PostData, compact: Bool, contentWidth:
     } else if contentWidth != 0, !resolved.url.isGIF {
       userInfo[.thumbnailKey] = decodingFilling(sizeSimple)
     }
-    let posterURL: URL? = if resolved.url.isGIF {
-      itemMeta.p?.last?.u.flatMap { URL(string: $0.escape) }
-    } else {
-      nil
-    }
-    return ImgExtracted(url: resolved.url, size: resolved.size, request: ImageRequest(url: resolved.url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo), posterURL: posterURL)
+    let isGIF = resolved.url.isGIF
+    let previews = SizedMedia.uncropped((itemMeta.p ?? []).map { PreviewImg(url: $0.u, width: $0.x, height: $0.y, id: nil) }, of: resolved.size)
+    let sizedURL = previews.smallest(covering: SizedMedia.width(filling: sizeSimple, size: resolved.size) * CGFloat.screenScale)?.url
+    return ImgExtracted(
+      url: resolved.url,
+      size: resolved.size,
+      request: ImageRequest(url: isGIF ? resolved.url : sizedURL ?? resolved.url, processors: processors + [ImageProcessors.ScaleFixer()], userInfo: userInfo),
+      posterURL: isGIF ? sizedURL ?? itemMeta.p?.last?.u.flatMap { URL(string: $0.escape) } : nil,
+      videoURL: isGIF ? itemMeta.s?.mp4.flatMap { loadableMediaURL($0.escape) } : nil,
+      previewURLs: isGIF ? [] : previews.map(\.url),
+    )
   }
   return galleryArr.isEmpty ? nil : galleryArr
 }
@@ -457,7 +484,7 @@ private func isTrackingParameter(_ name: String) -> Bool {
   return name.hasPrefix("utm_") || ["fbclid", "gclid", "igshid", "mc_cid", "mc_eid", "ref", "ref_src"].contains(name)
 }
 
-private func loadableMediaURL(_ string: String) -> URL? {
+func loadableMediaURL(_ string: String) -> URL? {
   URL(string: string).map(loadableMediaURL)
 }
 
