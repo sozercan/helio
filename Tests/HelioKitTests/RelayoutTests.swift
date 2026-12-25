@@ -133,6 +133,54 @@ struct RelayoutTests {
     #expect(after.thumbnailRequest.processors.map(\.identifier) != before.thumbnailRequest.processors.map(\.identifier))
   }
 
+  private func tallImagePost() throws -> Post {
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    let sizes: [[String: Any]] = [108, 216, 320, 640, 960, 1080].map { ["url": "https://preview.redd.it/tall.jpg?width=\($0)&s=sig", "width": $0, "height": $0 * 3 / 2] }
+    json["url"] = "https://i.redd.it/tall.jpg"
+    json["preview"] = ["images": [["source": ["url": "https://preview.redd.it/tall.jpg?s=sig", "width": 3000, "height": 4500], "resolutions": sizes]]]
+    let post = Post(id: "tall")
+    post.data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    return post
+  }
+
+  private func fetchedURL(_ media: MediaExtractedType?) -> URL? {
+    guard case let .imgs(images) = media else { return nil }
+    return images.first?.request.url
+  }
+
+  @Test func removingTheHeightCapFetchesASharperImage() throws {
+    let post = try tallImagePost()
+    let capped = PostSurface(width: 2000, windowHeight: 300, displayScale: 3, capsMediaHeight: true)
+    let uncapped = PostSurface(width: 2000, windowHeight: 300, displayScale: 3, capsMediaHeight: false)
+
+    post.setupHelioData(surface: capped, theme: theme, fetchAvatar: false)
+    #expect(fetchedURL(post.helioData?.extractedMedia)?.host() == "preview.redd.it")
+    #expect(fetchedURL(post.pageLayout(on: capped, theme: theme)?.media)?.host() == "preview.redd.it")
+
+    #expect(fetchedURL(post.pageLayout(on: uncapped, theme: theme)?.media)?.host() == "i.redd.it")
+    post.relayout(on: uncapped, theme: theme)
+    #expect(fetchedURL(post.helioData?.extractedMedia)?.host() == "i.redd.it")
+  }
+
+  @Test func movingToASharperDisplayFetchesASharperImage() throws {
+    let post = try tallImagePost()
+    let standard = PostSurface.fixture(500, displayScale: 1)
+    let retina = PostSurface.fixture(500, displayScale: 2)
+    func width(_ media: MediaExtractedType?) throws -> Int {
+      let url = try #require(fetchedURL(media))
+      let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+      return try #require(items?.first { $0.name == "width" }?.value.flatMap(Int.init))
+    }
+
+    post.setupHelioData(surface: standard, theme: theme, fetchAvatar: false)
+    let before = try width(post.helioData?.extractedMedia)
+    #expect(try width(post.pageLayout(on: standard, theme: theme)?.media) == before)
+
+    #expect(try width(post.pageLayout(on: retina, theme: theme)?.media) > before)
+    post.relayout(on: retina, theme: theme)
+    #expect(try width(post.helioData?.extractedMedia) > before)
+  }
+
   @Test func relayoutForAnotherPresentationRecomputes() throws {
     let post = try post()
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)

@@ -20,6 +20,7 @@ struct PostContent: View, Equatable {
   @State private var youTubePlayer = PageYouTubePlayer()
   @Default(.PostPageDefSettings) private var defSettings
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
+  @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
@@ -74,14 +75,14 @@ struct PostContent: View, Equatable {
   }
 
   private var surface: PostSurface {
-    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height)
+    PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
   }
 
   @ViewBuilder
   private func details(_ data: PostData) -> some View {
     let postsTheme = selectedTheme.posts
     let isCollapsed = forceCollapse || collapsed
-    let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: CachedDefaults[.PostLinkDefSettings].blurNSFW)
+    let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: postLinkDefSettings.blurNSFW)
     let mediaVeil = veil == .nsfw ? nil : veil
     let hasHiddenSpoiler = !showSpoiler && data.selftext?.hasSpoiler == true
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)

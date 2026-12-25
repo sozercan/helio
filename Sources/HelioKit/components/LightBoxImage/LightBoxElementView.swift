@@ -16,7 +16,7 @@ struct LightBoxElementView: View {
   @Binding var isZoomed: Bool
   var body: some View {
     ZoomableScrollView(onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {
-      URLImage(url: el.url, doLiveText: doLiveText, showOverlay: showOverlay, gifScrubber: gifScrubber)
+      URLImage(url: el.url, doLiveText: doLiveText, showOverlay: showOverlay, posterURL: el.posterURL, videoURL: el.videoURL, mediaSize: el.size, previewURLs: el.previewURLs, gifScrubber: gifScrubber)
         .environment(\.lightBoxLiveText, liveText)
         .scaledToFit()
     }

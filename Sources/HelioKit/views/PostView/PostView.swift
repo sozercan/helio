@@ -88,7 +88,7 @@ struct PostView: View, Equatable {
   }
 
   private var surface: PostSurface {
-    PostSurface(width: min(windowMetrics.contentWidth, ReadableWidth.max), windowHeight: windowMetrics.size.height)
+    PostSurface(width: min(windowMetrics.contentWidth, ReadableWidth.max), windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale)
   }
 
   static func initialSort(for post: Post) -> CommentSortOption {

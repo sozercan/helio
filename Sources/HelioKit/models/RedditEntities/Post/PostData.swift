@@ -235,6 +235,16 @@ struct PreviewImgCollection: Codable, Hashable {
   let source: PreviewImg?
   let resolutions: [PreviewImg]?
   let id: String?
+  var variants: PreviewVariants?
+}
+
+struct PreviewVariants: Codable, Hashable {
+  let mp4: PreviewVariant?
+}
+
+struct PreviewVariant: Codable, Hashable {
+  let source: PreviewImg?
+  let resolutions: [PreviewImg]?
 }
 
 struct RedditVideoPreview: Codable, Hashable {

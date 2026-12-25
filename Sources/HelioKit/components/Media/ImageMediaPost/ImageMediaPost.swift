@@ -18,7 +18,7 @@ struct ImageMediaPostCompactMoreImagesOverlay: View, Equatable {
 struct ImageMediaPost: View, Equatable {
   static let gallerySpacing: CGFloat = 8
   static func == (lhs: ImageMediaPost, rhs: ImageMediaPost) -> Bool {
-    lhs.postTitle == rhs.postTitle && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius
+    lhs.postTitle == rhs.postTitle && lhs.images == rhs.images && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius
   }
 
   var fullPage = false
@@ -61,7 +61,7 @@ struct ImageMediaPost: View, Equatable {
 
         let capped = !compact && img.size != nil && finalHeight < propHeight - 1
         let thumbWidth = compact ? scaledCompactModeThumbSize() : capped ? contentWidth * finalHeight / propHeight : contentWidth
-        GalleryThumb(cornerRadius: capped ? 0 : cornerRadius, width: thumbWidth, height: compact ? scaledCompactModeThumbSize() : finalHeight, url: img.url, imgRequest: !images.isEmpty ? images[0].request : nil, posterURL: img.posterURL)
+        GalleryThumb(cornerRadius: capped ? 0 : cornerRadius, width: thumbWidth, height: compact ? scaledCompactModeThumbSize() : finalHeight, image: img)
           .equatable()
           .frame(width: capped ? contentWidth : nil)
           .background(capped ? Color.primary.opacity(0.06) : .clear)
@@ -80,12 +80,12 @@ struct ImageMediaPost: View, Equatable {
         let height = width
         VStack(spacing: ImageMediaPost.gallerySpacing) {
           HStack(spacing: ImageMediaPost.gallerySpacing) {
-            GalleryThumb(cornerRadius: cornerRadius, width: compact ? scaledCompactModeThumbSize() : width, height: compact ? scaledCompactModeThumbSize() : height, url: images[0].url, imgRequest: !images.isEmpty ? images[0].request : nil, posterURL: images[0].posterURL)
+            GalleryThumb(cornerRadius: cornerRadius, width: compact ? scaledCompactModeThumbSize() : width, height: compact ? scaledCompactModeThumbSize() : height, image: images[0])
               .equatable()
               .onTapGesture { open(0) }
               .mediaImageAccessibility(postTitle, index: 0, count: images.count)
 
-            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[1].url, imgRequest: images.count > 1 ? images[1].request : nil, posterURL: images[1].posterURL)
+            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: images[1])
               .equatable()
               .onTapGesture { open(1) }
               .mediaImageAccessibility(postTitle, index: 1, count: images.count)
@@ -93,12 +93,12 @@ struct ImageMediaPost: View, Equatable {
 
           if images.count > 2 {
             HStack(spacing: ImageMediaPost.gallerySpacing) {
-              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, url: images[2].url, imgRequest: images.count > 2 ? images[2].request : nil, posterURL: images[2].posterURL)
+              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, image: images[2])
                 .equatable()
                 .onTapGesture { open(2) }
                 .mediaImageAccessibility(postTitle, index: 2, count: images.count)
               if images.count == 4 {
-                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, url: images[3].url, imgRequest: images.count > 3 ? images[3].request : nil, posterURL: images[3].posterURL)
+                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: images[3])
                   .equatable()
                   .onTapGesture { open(3) }
                   .mediaImageAccessibility(postTitle, index: 3, count: images.count)

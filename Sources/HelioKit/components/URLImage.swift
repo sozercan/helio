@@ -35,7 +35,7 @@ final class GIFAutoplayPolicy {
 
 struct URLImage: View, Equatable {
   static func == (lhs: URLImage, rhs: URLImage) -> Bool {
-    lhs.url == rhs.url && lhs.imgRequest?.url == rhs.imgRequest?.url && lhs.showOverlay == rhs.showOverlay && lhs.gifScrubber === rhs.gifScrubber
+    lhs.url == rhs.url && lhs.imgRequest?.url == rhs.imgRequest?.url && lhs.showOverlay == rhs.showOverlay && lhs.gifScrubber === rhs.gifScrubber && lhs.posterURL == rhs.posterURL && lhs.videoURL == rhs.videoURL && lhs.mediaSize == rhs.mediaSize && lhs.previewURLs == rhs.previewURLs
   }
 
   let url: URL
@@ -45,8 +45,12 @@ struct URLImage: View, Equatable {
   var processors: [ImageProcessing]?
   var size: CGSize?
   var posterURL: URL?
+  var videoURL: URL?
+  var mediaSize: MediaSize?
+  var previewURLs: [URL] = []
   var gifScrubber: GIFScrubber?
   var hideErrorOverlay: Bool = false
+  @State private var failedVideoURL: URL?
 
   var body: some View {
     image.accessibilityIgnoresInvertColors()
@@ -54,6 +58,29 @@ struct URLImage: View, Equatable {
 
   private var shouldAutoplayGIF: Bool {
     gifScrubber != nil || GIFAutoplayPolicy.shared.enabled
+  }
+
+  private var playableVideoURL: URL? {
+    videoURL == failedVideoURL ? nil : videoURL
+  }
+
+  private func loopingVideo(_ videoURL: URL) -> some View {
+    LoopingVideo(url: videoURL, posterURL: posterURL) { failedVideoURL = videoURL }
+      .id(videoURL)
+  }
+
+  private func originalImage(retrying request: ImageRequest) -> some View {
+    LazyImageOpt(request: ImageRequest(url: url, processors: request.processors, userInfo: request.userInfo)) { state in
+      if let image = state.image {
+        image
+          .resizable()
+          .scaledToFill()
+          .frame(width: size?.width, height: size?.height)
+      } else {
+        CachedPreview(urls: previewURLs, size: size) { EmptyView() }
+      }
+    }
+    .onDisappear(.cancel)
   }
 
   @ViewBuilder
@@ -79,6 +106,9 @@ struct URLImage: View, Equatable {
         }
         .onDisappear(.cancel)
         .processors(processors)
+      } else if gifScrubber == nil, let playableVideoURL {
+        loopingVideo(playableVideoURL)
+          .frame(width: size?.width, height: size?.height)
       } else {
         LazyImageOpt(url: url) { state in
           if let imageData = state.imageContainer?.data {
@@ -91,6 +121,9 @@ struct URLImage: View, Equatable {
                 .scaledToFit()
                 .frame(width: size?.width, height: size?.height)
             }
+          } else if let playableVideoURL, let mediaSize {
+            loopingVideo(playableVideoURL)
+              .aspectRatio(mediaSize.cgSize, contentMode: .fit)
           } else if state.error != nil {
             if !hideErrorOverlay {
               Color.red.opacity(0.1)
@@ -126,6 +159,10 @@ struct URLImage: View, Equatable {
                 .scaledToFill()
                 .frame(width: size?.width, height: size?.height)
             }
+          } else if state.error != nil, imgRequest.url != url {
+            originalImage(retrying: imgRequest)
+          } else {
+            CachedPreview(urls: previewURLs.filter { $0 != imgRequest.url }, size: size) { EmptyView() }
           }
         }
         .onDisappear(.cancel)
@@ -143,13 +180,15 @@ struct URLImage: View, Equatable {
                 .frame(width: size?.width, height: size?.height)
                 .scaledToFit()
             }
-          } else if state.error != nil {
-            if !hideErrorOverlay {
-              Color.red.opacity(0.1)
-                .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
-            }
           } else {
-            URLImageLoader(size: 50).scaledToFit()
+            CachedPreview(urls: previewURLs, size: size) {
+              if state.error == nil {
+                URLImageLoader(size: 50).scaledToFit()
+              } else if !hideErrorOverlay {
+                Color.red.opacity(0.1)
+                  .overlay(Image(systemName: "xmark.circle.fill").foregroundStyle(.red))
+              }
+            }
           }
         }
         .onDisappear(.cancel)
@@ -157,6 +196,37 @@ struct URLImage: View, Equatable {
       }
     }
   }
+}
+
+private struct CachedPreview<Fallback: View>: View {
+  let urls: [URL]
+  let size: CGSize?
+  @ViewBuilder let fallback: Fallback
+  @State private var cachedURL: URL?
+
+  var body: some View {
+    ZStack {
+      if let cachedURL {
+        LazyImageOpt(request: ImageRequest(url: cachedURL, options: .returnCacheDataDontLoad)) { state in
+          if let image = state.image {
+            image
+              .resizable()
+              .aspectRatio(contentMode: size == nil ? .fit : .fill)
+              .frame(width: size?.width, height: size?.height)
+          } else if state.error != nil {
+            fallback
+          }
+        }
+      } else {
+        fallback
+      }
+    }
+    .task(id: urls) { cachedURL = await largestCachedImage(of: urls) }
+  }
+}
+
+func largestCachedImage(of urls: [URL], in pipeline: ImagePipeline = .shared) async -> URL? {
+  urls.last { pipeline.cache.containsData(for: ImageRequest(url: $0)) }
 }
 
 struct ThumbReqImage: View, Equatable {

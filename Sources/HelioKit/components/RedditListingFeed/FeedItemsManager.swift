@@ -440,7 +440,7 @@ final class FeedItemsManager {
         requests.append(avatar)
       }
       switch data.extractedMedia?.shown {
-      case let .imgs(images): requests.append(contentsOf: images.map(\.request))
+      case let .imgs(images): requests.append(contentsOf: images.compactMap(\.prefetchRequest))
       case let .link(link):
         if let image = link.imageReq {
           requests.append(image)

@@ -438,10 +438,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 private struct FeedSurfaceSync: View {
   let manager: FeedItemsManager
   let contentWidth: Double
+  @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Environment(\.windowMetrics) private var windowMetrics
 
   var body: some View {
-    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height)
+    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
     Color.clear
       .allowsHitTesting(false)
       .accessibilityHidden(true)
