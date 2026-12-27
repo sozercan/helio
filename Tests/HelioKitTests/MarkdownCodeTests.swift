@@ -113,6 +113,10 @@ struct MarkdownCodeTests {
 }
 
 struct MarkdownLinkTextTests {
+  @Test func decodesEntitiesWithoutLinksOrSpoilers() {
+    #expect(MarkdownUtil.formatForMarkdown("🌱 &lt; &gt; &Hat; a&amp;nbsp;b") == "🌱 < > ^ a b")
+  }
+
   @Test func leavesURLsAndMentionsInsideLinkTextAlone() {
     #expect(MarkdownUtil.formatForMarkdown("[see https://example.com/page](https://example.com/page)") == "[see https://example.com/page](https://example.com/page)")
     #expect(MarkdownUtil.formatForMarkdown("[ask u/someone in r/swift](https://example.com)") == "[ask u/someone in r/swift](https://example.com)")
@@ -147,6 +151,12 @@ struct MarkdownLinkTextTests {
 }
 
 struct MarkdownPlainTextTests {
+  @Test func passesUnicodeAndStandardMarkdownThroughToTheParser() {
+    let text = "Cafe\u{301} ☕️ _東京_ and `code`"
+    #expect(MarkdownUtil.formatForMarkdown(text).utf8.elementsEqual(text.utf8))
+    #expect(RedditMarkdown(text).plainText == "Cafe\u{301} ☕️ 東京 and code")
+  }
+
   @Test func copiesTheWordsTheReaderSees() {
     let text = "**Bold** and *italic* with [a link](https://example.com) and >!a secret!<\n\n> quoted"
     #expect(RedditMarkdown(text).plainText == "Bold and italic with a link and a secret\n\nquoted")
