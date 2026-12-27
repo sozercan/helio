@@ -17,33 +17,6 @@ extension RedditAPI {
     }
   }
 
-  func updateOverviewSubjectsWithAvatar(subjects: [RedditEntityType], avatarSize: Double) async {
-    let names = subjects.compactMap { subject in
-      switch subject {
-      case let .post(post): post.data?.author_fullname
-      case let .comment(comment): comment.data?.author_fullname
-      default: nil
-      }
-    }
-    let avatarsDict = await updateAvatarURL(names: names, avatarSize: avatarSize)
-    await MainActor.run {
-      for subject in subjects {
-        switch subject {
-        case let .post(post):
-          if let author = post.data?.author_fullname {
-            post.helioData?.avatarImageRequest = avatarsDict[author]
-          }
-        case let .comment(comment):
-          if let author = comment.data?.author_fullname {
-            comment.helioData?.avatarImageRequest = avatarsDict[author]
-          }
-        default:
-          break
-        }
-      }
-    }
-  }
-
   func updateCommentsWithAvatar(comments: [Comment], avatarSize: Double) async {
     guard InMemoryTheme.shared.currentTheme.comments.theme.badge.avatar.visible else { return }
     let avatarsDict = await updateAvatarURL(names: comments.compactMap { $0.data?.author_fullname }, avatarSize: avatarSize)
@@ -59,7 +32,7 @@ extension RedditAPI {
   func updatePostsWithAvatar(posts: [Post], avatarSize: Double) async {
     let theme = InMemoryTheme.shared.currentTheme
     let names = posts.compactMap { $0.data?.author_fullname }
-    let showsAvatars = theme.postLinks.theme.badge.avatar.visible || theme.posts.badge.avatar.visible
+    let showsAvatars = theme.showsPostAvatars
     guard showsAvatars || names.contains(SAMPLE_USER_AVATAR) else { return }
     let avatarsDict = await updateAvatarURL(names: showsAvatars ? names : [SAMPLE_USER_AVATAR], avatarSize: avatarSize)
     await MainActor.run {
@@ -96,5 +69,11 @@ extension RedditAPI {
     let profile_img: String?
     let profile_color: String?
     let profile_over_18: Bool?
+  }
+}
+
+extension HelioTheme {
+  var showsPostAvatars: Bool {
+    postLinks.theme.badge.avatar.visible || posts.badge.avatar.visible
   }
 }
