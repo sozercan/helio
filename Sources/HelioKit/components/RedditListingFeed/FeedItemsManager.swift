@@ -389,7 +389,7 @@ final class FeedItemsManager {
 
     let start = max(0, index - prefetchRange)
     let end = min(entities.count, index + prefetchRange + 1)
-    Post.prefetcher.startPrefetching(with: imageRequests(in: entities[start ..< end]))
+    Post.prefetcher.startPrefetching(with: Self.imageRequests(in: entities[start ..< end]))
   }
 
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
@@ -429,10 +429,10 @@ final class FeedItemsManager {
   }
 
   func elementDisappeared(entity: RedditEntityType) {
-    Post.prefetcher.stopPrefetching(with: imageRequests(in: [entity]))
+    Post.prefetcher.stopPrefetching(with: Self.imageRequests(in: [entity]))
   }
 
-  private func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
+  static func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
     var requests: [ImageRequest] = []
     for case let .post(post) in entities {
       guard let data = post.helioData else { continue }
@@ -440,7 +440,9 @@ final class FeedItemsManager {
         requests.append(avatar)
       }
       switch data.extractedMedia?.shown {
-      case let .imgs(images): requests.append(contentsOf: images.compactMap(\.prefetchRequest))
+      case let .imgs(images):
+        let thumbnails = ImageMediaPost.thumbnails(in: images, compact: data.layoutCompact ?? false)
+        requests.append(contentsOf: thumbnails.compactMap(\.prefetchRequest))
       case let .link(link):
         if let image = link.imageReq {
           requests.append(image)

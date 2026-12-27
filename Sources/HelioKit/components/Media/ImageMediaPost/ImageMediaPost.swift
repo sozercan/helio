@@ -17,6 +17,12 @@ struct ImageMediaPostCompactMoreImagesOverlay: View, Equatable {
 
 struct ImageMediaPost: View, Equatable {
   static let gallerySpacing: CGFloat = 8
+
+  static func thumbnails(in images: [ImgExtracted], compact: Bool) -> ArraySlice<ImgExtracted> {
+    if compact { return images.prefix(1) }
+    return images.count > 4 ? images.prefix(3) : images[...]
+  }
+
   static func == (lhs: ImageMediaPost, rhs: ImageMediaPost) -> Bool {
     lhs.postTitle == rhs.postTitle && lhs.images == rhs.images && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius
   }
@@ -53,9 +59,10 @@ struct ImageMediaPost: View, Equatable {
   }
 
   var body: some View {
+    let thumbnails = Self.thumbnails(in: images, compact: compact)
     VStack {
-      if images.count == 1 || compact && !images.isEmpty {
-        let img = images[0]
+      if thumbnails.count == 1 {
+        let img = thumbnails[0]
         let propHeight = (img.size ?? .square).height(fittingWidth: contentWidth)
         let finalHeight = maxMediaHeightScreenPercentage.height(propHeight, windowHeight: windowMetrics.size.height)
 
@@ -75,30 +82,30 @@ struct ImageMediaPost: View, Equatable {
             alignment: .bottomTrailing,
           )
 
-      } else if images.count > 1 {
+      } else if thumbnails.count > 1 {
         let width = ((contentWidth - 8) / 2)
         let height = width
         VStack(spacing: ImageMediaPost.gallerySpacing) {
           HStack(spacing: ImageMediaPost.gallerySpacing) {
-            GalleryThumb(cornerRadius: cornerRadius, width: compact ? scaledCompactModeThumbSize() : width, height: compact ? scaledCompactModeThumbSize() : height, image: images[0])
+            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: thumbnails[0])
               .equatable()
               .onTapGesture { open(0) }
               .mediaImageAccessibility(postTitle, index: 0, count: images.count)
 
-            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: images[1])
+            GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: thumbnails[1])
               .equatable()
               .onTapGesture { open(1) }
               .mediaImageAccessibility(postTitle, index: 1, count: images.count)
           }
 
-          if images.count > 2 {
+          if thumbnails.count > 2 {
             HStack(spacing: ImageMediaPost.gallerySpacing) {
-              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, image: images[2])
+              GalleryThumb(cornerRadius: cornerRadius, width: images.count == 3 ? contentWidth : width, height: height, image: thumbnails[2])
                 .equatable()
                 .onTapGesture { open(2) }
                 .mediaImageAccessibility(postTitle, index: 2, count: images.count)
-              if images.count == 4 {
-                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: images[3])
+              if thumbnails.count == 4 {
+                GalleryThumb(cornerRadius: cornerRadius, width: width, height: height, image: thumbnails[3])
                   .equatable()
                   .onTapGesture { open(3) }
                   .mediaImageAccessibility(postTitle, index: 3, count: images.count)
