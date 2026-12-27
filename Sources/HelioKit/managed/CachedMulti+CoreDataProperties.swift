@@ -16,11 +16,6 @@ public extension CachedMulti {
   @NSManaged var subreddits: Set<CachedSub>?
   @NSManaged var helioCredentialID: UUID?
 
-  internal convenience init(data: MultiData, context: NSManagedObjectContext, credentialID: UUID) {
-    self.init(context: context)
-    update(data, credentialID: credentialID)
-  }
-
   var subsArray: [CachedSub] {
     let set = subreddits ?? []
     return set.sorted {
@@ -28,34 +23,7 @@ public extension CachedMulti {
     }
   }
 
-  internal func getSubEntities(_ subs: [MultiSub], context: NSManagedObjectContext, credentialID: UUID) -> [CachedSub] {
-    var cachedSubs: [String: CachedSub] = [:]
-    let fetchRequest = NSFetchRequest<CachedSub>(entityName: "CachedSub")
-    fetchRequest.predicate = NSPredicate(format: "helioCredentialID == %@", credentialID as CVarArg)
-    if let results = (context.performAndWait { try? context.fetch(fetchRequest) }) {
-      for cachedSub in results {
-        context.performAndWait {
-          if let name = cachedSub.name {
-            cachedSubs[name] = cachedSub
-          }
-        }
-      }
-    }
-
-    return subs.compactMap { subData in
-      if let data = subData.data, let found = cachedSubs[data.name] {
-        return found
-      }
-      if let y = subData.data {
-        return CachedSub(data: y, context: context, credentialID: credentialID)
-      }
-      return nil
-    }
-  }
-
-  internal func update(_ data: MultiData, credentialID: UUID) {
-    guard let ctx = self.managedObjectContext else { return }
-    let subs = getSubEntities(data.subreddits ?? [], context: ctx, credentialID: credentialID)
+  internal func update(_ data: MultiData, subreddits: Set<CachedSub>, credentialID: UUID) {
     self.display_name = data.display_name
     self.icon_url = data.icon_url ?? ""
     self.key_color = data.key_color ?? ""
@@ -63,7 +31,7 @@ public extension CachedMulti {
     self.over_18 = data.over_18 ?? false
     self.path = data.path
     self.uuid = data.id
-    self.subreddits = Set(subs)
+    self.subreddits = subreddits
     self.helioCredentialID = credentialID
   }
 }
