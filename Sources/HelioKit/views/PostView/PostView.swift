@@ -49,11 +49,6 @@ struct PostView: View, Equatable {
     session.commentsLoad
   }
 
-  private var seenComments: String? {
-    get { session.seenComments }
-    nonmutating set { session.seenComments = newValue }
-  }
-
   private var topVisibleCommentId: String? {
     get { session.topVisibleCommentId }
     nonmutating set { session.topVisibleCommentId = newValue }
@@ -176,7 +171,7 @@ struct PostView: View, Equatable {
           .listRowBackground(Color.clear)
 
           if !hideElements {
-            PostReplies(commentsLoad: commentsLoad, seenComments: seenComments, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, thread: thread, session: session, retry: {
+            PostReplies(commentsLoad: commentsLoad, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, thread: thread, session: session, retry: {
               Task(priority: .userInitiated) {
                 await asyncFetch(full: post.data == nil, proxy: proxy)
               }
@@ -284,7 +279,7 @@ struct PostView: View, Equatable {
         }
         post.layoutIfNeeded(on: surface)
         if !commentsLoad.started {
-          seenComments = post.helioData?.read?.commentIDs
+          session.snapshotSeenComments(post.helioData?.read?.commentIDs)
           Task(priority: .userInitiated) { await asyncFetch(full: post.data == nil, savesCount: false, proxy: proxy, takesPrefetch: true) }
         }
 
@@ -405,7 +400,7 @@ struct PostView: View, Equatable {
               topVisibleCommentId: Bindable(session).topVisibleCommentId,
               previousScrollTarget: Bindable(session).previousScrollTarget,
               thread: thread,
-              seenComments: seenComments,
+              seenCommentIDs: session.seenCommentIDs,
               activeUsername: activeUsername,
               userScrollGeneration: session.userScrollGeneration,
               currentVisibleCommentID: { session.firstVisibleCommentID() },
@@ -429,7 +424,7 @@ struct PostView: View, Equatable {
               topVisibleCommentId: Bindable(session).topVisibleCommentId,
               previousScrollTarget: Bindable(session).previousScrollTarget,
               thread: thread,
-              seenComments: seenComments,
+              seenCommentIDs: session.seenCommentIDs,
               activeUsername: activeUsername,
               userScrollGeneration: session.userScrollGeneration,
               currentVisibleCommentID: { session.firstVisibleCommentID() },
@@ -456,7 +451,7 @@ final class PostSession {
   var sort: CommentSortOption
   let commentsLoad = CommentsLoad()
   var thread = CommentThread()
-  var seenComments: String?
+  private(set) var seenCommentIDs: Set<String>?
   var ignoreSpecificComment = false
   var hideElements = true
   var userScrollGeneration = 0
@@ -470,6 +465,19 @@ final class PostSession {
     self.account = account
     self.sort = sort
     self.hideElements = hideElements
+  }
+
+  func snapshotSeenComments(_ stored: String?) {
+    seenCommentIDs = stored.map { value in
+      let tokens = value.utf8.split(separator: UInt8(ascii: ","))
+      var ids = Set<String>(minimumCapacity: tokens.count)
+      for token in tokens {
+        if let id = String(validating: token, as: UTF8.self)?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
+          ids.insert(id)
+        }
+      }
+      return ids
+    }
   }
 
   func selectSort(_ option: CommentSortOption, for postID: String) {

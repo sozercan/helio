@@ -6,7 +6,7 @@ struct CommentSkipper: View {
   @Binding var previousScrollTarget: String?
 
   var thread: CommentThread
-  var seenComments: String?
+  var seenCommentIDs: Set<String>?
   var activeUsername: String?
   var userScrollGeneration: Int = 0
   var currentVisibleCommentID: () -> String? = { nil }
@@ -21,7 +21,7 @@ struct CommentSkipper: View {
       ? CommentJumpNavigator.targetIDs(
         in: thread,
         mode: mode,
-        seenComments: seenComments,
+        seenCommentIDs: seenCommentIDs,
         activeUsername: activeUsername,
       )
       : []

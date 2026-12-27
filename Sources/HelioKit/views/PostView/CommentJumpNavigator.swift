@@ -2,11 +2,6 @@ import Foundation
 
 @MainActor
 enum CommentJumpNavigator {
-  static func parseSeenCommentIDs(_ seenComments: String?) -> Set<String> {
-    guard let seenComments, !seenComments.isEmpty else { return [] }
-    return Set(seenComments.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
-  }
-
   static func orderedCommentIDs(in thread: CommentThread) -> [String] {
     visibleTargets(in: thread) { _ in true }
   }
@@ -14,7 +9,7 @@ enum CommentJumpNavigator {
   static func targetIDs(
     in thread: CommentThread,
     mode: CommentSkipperMode,
-    seenComments: String?,
+    seenCommentIDs: Set<String>?,
     activeUsername: String?,
   ) -> [String] {
     switch mode {
@@ -23,12 +18,11 @@ enum CommentJumpNavigator {
     case .originalPoster:
       return visibleTargets(in: thread) { $0.is_submitter == true }
     case .newComments:
-      guard let seenComments else { return [] }
-      let seen = parseSeenCommentIDs(seenComments)
+      guard let seenCommentIDs else { return [] }
       let user = activeUsername?.lowercased()
       return visibleTargets(in: thread) { data in
         let own = user?.isEmpty == false && data.author.lowercased() == user
-        return !seen.contains(data.id) && !own
+        return !seenCommentIDs.contains(data.id) && !own
       }
     }
   }
