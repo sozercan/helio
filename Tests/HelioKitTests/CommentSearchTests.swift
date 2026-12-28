@@ -13,6 +13,18 @@ struct CommentSearchTests {
     #expect(CommentSearch.matches(in: thread, query: "  ").isEmpty)
   }
 
+  @Test func ignoresAccentsInBodiesButRequiresAnExactCaseInsensitiveAuthor() {
+    let entries: [CommentSearch.Entry] = [
+      .init(id: "ascii", body: "Try the CAFE nearby", author: ""),
+      .init(id: "composed", body: "Café ☕", author: ""),
+      .init(id: "decomposed", body: "cafe\u{301}", author: ""),
+      .init(id: "author", body: "", author: "Cafe"),
+      .init(id: "partial", body: "", author: "CafeFan"),
+    ]
+    #expect(CommentSearch.matches(in: entries, query: "  cAfE\n") == ["ascii", "composed", "decomposed", "author"])
+    #expect(CommentSearch.matches(in: entries, query: "CAFÉ") == ["ascii", "composed", "decomposed"])
+  }
+
   @Test func expandsTheMatchAndEveryCollapsedCommentAboveIt() {
     let thread = CommentThread([
       .comment("c4", body: "other"),

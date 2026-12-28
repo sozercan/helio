@@ -14,9 +14,14 @@ enum CommentSearch {
   static func matches(in entries: [Entry], query: String) -> [String] {
     let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !needle.isEmpty else { return [] }
+    let asciiNeedle = needle.utf8Span.isKnownASCII ? needle.lowercased() : nil
     return entries.filter { entry in
-      entry.body.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        || entry.author.caseInsensitiveCompare(needle) == .orderedSame
+      let bodyMatches = if let asciiNeedle, entry.body.utf8Span.isKnownASCII {
+        entry.body.lowercased().range(of: asciiNeedle, options: .literal) != nil
+      } else {
+        entry.body.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+      }
+      return bodyMatches || entry.author.caseInsensitiveCompare(needle) == .orderedSame
     }.map(\.id)
   }
 
