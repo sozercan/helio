@@ -589,6 +589,35 @@ struct SplitLayoutTests {
     #expect(!layout.sidebarBesideFeed)
   }
 
+  @Test func landscapeDuoCanSwitchBetweenPanesAndOneStack() {
+    let window = CGRect(x: 0, y: 0, width: 867, height: 669)
+    let hinge = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+    for sizeClass in [UserInterfaceSizeClass.compact, .regular] {
+      let split = SplitLayout(sizeClass: sizeClass, frame: window, division: hinge)
+      #expect(split.supportsDuoSingleView)
+      #expect(split.usesPanes)
+      #expect(split.showsColumns)
+
+      let single = SplitLayout(sizeClass: sizeClass, frame: window, division: hinge, duoSingleView: true)
+      #expect(single.supportsDuoSingleView)
+      #expect(!single.usesPanes)
+      #expect(!single.showsColumns)
+      #expect(!single.sidebarBesideFeed)
+    }
+  }
+
+  @Test func singleViewPreferenceOnlyAppliesAcrossALandscapeDuoHinge() {
+    let landscape = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    let vertical = CGRect(x: 596, y: 0, width: 8, height: 800)
+    let horizontal = CGRect(x: 0, y: 396, width: 1200, height: 8)
+    let cases: [(CGRect, CGRect?)] = [(landscape, nil), (landscape, horizontal), (landscape, vertical.offsetBy(dx: 600, dy: 0)), (frame(668), vertical)]
+    for (window, division) in cases {
+      let normal = SplitLayout(sizeClass: .regular, frame: window, division: division)
+      #expect(!normal.supportsDuoSingleView)
+      #expect(SplitLayout(sizeClass: .regular, frame: window, division: division, duoSingleView: true) == normal)
+    }
+  }
+
   @Test func wideWindowsKeepTheSplitView() {
     for width in [820.0, 1366] {
       let layout = SplitLayout(sizeClass: .regular, frame: frame(width), division: nil)

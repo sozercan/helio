@@ -1,6 +1,10 @@
 import Defaults
 import SwiftUI
 
+extension EnvironmentValues {
+  @Entry var duoSingleView: Binding<Bool>?
+}
+
 struct SubredditsStack: View {
   @State var router: Router
   @Default(.BehaviorDefSettings) private var behaviorDefSettings
@@ -24,6 +28,7 @@ struct SubredditsStack: View {
 
   @State private var loaded = false
   @State private var stack = Stack()
+  @AppStorage("Helio.DuoSingleView") private var duoSingleView = false
   @AppStorage(DuoSplitDividerGeometry.defaultShareKey) private var savedDuoFeedShare: Double = 0
 
   var body: some View {
@@ -38,24 +43,18 @@ struct SubredditsStack: View {
       }
     }
     .environment(\.screenStack, stack)
+    .environment(\.duoSingleView, currentLayout.supportsDuoSingleView ? $duoSingleView : nil)
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
       lastFrame.frame = newFrame
-      updateLayout(for: newFrame, sizeClass: horizontalSizeClass, division: windowMetrics.divisionFrame)
-      chooseLaunchFeed(in: newFrame)
+      updateLayout()
+      chooseLaunchFeed()
     }
     .onChange(of: nav.sceneID) {
-      chooseLaunchFeed(in: lastFrame.frame)
+      chooseLaunchFeed()
     }
-    .onChange(of: horizontalSizeClass) { _, newSizeClass in
-      if lastFrame.frame.width > 0 {
-        updateLayout(for: lastFrame.frame, sizeClass: newSizeClass, division: windowMetrics.divisionFrame)
-      }
-    }
-    .onChange(of: windowMetrics.divisionFrame) { _, newDivision in
-      if lastFrame.frame.width > 0 {
-        updateLayout(for: lastFrame.frame, sizeClass: horizontalSizeClass, division: newDivision)
-      }
-    }
+    .onChange(of: horizontalSizeClass) { updateLayout() }
+    .onChange(of: windowMetrics.divisionFrame) { updateLayout() }
+    .onChange(of: duoSingleView) { updateLayout() }
     .onChange(of: currentLayout.showsColumns, initial: true) { _, showsColumns in
       router.showsPostBesideFeed = showsColumns
     }
@@ -73,8 +72,9 @@ struct SubredditsStack: View {
     }
   }
 
-  private func updateLayout(for frame: CGRect, sizeClass: UserInterfaceSizeClass?, division: CGRect?) {
-    let next = SplitLayout(sizeClass: sizeClass, frame: frame, division: division)
+  private func updateLayout() {
+    let frame = lastFrame.frame
+    let next = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame, duoSingleView: duoSingleView)
     if next != layout {
       layout = next
     }
@@ -194,8 +194,7 @@ struct SubredditsStack: View {
     .columnContentWidth()
   }
 
-  private func chooseLaunchFeed(in frame: CGRect) {
-    let layout = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame)
+  private func chooseLaunchFeed() {
     guard !loaded, nav.sceneID != nil, layout.measured else { return }
     let savedSnapshot: ReadingSessionSnapshot? = if behaviorDefSettings.restoreReadingSession,
                                                     let accountID = account?.id
@@ -271,6 +270,7 @@ struct SplitLayout: Equatable {
 
   let showsColumns: Bool
   let usesPanes: Bool
+  let supportsDuoSingleView: Bool
   let fitsSidebar: Bool
   let measured: Bool
   let hingeFeedWidth: CGFloat?
@@ -284,14 +284,16 @@ struct SplitLayout: Equatable {
     showsColumns && !usesPanes
   }
 
-  init(sizeClass: UserInterfaceSizeClass?, frame: CGRect, division: CGRect?) {
+  init(sizeClass: UserInterfaceSizeClass?, frame: CGRect, division: CGRect?, duoSingleView: Bool = false) {
     let width = frame.width
     let measured = width > 0
     self.measured = measured
     let division = division.flatMap { $0.height > $0.width ? $0 : nil }
     let hinge = division.flatMap { measured && $0.minX > frame.minX && $0.maxX < frame.maxX ? $0 : nil }
-    usesPanes = measured ? hinge != nil : division != nil
-    showsColumns = usesPanes || (sizeClass != .compact && (!measured || width >= Self.minFeedWidth + Self.minPostWidth))
+    supportsDuoSingleView = hinge != nil && width > frame.height
+    let singleView = supportsDuoSingleView && duoSingleView
+    usesPanes = !singleView && (measured ? hinge != nil : division != nil)
+    showsColumns = !singleView && (usesPanes || (sizeClass != .compact && (!measured || width >= Self.minFeedWidth + Self.minPostWidth)))
     fitsSidebar = showsColumns && !usesPanes && (!measured || width >= Self.sidebarWidth + Self.idealFeedWidth + Self.minPostWidth)
     hingeFeedWidth = hinge.map { $0.minX - frame.minX }
     hingeWidth = hinge?.width ?? 0

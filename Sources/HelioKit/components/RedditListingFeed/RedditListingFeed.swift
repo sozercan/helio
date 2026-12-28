@@ -633,6 +633,7 @@ struct FeedSortMenu: View {
 }
 
 private struct FeedOptionsMenu: View {
+  @Environment(\.duoSingleView) private var duoSingleView
   var feed: Feed
   var canConfigurePerSubreddit: Bool
   var canShowHidden: Bool
@@ -676,6 +677,11 @@ private struct FeedOptionsMenu: View {
         }
       }
       .pickerStyle(.inline)
+      if let duoSingleView {
+        Section {
+          Toggle("Single View", systemImage: "rectangle", isOn: duoSingleView)
+        }
+      }
       if canConfigurePerSubreddit || canShowHidden {
         Section("Subreddit") {
           if canConfigurePerSubreddit {

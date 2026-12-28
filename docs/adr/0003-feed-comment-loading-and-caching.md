@@ -124,8 +124,8 @@ Implemented in `Sources/HelioKit/views/Search.swift`, `Sources/HelioKit/models/S
   - Feeds, comments and web history survive a layout switch because their models live in the [navigation entry](0001-navigation-and-adaptive-layout.md), not in the view.
   - `subsList` sets `.environment(\.navPlace, .posts(.feed))` so saved posts opened from the sidebar replace the open post in the detail column. The detail post is keyed with `.id(post.route)` (two highlighted comments from one post are distinct threads) and its empty placeholder uses `selectedTheme.posts.bg` so the column does not change shade when a post opens.
 - **Open iPhone Duo hinge layout**:
-  - Open Duo always forces `showsColumns = true` because a single column would be bisected by the hinge, and filters `division` for vertical hinges (`height > width`).
-  - It bypasses both `NavigationSplitView` (neither half meets `minPostWidth`, causing the feed to overlay the post) and `ArrangementView` (which splits space left of the side tab bar in half, letting the post pane cross the hinge).
+  - A vertical hinge inside the window puts the feed and post in separate panes by default. In landscape the feed menu offers Single View, which uses the same navigation stack as a narrow window across the full width. The preference is stored separately from the divider position so switching back restores the split.
+  - The two-pane layout bypasses both `NavigationSplitView` (neither half meets `minPostWidth`, causing the feed to overlay the post) and `ArrangementView` (which splits space left of the side tab bar in half, letting the post pane cross the hinge).
   - Each pane ignores safe-area insets only on its hinge edge: the feed stack would otherwise inherit the side tab bar's inset twice, while the post pane keeps the tab bar inset so content does not run underneath it.
   - Canvas grids compute around the window's `WindowMetrics.divisionFrame` so tiles do not straddle the hinge.
 - **Sidebar selection and platform chrome**:
