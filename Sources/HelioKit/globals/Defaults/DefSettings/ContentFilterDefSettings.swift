@@ -51,7 +51,7 @@ struct ContentFilter: Sendable {
 
   init(_ settings: ContentFilterDefSettings, now: Date = Date()) {
     let active = settings.mutedKeywords.compactMap { $0.value > now ? $0.key : nil }
-    keywordPatterns = (settings.keywords + active).compactMap(Self.pattern)
+    keywordPatterns = Self.patterns(for: settings.keywords + active)
     users = Set(settings.users.map { Self.normalizedUser($0) }.filter { !$0.isEmpty })
     domains = settings.domains.map { Self.normalizedDomain($0) }.filter { !$0.isEmpty }
     flairs = Set(settings.flairs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty })
@@ -116,10 +116,22 @@ struct ContentFilter: Sendable {
     return cleaned
   }
 
-  private static func pattern(_ keyword: String) -> NSRegularExpression? {
-    let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-    let escaped = NSRegularExpression.escapedPattern(for: trimmed)
-    return try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_])\(escaped)(?![\\p{L}\\p{N}_])", options: [.caseInsensitive])
+  private static func patterns(for keywords: [String]) -> [NSRegularExpression] {
+    let batchSize = 256
+    return stride(from: 0, to: keywords.count, by: batchSize).flatMap { start -> [NSRegularExpression] in
+      let literals = keywords[start...].prefix(batchSize).compactMap { keyword -> String? in
+        let trimmed = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : NSRegularExpression.escapedPattern(for: trimmed)
+      }
+      guard !literals.isEmpty else { return [] }
+      if let combined = pattern(literals.joined(separator: "|")) {
+        return [combined]
+      }
+      return literals.compactMap(pattern)
+    }
+  }
+
+  private static func pattern(_ alternatives: String) -> NSRegularExpression? {
+    try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_])(?:\(alternatives))(?![\\p{L}\\p{N}_])", options: [.caseInsensitive])
   }
 }
