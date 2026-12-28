@@ -102,7 +102,7 @@ final class FeedItemsManager {
   private let sleepUntil: @Sendable (Date) async -> Void
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
-  @ObservationIgnored private lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
+  @ObservationIgnored lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
   private let prefetches = FeedImagePrefetches()
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool

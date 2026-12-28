@@ -713,7 +713,7 @@ private struct FeedOptionsMenu: View {
   }
 }
 
-private struct FeedRowLifecycle: ViewModifier {
+struct FeedRowLifecycle: ViewModifier {
   let manager: FeedItemsManager
   let entity: RedditEntityType
   @State private var visible = false
