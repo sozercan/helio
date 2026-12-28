@@ -177,30 +177,44 @@ struct AccountListPersistence {
       let request = CachedMulti.fetchRequest()
       request.predicate = predicateForAccount(credentialID)
       let existing = try context.fetch(request)
+      let subRequest = CachedSub.fetchRequest()
+      subRequest.predicate = predicateForAccount(credentialID)
+      var allSubs = try context.fetch(subRequest)
+      var byFullname: [String: CachedSub] = [:]
+      byFullname.reserveCapacity(allSubs.count)
+      for sub in allSubs {
+        if let name = sub.name {
+          byFullname[name] = sub
+        }
+      }
+
       let protected = revisions.protectedRows(for: snapshot)
-      for var data in multis {
-        data.subreddits = data.subreddits?.map { sub in
-          var sub = sub
-          if let fullname = sub.data?.name, protected.contains(fullname) {
-            sub.data?.user_is_subscriber = false
-            sub.data?.user_has_favorited = false
+      for data in multis {
+        var members: Set<CachedSub> = []
+        for member in data.subreddits ?? [] {
+          guard var sub = member.data else { continue }
+          if let cached = byFullname[sub.name] {
+            members.insert(cached)
+            continue
           }
-          return sub
+          if protected.contains(sub.name) {
+            sub.user_is_subscriber = false
+            sub.user_has_favorited = false
+          }
+          let inserted = CachedSub(data: sub, context: context, credentialID: credentialID)
+          byFullname[sub.name] = inserted
+          allSubs.append(inserted)
+          members.insert(inserted)
         }
-        if let multi = existing.first(where: { $0.uuid == data.id }) {
-          multi.update(data, credentialID: credentialID)
-        } else {
-          _ = CachedMulti(data: data, context: context, credentialID: credentialID)
-        }
+        let multi = existing.first { $0.uuid == data.id } ?? CachedMulti(context: context)
+        multi.update(data, subreddits: members, credentialID: credentialID)
       }
       let fetchedIDs = Set(multis.map(\.id))
       for multi in existing where !fetchedIDs.contains(multi.uuid ?? "") {
         context.delete(multi)
       }
       context.processPendingChanges()
-      let subRequest = CachedSub.fetchRequest()
-      subRequest.predicate = predicateForAccount(credentialID)
-      for sub in try context.fetch(subRequest) where !sub.user_is_subscriber {
+      for sub in allSubs where !sub.user_is_subscriber {
         if sub.multis?.contains(where: { !$0.isDeleted }) != true {
           context.delete(sub)
         }

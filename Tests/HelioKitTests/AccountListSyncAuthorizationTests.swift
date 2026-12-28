@@ -793,6 +793,63 @@ extension AccountListSyncAuthorizationTests {
     #expect(!owner.isCurrent(ticket))
   }
 
+  @Test func multiMembersReuseOneRowPerAccountAndFullname() async throws {
+    let account = credential()
+    let other = credential("placeholder-other-grant")
+    let manager = RedditCredentialsManager(credentials: [account, other])
+    let context = try context()
+    let owner = try #require(AccountListPersistence(account: account, credentialsManager: manager, context: context))
+    let shared = try subreddit("shared", subscribed: false)
+    let joined = try subreddit("joined", favorited: true)
+    try context.performAndWait {
+      _ = CachedSub(data: shared, context: context, credentialID: other.id)
+      _ = CachedSub(data: joined, context: context, credentialID: account.id)
+      try context.save()
+    }
+    let member = MultiSub(name: "shared", data: shared)
+    let stale = try subreddit("joined", subscribed: false)
+    var first = try #require(multis([("first", "First")]).first?.data)
+    first.subreddits = [member, member, MultiSub(name: "joined", data: stale), MultiSub(name: "missing", data: nil)]
+    var second = try #require(multis([("second", "Second")]).first?.data)
+    second.subreddits = [MultiSub(name: "SHARED", data: shared)]
+    #expect(await owner.replaceMultis(with: [first, second]))
+    try context.performAndWait {
+      context.reset()
+      let rows = try context.fetch(CachedSub.fetchRequest())
+      #expect(rows.count == 3)
+      let local = try #require(rows.first { $0.helioCredentialID == account.id && $0.name == shared.name })
+      #expect(Set(local.multis?.compactMap(\.name) ?? []) == ["first", "second"])
+      let existing = try #require(rows.first { $0.name == joined.name })
+      #expect(existing.user_is_subscriber && existing.user_has_favorited)
+      #expect(existing.multis?.first?.name == "first")
+      #expect(rows.first { $0.helioCredentialID == other.id }?.multis?.isEmpty == true)
+    }
+  }
+
+  @Test func multiReplacementPrunesOrphansEvenWhenCachedFullnamesRepeatOrAreMissing() async throws {
+    let account = credential()
+    let manager = RedditCredentialsManager(credentials: [account])
+    let context = try context()
+    let owner = try #require(AccountListPersistence(account: account, credentialsManager: manager, context: context))
+    let shared = try subreddit("shared", subscribed: false)
+    try context.performAndWait {
+      _ = CachedSub(data: shared, context: context, credentialID: account.id)
+      _ = CachedSub(data: shared, context: context, credentialID: account.id)
+      CachedSub(context: context).helioCredentialID = account.id
+      try context.save()
+    }
+    var list = try #require(multis([("list", "List")]).first?.data)
+    list.subreddits = [MultiSub(name: "shared", data: shared)]
+    #expect(await owner.replaceMultis(with: [list]))
+    try context.performAndWait {
+      context.reset()
+      let rows = try context.fetch(CachedSub.fetchRequest())
+      #expect(rows.count == 1)
+      #expect(rows.first?.name == shared.name)
+      #expect(rows.first?.multis?.first?.name == "list")
+    }
+  }
+
   @Test(arguments: [false, true]) func multiRemovalPrunesOnlyUnsubscribedUnreferencedRows(removeEntireMulti: Bool) async throws {
     let account = credential()
     let other = credential("placeholder-other-grant")
