@@ -3,7 +3,6 @@ import SwiftUI
 
 struct PostReplies: View {
   var commentsLoad: CommentsLoad
-  var seenComments: String?
   var post: Post
   var subreddit: Subreddit
   var ignoreSpecificComment: Bool
@@ -23,6 +22,7 @@ struct PostReplies: View {
     let theme = selectedTheme.comments
     let horPad = theme.theme.outerHPadding
     let rows = CommentTree.rows(for: thread)
+    let seenCommentIDs = session.seenCommentIDs
     Group {
       if commentsLoad.loaded, let failure = commentsLoad.failure, !rows.isEmpty {
         errorView(failure, minHeight: 80)
@@ -30,7 +30,7 @@ struct PostReplies: View {
 
       Group {
         ForEach(rows) { row in
-          CommentTreeRowView(row: row, thread: thread, post: post, highlightID: ignoreSpecificComment ? nil : highlightID, seenComments: seenComments, commentSwipeActions: commentSwipeActions)
+          CommentTreeRowView(row: row, thread: thread, post: post, highlightID: ignoreSpecificComment ? nil : highlightID, unseen: row.isUnseen(in: seenCommentIDs), commentSwipeActions: commentSwipeActions)
             .equatable()
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: horPad, bottom: 0, trailing: horPad))

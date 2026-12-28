@@ -31,7 +31,7 @@ struct CommentLinkContent: View {
   var disableBG = false
   var highlightID: ThingID?
   @Environment(\.commentSearchFocusID) private var searchFocusID
-  var seenComments: String?
+  var unseen = false
   var isPreview = false
   var showReplies = true
   var arrowKinds: [ArrowKind]
@@ -88,9 +88,9 @@ struct CommentLinkContent: View {
           HStack(spacing: 8) {
             let isOP = data.badgeKit.author.isSameUser(as: post?.data.map { Author($0.author) })
             if bars {
-              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: isOP, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), theme: theme.theme)
+              CommentHeaderLine(data: data, avatarRequest: helioData.avatarImageRequest, isOP: isOP, unseen: unseen, theme: theme.theme)
             } else {
-              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: seenComments == nil ? false : !seenComments!.contains(data.id), usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
+              BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, unseen: unseen, usernameColor: isOP ? Color.green : nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentTheme: theme.theme, subName: data.subreddit ?? post?.data?.subreddit)
             }
 
             Spacer()

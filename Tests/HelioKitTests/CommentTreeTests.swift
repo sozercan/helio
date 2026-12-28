@@ -20,11 +20,33 @@ struct CommentTreeTests {
     thread.comment("nested").data?.is_submitter = true
     thread.comment("next").data?.is_submitter = true
     func targets() -> [String] {
-      CommentJumpNavigator.targetIDs(in: thread, mode: .originalPoster, seenComments: nil, activeUsername: nil)
+      CommentJumpNavigator.targetIDs(in: thread, mode: .originalPoster, seenCommentIDs: nil, activeUsername: nil)
     }
     #expect(targets() == ["nestedt1", "nextt1"])
     thread.comment("root").helioData?.userCollapse = true
     #expect(targets() == ["nextt1"])
+  }
+
+  @Test func seenBadgesAndNewCommentJumpsUseExactBareIDsFromTheSnapshot() {
+    let session = PostSession(account: nil, sort: .confidence)
+    let thread = CommentThread([.comment("abc", replies: [.comment("ab")]), .comment("def")])
+    let rows = CommentTree.rows(for: thread)
+    func badges() -> [String] {
+      rows.filter { $0.isUnseen(in: session.seenCommentIDs) }.map(\.id)
+    }
+    func targets() -> [String] {
+      CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenCommentIDs: session.seenCommentIDs, activeUsername: nil)
+    }
+
+    session.snapshotSeenComments(nil)
+    #expect(badges().isEmpty)
+    #expect(targets().isEmpty)
+    session.snapshotSeenComments("")
+    #expect(badges() == ["abct1", "abt1", "deft1"])
+    #expect(targets() == badges())
+    session.snapshotSeenComments("abc, , abc, def\n")
+    #expect(badges() == ["abt1"])
+    #expect(targets() == badges())
   }
 
   @Test func flattensDepthFirstBetweenRootDecorations() {
@@ -93,7 +115,7 @@ struct CommentDataTests {
     let targets = CommentJumpNavigator.targetIDs(
       in: thread,
       mode: .newComments,
-      seenComments: "c1",
+      seenCommentIDs: ["c1"],
       activeUsername: "currentuser",
     )
     #expect(targets == [c2.id, c4.id])
@@ -107,8 +129,8 @@ struct CommentDataTests {
     #expect(CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: c3.id, direction: 1) == c4.id)
     #expect(CommentJumpNavigator.step(targets: targets, orderedIDs: ordered, currentID: c3.id, direction: -1) == c2.id)
 
-    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenComments: nil, activeUsername: "currentuser").isEmpty)
-    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenComments: "", activeUsername: "currentuser") == [c1.id, c2.id, c4.id])
+    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenCommentIDs: nil, activeUsername: "currentuser").isEmpty)
+    #expect(CommentJumpNavigator.targetIDs(in: thread, mode: .newComments, seenCommentIDs: [], activeUsername: "currentuser") == [c1.id, c2.id, c4.id])
 
     let session = PostSession(account: nil, sort: .confidence)
     session.thread = thread

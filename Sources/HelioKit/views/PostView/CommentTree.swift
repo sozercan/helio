@@ -31,6 +31,11 @@ struct CommentRow: Identifiable, Equatable {
   let arrowKinds: [ArrowKind]
   let isRoot: Bool
 
+  func isUnseen(in seenCommentIDs: Set<String>?) -> Bool {
+    guard let seenCommentIDs, let comment else { return false }
+    return !seenCommentIDs.contains(comment.identity.bareID)
+  }
+
   var comment: Comment? {
     if case let .comment(comment, _, _) = kind {
       comment
@@ -82,7 +87,7 @@ struct CommentTreeRowView: View, Equatable {
       lhs.thread === rhs.thread &&
       lhs.post === rhs.post &&
       lhs.highlightID == rhs.highlightID &&
-      lhs.seenComments == rhs.seenComments &&
+      lhs.unseen == rhs.unseen &&
       lhs.commentSwipeActions == rhs.commentSwipeActions
   }
 
@@ -90,7 +95,7 @@ struct CommentTreeRowView: View, Equatable {
   var thread: CommentThread
   var post: Post
   var highlightID: ThingID?
-  var seenComments: String?
+  var unseen: Bool
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
 
@@ -108,7 +113,7 @@ struct CommentTreeRowView: View, Equatable {
           .clipped()
       case let .comment(comment, hiddenReplyCount, hasReplies):
         if let helioData = comment.helioData {
-          CommentLinkContent(highlightID: highlightID, seenComments: seenComments, arrowKinds: row.arrowKinds, post: post, comment: comment, helioData: helioData, hiddenReplyCount: hiddenReplyCount, hasReplies: hasReplies, commentSwipeActions: commentSwipeActions)
+          CommentLinkContent(highlightID: highlightID, unseen: unseen, arrowKinds: row.arrowKinds, post: post, comment: comment, helioData: helioData, hiddenReplyCount: hiddenReplyCount, hasReplies: hasReplies, commentSwipeActions: commentSwipeActions)
             .if(row.isRoot) { view in
               view.anchorPreference(key: CommentUtils.AnchorsKey.self, value: .center) { [comment.id: $0] }
             }
