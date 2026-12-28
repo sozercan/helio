@@ -2,14 +2,12 @@ import Alamofire
 import CoreData
 import Defaults
 import Foundation
-import Nuke
 import SwiftUI
 import YouTubePlayerKit
 
 typealias Post = GenericRedditEntity<PostData, PostHelioData>
 
 extension Post {
-  static var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
   convenience init(data: T, account: RedditCredential.AuthorizationID?, sub: Subreddit? = nil, layoutScope: PostLayoutScope? = nil, surface: PostSurface, theme: HelioTheme? = nil, fetchAvatar: Bool = true, fetchLinkMetadata: Bool? = nil) {
     let theme = theme ?? InMemoryTheme.shared.currentTheme
     let data = ThingMarks.shared.reconciled(data, for: account)

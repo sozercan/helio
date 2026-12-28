@@ -40,4 +40,48 @@ struct FeedImagePrefetchTests {
     data.layoutCompact = false
     #expect(FeedItemsManager.imageRequests(in: [.post(post)]).map(\.url) == [images[1].posterURL, images[2].request.url])
   }
+
+  @Test(arguments: [false, nil] as [Bool?])
+  func disappearanceCancelsTheOriginalGalleryAfterLayoutChanges(compact: Bool?) throws {
+    let images = try gallery(20)
+    let post = Post(id: "gallery", subreddit: nil)
+    let data = try #require(post.helioData)
+    data.extractedMedia = .imgs(images)
+    data.layoutCompact = compact
+    var prefetches = FeedImagePrefetches()
+    let started = FeedItemsManager.imageRequests(in: [.post(post)])
+    prefetches.record(started, for: post.id)
+
+    data.layoutCompact = true
+    #expect(FeedItemsManager.imageRequests(in: [.post(post)]).count == 1)
+    let cancelled = prefetches.release(for: post.id)
+    #expect(Set(cancelled.compactMap(\.url)) == Set(images.prefix(3).compactMap(\.request.url)))
+    #expect(prefetches.release(for: post.id).isEmpty)
+  }
+
+  @Test func overlappingWindowsKeepSharedRequestsButCancelOldSizes() throws {
+    let url = try #require(URL(string: "https://example.com/image.jpg"))
+    let large = ImageRequest(url: url, processors: [ImageProcessors.Resize(width: 300)])
+    let compact = ImageRequest(url: url, processors: [ImageProcessors.Resize(width: 90)])
+    let shared = ImageRequest(url: url)
+    var prefetches = FeedImagePrefetches()
+    prefetches.record([large, shared, shared], for: "a")
+    prefetches.record([compact, shared], for: "b")
+
+    let cancelled = prefetches.release(for: "a")
+    #expect(cancelled.map(ImageCacheKey.init(request:)) == [ImageCacheKey(request: large)])
+    let remaining = prefetches.release(for: "b")
+    #expect(Set(remaining.map(ImageCacheKey.init(request:))) == Set([compact, shared].map(ImageCacheKey.init(request:))))
+  }
+
+  @Test func repeatedRowKeepsBothLayoutsUntilItsLastDisappearance() throws {
+    let requests = try gallery(2).map(\.request)
+    var prefetches = FeedImagePrefetches()
+    prefetches.record(requests, for: "row")
+    prefetches.record([requests[0]], for: "row")
+    #expect(prefetches.release(for: "row").isEmpty)
+    let cancelled = prefetches.release(for: "row")
+    #expect(cancelled.count == 2)
+    #expect(Set(cancelled.compactMap(\.url)) == Set(requests.compactMap(\.url)))
+  }
 }

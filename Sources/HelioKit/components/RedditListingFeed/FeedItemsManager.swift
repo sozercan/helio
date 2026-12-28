@@ -102,6 +102,8 @@ final class FeedItemsManager {
   private let sleepUntil: @Sendable (Date) async -> Void
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
+  @ObservationIgnored private lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
+  @ObservationIgnored private var prefetches = FeedImagePrefetches()
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
   private let filteredSubreddits: @MainActor () -> Set<SubredditName>
@@ -389,7 +391,9 @@ final class FeedItemsManager {
 
     let start = max(0, index - prefetchRange)
     let end = min(entities.count, index + prefetchRange + 1)
-    Post.prefetcher.startPrefetching(with: Self.imageRequests(in: entities[start ..< end]))
+    let requests = Self.imageRequests(in: entities[start ..< end])
+    prefetches.record(requests, for: entity.id)
+    prefetcher.startPrefetching(with: requests)
   }
 
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
@@ -429,7 +433,10 @@ final class FeedItemsManager {
   }
 
   func elementDisappeared(entity: RedditEntityType) {
-    Post.prefetcher.stopPrefetching(with: Self.imageRequests(in: [entity]))
+    let requests = prefetches.release(for: entity.id)
+    if !requests.isEmpty {
+      prefetcher.stopPrefetching(with: requests)
+    }
   }
 
   static func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
@@ -452,5 +459,33 @@ final class FeedItemsManager {
       }
     }
     return requests
+  }
+}
+
+struct FeedImagePrefetches {
+  private struct Window {
+    var appearances = 0
+    var requests: [ImageCacheKey: ImageRequest] = [:]
+  }
+
+  private var windows: [String: Window] = [:]
+
+  mutating func record(_ requests: [ImageRequest], for rowID: String) {
+    windows[rowID, default: Window()].appearances += 1
+    for request in requests {
+      windows[rowID]?.requests[ImageCacheKey(request: request)] = request
+    }
+  }
+
+  mutating func release(for rowID: String) -> [ImageRequest] {
+    guard var window = windows.removeValue(forKey: rowID) else { return [] }
+    window.appearances -= 1
+    if window.appearances > 0 {
+      windows[rowID] = window
+      return []
+    }
+    return window.requests.compactMap { key, request in
+      windows.values.contains { $0.requests[key] != nil } ? nil : request
+    }
   }
 }
