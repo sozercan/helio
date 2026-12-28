@@ -216,7 +216,9 @@ enum WebHTMLMetadata {
       let range = match.range
       if range.location > cursor {
         let gap = ns.substring(with: NSRange(location: cursor, length: range.location - cursor))
-        if stablePrefixOnly, gap.range(of: "<", options: .literal) != nil { return out }
+        if stablePrefixOnly, gap.range(of: "<", options: .literal) != nil {
+          return out
+        }
         out.append(gap)
       }
       let token = ns.substring(with: range)
