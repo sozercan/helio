@@ -41,14 +41,37 @@ struct UserView: View {
     isCurrentUser ? UserListingSection.ownSections : UserListingSection.publicSections
   }
 
-  private static func fetcher(for user: User, section: UserListingSection, avatarSize: Double) -> FeedItemsManager.ItemsFetchFn {
+  private static func fetcher(for user: User, section: UserListingSection) -> FeedItemsManager.ItemsFetchFn {
     { after, _, _, _, context in
       let result = await user.refetchOverview(section: section, after, surface: context.surface, limit: context.limit, account: context.credential)
-      if case let .success(page) = result {
-        Task { await RedditAPI.shared.updateOverviewSubjectsWithAvatar(subjects: page.items, avatarSize: avatarSize) }
+      if case let .success(page) = result, !Task.isCancelled {
+        Self.loadCommentAvatars(in: page.items, theme: InMemoryTheme.shared.currentTheme)
       }
       return result
     }
+  }
+
+  private static func loadCommentAvatars(in rows: [RedditEntityType], theme: HelioTheme) {
+    let comments = commentsNeedingAvatars(in: rows, theme: theme)
+    guard !comments.isEmpty else { return }
+    Task { await RedditAPI.shared.updateCommentsWithAvatar(comments: comments, avatarSize: theme.comments.theme.badge.avatar.size) }
+  }
+
+  static func commentsNeedingAvatars(in rows: [RedditEntityType], theme: HelioTheme) -> [Comment] {
+    guard theme.comments.theme.badge.avatar.visible else { return [] }
+    return rows.compactMap { row in
+      guard case let .comment(comment) = row, comment.helioData?.avatarImageRequest == nil, comment.data?.author_fullname != nil else { return nil }
+      return comment
+    }
+  }
+
+  static func postsNeedingAvatars(in rows: [RedditEntityType], theme: HelioTheme) -> [Post] {
+    guard theme.showsPostAvatars else { return [] }
+    let posts = rows.compactMap { row -> Post? in
+      guard case let .post(post) = row else { return nil }
+      return post
+    }
+    return Post.avatarSubjects(for: posts).filter { $0.helioData?.avatarImageRequest == nil && $0.data?.author_fullname != nil }
   }
 
   private func toggleSection(_ section: UserListingSection) {
@@ -99,7 +122,7 @@ struct UserView: View {
 
   var body: some View {
     let section = selectedSection
-    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size), header: {
+    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section), header: {
       VStack(spacing: 16) {
         if let data = user.data {
           Group {
@@ -375,8 +398,18 @@ struct UserView: View {
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
       .transition(.opacity)
-    }, disableSearch: true, source: section, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
+    }, disableSearch: true, source: section, refresher: kept.model.refresher, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
       .navigationBarTitleDisplayMode(.inline)
+      .task(id: selectedTheme.comments.theme.badge.avatar.visible) {
+        guard let rows = kept.model.refresher.manager?.entities else { return }
+        Self.loadCommentAvatars(in: rows, theme: selectedTheme)
+      }
+      .task(id: selectedTheme.showsPostAvatars) {
+        guard let rows = kept.model.refresher.manager?.entities else { return }
+        let missing = Self.postsNeedingAvatars(in: rows, theme: selectedTheme)
+        guard !missing.isEmpty else { return }
+        await RedditAPI.shared.updatePostsWithAvatar(posts: missing, avatarSize: selectedTheme.postLinks.theme.badge.avatar.size)
+      }
       .task {
         if user.data == nil || !isCurrentUser {
           await reloadUserForCurrentAccount()
@@ -397,5 +430,6 @@ struct UserView: View {
 @MainActor
 @Observable
 final class UserViewSession {
+  let refresher = FeedRefresher()
   var selectedSection: UserListingSection = .overview
 }
