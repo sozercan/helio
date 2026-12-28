@@ -1,10 +1,55 @@
 import Defaults
 import Foundation
+import Observation
+import Synchronization
 import Testing
 @testable import HelioKit
 
 @MainActor
 struct CommentTreeTests {
+  @Observable
+  final class Selection {
+    var authorization: RedditCredential.AuthorizationID?
+  }
+
+  @Test func resolvesBlockedAuthorsOncePerTreeAndObservesAccountChanges() throws {
+    let account = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
+    let authorization = try #require(account.authorizationID)
+    let selection = Selection()
+    selection.authorization = authorization
+    var reads = 0
+    let hidden = HiddenContent(currentAuthorization: {
+      reads += 1
+      return selection.authorization
+    }, blockedAuthors: [:], saveBlockedAuthors: { _ in })
+    let thread = CommentThread([
+      .comment("root", replies: [.comment("nested", author: "Blocked", replies: [.comment("leaf")])]),
+      .comment("other", collapsed: true, replies: [.comment("hidden")]),
+    ])
+    func ids() -> [String] {
+      CommentTree.rows(for: thread, hidden: hidden).compactMap { $0.comment?.identity.bareID }
+    }
+
+    #expect(ids() == ["root", "nested", "leaf", "other"])
+    #expect(reads == 0)
+    hidden.blocked("BLOCKED", for: authorization)
+    let changed = Mutex(false)
+    let blocked = withObservationTracking {
+      ids()
+    } onChange: {
+      changed.withLock { $0 = true }
+    }
+    #expect(blocked == ["root", "nested", "other"])
+    #expect(reads == 1)
+    selection.authorization = nil
+    #expect(changed.withLock { $0 })
+    #expect(ids() == ["root", "nested", "leaf", "other"])
+    #expect(reads == 2)
+    selection.authorization = authorization
+    thread.comment("nested").helioData?.userCollapse = false
+    #expect(ids() == ["root", "nested", "leaf", "other"])
+  }
+
   @Test func bulkCollapseKeepsNestedPreferencesAndLeavesAloneLeafComments() {
     let thread = CommentThread([.comment("root", replies: [.comment("nested", collapsed: true)]), .comment("leaf")])
     CommentJumpNavigator.setThreadsCollapsed(true, in: thread)

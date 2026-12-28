@@ -48,20 +48,25 @@ struct CommentRow: Identifiable, Equatable {
 @MainActor
 enum CommentTree {
   static func rows(for thread: CommentThread) -> [CommentRow] {
+    rows(for: thread, hidden: .shared)
+  }
+
+  static func rows(for thread: CommentThread, hidden: HiddenContent) -> [CommentRow] {
+    let blockedAuthors = hidden.currentBlockedAuthors
     let roots = thread.roots
     var out: [CommentRow] = []
     out.reserveCapacity(roots.count * 3)
     for (i, root) in roots.enumerated() {
       out.append(CommentRow(id: "\(root.id)-top", kind: .rootTop, arrowKinds: [], isRoot: true))
-      append(root, in: thread, isRoot: true, arrowKinds: [], into: &out)
+      append(root, in: thread, blockedAuthors: blockedAuthors, arrowKinds: [], into: &out)
       out.append(CommentRow(id: "\(root.id)-bottom", kind: .rootBottom(isLastRoot: i == roots.count - 1), arrowKinds: [], isRoot: true))
     }
     return out
   }
 
-  private static func append(_ node: CommentNode, in thread: CommentThread, isRoot: Bool, arrowKinds: [ArrowKind], into out: inout [CommentRow]) {
+  private static func append(_ node: CommentNode, in thread: CommentThread, blockedAuthors: Set<String>, arrowKinds: [ArrowKind], into out: inout [CommentRow]) {
     func row(_ kind: CommentRow.Kind) -> CommentRow {
-      CommentRow(id: node.id, kind: kind, arrowKinds: arrowKinds, isRoot: isRoot)
+      CommentRow(id: node.id, kind: kind, arrowKinds: arrowKinds, isRoot: arrowKinds.isEmpty)
     }
     switch node {
     case let .more(more):
@@ -70,12 +75,12 @@ enum CommentTree {
       out.append(row(.continueThread(from: parent, depth: depth)))
     case let .comment(comment):
       let replies = thread.replies(to: comment)
-      let collapsed = comment.isCollapsed
+      let collapsed = comment.isCollapsed(blockedAuthors: blockedAuthors)
       out.append(row(.comment(comment, hiddenReplyCount: collapsed ? thread.replyCount(comment) : 0, hasReplies: !replies.isEmpty)))
       guard !collapsed else { return }
       let childArrows = arrowKinds.map(\.child)
       for (i, reply) in replies.enumerated() {
-        append(reply, in: thread, isRoot: false, arrowKinds: childArrows + [i == replies.count - 1 ? .curve : .straightCurve], into: &out)
+        append(reply, in: thread, blockedAuthors: blockedAuthors, arrowKinds: childArrows + [i == replies.count - 1 ? .curve : .straightCurve], into: &out)
       }
     }
   }
