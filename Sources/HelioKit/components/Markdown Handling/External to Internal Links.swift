@@ -61,6 +61,11 @@ class MarkdownUtil {
   }
 
   static func formatForMarkdown(_ text: String, showSpoiler: Bool = false, mediaMetadata: [String: MediaMetadataItem?]? = nil) -> String {
+    guard text.utf8.contains(where: {
+      $0 == UInt8(ascii: "/") || $0 == UInt8(ascii: "&") || $0 == UInt8(ascii: "!")
+        || $0 == UInt8(ascii: "*") || $0 == UInt8(ascii: "[")
+    }) else { return text }
+
     let masked = MarkdownCodeMask.mask(text)
     var processedText = masked.text
 
