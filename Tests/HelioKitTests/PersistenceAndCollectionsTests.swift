@@ -50,6 +50,31 @@ struct PersistenceControllerTests {
     #expect(controller.container.persistentStoreCoordinator.persistentStores.first?.type == NSSQLiteStoreType)
   }
 
+  @Test(arguments: [("SeenPost", "postID"), ("CollapsedComment", "commentID")])
+  func existingHistoryMigratesToIndexedLookups(entity: String, key: String) throws {
+    let dir = try makeTempDirectory()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appending(path: "Helio.sqlite")
+    let previous = try helioModel("Helio 2", entity: entity)
+    let old = PersistenceController(managedObjectModel: previous, storeURL: url)
+    let context = old.container.viewContext
+    for _ in 0 ..< 2 {
+      NSEntityDescription.insertNewObject(forEntityName: entity, into: context).setValue("duplicate", forKey: key)
+    }
+    try context.save()
+    closeStores(old)
+
+    let model = try helioModel(entity: entity)
+    #expect(model.entityVersionHashesByName[entity] != previous.entityVersionHashesByName[entity])
+    #expect(model.entitiesByName[entity]?.indexes.map { $0.elements.compactMap(\.propertyName) } == [[key]])
+    let current = PersistenceController(managedObjectModel: model, storeURL: url)
+    defer { closeStores(current) }
+    #expect(current.storeLoadStatus == .persistent)
+    let request = NSFetchRequest<NSManagedObject>(entityName: entity)
+    request.predicate = NSPredicate(format: "%K == %@", key, "duplicate")
+    #expect(try current.container.viewContext.count(for: request) == 2)
+  }
+
   @Test func recreatesCorruptedOnDiskStoreInsteadOfCrashing() throws {
     let dir = try makeTempDirectory()
     defer { try? FileManager.default.removeItem(at: dir) }

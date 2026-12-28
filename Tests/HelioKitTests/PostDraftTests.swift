@@ -39,7 +39,7 @@ struct PostDraftTests {
     let saved = try JSONDecoder().decode(PostDraftOptions.self, from: Data(options.utf8))
     Defaults[.postDraftOptions] = [withOptions.uuidString: saved, deleted.uuidString: saved]
 
-    let current = try PersistenceController(managedObjectModel: helioModel("Helio 2", entity: "PostDraft"), storeURL: store)
+    let current = try PersistenceController(managedObjectModel: helioModel(entity: "PostDraft"), storeURL: store)
     #expect(current.storeLoadStatus == .persistent)
     let context = current.container.viewContext
     PostDraft.adoptSavedOptions(in: context)
@@ -53,7 +53,7 @@ struct PostDraftTests {
   }
 
   @Test func aDraftKeepsEverythingInTheForm() throws {
-    let context = try PersistenceController(managedObjectModel: helioModel("Helio 2", entity: "PostDraft"), storeURL: nil, inMemory: true).container.viewContext
+    let context = try PersistenceController(managedObjectModel: helioModel(entity: "PostDraft"), storeURL: nil, inMemory: true).container.viewContext
     let form = PostForm(kind: .link, title: "A title", text: "unsent text", url: "https://example.com", flair: .init(id: "flair", text: nil), nsfw: true, spoiler: false, sendReplies: false)
     let draft = try Self.newDraft(in: context)
     draft.form = form

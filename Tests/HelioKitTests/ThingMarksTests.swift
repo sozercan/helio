@@ -164,7 +164,7 @@ struct ThingMarksTests {
   }
 
   private func readMarks() throws -> (ThingMarks, NSManagedObjectContext) {
-    let context = try PersistenceController(managedObjectModel: helioModel("Helio 2", entity: "SeenPost"), storeURL: nil, inMemory: true).primaryBGContext
+    let context = try PersistenceController(managedObjectModel: helioModel(entity: "SeenPost"), storeURL: nil, inMemory: true).primaryBGContext
     return (ThingMarks(store: SeenPostStore(context: { context })), context)
   }
 

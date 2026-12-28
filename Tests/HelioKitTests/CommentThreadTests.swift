@@ -107,7 +107,7 @@ struct CollapsedCommentTests {
   }
 
   private func context() throws -> NSManagedObjectContext {
-    try PersistenceController(managedObjectModel: helioModel("Helio 2", entity: "CollapsedComment"), storeURL: nil, inMemory: true).primaryBGContext
+    try PersistenceController(managedObjectModel: helioModel(entity: "CollapsedComment"), storeURL: nil, inMemory: true).primaryBGContext
   }
 
   private func rows(_ context: NSManagedObjectContext) async throws -> Int {
@@ -160,7 +160,7 @@ struct CollapsedCommentTests {
         try old.container.persistentStoreCoordinator.remove(store)
       }
     }
-    let current = try PersistenceController(managedObjectModel: helioModel("Helio 2", entity: "CollapsedComment"), storeURL: url)
+    let current = try PersistenceController(managedObjectModel: helioModel(entity: "CollapsedComment"), storeURL: url)
     #expect(current.storeLoadStatus != .inMemoryFallback)
     #expect(store(current.primaryBGContext).load(["abct1", "otht1"]) == ["abct1": true])
   }
