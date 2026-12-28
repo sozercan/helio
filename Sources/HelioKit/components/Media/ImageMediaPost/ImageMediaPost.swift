@@ -19,7 +19,9 @@ struct ImageMediaPost: View, Equatable {
   static let gallerySpacing: CGFloat = 8
 
   static func thumbnails(in images: [ImgExtracted], compact: Bool) -> ArraySlice<ImgExtracted> {
-    if compact { return images.prefix(1) }
+    if compact {
+      return images.prefix(1)
+    }
     return images.count > 4 ? images.prefix(3) : images[...]
   }
 
