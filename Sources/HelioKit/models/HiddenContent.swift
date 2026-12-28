@@ -39,13 +39,15 @@ final class HiddenContent {
     saveBlockedAuthors(blockedAuthors)
   }
 
-  private var currentBlockedAuthors: Set<String> {
-    currentAuthorization().flatMap { blockedAuthors[$0.credentialID.uuidString] } ?? []
+  var currentBlockedAuthors: Set<String> {
+    guard !blockedAuthors.isEmpty else { return [] }
+    return currentAuthorization().flatMap { blockedAuthors[$0.credentialID.uuidString] } ?? []
   }
 
-  func isBlocked(_ author: String?) -> Bool {
-    guard !blockedAuthors.isEmpty, let author, !author.isEmpty else { return false }
-    return currentBlockedAuthors.contains(author.lowercased())
+  func isBlocked(_ author: String?, in authors: Set<String>? = nil) -> Bool {
+    guard let author, !author.isEmpty else { return false }
+    let authors = authors ?? currentBlockedAuthors
+    return !authors.isEmpty && authors.contains(author.lowercased())
   }
 
   var snapshot: Snapshot {

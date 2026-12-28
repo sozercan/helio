@@ -36,19 +36,24 @@ extension Comment {
 
   @MainActor
   var isCollapsed: Bool {
-    helioData?.userCollapse ?? collapsesByDefault
+    isCollapsed(blockedAuthors: nil)
   }
 
   @MainActor
-  private var collapsesByDefault: Bool {
-    helioData?.startsCollapsed == true || HiddenContent.shared.isBlocked(data?.author)
+  func isCollapsed(blockedAuthors: Set<String>?) -> Bool {
+    helioData?.userCollapse ?? collapsesByDefault(blockedAuthors: blockedAuthors)
+  }
+
+  @MainActor
+  private func collapsesByDefault(blockedAuthors: Set<String>?) -> Bool {
+    helioData?.startsCollapsed == true || HiddenContent.shared.isBlocked(data?.author, in: blockedAuthors)
   }
 
   @MainActor
   func toggleCollapsed(store: CollapsedCommentStore = .init()) {
     let collapsed = !isCollapsed
     helioData?.userCollapse = collapsed
-    store.save(id, collapsed: collapsed == collapsesByDefault ? nil : collapsed)
+    store.save(id, collapsed: collapsed == collapsesByDefault(blockedAuthors: nil) ? nil : collapsed)
   }
 
   func reply(_ text: String, account: RedditCredential) async -> RedditAPI.CommentWriteResult {
