@@ -202,12 +202,14 @@ final class CommentThread {
     var nested: [(ThingID, [CommentItem])] = []
     replies[parent, default: []] += items.map { item in
       switch item {
-      case let .comment(data):
+      case var .comment(data):
+        if case let .second(listing) = data.replies {
+          nested.append((data.identity, listing.data?.children?.compactMap(\.data) ?? []))
+        }
+        data.replies = nil
+        data.body_html = nil
         let comment = Comment(data: data, account: account)
         comment.helioData?.thread = self
-        if case let .second(listing) = data.replies {
-          nested.append((comment.identity, listing.data?.children?.compactMap(\.data) ?? []))
-        }
         return .comment(comment)
       case let .more(more):
         return more.id == "_" ? .continueThread(from: item.parent, depth: more.depth) : .more(more)
