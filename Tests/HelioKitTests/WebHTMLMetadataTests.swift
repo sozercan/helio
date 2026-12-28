@@ -3,6 +3,65 @@ import Testing
 @testable import HelioKit
 
 struct WebHTMLMetadataTests {
+  private let card = """
+  <meta property="og:title" content=" ">
+  <meta property="OG:TITLE" content="Café &amp; News">
+  <meta property="og:title" content="Later title">
+  <meta name="og:description" content="A > B">
+  <meta property="og:image" content="/image.jpg">
+  <meta property="og:url" content="story">
+  """
+
+  @Test func completePrefixUsesFirstNonemptyValuesAndResponseURL() throws {
+    let base = try #require(URL(string: "https://example.com/news/page"))
+    let html = "<!-- <meta property='og:title' content='Draft'> --><title>Fallback</title>" + card + "<script>"
+    var data = Data(html.utf8)
+    data.append(contentsOf: [0xE2, 0x82])
+    let meta = try #require(WebHTMLMetadata.completeOpenGraph(in: data, contentType: "text/html; charset=UTF-8", baseURL: base))
+    #expect(meta.title == "Café & News")
+    #expect(meta.description == "A > B")
+    #expect(meta.image == "https://example.com/image.jpg")
+    #expect(meta.url == "https://example.com/news/story")
+  }
+
+  @Test func prefixRequiresFixedUTF8Encoding() throws {
+    let base = try #require(URL(string: "https://example.com/"))
+    let data = Data(card.utf8)
+    for type in [nil, "text/html", "text/html; charset=unknown", "text/html; charset=windows-1252"] {
+      #expect(WebHTMLMetadata.completeOpenGraph(in: data, contentType: type, baseURL: base) == nil)
+    }
+    let bom = Data([0xEF, 0xBB, 0xBF]) + data
+    #expect(WebHTMLMetadata.completeOpenGraph(in: bom, contentType: "text/html; charset=windows-1252", baseURL: base)?.title == "Café & News")
+    let utf16 = Data([0xFF, 0xFE]) + data
+    #expect(WebHTMLMetadata.completeOpenGraph(in: utf16, contentType: "text/html; charset=utf-8", baseURL: base) == nil)
+  }
+
+  @Test func prefixWaitsForRealCompleteOpenGraphTags() throws {
+    let base = try #require(URL(string: "https://example.com/"))
+    let urlTag = #"<meta property="og:url" content="story">"#
+    let partial = String(card.dropLast(urlTag.count))
+    let cases = [
+      partial,
+      partial + "<!-- " + urlTag + " -->",
+      partial + "<script>" + urlTag,
+      partial + "<style>" + urlTag + "</style>",
+      partial + "<noscript>" + urlTag + "</noscript>",
+      partial + "<title>" + urlTag + "</title>",
+      partial + "<textarea>" + urlTag,
+      partial + "<template>" + urlTag + "</template>",
+      partial + "<link data-example='" + urlTag + "'>",
+      partial + "<link data-example='" + urlTag,
+      partial + #"<meta property="og:url" content=" ">"#,
+      String(card.dropLast()),
+      card.replacingOccurrences(of: "og:image", with: "og:image:secure_url"),
+      card.replacingOccurrences(of: "og:description", with: "twitter:description"),
+      card.replacingOccurrences(of: "Café &amp; News", with: "Access denied"),
+    ]
+    for html in cases {
+      #expect(WebHTMLMetadata.completeOpenGraph(in: Data(html.utf8), contentType: "text/html; charset=utf-8", baseURL: base) == nil)
+    }
+  }
+
   @Test func decodesShiftJISFromMetaCharset() throws {
     let shiftJIS = try #require(WebHTMLMetadata.whatwgEncoding(for: "shift_jis"))
     let html = #"<html><head><meta charset="shift_jis"><title>テスト記事</title></head><body></body></html>"#
