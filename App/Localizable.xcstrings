@@ -4159,6 +4159,28 @@
         }
       }
     },
+    "Single View" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einzelansicht"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue unique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista singola"
+          }
+        }
+      }
+    },
     "Sort" : {
       "localizations" : {
         "de" : {
