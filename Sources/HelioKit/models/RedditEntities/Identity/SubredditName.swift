@@ -16,6 +16,11 @@ struct SubredditName: Hashable, Sendable, CustomStringConvertible {
   }
 
   init?(_ raw: String) {
+    if !raw.isEmpty, raw.utf8.allSatisfy(Self.isPlainNameByte) {
+      self.init(verbatim: raw)
+      return
+    }
+
     var parts = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
     if let scheme = parts.range(of: "://") {
       parts = parts[scheme.upperBound...].drop { $0 != "/" }
@@ -29,6 +34,16 @@ struct SubredditName: Hashable, Sendable, CustomStringConvertible {
     parts = parts.prefix { $0 != "/" && $0 != "?" && $0 != "#" }
     guard !parts.isEmpty else { return nil }
     self.init(verbatim: String(parts))
+  }
+
+  private static func isPlainNameByte(_ byte: UInt8) -> Bool {
+    switch byte {
+    case UInt8(ascii: "A") ... UInt8(ascii: "Z"),
+         UInt8(ascii: "a") ... UInt8(ascii: "z"),
+         UInt8(ascii: "0") ... UInt8(ascii: "9"),
+         UInt8(ascii: "_"): true
+    default: false
+    }
   }
 
   var description: String {
