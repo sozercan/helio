@@ -1,4 +1,5 @@
 import Defaults
+import Nuke
 import SwiftData
 import SwiftUI
 
@@ -174,12 +175,14 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             }
             Section {
               ForEach(canvas ? [] : itemsManager.entities) { el in
+                let lifecycle = FeedRowLifecycle(manager: itemsManager, entity: el)
                 Group {
                   switch el {
                   case let .post(post):
                     if let helioData = post.helioData {
                       let compact = feedSnapshot.layout(for: helioData.layoutScope, compactByDefault: compactByDefault) == .compact
                       PostLink(post: post, helioData: helioData, theme: selectedTheme.postLinks, showSub: showSubInPosts, compact: compact, contentWidth: contentWidth, defSettings: postLinkSettings, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: postLinkSettings))
+                        .modifier(lifecycle)
                         .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
 
                       if isThereDivider {
@@ -199,6 +202,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                     }
                   case let .subreddit(sub):
                     SubredditLink(sub: sub)
+                      .modifier(lifecycle)
                       .listRowInsets(EdgeInsets())
                   case .multi: EmptyView()
                   case let .comment(comment):
@@ -224,22 +228,17 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                         nav.to(.post(Post(id: postID.bareID, subreddit: data.subreddit), comment: comment.identity), from: navPlace)
                       }
                     }
+                    .modifier(lifecycle)
                     .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
                   case let .user(user):
                     UserLink(user: user)
+                      .modifier(lifecycle)
                       .listRowInsets(EdgeInsets())
                   case let .message(message):
                     MessageLink(message: message)
+                      .modifier(lifecycle)
                       .listRowInsets(EdgeInsets())
                   }
-                }
-                .onAppear {
-                  itemsManager.elementAppeared(entity: el)
-                  itemsManager.rowShown(el.id)
-                }
-                .onDisappear {
-                  itemsManager.elementDisappeared(entity: el)
-                  itemsManager.rowHidden(el.id)
                 }
               }
             }
@@ -541,7 +540,7 @@ extension RedditListingFeed {
           CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: settings), readOnScroll: settings.readOnScroll)
             .equatable()
             .onAppear {
-              itemsManager.elementAppeared(entity: .post(post), prefetchMedia: false)
+              itemsManager.elementAppeared(entity: .post(post))
               itemsManager.rowShown(post.id)
             }
             .onDisappear { itemsManager.rowHidden(post.id) }
@@ -717,6 +716,34 @@ private struct FeedOptionsMenu: View {
     }
     .accessibilityLabel("Filter and view options")
     .accessibilityValue(selectedFilter.map { "Showing \($0.text)" } ?? "")
+  }
+}
+
+struct FeedRowLifecycle: ViewModifier {
+  let manager: FeedItemsManager
+  let entity: RedditEntityType
+  @State private var visible = false
+  @State private var prefetch: FeedImagePrefetches.Window?
+
+  func body(content: Content) -> some View {
+    let requests = visible ? manager.imageRequests(near: entity.id) : []
+    content
+      .onAppear {
+        manager.elementAppeared(entity: entity)
+        manager.rowShown(entity.id)
+      }
+      .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+      .onChange(of: requests.map(ImageCacheKey.init(request:)), initial: true) {
+        let replacement = manager.prefetchImages(requests)
+        prefetch?.cancel()
+        prefetch = replacement
+      }
+      .onDisappear {
+        visible = false
+        prefetch?.cancel()
+        prefetch = nil
+        manager.rowHidden(entity.id)
+      }
   }
 }
 

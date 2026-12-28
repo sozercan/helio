@@ -102,6 +102,8 @@ final class FeedItemsManager {
   private let sleepUntil: @Sendable (Date) async -> Void
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
+  @ObservationIgnored lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
+  private let prefetches = FeedImagePrefetches()
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
   private let filteredSubreddits: @MainActor () -> Set<SubredditName>
@@ -376,7 +378,7 @@ final class FeedItemsManager {
     }
   }
 
-  func elementAppeared(entity: RedditEntityType, prefetchMedia: Bool = true) {
+  func elementAppeared(entity: RedditEntityType) {
     guard let index = indexByID[entity.id] else { return }
     if !entities.isEmpty, index >= entities.count - 7 {
       if current?.load == .reload {
@@ -385,11 +387,20 @@ final class FeedItemsManager {
         _ = startFetch(.page)
       }
     }
-    guard prefetchMedia, entities.indices.contains(index) else { return }
+  }
+
+  func imageRequests(near id: String) -> [ImageRequest] {
+    guard let index = indexByID[id], entities.indices.contains(index) else { return [] }
 
     let start = max(0, index - prefetchRange)
     let end = min(entities.count, index + prefetchRange + 1)
-    Post.prefetcher.startPrefetching(with: imageRequests(in: entities[start ..< end]))
+    return Self.imageRequests(in: entities[start ..< end])
+  }
+
+  func prefetchImages(_ requests: [ImageRequest]) -> FeedImagePrefetches.Window? {
+    guard !requests.isEmpty else { return nil }
+    prefetcher.startPrefetching(with: requests)
+    return prefetches.record(requests, stop: prefetcher.stopPrefetching(with:))
   }
 
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
@@ -428,11 +439,7 @@ final class FeedItemsManager {
     scrollAnchorID = top.flatMap { $0.1 == 0 ? nil : $0.0 }
   }
 
-  func elementDisappeared(entity: RedditEntityType) {
-    Post.prefetcher.stopPrefetching(with: imageRequests(in: [entity]))
-  }
-
-  private func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
+  static func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
     var requests: [ImageRequest] = []
     for case let .post(post) in entities {
       guard let data = post.helioData else { continue }
@@ -440,7 +447,9 @@ final class FeedItemsManager {
         requests.append(avatar)
       }
       switch data.extractedMedia?.shown {
-      case let .imgs(images): requests.append(contentsOf: images.compactMap(\.prefetchRequest))
+      case let .imgs(images):
+        let thumbnails = ImageMediaPost.thumbnails(in: images, compact: data.layoutCompact ?? false)
+        requests.append(contentsOf: thumbnails.compactMap(\.prefetchRequest))
       case let .link(link):
         if let image = link.imageReq {
           requests.append(image)
@@ -450,5 +459,46 @@ final class FeedItemsManager {
       }
     }
     return requests
+  }
+}
+
+@MainActor
+final class FeedImagePrefetches {
+  @MainActor
+  final class Window {
+    private var release: (() -> Void)?
+
+    fileprivate init(release: @escaping () -> Void) {
+      self.release = release
+    }
+
+    func cancel() {
+      release?()
+      release = nil
+    }
+
+    isolated deinit { cancel() }
+  }
+
+  private var owners: [ImageCacheKey: Int] = [:]
+
+  func record(_ requests: [ImageRequest], stop: @escaping ([ImageRequest]) -> Void) -> Window {
+    for request in requests {
+      owners[ImageCacheKey(request: request), default: 0] += 1
+    }
+    return Window {
+      let unused = requests.filter { request in
+        let key = ImageCacheKey(request: request)
+        if let count = self.owners[key], count > 1 {
+          self.owners[key] = count - 1
+          return false
+        }
+        self.owners[key] = nil
+        return true
+      }
+      if !unused.isEmpty {
+        stop(unused)
+      }
+    }
   }
 }

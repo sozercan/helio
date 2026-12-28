@@ -32,7 +32,7 @@ Implemented in `Sources/HelioKit/components/RedditListingFeed/FeedItemsManager.s
 - **Scroll performance and anchor preservation**:
   - `indexByID` mirrors `entities` for O(1) lookup as rows appear, avoiding quadratic scroll-time scans.
   - Appending fetched rows intentionally omits `withAnimation`, which causes scroll jumps and eagerly builds every new row in one frame.
-  - Canvas mode disables media prefetching (`prefetchMedia` off) so only on-screen thumbnails load.
+  - Canvas rows trigger pagination without starting feed media prefetches, so only on-screen thumbnails load.
   - `shownRowIDs` is reference-counted rather than a `Set` because outgoing and incoming lists overlap and share the manager during layout transitions.
   - `scrollAnchorID` is recorded when scrolling stops rather than on row disappearance (covering the list hides rows in order and would record the last row as top). `onScrollPhaseChange` requires `oldPhase != .idle` so a newly built list starting idle at the top after a layout change does not overwrite the handed-over anchor before restoring it.
   - `replaceFetch` rebinds the manager's fetch closure to the new screen when a layout switch destroys the previous screen and the entry keeps its manager; `RedditListingFeed` retains the closure for this handoff.
