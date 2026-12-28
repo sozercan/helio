@@ -22,6 +22,37 @@ struct ContentFilterTests {
     #expect(filter.hides(post(title: "Café apple, crème")))
   }
 
+  @Test func overlappingKeywordsShareUnicodeWordBoundaries() {
+    let filter = ContentFilter(ContentFilterDefSettings(keywords: ["car", "cart", "café"]))
+    #expect(filter.hides(post(title: "🛒 CART!")))
+    #expect(filter.hides(post(title: "CAFÉ")))
+    #expect(!filter.hides(post(title: "猫car cart_ café٣")))
+  }
+
+  @Test func keywordsStayLiteralAndIgnoreBlankEntries() {
+    let filter = ContentFilter(ContentFilterDefSettings(keywords: [" ", " a|b ", "[tag]", #"\d+"#]))
+    #expect(filter.hides(post(title: "a|b")))
+    #expect(filter.hides(post(title: "[tag]")))
+    #expect(filter.hides(post(title: #"Try \d+"#)))
+    #expect(!filter.hides(post(title: "a b t 123")))
+    #expect(ContentFilter(ContentFilterDefSettings(keywords: ["", " \n"])).isEmpty)
+  }
+
+  @Test func largeKeywordListsIncludeTheLastPartialBatchAndActiveMutes() {
+    let now = Date()
+    var settings = ContentFilterDefSettings(keywords: (0 ..< 1000).map { "term\($0)" })
+    settings.mutedKeywords = ["finale": now.addingTimeInterval(60)]
+    let filter = ContentFilter(settings, now: now)
+    #expect(filter.hides(post(title: "term999")))
+    #expect(filter.hides(post(title: "finale")))
+    #expect(!filter.hides(post(title: "term1000")))
+
+    settings.keywords = ["replacement"]
+    let updated = ContentFilter(settings, now: now.addingTimeInterval(60))
+    #expect(!updated.hides(post(title: "term999 finale")))
+    #expect(updated.hides(post(title: "replacement")))
+  }
+
   @Test func matchesUsersFlairsAndDomains() {
     let filter = ContentFilter(ContentFilterDefSettings(users: ["u/Spammer"], domains: ["https://www.Example.com/path"], flairs: [" Meme "]))
     #expect(filter.hides(post(author: "spammer")))
