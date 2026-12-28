@@ -74,7 +74,7 @@ struct Search: View {
       resultRow(entity)
         .simultaneousGesture(TapGesture().onEnded { rememberSearch() })
         .listRowInsets(EdgeInsets())
-        .onAppear { manager.elementAppeared(entity: entity, prefetchMedia: false) }
+        .onAppear { manager.elementAppeared(entity: entity) }
     }
     switch manager.displayMode {
     case .loading:

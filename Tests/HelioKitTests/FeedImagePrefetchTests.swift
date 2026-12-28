@@ -48,15 +48,16 @@ struct FeedImagePrefetchTests {
     let data = try #require(post.helioData)
     data.extractedMedia = .imgs(images)
     data.layoutCompact = compact
-    var prefetches = FeedImagePrefetches()
+    let prefetches = FeedImagePrefetches()
+    var cancelled: [ImageRequest] = []
     let started = FeedItemsManager.imageRequests(in: [.post(post)])
-    prefetches.record(started, for: post.id)
+    var window: FeedImagePrefetches.Window? = prefetches.record(started) { cancelled += $0 }
 
     data.layoutCompact = true
     #expect(FeedItemsManager.imageRequests(in: [.post(post)]).count == 1)
-    let cancelled = prefetches.release(for: post.id)
+    _ = try #require(window)
+    window = nil
     #expect(Set(cancelled.compactMap(\.url)) == Set(images.prefix(3).compactMap(\.request.url)))
-    #expect(prefetches.release(for: post.id).isEmpty)
   }
 
   @Test func overlappingWindowsKeepSharedRequestsButCancelOldSizes() throws {
@@ -64,24 +65,30 @@ struct FeedImagePrefetchTests {
     let large = ImageRequest(url: url, processors: [ImageProcessors.Resize(width: 300)])
     let compact = ImageRequest(url: url, processors: [ImageProcessors.Resize(width: 90)])
     let shared = ImageRequest(url: url)
-    var prefetches = FeedImagePrefetches()
-    prefetches.record([large, shared, shared], for: "a")
-    prefetches.record([compact, shared], for: "b")
+    let prefetches = FeedImagePrefetches()
+    var cancelled: [ImageRequest] = []
+    var first: FeedImagePrefetches.Window? = prefetches.record([large, shared, shared]) { cancelled += $0 }
+    var second: FeedImagePrefetches.Window? = prefetches.record([compact, shared]) { cancelled += $0 }
 
-    let cancelled = prefetches.release(for: "a")
+    #expect(first != nil && second != nil)
+    first = nil
     #expect(cancelled.map(ImageCacheKey.init(request:)) == [ImageCacheKey(request: large)])
-    let remaining = prefetches.release(for: "b")
-    #expect(Set(remaining.map(ImageCacheKey.init(request:))) == Set([compact, shared].map(ImageCacheKey.init(request:))))
+    cancelled.removeAll()
+    second = nil
+    #expect(Set(cancelled.map(ImageCacheKey.init(request:))) == Set([compact, shared].map(ImageCacheKey.init(request:))))
   }
 
-  @Test func repeatedRowKeepsBothLayoutsUntilItsLastDisappearance() throws {
-    let requests = try gallery(2).map(\.request)
-    var prefetches = FeedImagePrefetches()
-    prefetches.record(requests, for: "row")
-    prefetches.record([requests[0]], for: "row")
-    #expect(prefetches.release(for: "row").isEmpty)
-    let cancelled = prefetches.release(for: "row")
-    #expect(cancelled.count == 2)
-    #expect(Set(cancelled.compactMap(\.url)) == Set(requests.compactMap(\.url)))
+  @Test func replacingVisibleRowCancelsObsoleteRequestsEvenWhileSwiftUIRetainsOldState() throws {
+    let requests = try gallery(3).map(\.request)
+    let prefetches = FeedImagePrefetches()
+    var cancelled: [ImageRequest] = []
+    let large = prefetches.record(requests) { cancelled += $0 }
+    let compact = prefetches.record([requests[0]]) { cancelled += $0 }
+    large.cancel()
+    large.cancel()
+    #expect(cancelled.map(\.url) == requests.dropFirst().map(\.url))
+    compact.cancel()
+    #expect(cancelled.last?.url == requests[0].url)
+    #expect(cancelled.count == 3)
   }
 }

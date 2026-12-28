@@ -103,7 +103,7 @@ final class FeedItemsManager {
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
   @ObservationIgnored private lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
-  @ObservationIgnored private var prefetches = FeedImagePrefetches()
+  private let prefetches = FeedImagePrefetches()
   private let hideReadPosts: Bool
   private let hideFilteredSubreddits: Bool
   private let filteredSubreddits: @MainActor () -> Set<SubredditName>
@@ -378,7 +378,7 @@ final class FeedItemsManager {
     }
   }
 
-  func elementAppeared(entity: RedditEntityType, prefetchMedia: Bool = true) {
+  func elementAppeared(entity: RedditEntityType) {
     guard let index = indexByID[entity.id] else { return }
     if !entities.isEmpty, index >= entities.count - 7 {
       if current?.load == .reload {
@@ -387,13 +387,20 @@ final class FeedItemsManager {
         _ = startFetch(.page)
       }
     }
-    guard prefetchMedia, entities.indices.contains(index) else { return }
+  }
+
+  func imageRequests(near id: String) -> [ImageRequest] {
+    guard let index = indexByID[id], entities.indices.contains(index) else { return [] }
 
     let start = max(0, index - prefetchRange)
     let end = min(entities.count, index + prefetchRange + 1)
-    let requests = Self.imageRequests(in: entities[start ..< end])
-    prefetches.record(requests, for: entity.id)
+    return Self.imageRequests(in: entities[start ..< end])
+  }
+
+  func prefetchImages(_ requests: [ImageRequest]) -> FeedImagePrefetches.Window? {
+    guard !requests.isEmpty else { return nil }
     prefetcher.startPrefetching(with: requests)
+    return prefetches.record(requests, stop: prefetcher.stopPrefetching(with:))
   }
 
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
@@ -432,13 +439,6 @@ final class FeedItemsManager {
     scrollAnchorID = top.flatMap { $0.1 == 0 ? nil : $0.0 }
   }
 
-  func elementDisappeared(entity: RedditEntityType) {
-    let requests = prefetches.release(for: entity.id)
-    if !requests.isEmpty {
-      prefetcher.stopPrefetching(with: requests)
-    }
-  }
-
   static func imageRequests(in entities: some Sequence<RedditEntityType>) -> [ImageRequest] {
     var requests: [ImageRequest] = []
     for case let .post(post) in entities {
@@ -462,30 +462,43 @@ final class FeedItemsManager {
   }
 }
 
-struct FeedImagePrefetches {
-  private struct Window {
-    var appearances = 0
-    var requests: [ImageCacheKey: ImageRequest] = [:]
+@MainActor
+final class FeedImagePrefetches {
+  @MainActor
+  final class Window {
+    private var release: (() -> Void)?
+
+    fileprivate init(release: @escaping () -> Void) {
+      self.release = release
+    }
+
+    func cancel() {
+      release?()
+      release = nil
+    }
+
+    isolated deinit { cancel() }
   }
 
-  private var windows: [String: Window] = [:]
+  private var owners: [ImageCacheKey: Int] = [:]
 
-  mutating func record(_ requests: [ImageRequest], for rowID: String) {
-    windows[rowID, default: Window()].appearances += 1
+  func record(_ requests: [ImageRequest], stop: @escaping ([ImageRequest]) -> Void) -> Window {
     for request in requests {
-      windows[rowID]?.requests[ImageCacheKey(request: request)] = request
+      owners[ImageCacheKey(request: request), default: 0] += 1
     }
-  }
-
-  mutating func release(for rowID: String) -> [ImageRequest] {
-    guard var window = windows.removeValue(forKey: rowID) else { return [] }
-    window.appearances -= 1
-    if window.appearances > 0 {
-      windows[rowID] = window
-      return []
-    }
-    return window.requests.compactMap { key, request in
-      windows.values.contains { $0.requests[key] != nil } ? nil : request
+    return Window {
+      let unused = requests.filter { request in
+        let key = ImageCacheKey(request: request)
+        if let count = self.owners[key], count > 1 {
+          self.owners[key] = count - 1
+          return false
+        }
+        self.owners[key] = nil
+        return true
+      }
+      if !unused.isEmpty {
+        stop(unused)
+      }
     }
   }
 }
