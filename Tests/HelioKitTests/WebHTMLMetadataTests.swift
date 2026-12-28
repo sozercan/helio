@@ -1,8 +1,82 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import HelioKit
 
+private final class PreviewStreamProtocol: URLProtocol, @unchecked Sendable {
+  static let stopped = Mutex<AsyncStream<Void>.Continuation?>(nil)
+
+  override static func canInit(with _: URLRequest) -> Bool {
+    true
+  }
+
+  override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+    request
+  }
+
+  override func startLoading() {
+    let url = request.url!
+    let response = HTTPURLResponse(url: url, statusCode: 206, httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=utf-8"])!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    var prefix = """
+    <meta property="og:title" content="News">
+    <meta property="og:description" content="Article">
+    <meta property="og:image" content="/photo.jpg">
+    """
+    if url.path == "/complete" {
+      prefix += #"<meta property="og:url" content="/early">"#
+    }
+    client?.urlProtocol(self, didLoad: Data(prefix.padding(toLength: 4096, withPad: " ", startingAt: 0).utf8))
+    if url.path == "/partial" {
+      client?.urlProtocol(self, didLoad: Data(#"<meta property="og:url" content="/late">"#.utf8))
+      client?.urlProtocolDidFinishLoading(self)
+    }
+  }
+
+  override func stopLoading() {
+    if request.url?.path == "/complete" {
+      Self.stopped.withLock { $0 }?.yield(())
+    }
+  }
+}
+
 struct WebHTMLMetadataTests {
+  private func streamingSession() -> URLSession {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [PreviewStreamProtocol.self]
+    return URLSession(configuration: configuration)
+  }
+
+  @Test func completePrefixCancelsAnUnfinishedTransfer() async throws {
+    let url = try #require(URL(string: "https://example.test/complete"))
+    let session = streamingSession()
+    let (stops, continuation) = AsyncStream<Void>.makeStream()
+    PreviewStreamProtocol.stopped.withLock { $0 = continuation }
+    let timeout = Task {
+      try await Task.sleep(for: .seconds(5))
+      continuation.finish()
+      session.invalidateAndCancel()
+    }
+    defer {
+      timeout.cancel()
+      PreviewStreamProtocol.stopped.withLock { $0 = nil }
+      session.invalidateAndCancel()
+    }
+    let meta = await WebHTMLMetadata.fetchBounded(url: url, session: session)
+    #expect(meta?.url == "https://example.test/early")
+    var iterator = stops.makeAsyncIterator()
+    let stopped: Void? = await iterator.next()
+    #expect(stopped != nil)
+  }
+
+  @Test func incompletePrefixReadsTheLaterCanonicalURL() async throws {
+    let url = try #require(URL(string: "https://example.test/partial"))
+    let session = streamingSession()
+    defer { session.invalidateAndCancel() }
+    let meta = await WebHTMLMetadata.fetchBounded(url: url, session: session)
+    #expect(meta?.url == "https://example.test/late")
+  }
+
   private let card = """
   <meta property="og:title" content=" ">
   <meta property="OG:TITLE" content="Café &amp; News">
