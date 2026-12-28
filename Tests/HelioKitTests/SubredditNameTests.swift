@@ -16,13 +16,24 @@ struct SubredditNameTests {
     #expect(SubredditName(raw)?.key == "swift")
   }
 
-  @Test(arguments: ["", " ", "/", "r/", "/r/"])
+  @Test(arguments: ["", " ", "/", "r/", "/r/", "https://www.reddit.com/r/?sort=new"])
   func nothingIsNotAName(raw: String) {
     #expect(SubredditName(raw) == nil)
   }
 
-  @Test func theNameKeepsItsCapitals() {
-    #expect(SubredditName("/r/ExampleSub/").name == "ExampleSub")
+  @Test(arguments: [
+    ("Example_Sub42", "Example_Sub42"),
+    ("/r/ExampleSub/", "ExampleSub"),
+    (" \tExample_Sub42\n", "Example_Sub42"),
+    ("CAFÉ_東京", "CAFÉ_東京"),
+    ("Example_Sub42?sort=new", "Example_Sub42"),
+    ("Example_Sub42#top", "Example_Sub42"),
+    ("https://www.reddit.com/R/Example_Sub42/comments/abc?sort=new#top", "Example_Sub42"),
+  ])
+  func preservesSpellingAndLowercasesTheKey(raw: String, expected: String) {
+    let subreddit = SubredditName(raw)
+    #expect(subreddit?.name == expected)
+    #expect(subreddit?.key == expected.lowercased())
   }
 
   @Test func flairsCachedBeforeTheDetailsLoadAreStillFoundAfterwards() throws {
