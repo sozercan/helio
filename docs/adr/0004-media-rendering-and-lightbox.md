@@ -59,6 +59,7 @@ Implemented in `Sources/HelioKit/components/Media/PreviewLink/PreviewModel.swift
 - **Shared model cache and download deduplication**:
   - `PreviewModel` shares a single model per link across compact and full layouts, window resizes, and view rebuilds. `LinkMetadataLoader` guarantees at most one Open Graph download per page regardless of how many previews reference it.
   - Failed downloads are evicted from the cache so subsequent layouts can retry (with `LinkMetadataLoader` spacing out retries). When `fetch` is `false` (e.g. canvas layouts that do not show previews), downloading is deferred until `loadIfNeeded()` runs when the preview becomes visible.
+  - `WebHTMLMetadata` checks the first 4 KiB once. When a byte order mark or HTTP header fixes the encoding as UTF-8 and the head already supplies nonempty `og:title`, `og:description`, `og:image` and `og:url`, later tags cannot replace those first values. It cancels the rest of the same request. Ambiguous markup, missing fields and uncertain encodings keep the normal 256 KiB limit so later declarations and higher-priority tags can still win.
 - **Reference identity equality and refresh reloads**:
   - `PreviewModel` equality uses reference identity (`===`) rather than URL equality so a cached `Post.pageLayout` picks up a newly created model after a refresh when the prior model may have failed.
   - `PreviewLinkContent` keys its `.task` by `ObjectIdentifier(viewModel)` so a model swapped in by a refresh loads even when the view is already visible.

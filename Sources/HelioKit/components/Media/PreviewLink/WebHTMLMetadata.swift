@@ -83,7 +83,7 @@ enum WebHTMLMetadata {
     return nil
   }
 
-  private static func detectBOM(in data: Data) -> (String.Encoding, Int)? {
+  private static func detectBOM(in data: Data) -> (encoding: String.Encoding, offset: Int)? {
     let bytes = Array(data.prefix(3))
     if bytes.count >= 3, bytes[0] == 0xEF, bytes[1] == 0xBB, bytes[2] == 0xBF {
       return (.utf8, 3)
@@ -173,7 +173,26 @@ enum WebHTMLMetadata {
   static func extract(from html: String, baseURL: URL) -> LinkMetadataLoader.Metadata? {
     let cleaned = stripCommentsAndRawText(html)
     let meta = parseMetaTags(in: cleaned)
-    let rawTitle = firstNonEmpty(meta["og:title"], meta["twitter:title"], extractTitleTag(in: cleaned))
+    return metadata(from: meta, titleTag: extractTitleTag(in: cleaned), baseURL: baseURL)
+  }
+
+  private static let openGraphKeys = ["og:url", "og:image", "og:description", "og:title"]
+  private static let headTags = ["<!doctype", "<html", "<head", "<title", "<base", "<link", "<meta"]
+
+  static func completeOpenGraph(in data: Data, contentType: String?, baseURL: URL) -> LinkMetadataLoader.Metadata? {
+    let bom = detectBOM(in: data)
+    guard let html = decodeLossyUTF8(data.dropFirst(bom?.offset ?? 0)) else { return nil }
+    let lower = html.lowercased()
+    guard openGraphKeys.allSatisfy({ lower.range(of: $0, options: .literal) != nil }),
+          (bom?.encoding ?? charsetFromContentType(contentType).flatMap(whatwgEncoding)) == .utf8
+    else { return nil }
+    let meta = parseMetaTags(in: stripCommentsAndRawText(html, stablePrefixOnly: true))
+    guard openGraphKeys.allSatisfy({ meta[$0] != nil }) else { return nil }
+    return metadata(from: meta, titleTag: nil, baseURL: baseURL)
+  }
+
+  private static func metadata(from meta: [String: String], titleTag: String?, baseURL: URL) -> LinkMetadataLoader.Metadata? {
+    let rawTitle = firstNonEmpty(meta["og:title"], meta["twitter:title"], titleTag)
     let title = rawTitle.map(decodeHTMLEntities)
     guard !isAntiBotTitle(title) else { return nil }
     let description = firstNonEmpty(meta["og:description"], meta["twitter:description"], meta["description"]).map(decodeHTMLEntities)
@@ -184,19 +203,23 @@ enum WebHTMLMetadata {
     return LinkMetadataLoader.Metadata(title: title, description: description, image: resolvedImage, url: canonicalURL)
   }
 
-  private static func stripCommentsAndRawText(_ html: String) -> String {
+  private static func stripCommentsAndRawText(_ html: String, stablePrefixOnly: Bool = false) -> String {
     let pattern = #"(?is)<!--(?:.*?-->|.*$)|<(script|style|noscript)\b[^>]*>(?:.*?</\1\s*>|.*$)|<(title|textarea)\b[^>]*>(?:.*?</\2\s*>|.*$)|<(?:[^>"']|"[^"]*"|'[^']*')*>"#
-    guard let regex = try? NSRegularExpression(pattern: pattern) else { return html }
+    guard let regex = try? NSRegularExpression(pattern: pattern) else { return stablePrefixOnly ? "" : html }
     let ns = html as NSString
     let matches = regex.matches(in: html, range: NSRange(location: 0, length: ns.length))
-    guard !matches.isEmpty else { return html }
+    guard !matches.isEmpty else { return stablePrefixOnly ? "" : html }
     var out = ""
     out.reserveCapacity(html.count)
     var cursor = 0
     for match in matches {
       let range = match.range
       if range.location > cursor {
-        out.append(ns.substring(with: NSRange(location: cursor, length: range.location - cursor)))
+        let gap = ns.substring(with: NSRange(location: cursor, length: range.location - cursor))
+        if stablePrefixOnly, gap.range(of: "<", options: .literal) != nil {
+          return out
+        }
+        out.append(gap)
       }
       let token = ns.substring(with: range)
       let lower = token.lowercased()
@@ -205,11 +228,14 @@ enum WebHTMLMetadata {
          !lower.hasPrefix("<style"),
          !lower.hasPrefix("<noscript")
       {
+        if stablePrefixOnly {
+          guard headTags.contains(where: lower.hasPrefix), !lower.dropFirst().contains("<meta") else { return out }
+        }
         out.append(token)
       }
       cursor = range.location + range.length
     }
-    if cursor < ns.length {
+    if !stablePrefixOnly, cursor < ns.length {
       out.append(ns.substring(from: cursor))
     }
     return out
@@ -301,11 +327,16 @@ enum WebHTMLMetadata {
       return nil
     }
 
+    let contentType = http.value(forHTTPHeaderField: "Content-Type")
+    let finalURL = http.url ?? url
     var buffer = Data()
     buffer.reserveCapacity(min(maxReadBytes, 32_768))
     do {
       for try await byte in bytes {
         buffer.append(byte)
+        if buffer.count == 4096, let metadata = completeOpenGraph(in: buffer, contentType: contentType, baseURL: finalURL) {
+          return metadata
+        }
         if buffer.count >= maxReadBytes {
           break
         }
@@ -316,8 +347,6 @@ enum WebHTMLMetadata {
       }
     }
 
-    let contentType = http.value(forHTTPHeaderField: "Content-Type")
-    let finalURL = http.url ?? url
     guard let html = decodeHTML(buffer, contentType: contentType) else { return nil }
     return extract(from: html, baseURL: finalURL)
   }
