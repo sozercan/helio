@@ -560,9 +560,10 @@ struct DeferredLinkPreviewTests {
     return try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
   }
 
-  @Test func aDeferredPreviewLoadsWhenItShows() throws {
+  @Test func aLinkedSiteIsNotContactedUntilThePreviewShows() throws {
     let data = try postData(["url": "https://example.com/deferred-\(UUID().uuidString)", "domain": "example.com"])
-    guard case let .link(model) = mediaExtractor(compact: false, contentWidth: 400, data, fetchLinkMetadata: false) else {
+    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
+    guard case let .link(model) = post.helioData?.extractedMedia else {
       Issue.record("expected a link")
       return
     }
@@ -571,21 +572,13 @@ struct DeferredLinkPreviewTests {
     #expect(model.hasStartedLoading)
   }
 
-  @Test func aLayoutThatShowsPreviewsStartsADeferredOne() throws {
-    let url = try #require(URL(string: "https://example.com/shared-\(UUID().uuidString)"))
-    let deferred = PreviewModel.shared(url, compact: true, fetch: false)
-    #expect(!deferred.hasStartedLoading)
-    #expect(PreviewModel.shared(url, compact: true) === deferred)
-    #expect(deferred.hasStartedLoading)
-  }
-
-  @Test func aCrosspostDefersItsOriginalsPreviewToo() throws {
+  @Test func aCrosspostedSiteIsNotContactedUntilThePreviewShows() throws {
     var original = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     original["is_self"] = false
     original["url"] = "https://example.com/original-\(UUID().uuidString)"
     original["domain"] = "example.com"
     let data = try postData(["url": "https://example.com/outer", "crosspost_parent_list": [original]])
-    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    let post = Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
     guard case let .link(model) = post.helioData?.crosspostOriginal?.helioData?.extractedMedia else {
       Issue.record("expected a crosspost of a link")
       return
@@ -600,7 +593,7 @@ struct DeferredLinkPreviewTests {
 
   private func streamablePost() throws -> Post {
     let data = try postData(["url": "https://streamable.com/deferred\(UUID().uuidString.prefix(8))", "domain": "streamable.com"])
-    return Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    return Post(data: data, contentWidth: 400, theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
   }
 
   @MainActor
@@ -612,7 +605,7 @@ struct DeferredLinkPreviewTests {
     let task = post.resolveHostedVideo(video) { _ in .video(shared) }
     #expect(hostedVideo(post)?.state == .resolving)
     #expect(hostedVideo(post)?.shouldResolve() == false)
-    post.setupHelioData(theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: false)
+    post.setupHelioData(theme: defaultTheme, fetchAvatar: false, fetchLinkMetadata: true)
     #expect(hostedVideo(post)?.state == .resolving)
     await task.value
     #expect(hostedVideo(post)?.state == .ready(shared))

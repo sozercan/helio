@@ -99,6 +99,7 @@ struct EditCredWhatToDoBanner: View, Equatable {
 
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @State private var completionStatus: BannerStatus = .onHold
+  @State private var statusBeforeSuccess: RedditCredential.CredentialValidationState?
 
   enum BannerStatus: String { case fetchError, wrongUrl, success, waitingForCallback, onHold }
 
@@ -114,13 +115,17 @@ struct EditCredWhatToDoBanner: View, Equatable {
         withAnimation(.spring) { completionStatus = .wrongUrl }
       case let .code(authCode):
         let account = await RedditAPI.shared.signIn(app: app, id: draft.id, authCode: authCode)
-        withAnimation(.spring) {
-          completionStatus = account == nil ? .fetchError : .success
+        guard let account else {
+          withAnimation(.spring) { completionStatus = .fetchError }
+          return
         }
-        if let account {
-          doThisAfter(2) {
-            withAnimation { draft.authorize(account) }
-          }
+        withAnimation(.spring) {
+          statusBeforeSuccess = draft.account.validationStatus
+          completionStatus = .success
+          draft.authorize(account)
+        }
+        doThisAfter(2) {
+          withAnimation { statusBeforeSuccess = nil }
         }
       }
     }
@@ -128,7 +133,7 @@ struct EditCredWhatToDoBanner: View, Equatable {
 
   var body: some View {
     let account = draft.account
-    let status = account.validationStatus
+    let status = statusBeforeSuccess ?? account.validationStatus
     let statusMeta = status.getMeta()
     if status != .authorized {
       VStack(alignment: .leading, spacing: 8) {
