@@ -310,12 +310,12 @@ enum WebHTMLMetadata {
     return text.escape
   }
 
-  static func fetchBounded(url: URL, session: URLSession = .shared) async -> LinkMetadataLoader.Metadata? {
+  static func fetchBounded(url: URL, session: URLSession = .shared, timeout: TimeInterval = 15) async -> LinkMetadataLoader.Metadata? {
     var request = URLRequest(url: url)
     request.httpShouldHandleCookies = false
     request.setValue("facebookexternalhit/1.1", forHTTPHeaderField: "User-Agent")
     request.setValue("bytes=0-\(maxReadBytes - 1)", forHTTPHeaderField: "Range")
-    request.timeoutInterval = 15
+    request.timeoutInterval = timeout
 
     guard let (bytes, response) = try? await session.bytes(for: request) else {
       return nil
