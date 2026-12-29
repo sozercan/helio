@@ -315,7 +315,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         if ScreenAction.showsInNavigationBar, let subreddit, offersFeedOptions(subreddit, filters: shallowCachedFilters) {
           ToolbarItem(placement: .topBarTrailing) {
             FeedOptionsMenu(
-              feed: subreddit.feed,
+              subreddit: subreddit,
               canConfigurePerSubreddit: supportsPerSubredditPreferences,
               canShowHidden: supportsShowHiddenForCurrentAccount,
               filters: shallowCachedFilters,
@@ -323,16 +323,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             )
           }
         }
-        if ScreenAction.showsInNavigationBar, let sub = subreddit, let data = sub.data {
-          ToolbarSpacer(.fixed, placement: .topBarTrailing)
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              nav.to(.subredditInfo(sub), from: navPlace)
-            } label: {
-              SubredditIcon(subredditIconKit: data.subredditIconKit)
-            }
-            .accessibilityLabel("About r/\(sub.name?.name ?? "")")
-          }
+        if ScreenAction.showsInNavigationBar, let sub = subreddit, let community = sub.feed.community {
+          SubredditInfoToolbarItem(subreddit: sub, community: community, place: navPlace)
         }
       }
       .relayoutPosts({ itemsManager.entities.compactMap {
@@ -587,7 +579,7 @@ extension RedditListingFeed {
           } : nil,
         ))
       }
-      if subreddit.data != nil {
+      if feed.community != nil {
         actions.append(.subredditInfo(subreddit, from: navPlace, nav: nav))
       }
     }
@@ -632,7 +624,9 @@ struct FeedSortMenu: View {
 
 private struct FeedOptionsMenu: View {
   @Environment(\.duoSingleView) private var duoSingleView
-  var feed: Feed
+  @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var navPlace
+  var subreddit: Subreddit
   var canConfigurePerSubreddit: Bool
   var canShowHidden: Bool
   var filters: [ShallowCachedFilter]
@@ -640,6 +634,10 @@ private struct FeedOptionsMenu: View {
 
   @Default(.SubredditFeedDefSettings) private var subredditFeedDefSettings
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
+
+  private var feed: Feed {
+    subreddit.feed
+  }
 
   private var layout: Binding<PostLayout> {
     Binding {
@@ -682,6 +680,11 @@ private struct FeedOptionsMenu: View {
       }
       if canConfigurePerSubreddit || canShowHidden {
         Section("Subreddit") {
+          if #unavailable(iOS 27.0), let community = feed.community {
+            Button("About r/\(subreddit.name ?? community)", systemImage: "info.circle") {
+              nav.to(.subredditInfo(subreddit), from: navPlace)
+            }
+          }
           if canConfigurePerSubreddit {
             Toggle(isOn: blurNSFW) {
               Label("Blur NSFW", systemImage: blurNSFW.wrappedValue ? "eye.slash" : "eye")

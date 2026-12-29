@@ -592,16 +592,7 @@ private struct Toolbar: ToolbarContent {
     }
 
     if let community = subreddit.feed.community, !(place.column == .post && nav.activeRouter.feedColumnShowsBeside(subredditNamed: community)) {
-      ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-      ToolbarItem(id: "postview-sub", placement: .topBarTrailing) {
-        Button {
-          nav.to(.subredditInfo(subreddit), from: place)
-        } label: {
-          SubredditIcon(subredditIconKit: subreddit.iconKit)
-        }
-        .accessibilityLabel("About r/\(subreddit.name ?? community)")
-      }
+      SubredditInfoToolbarItem(subreddit: subreddit, community: community, place: place)
     }
   }
 }
