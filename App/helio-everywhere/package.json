@@ -22,8 +22,7 @@
     "@parcel/config-webextension": "^2.10.3",
     "@parcel/reporter-bundle-analyzer": "^2.10.3",
     "@parcel/transformer-sass": "^2.10.3",
-    "parcel": "^2.10.3",
-    "process": "^0.11.10"
+    "parcel": "^2.10.3"
   },
   "dependencies": {
     "@react-icons/all-files": "https://github.com/react-icons/react-icons/releases/download/v4.12.0/react-icons-all-files-4.12.0.tgz",

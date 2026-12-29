@@ -6,7 +6,7 @@ Coding agents should also read [`AGENTS.md`](AGENTS.md), which has more detail o
 
 ## Development
 
-The app's code, dependencies and unit tests are a Swift package (`Package.swift`, `Sources/HelioKit`, `Tests/HelioKitTests`). `App/Helio.xcodeproj` is a thin shell that builds the iOS app bundle and the Safari extension on top of the `HelioKit` library. It owns the entry point (`App/Helio/HelioApp.swift`), `Info.plist`, entitlements and every resource: the asset catalog, strings, the Core Data model, shaders, Lottie animations and media. Code in `HelioKit` looks those up in `Bundle.main`.
+The app's code, dependencies and unit tests are a Swift package (`Package.swift`, `Sources/HelioKit`, `Tests/HelioKitTests`). `App/Helio.xcodeproj` is a thin shell that builds the iOS app bundle and the Safari extension on top of the `HelioKit` library. It owns the entry point (`App/Helio/HelioApp.swift`), `Info.plist`, entitlements and every resource: the asset catalog, strings, the Core Data model, Lottie animations and media. Code in `HelioKit` looks those up in `Bundle.main`.
 
 ```bash
 # Build the package for the simulator

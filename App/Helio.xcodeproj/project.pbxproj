@@ -10,7 +10,6 @@
 		9F5FCD9D8EEB68643794FF80 /* PerfSetupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EEFADE657BD4923C12507AA /* PerfSetupUITests.swift */; };
 		227FEB82D3B6BEA392ED71DA /* SmokeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7448FB6DD4714375AB558491 /* SmokeUITests.swift */; };
 		256883DA54E7973CD390BFFA /* HelioKit in Frameworks */ = {isa = PBXBuildFile; productRef = AE09D6EA1040742F7D3B4153 /* HelioKit */; };
-		34B1B4917A1EF2A2F6C45FBD /* Pixelate.metal in Sources */ = {isa = PBXBuildFile; fileRef = 6098C07B080AC8AD13D1179B /* Pixelate.metal */; };
 		65C3A1C72B136430004609CA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 65C3A1C52B136430004609CA /* InfoPlist.strings */; };
 		65DC42D72B12696000E78C27 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 65DC42D62B12696000E78C27 /* Localizable.xcstrings */; };
 		65E45A6E2AFD3C1D007DBBFC /* changelog.json in Resources */ = {isa = PBXBuildFile; fileRef = 65E45A6D2AFD3C1D007DBBFC /* changelog.json */; };
@@ -40,8 +39,6 @@
 		EC1AC9B12B1FEB0200674B31 /* icon-link.ea5c3354.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */; };
 		EC1AC9B22B1FEB0200674B31 /* icon-assistant.12d68324.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */; };
 		EC1AC9B32B1FEB0200674B31 /* popup.4386a3af.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */; };
-		EC31DB182B12F0EB00A777ED /* CircleWave.metal in Sources */ = {isa = PBXBuildFile; fileRef = EC31DB172B12F0EB00A777ED /* CircleWave.metal */; };
-		EC31DB1A2B12F11C00A777ED /* Water.metal in Sources */ = {isa = PBXBuildFile; fileRef = EC31DB192B12F11C00A777ED /* Water.metal */; };
 		EC421D4B2B4B82DD0038C27A /* error-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC421D4A2B4B82DD0038C27A /* error-appear.json */; };
 		EC4792E92B453F1C00487AEE /* error.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792E82B453F1C00487AEE /* error.json */; };
 		EC49A8E52B49D07B00000EBD /* owl.json in Resources */ = {isa = PBXBuildFile; fileRef = EC49A8E42B49D07B00000EBD /* owl.json */; };
@@ -60,7 +57,6 @@
 		ECAA8B682A75261000D9D636 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECAA8B672A75261000D9D636 /* SafariWebExtensionHandler.swift */; };
 		ECAA8B7D2A75261000D9D636 /* helio-everywhere.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = ECAA8B652A75261000D9D636 /* helio-everywhere.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		ECAD01B82BC87E29008C18C0 /* article.json in Resources */ = {isa = PBXBuildFile; fileRef = ECAD01B72BC87E29008C18C0 /* article.json */; };
-		ECE5AE122B11F66D00DA2020 /* Wave.metal in Sources */ = {isa = PBXBuildFile; fileRef = ECE5AE112B11F66C00DA2020 /* Wave.metal */; };
 		ECF72AE72B267CE20078AD0B /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = ECF72AE62B267CE20078AD0B /* _locales */; };
 		617000D6948C897F40573FCA /* HelioMacUpdater in Frameworks */ = {isa = PBXBuildFile; productRef = F1200317C05303A733D436F9 /* HelioMacUpdater */; };
 		748283D8B3F61420CED239C0 /* HelioMacUpdater.bundle in Embed Mac Updater */ = {isa = PBXBuildFile; fileRef = 63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */; platformFilter = maccatalyst; };
@@ -138,7 +134,6 @@
 
 /* Begin PBXFileReference section */
 		5A22E1780AA90B99053F6B14 /* HelioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		6098C07B080AC8AD13D1179B /* Pixelate.metal */ = {isa = PBXFileReference; includeInIndex = 1; path = Pixelate.metal; sourceTree = "<group>"; };
 		5292F74B257C9DE07E7CA6DE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1C62B136430004609CA /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1CA2B136460004609CA /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -176,8 +171,6 @@
 		EC2CD94F2B1B3D770040EF85 /* package-lock.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "package-lock.json"; sourceTree = "<group>"; };
 		EC2CD9502B1B3D770040EF85 /* package.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = package.json; sourceTree = "<group>"; };
 		EC2CD9512B1B3D770040EF85 /* .parcelrc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .parcelrc; sourceTree = "<group>"; };
-		EC31DB172B12F0EB00A777ED /* CircleWave.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CircleWave.metal; sourceTree = "<group>"; };
-		EC31DB192B12F11C00A777ED /* Water.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Water.metal; sourceTree = "<group>"; };
 		EC421D4A2B4B82DD0038C27A /* error-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "error-appear.json"; sourceTree = "<group>"; };
 		EC4792E82B453F1C00487AEE /* error.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = error.json; sourceTree = "<group>"; };
 		EC49A8E42B49D07B00000EBD /* owl.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = owl.json; sourceTree = "<group>"; };
@@ -202,7 +195,6 @@
 		ECAA8B672A75261000D9D636 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		ECAA8B7A2A75261000D9D636 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		ECAD01B72BC87E29008C18C0 /* article.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = article.json; sourceTree = "<group>"; };
-		ECE5AE112B11F66C00DA2020 /* Wave.metal */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.metal; path = Wave.metal; sourceTree = "<group>"; };
 		ECEFC26C2A5E0E440003C6C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ECF72AE62B267CE20078AD0B /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
 		63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioMacUpdater.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -368,7 +360,6 @@
 			children = (
 				EC6081212B43A681001A1077 /* lottie */,
 				EC143B272B222A50008A567F /* videos */,
-				ECE5AE102B11F66500DA2020 /* shaders */,
 				EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */,
 			);
 			path = Assets;
@@ -394,17 +385,6 @@
 				ECAA8B7A2A75261000D9D636 /* Info.plist */,
 			);
 			path = "helio-everywhere";
-			sourceTree = "<group>";
-		};
-		ECE5AE102B11F66500DA2020 /* shaders */ = {
-			isa = PBXGroup;
-			children = (
-				ECE5AE112B11F66C00DA2020 /* Wave.metal */,
-				EC31DB172B12F0EB00A777ED /* CircleWave.metal */,
-				EC31DB192B12F11C00A777ED /* Water.metal */,
-				6098C07B080AC8AD13D1179B /* Pixelate.metal */,
-			);
-			path = shaders;
 			sourceTree = "<group>";
 		};
 		F6EFA19B7D35D2C58A0D3459 /* HelioKeychainService */ = {
@@ -667,11 +647,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ECE5AE122B11F66D00DA2020 /* Wave.metal in Sources */,
-				EC31DB182B12F0EB00A777ED /* CircleWave.metal in Sources */,
 				EC8F347C2A6CEBD600EB8249 /* Helio.xcdatamodeld in Sources */,
-				EC31DB1A2B12F11C00A777ED /* Water.metal in Sources */,
-				34B1B4917A1EF2A2F6C45FBD /* Pixelate.metal in Sources */,
 				93CC68DA4C8E17458DCB81E8 /* HelioApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

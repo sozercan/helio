@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BigInput: View {
   var l: String
-  var bg: Color = .init("acceptableBlack")
+  var bg: Color
   @Binding var t: String
   @FocusState var focused: Bool
   var placeholder: String?

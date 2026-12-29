@@ -10,7 +10,7 @@ Helio ships as a Swift package (`HelioKit`) wrapped by a thin Xcode app shell (`
 
 ### 1. Package Layout, Resources, and Mac Catalyst Plugin Boundary
 
-- **App-bundle resource ownership** (`Package.swift`): `HelioKit` contains all application code except the `@main` entry point, while all resources (asset catalog, localization strings, Core Data model, shaders, Lottie animations, media) live in the Xcode app bundle and are resolved via `Bundle.main`.
+- **App-bundle resource ownership** (`Package.swift`): `HelioKit` contains all application code except the `@main` entry point, while all resources (asset catalog, localization strings, Core Data model, Lottie animations, media) live in the Xcode app bundle and are resolved via `Bundle.main`.
 - **Sparkle AppKit plugin isolation** (`Package.swift`): `Package.swift` declares `.macOS("26.0")` exclusively for `HelioMacUpdater` because Sparkle depends on AppKit and cannot build for Mac Catalyst. The `HelioMacUpdater` bundle target in `App/Helio.xcodeproj` builds that target into a macOS plugin bundle embedded only in the Mac app and loaded at runtime by `MacUpdater`.
 
 ### 2. Release Packaging and Update Feeds
@@ -33,10 +33,10 @@ Helio ships as a Swift package (`HelioKit`) wrapped by a thin Xcode app shell (`
 
 ### 4. Unit Testing Infrastructure and Concurrency Contracts
 
-- **SwiftPM test host setup** (`Tests/HelioKitTests/AccountListSyncAuthorizationTests.swift`, `Tests/HelioKitTests/MediaExtractorTests.swift`, `Tests/HelioKitTests/CommentTreeTests.swift`, `Tests/HelioKitTests/MediaScrubTests.swift`):
+- **SwiftPM test host setup** (`Tests/HelioKitTests/AccountListSyncAuthorizationTests.swift`, `Tests/HelioKitTests/MediaExtractorTests.swift`, `Tests/HelioKitTests/CommentThreadTests.swift`, `Tests/HelioKitTests/MediaScrubTests.swift`):
   - Package tests cannot load the app bundle's Core Data model, so `AccountListSyncAuthorizationTests` constructs an in-memory `NSManagedObjectModel` programmatically matching the app's two account-list entities, attributes, and relationship.
   - Test hosts have no window to report screen scale to renderers or Nuke, so `MediaExtractorTests` seeds `WindowMetrics.displayScale` explicitly.
-  - `CommentTreeTests` aliases `HelioKit.Comment` to avoid collision with Swift Testing's `Comment` type.
+  - `CommentThreadTests` aliases `HelioKit.Comment` to avoid collision with Swift Testing's `Comment` type.
   - `MediaScrubTests` gives each synthetic GIF frame a distinct shade because ImageIO's GIF encoder merges identical consecutive frames.
 - **Serialization, shared state, and deadlock guards** (`Tests/HelioKitTests/QuickActionTests.swift`, `Tests/HelioKitTests/CredentialStoreMutationTests.swift`, `Tests/HelioKitTests/AccountListSyncAuthorizationTests.swift`, `Tests/HelioKitTests/CredentialAuthorizationLeaseTests.swift`):
   - `QuickActionTests` uses `@Suite(.serialized)` and `@MainActor` because tab switches on the `Nav` instances they build finish on the main actor.

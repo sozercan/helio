@@ -2,7 +2,7 @@
 name: Feature request
 about: Suggest an idea for Helio
 title: "[FR]"
-labels: feature/enhancement
+labels: enhancement
 assignees: ''
 
 ---
