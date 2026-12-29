@@ -42,6 +42,7 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
   - The media height limit is `MediaHeightLimit.original` or a percentage of the window. Settings and backups still store it as one number, where 110 means original.
   - When Reddit omits image or video dimensions, media defaults to a square frame matching `getPostDimensions` so feed rows do not jump in height once media loads (`ImageMediaPost.swift`, `VideoPlayerPost.swift`).
   - Images taller than the height cap (common in landscape where the window is short) are letterboxed narrower and centered on a band rather than cropping their top and bottom.
+- **`URLImage.==` includes `size`**: a layout switch can redraw a feed row in place before its post is laid out again, and the same image URL may serve both layouts. Without the size, a large post kept its compact thumbnail.
 - **Post-page media size isolation**: `MediaPresenter` receives `pageMediaSize` from the post page's own layout rather than reading the shared post cache, preventing two open pages of the same post in different columns from overwriting each other's layout dimensions.
 - **Observable invalidation hygiene**: `FetchImageOpt.reset()` guards state mutations so unchanged values are not republished, avoiding redundant `@Observable` view invalidations.
 

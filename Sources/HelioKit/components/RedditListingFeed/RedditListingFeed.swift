@@ -68,6 +68,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
 
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.contentWidth) private var contentWidth
+  @Environment(\.displayScale) private var displayScale
   @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.paneHingeEdges) private var paneHingeEdges
@@ -175,34 +176,32 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
             Section {
               ForEach(canvas ? [] : itemsManager.entities) { el in
                 let lifecycle = FeedRowLifecycle(manager: itemsManager, entity: el)
-                Group {
+                VStack(alignment: .leading, spacing: 0) {
                   switch el {
                   case let .post(post):
                     if let helioData = post.helioData {
                       let compact = feedSnapshot.layout(for: helioData.layoutScope, compactByDefault: compactByDefault) == .compact
                       PostLink(post: post, helioData: helioData, theme: selectedTheme.postLinks, showSub: showSubInPosts, compact: compact, contentWidth: contentWidth, defSettings: postLinkSettings, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: postLinkSettings))
                         .modifier(lifecycle)
-                        .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
+                        .padding(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
 
                       if isThereDivider {
                         Group {
                           if compact, paddingH == 0 {
                             selectedTheme.lists.dividersColors()
-                              .frame(height: 0.5)
+                              .frame(height: 1 / displayScale)
                               .padding(.leading, selectedTheme.postLinks.theme.innerPadding.horizontal)
                               .background(selectedTheme.postLinks.theme.bg.color())
                           } else {
                             NiceDivider(divider: selectedTheme.postLinks.divider)
                           }
                         }
-                        .id("\(post.id)-divider")
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                        .frame(minHeight: 1)
                       }
                     }
                   case let .subreddit(sub):
                     SubredditLink(sub: sub)
                       .modifier(lifecycle)
-                      .listRowInsets(EdgeInsets())
                   case .multi: EmptyView()
                   case let .comment(comment):
                     VStack(spacing: 8) {
@@ -228,17 +227,17 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                       }
                     }
                     .modifier(lifecycle)
-                    .listRowInsets(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
+                    .padding(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
                   case let .user(user):
                     UserLink(user: user)
                       .modifier(lifecycle)
-                      .listRowInsets(EdgeInsets())
                   case let .message(message):
                     MessageLink(message: message)
                       .modifier(lifecycle)
-                      .listRowInsets(EdgeInsets())
                   }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowInsets(EdgeInsets())
               }
             }
 
