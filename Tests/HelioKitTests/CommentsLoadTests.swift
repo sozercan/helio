@@ -31,4 +31,34 @@ struct CommentsLoadTests {
     #expect(load.loaded)
     #expect(load.failure == nil)
   }
+
+  @Test func commentsShowAsSoonAsTheyLoad() {
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin()
+    #expect(session.hideElements)
+
+    session.finishLoading(showsAtOnce: true)
+    #expect(session.commentsLoad.loaded)
+    #expect(!session.hideElements)
+  }
+
+  @Test func aPageThatJumpsToACommentWaitsForItsTimer() {
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin()
+    session.finishLoading(showsAtOnce: false)
+    #expect(session.commentsLoad.loaded)
+    #expect(session.hideElements)
+  }
+
+  @Test func aFailedLoadShowsItsErrorAndKeepsShowingWhileItRetries() {
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin()
+    session.finishLoading(.refused, showsAtOnce: true)
+    #expect(session.commentsLoad.failure == .refused)
+    #expect(!session.hideElements)
+
+    _ = session.commentsLoad.begin()
+    #expect(!session.commentsLoad.loaded)
+    #expect(!session.hideElements)
+  }
 }

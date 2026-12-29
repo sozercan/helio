@@ -95,8 +95,9 @@ struct PostView: View, Equatable {
     let opened = session.account
     let account = refreshing || opened?.credential == nil ? ScreenAccount.selected : opened
     let full = full || account != opened
+    let showsAtOnce = highlightID == nil
     guard let credential = account?.credential else {
-      commentsLoad.finish(.notSignedIn)
+      session.finishLoading(.notSignedIn, showsAtOnce: showsAtOnce)
       return
     }
     let commentID = ignoreSpecificComment ? nil : highlightID
@@ -109,10 +110,10 @@ struct PostView: View, Equatable {
     case let .success(thread):
       loaded = thread
     case let .failure(failure):
-      commentsLoad.finish(failure)
+      session.finishLoading(failure, showsAtOnce: showsAtOnce)
       return
     }
-    commentsLoad.finish()
+    session.finishLoading(showsAtOnce: showsAtOnce)
     session.account = account
     session.thread = loaded
     post.helioData?.openThreads.add(loaded)
@@ -463,6 +464,13 @@ final class PostSession {
     self.account = account
     self.sort = sort
     self.hideElements = hideElements
+  }
+
+  func finishLoading(_ failure: RequestFailure? = nil, showsAtOnce: Bool) {
+    commentsLoad.finish(failure)
+    if showsAtOnce {
+      hideElements = false
+    }
   }
 
   func snapshotSeenComments(_ stored: String?) {
