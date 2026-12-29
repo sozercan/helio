@@ -23,25 +23,15 @@ struct RouterTests {
     #expect(router.path.isEmpty)
   }
 
-  @Test func tellsWhetherThePostSitsBesideItsOwnSubredditFeed() throws {
-    let json = #"{"name": "t5_2qh1f", "id": "2qh1f", "display_name": "Apple", "url": "/r/Apple/", "public_description": ""}"#
-    let loaded = try Subreddit(data: JSONDecoder().decode(SubredditData.self, from: Data(json.utf8)))
+  @Test func tellsWhetherThePostSitsBesideItsOwnSubredditFeed() {
     let router = Router(id: "test")
-    router.firstSelected = .feed(loaded)
+    router.firstSelected = feed("apple")
     router.navigateTo(post)
     #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
     router.showsPostBesideFeed = true
     #expect(router.feedColumnShowsBeside(subredditNamed: "apple"))
     #expect(!router.feedColumnShowsBeside(subredditNamed: "pics"))
     router.open(user, from: .feed)
-    #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
-  }
-
-  @Test func keepsThePostsSubredditButtonWhenTheFeedBesideItHasNoDetails() {
-    let router = Router(id: "test")
-    router.firstSelected = feed("apple")
-    router.navigateTo(post)
-    router.showsPostBesideFeed = true
     #expect(!router.feedColumnShowsBeside(subredditNamed: "apple"))
   }
 

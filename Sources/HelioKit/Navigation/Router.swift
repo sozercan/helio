@@ -174,7 +174,7 @@ class Router {
 
   func feedColumnShowsBeside(subredditNamed name: SubredditName) -> Bool {
     guard showsPostBesideFeed, let top = feedPath.last ?? fullPath.first, case let .feed(feed) = top.route else { return false }
-    return feed == .subreddit(name) && top.subreddit(feed).data != nil
+    return feed == .subreddit(name)
   }
 
   private var feedStack: [NavEntry] {
