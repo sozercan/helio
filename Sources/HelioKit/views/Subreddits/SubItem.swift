@@ -37,10 +37,10 @@ struct SubItem: View, Equatable {
   }
 
   var body: some View {
-    if let data = sub.data {
-      let favorite = membership.favorite
-      let name = data.display_name ?? sub.id
-      HStack {
+    let favorite = membership.favorite
+    let name = sub.data?.display_name ?? sub.id
+    HStack {
+      if let data = sub.data {
         Label {
           Text(name)
         } icon: {
@@ -61,10 +61,14 @@ struct SubItem: View, Equatable {
             .opacity(0.35)
             .foregroundStyle(.primary)
         }
+      } else {
+        Text("Error")
       }
-      .contentShape(Rectangle())
-      .if(!inSidebar) { $0.listRowBackground(ThemedForegroundBG(theme: theme.lists.foreground, active: isActive)) }
-      .contextMenu {
+    }
+    .contentShape(Rectangle())
+    .listRowBackground(inSidebar ? nil : ThemedForegroundBG(theme: theme.lists.foreground, active: isActive))
+    .contextMenu {
+      if sub.data != nil {
         Button("Open", systemImage: "arrow.forward", action: open)
         OpenInNewWindowButton(route: .feed(Feed(named: name)))
         Button(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.slash" : "star", action: favoriteToggle)
@@ -82,10 +86,12 @@ struct SubItem: View, Equatable {
           }
         }
       }
-      .accessibilityValue(favorite ? "Favorite" : "")
-      .accessibilityAction(named: favorite ? "Remove from Favorites" : "Add to Favorites", favoriteToggle)
-    } else {
-      Text("Error")
+    }
+    .accessibilityValue(favorite && sub.data != nil ? "Favorite" : "")
+    .accessibilityActions {
+      if sub.data != nil {
+        Button(favorite ? "Remove from Favorites" : "Add to Favorites", action: favoriteToggle)
+      }
     }
   }
 
