@@ -15,28 +15,12 @@ extension RedditAPI {
   struct FetchSubRulesRule: Codable {
     let kind: String?
     let description: String?
-    let description_html: String?
     let short_name: String?
     let violation_reason: String?
-    let created_utc: Int?
-    let priority: Int?
-  }
-
-  struct FetchRedditRulesFlow: Codable {
-    let complaintPrompt: String?
-    let complaintButtonText: String?
-    let complaintUrl: String?
-    let complaintPageTitle: String?
-    let nextStepHeader: String?
-    let reasonTextToShow: String?
-    let reasonText: String?
-    let fileComplaint: Bool?
-    let nextStepReasons: [FetchRedditRulesFlow]?
   }
 
   struct FetchSubRulesResponse: Codable {
     let rules: [FetchSubRulesRule]?
     let site_rules: [String]?
-    let site_rules_flow: [FetchRedditRulesFlow]?
   }
 }

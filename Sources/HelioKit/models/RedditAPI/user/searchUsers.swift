@@ -12,8 +12,6 @@ extension RedditAPI {
   }
 
   struct BannedUser: Codable, Hashable {
-    let is_suspended: Bool?
-    let is_blocked: Bool?
     let name: String?
   }
 }

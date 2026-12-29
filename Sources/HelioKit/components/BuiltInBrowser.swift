@@ -1,4 +1,3 @@
-import SafariServices
 import SwiftUI
 
 extension UIApplication {

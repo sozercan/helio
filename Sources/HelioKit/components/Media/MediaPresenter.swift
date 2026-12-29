@@ -1,7 +1,5 @@
-import Defaults
 import NukeUI
 import SwiftUI
-import YouTubePlayerKit
 
 struct OnlyURL: View {
   @Environment(\.nav) private var nav
@@ -37,7 +35,6 @@ struct MediaPresenter: View, Equatable {
   var helioData: PostHelioData
   var fullPage = false
   var pageMediaSize: CGSize?
-  weak var controller: UIViewController?
   let postTitle: String
   let badgeKit: BadgeKit
   let avatarImageRequest: ImageRequest?
@@ -87,7 +84,7 @@ struct MediaPresenter: View, Equatable {
       }
     case let .video(sharedVideo):
       if !showURLInstead {
-        VideoPlayerPost(controller: controller, cachedVideo: sharedVideo, markAsSeen: markAsSeen, compact: compact, contentWidth: contentWidth, url: sharedVideo.url, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, cornerRadius: cornerRadius, lightboxPost: LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen), feedPost: fullPage ? nil : helioData)
+        VideoPlayerPost(cachedVideo: sharedVideo, markAsSeen: markAsSeen, compact: compact, contentWidth: contentWidth, url: sharedVideo.url, maxMediaHeightScreenPercentage: maxMediaHeightScreenPercentage, cornerRadius: cornerRadius, lightboxPost: LightBoxPost(key: "opened", title: postTitle, badgeKit: badgeKit, avatarImageRequest: avatarImageRequest, markAsSeen: markAsSeen), feedPost: fullPage ? nil : helioData)
       }
     case .hosted:
       if !showURLInstead {

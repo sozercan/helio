@@ -1,6 +1,5 @@
 import Foundation
 import LocalAuthentication
-import SwiftUI
 
 class Biometrics {
   static var supportsAppLock: Bool {
@@ -12,10 +11,9 @@ class Biometrics {
   }
 
   let context = LAContext()
-  var error: NSError?
 
   func biometricType() -> String {
-    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
+    if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
       switch context.biometryType {
       case .opticID:
         "Optic ID"

@@ -8,7 +8,7 @@ enum RedditURLType: Equatable, Hashable {
   case user(username: String)
   case shareLink(url: URL)
   case youtube(videoId: String)
-  case other(link: String)
+  case other
 }
 
 func unwrapRedirectWrapperURL(_ rawUrlString: String) -> String {
@@ -89,7 +89,7 @@ private func isRedditHost(_ host: String) -> Bool {
   return lower == "reddit.com" || lower.hasSuffix(".reddit.com")
 }
 
-private func parseRedditHostURL(pathComponents: [String], query: String?, fallback: String) -> RedditURLType {
+private func parseRedditHostURL(pathComponents: [String], query: String?) -> RedditURLType {
   if pathComponents.count >= 2, pathComponents[0].lowercased() == "gallery" {
     let postID = pathComponents[1]
     if !postID.isEmpty, postID.allSatisfy({ $0.isLetter || $0.isNumber }) {
@@ -104,10 +104,10 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
       : .post(id: postID, subreddit: nil)
   }
 
-  guard pathComponents.count > 1 else { return .other(link: fallback) }
+  guard pathComponents.count > 1 else { return .other }
   switch pathComponents[0].lowercased() {
   case "r":
-    return parseSubredditPath(pathComponents: pathComponents, query: query, fallback: fallback)
+    return parseSubredditPath(pathComponents: pathComponents, query: query)
   case "user", "u":
     if pathComponents.count >= 4, pathComponents[2].lowercased() == "s",
        let shareURL = canonicalRedditShareURL(pathComponents: pathComponents, query: query)
@@ -123,27 +123,27 @@ private func parseRedditHostURL(pathComponents: [String], query: String?, fallba
     }
     return .user(username: pathComponents[1])
   default:
-    return .other(link: fallback)
+    return .other
   }
 }
 
-private func parseSubredditPath(pathComponents: [String], query: String?, fallback: String) -> RedditURLType {
+private func parseSubredditPath(pathComponents: [String], query: String?) -> RedditURLType {
   let subredditName = pathComponents[1]
   if pathComponents.count >= 4, pathComponents[2].lowercased() == "s" {
     if let shareURL = canonicalRedditShareURL(pathComponents: pathComponents, query: query) {
       return .shareLink(url: shareURL)
     }
-    return .other(link: fallback)
+    return .other
   }
   if pathComponents.count > 2, pathComponents[2].lowercased() == "comments" {
-    guard pathComponents.count > 3 else { return .other(link: fallback) }
+    guard pathComponents.count > 3 else { return .other }
     let postID = pathComponents[3]
     return pathComponents.count >= 6
       ? .comment(id: pathComponents[5], postID: postID, subreddit: subredditName)
       : .post(id: postID, subreddit: subredditName)
   }
   if pathComponents.count > 2, pathComponents[2].lowercased() == "wiki" {
-    return .other(link: fallback)
+    return .other
   }
   return .subreddit(name: subredditName)
 }
@@ -154,7 +154,7 @@ func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
   guard let urlComponents = URLComponents(string: normalized),
         let rawHost = urlComponents.host?.lowercased()
   else {
-    return .other(link: normalized)
+    return .other
   }
 
   let pathComponents = urlComponents.path.components(separatedBy: "/").filter { !$0.isEmpty }
@@ -166,11 +166,11 @@ func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
     {
       return .post(id: pathComponents[0], subreddit: nil)
     }
-    return .other(link: normalized)
+    return .other
   }
 
   if isRedditHost(rawHost) {
-    return parseRedditHostURL(pathComponents: pathComponents, query: urlComponents.percentEncodedQuery, fallback: normalized)
+    return parseRedditHostURL(pathComponents: pathComponents, query: urlComponents.percentEncodedQuery)
   }
 
   if rawHost.contains("youtube.com") {
@@ -184,7 +184,7 @@ func parseRedditURL(_ rawUrlString: String) -> RedditURLType {
     return .youtube(videoId: pathComponents[0])
   }
 
-  return .other(link: normalized)
+  return .other
 }
 
 final class RedditShareLinkResolver: Sendable {

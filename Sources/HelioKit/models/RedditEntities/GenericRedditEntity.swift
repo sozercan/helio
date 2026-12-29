@@ -8,12 +8,11 @@ protocol GenericRedditEntityDataType: Codable, Hashable {
 }
 
 @Observable
-class GenericRedditEntity<T: GenericRedditEntityDataType, B: Hashable>: Identifiable, Hashable {
+class GenericRedditEntity<T: GenericRedditEntityDataType, B: Equatable>: Identifiable, Hashable {
   let identity: T.Identity
   let id: String
   var data: T?
   var helioData: B?
-  var loading = false
 
   init(identity: T.Identity, data: T? = nil) {
     self.identity = identity

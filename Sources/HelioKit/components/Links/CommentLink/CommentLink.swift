@@ -1,11 +1,8 @@
-import Defaults
 import SwiftUI
 
 enum CommentBGSide {
   case top
-  case middle
   case bottom
-  case single
 }
 
 struct CommentBG: Shape {
@@ -17,12 +14,8 @@ struct CommentBG: Shape {
     switch pos {
     case .top:
       roundingCorners = [.topLeft, .topRight]
-    case .middle:
-      roundingCorners = []
     case .bottom:
       roundingCorners = [.bottomLeft, .bottomRight]
-    case .single:
-      roundingCorners = [.bottomLeft, .bottomRight, .topLeft, .topRight]
     }
     let path = UIBezierPath(roundedRect: rect, byRoundingCorners: roundingCorners, cornerRadii: CGSize(width: cornerRadius, height: cornerRadius))
     return Path(path.cgPath)

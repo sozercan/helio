@@ -42,7 +42,7 @@ struct ActionButtonPrimitive: PrimitiveButtonStyle {
         .padding(.vertical, 12)
         .frame(maxWidth: fullWidth ? .infinity : nil)
         .background(RR(12, color))
-        .foregroundStyle(textColor ?? color.antagonist(extreme: true))
+        .foregroundStyle(textColor ?? color.antagonist())
         .fontSize(17, .medium)
         .opacity(configuration.isPressed ? 0.75 : 1)
         .contentShape(Rectangle())

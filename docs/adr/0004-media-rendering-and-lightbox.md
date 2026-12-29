@@ -57,7 +57,7 @@ Implemented in `Sources/HelioKit/components/Media/mediaExtractor.swift`, `Source
 Implemented in `Sources/HelioKit/components/Media/PreviewLink/PreviewModel.swift` and `Sources/HelioKit/components/Media/PreviewLink/PreviewLinkContent.swift`.
 
 - **Shared model cache and download deduplication**:
-  - `PreviewModel` shares a single model per link across compact and full layouts, window resizes, and view rebuilds. `LinkMetadataLoader` guarantees at most one Open Graph download per page regardless of how many previews reference it.
+  - `PreviewModel` shares a single model per link and layout (compact or full, which size the thumbnail differently) across window resizes and view rebuilds. `LinkMetadataLoader` guarantees at most one Open Graph download per page regardless of how many previews reference it.
   - Failed downloads are evicted from the cache so subsequent layouts can retry (with `LinkMetadataLoader` spacing out retries). Downloading starts only when `loadIfNeeded()` runs as the preview becomes visible.
   - `WebHTMLMetadata` checks the first 4 KiB once. When a byte order mark or HTTP header fixes the encoding as UTF-8 and the head already supplies nonempty `og:title`, `og:description`, `og:image` and `og:url`, later tags cannot replace those first values. It cancels the rest of the same request. Ambiguous markup, missing fields and uncertain encodings keep the normal 256 KiB limit so later declarations and higher-priority tags can still win.
 - **Reference identity equality and refresh reloads**:
@@ -75,7 +75,6 @@ Implemented in `Sources/HelioKit/components/Media/VideoPlayerPost.swift`.
 - **View-scoped `AVPlayer` ownership**: `VideoPlayerHolder` (`@Observable`) owns a single `AVPlayer` via `@State` so `deinit` runs reliably when SwiftUI de-realizes a `List` cell (unlike `onDisappear`, which `List` fires unreliably). This bounds live player count to the `List` realization window, replacing an earlier design where append-only `PostHelioData` pinned `SharedVideo`-owned players alive until iOS froze video playback.
 - **Hardware decode-pipeline budget (~16 simultaneous pipelines)**:
   - Because SwiftUI's `VideoPlayer` provides no teardown hook, inline feed/detail video uses a bare `AVPlayerLayer` (`PlayerLayerHostView` / `InlinePlayerLayer`) mounted only when the cell is visible and not in fullscreen. Off-screen cells render `Color.clear`, invoking `dismantleUIView` to release the `AVPlayerLayer` decode pipeline while leaving the shared cached `AVPlayer` intact for instant resume.
-  - For `AVPlayerViewController`-backed views, `dismantleUIView` explicitly calls `removeFromParent()` so scrolled-past cells do not leak child view controllers and decode sessions on the long-lived feed controller.
 - **Synchronous disappear pause**: Pausing and seeking to zero on disappear runs synchronously so a deferred pause cannot execute after the cell reappears and freeze playback at 0:00.
 - **Looping, stall recovery, and failure detection**:
   - `actionAtItemEnd = .none` keeps the player rolling at item end so seeking to `.zero` loops without pausing.

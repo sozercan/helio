@@ -10,10 +10,10 @@ extension Message {
 
   func markReadIfNew(account: RedditCredential?) {
     guard data?.new == true else { return }
-    Task { _ = await toggleRead(account: account) }
+    Task { await toggleRead(account: account) }
   }
 
-  func toggleRead(account: RedditCredential?) async -> Bool {
+  func toggleRead(account: RedditCredential?) async {
     if let account, let fullname = data?.name {
       let old = data?.new ?? false
       await MainActor.run {
@@ -31,30 +31,22 @@ extension Message {
           }
         }
       }
-      return result
     }
-    return false
   }
 }
 
 struct MessageData: GenericRedditEntityDataType {
   let subreddit: String?
-  let author_fullname: String?
   let id: String
   let subject: String?
   let author: String?
-  let author_flair_text: String?
   let parent_id: String?
   let subreddit_name_prefixed: String?
   var new: Bool?
   let type: String?
   let body: RedditMarkdown?
-  let link_title: String?
   let dest: String?
-  let was_comment: Bool?
-  let body_html: String?
   let name: String?
-  let created: Double?
   let created_utc: Double?
   let context: String?
   var helioReadAllGeneration: Int?

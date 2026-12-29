@@ -467,7 +467,7 @@ struct RouterTests {
   }
 
   @Test @MainActor func contentPopGestureTracksEveryAttachedNavigationControllerIndependently() {
-    let holder = ViewControllerHolder(routerID: "posts")
+    let holder = ViewControllerHolder()
     let feedRoot = UIViewController()
     let feedNav = UINavigationController(rootViewController: feedRoot)
     let postRoot = UIViewController()
@@ -486,7 +486,7 @@ struct RouterTests {
   }
 
   @Test @MainActor func attachWalksUpToEnclosingNavigationControllers() {
-    let holder = ViewControllerHolder(routerID: "posts")
+    let holder = ViewControllerHolder()
     let leaf = UIViewController()
     let container = UIViewController()
     container.addChild(leaf)

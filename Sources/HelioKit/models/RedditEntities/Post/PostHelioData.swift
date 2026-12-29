@@ -2,7 +2,7 @@ import Nuke
 import SwiftUI
 
 @Observable
-class PostHelioData: Hashable {
+class PostHelioData: Equatable {
   static func == (lhs: PostHelioData, rhs: PostHelioData) -> Bool {
     lhs.permaURL == rhs.permaURL
   }
@@ -14,10 +14,8 @@ class PostHelioData: Hashable {
   var subreddit: Subreddit
   private let listing: PostLayoutScope?
 
-  var mediaImageRequest: [ImageRequest] = []
   var avatarImageRequest: ImageRequest?
   var postDimensions: PostDimensions = .zero
-  var postDimensionsForcedNormal: PostDimensions = .zero
   var surface: PostSurface?
   var layoutCompact: Bool?
   var layoutDynamicTypeSize: DynamicTypeSize?
@@ -35,9 +33,6 @@ class PostHelioData: Hashable {
   @ObservationIgnored var pendingVisit: PendingVisit?
   @ObservationIgnored let openThreads = NSHashTable<CommentThread>.weakObjects()
   @ObservationIgnored var account: RedditCredential.AuthorizationID?
-  var linkMedia: PreviewModel?
-  var videoMedia: SharedVideo?
-  var postBodyAttr: NSAttributedString?
   var read: ReadMark?
 
   init(subreddit: Subreddit, listing: PostLayoutScope? = nil) {
@@ -63,13 +58,5 @@ class PostHelioData: Hashable {
         self[keyPath: media] = .hosted(video)
       }
     }
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(permaURL)
-    hasher.combine(subreddit)
-    hasher.combine(postDimensions)
-    hasher.combine(titleAttr)
-    hasher.combine(postBodyAttr)
   }
 }

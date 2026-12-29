@@ -25,9 +25,7 @@ struct LightBoxImage: View {
   @State private var done = false
   @State private var doneNote: String?
   @State private var showOverlay = true
-  @State private var isPinching: Bool = false
   @State private var zoomedPages = LightBoxZoomState()
-  @State private var scale: CGFloat = 1.0
   @State private var media: LightBoxMediaStore
   @State private var scrubIndex: Int?
   @State private var pageWidth: CGFloat = .screenW
@@ -125,7 +123,7 @@ struct LightBoxImage: View {
     let onSwipe: ((Int) -> Void)? = pages.count > 1 ? { self.page(to: index + $0) } : nil
     switch page.media {
     case let .image(img):
-      LightBoxElementView(el: img, width: pageWidth, label: page.post.title, onTap: toggleOverlay, onSwipe: onSwipe, onHold: img.url.isGIF ? hold : nil, doLiveText: doLiveText, showOverlay: showOverlay, liveText: doLiveText ? media.liveText(index) : nil, gifScrubber: img.url.isGIF ? media.gif(index) : nil, isPinching: $isPinching, isZoomed: zoomBinding(for: index))
+      LightBoxElementView(el: img, width: pageWidth, label: page.post.title, onTap: toggleOverlay, onSwipe: onSwipe, onHold: img.url.isGIF ? hold : nil, doLiveText: doLiveText, showOverlay: showOverlay, liveText: doLiveText ? media.liveText(index) : nil, gifScrubber: img.url.isGIF ? media.gif(index) : nil, isZoomed: zoomBinding(for: index))
     case let .video(video, _):
       if let player = media.video(index, onPictureInPictureStart: close) {
         LightBoxVideoPage(video: player, holder: player.holder, width: pageWidth, posterURL: video.posterURL, label: page.post.title, selected: index == activeIndex, onTap: toggleOverlay, onSwipe: onSwipe, onHold: hold)
@@ -200,7 +198,7 @@ struct LightBoxImage: View {
     .ignoresSafeArea()
     .overlay(alignment: closeEdge == .leading ? .topLeading : .topTrailing) {
       let interpolate = interpolatorBuilder([0, 100], value: abs(drag.height))
-      closeButton(opacity: !appearContent || !showOverlay || isPinching ? 0 : interpolate([1, 0], false))
+      closeButton(opacity: !appearContent || !showOverlay ? 0 : interpolate([1, 0], false))
     }
     .onChange(of: activeIndex) { _, index in
       zoomedPages.activePageDidChange(to: index)
@@ -228,7 +226,7 @@ struct LightBoxImage: View {
     .offset(x: xPos + (dragAxis == .horizontal ? drag.width : 0))
     .frame(maxWidth: pageWidth, maxHeight: .infinity, alignment: .leading)
     .highPriorityGesture(
-      scale > 1 || zoomedPages.isZoomed(at: activeIndex)
+      zoomedPages.isZoomed(at: activeIndex)
         ? nil
         : DragGesture(minimumDistance: 20)
         .updating($dragging) { _, dragging, _ in dragging = true }
@@ -303,7 +301,7 @@ struct LightBoxImage: View {
       dragOffset = nil
       dragAxis = nil
     }
-    .overlay { infoOverlay(opacity: !showOverlay || isPinching ? 0 : interpolate([1, 0], false)) }
+    .overlay { infoOverlay(opacity: !showOverlay ? 0 : interpolate([1, 0], false)) }
     .background(
       !appearBlack
         ? nil

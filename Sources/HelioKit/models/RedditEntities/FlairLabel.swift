@@ -4,7 +4,6 @@ struct FlairRichtext: Codable, Hashable, Sendable {
   var e: String?
   var a: String?
   var u: String?
-  var t: String?
 }
 
 struct FlairLabel: Hashable, Sendable {

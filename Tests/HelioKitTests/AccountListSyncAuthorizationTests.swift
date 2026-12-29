@@ -77,6 +77,10 @@ struct AccountListSyncAuthorizationTests {
     return context
   }
 
+  private func persistence(_ account: RedditCredential, _ manager: RedditCredentialsManager, _ context: NSManagedObjectContext) throws -> AccountListPersistence {
+    try #require(AccountListPersistence(account: account, credentialsManager: manager, context: context))
+  }
+
   func savedLists(in context: NSManagedObjectContext, account: RedditCredential) throws -> (subs: [String: String], multis: [String: String]) {
     let reader = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
     reader.persistentStoreCoordinator = context.persistentStoreCoordinator
@@ -99,14 +103,13 @@ struct AccountListSyncAuthorizationTests {
     replacement.replaceGrant("placeholder-replacement-grant")
     let manager = RedditCredentialsManager(credentials: [replacement])
     let context = try context()
-    let api = RedditAPI()
-    let latest = try subscriptions([("shared", "Replacement title"), ("new", "Replacement only")])
-    let seeded = await api.updateSubsInCoreData(with: latest, account: replacement, credentialsManager: manager, context: context)
+    let latest = try subscriptions([("shared", "Replacement title"), ("new", "Replacement only")]).compactMap(\.data)
+    let seeded = try await persistence(replacement, manager, context).replaceSubscriptions(with: latest)
     #expect(seeded)
     let before = try savedLists(in: context, account: replacement).subs
 
-    let stale = try subscriptions(emptyResponse ? [] : [("shared", "Stale title"), ("old", "Stale only")])
-    let accepted = await api.updateSubsInCoreData(with: stale, account: old, credentialsManager: manager, context: context)
+    let stale = try subscriptions(emptyResponse ? [] : [("shared", "Stale title"), ("old", "Stale only")]).compactMap(\.data)
+    let accepted = try await persistence(old, manager, context).replaceSubscriptions(with: stale)
     #expect(!accepted)
     #expect(try savedLists(in: context, account: replacement).subs == before)
     #expect(!context.performAndWait { context.hasChanges })
@@ -119,13 +122,12 @@ struct AccountListSyncAuthorizationTests {
     replacement.replaceGrant("placeholder-replacement-grant")
     let manager = RedditCredentialsManager(credentials: [replacement])
     let context = try context()
-    let api = RedditAPI()
-    let latest = try multis([("shared", "Replacement title"), ("new", "Replacement only")])
-    let seeded = await api.updateMultisInCoreData(with: latest, account: replacement, credentialsManager: manager, context: context)
+    let latest = try multis([("shared", "Replacement title"), ("new", "Replacement only")]).compactMap(\.data)
+    let seeded = try await persistence(replacement, manager, context).replaceMultis(with: latest)
     #expect(seeded)
     let before = try savedLists(in: context, account: replacement).multis
-    let stale = try multis(emptyResponse ? [] : [("shared", "Stale title"), ("old", "Stale only")])
-    let accepted = await api.updateMultisInCoreData(with: stale, account: old, credentialsManager: manager, context: context)
+    let stale = try multis(emptyResponse ? [] : [("shared", "Stale title"), ("old", "Stale only")]).compactMap(\.data)
+    let accepted = try await persistence(old, manager, context).replaceMultis(with: stale)
     #expect(!accepted)
     #expect(try savedLists(in: context, account: replacement).multis == before)
     #expect(!context.performAndWait { context.hasChanges })
@@ -135,17 +137,17 @@ struct AccountListSyncAuthorizationTests {
   func removedOrRevokedGrantsCannotDeleteLists(revoked: Bool) async throws {
     let old = credential()
     let context = try context()
-    let api = RedditAPI()
-    let original = RedditCredentialsManager(credentials: [old])
-    let subsSeeded = try await api.updateSubsInCoreData(with: subscriptions([("kept", "Kept")]), account: old, credentialsManager: original, context: context)
-    let multisSeeded = try await api.updateMultisInCoreData(with: multis([("kept", "Kept")]), account: old, credentialsManager: original, context: context)
+    let originalLists = try persistence(old, RedditCredentialsManager(credentials: [old]), context)
+    let subsSeeded = try await originalLists.replaceSubscriptions(with: subscriptions([("kept", "Kept")]).compactMap(\.data))
+    let multisSeeded = try await originalLists.replaceMultis(with: multis([("kept", "Kept")]).compactMap(\.data))
     #expect(subsSeeded && multisSeeded)
     var cleared = old
     cleared.signOut()
     let manager = RedditCredentialsManager(credentials: revoked ? [cleared] : [])
     let before = try savedLists(in: context, account: old)
-    let subsAccepted = await api.updateSubsInCoreData(with: [], account: old, credentialsManager: manager, context: context)
-    let multisAccepted = await api.updateMultisInCoreData(with: [], account: old, credentialsManager: manager, context: context)
+    let staleLists = try persistence(old, manager, context)
+    let subsAccepted = await staleLists.replaceSubscriptions(with: [])
+    let multisAccepted = await staleLists.replaceMultis(with: [])
     #expect(!subsAccepted && !multisAccepted)
     let after = try savedLists(in: context, account: old)
     #expect(after.subs == before.subs && after.multis == before.multis)
@@ -159,15 +161,16 @@ struct AccountListSyncAuthorizationTests {
     let manager = RedditCredentialsManager(credentials: [selected, renewed])
     #expect(manager.selectedCredential?.id == selected.id)
     let context = try context()
-    let api = RedditAPI()
     for account in [selected, captured] {
-      let subsSeeded = try await api.updateSubsInCoreData(with: subscriptions([("shared", "Before"), ("removed", "Removed")]), account: account, credentialsManager: manager, context: context)
-      let multisSeeded = try await api.updateMultisInCoreData(with: multis([("shared", "Before"), ("removed", "Removed")]), account: account, credentialsManager: manager, context: context)
+      let lists = try persistence(account, manager, context)
+      let subsSeeded = try await lists.replaceSubscriptions(with: subscriptions([("shared", "Before"), ("removed", "Removed")]).compactMap(\.data))
+      let multisSeeded = try await lists.replaceMultis(with: multis([("shared", "Before"), ("removed", "Removed")]).compactMap(\.data))
       #expect(subsSeeded && multisSeeded)
     }
     let selectedBefore = try savedLists(in: context, account: selected)
-    let subsAccepted = try await api.updateSubsInCoreData(with: subscriptions([("shared", "After"), ("new", "New")]), account: captured, credentialsManager: manager, context: context)
-    let multisAccepted = try await api.updateMultisInCoreData(with: multis([("shared", "After"), ("new", "New")]), account: captured, credentialsManager: manager, context: context)
+    let capturedLists = try persistence(captured, manager, context)
+    let subsAccepted = try await capturedLists.replaceSubscriptions(with: subscriptions([("shared", "After"), ("new", "New")]).compactMap(\.data))
+    let multisAccepted = try await capturedLists.replaceMultis(with: multis([("shared", "After"), ("new", "New")]).compactMap(\.data))
     #expect(subsAccepted && multisAccepted)
     let saved = try savedLists(in: context, account: captured)
     #expect(saved.subs == ["t5_shared": "After", "t5_new": "New"])

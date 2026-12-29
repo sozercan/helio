@@ -122,7 +122,7 @@ struct UserView: View {
 
   var body: some View {
     let section = selectedSection
-    RedditListingFeed(feedId: user.id, showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section), header: {
+    RedditListingFeed(showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "u/" : "")\(user.data?.name ?? "Loading...")", theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section), header: {
       VStack(spacing: 16) {
         if let data = user.data {
           Group {
@@ -257,7 +257,7 @@ struct UserView: View {
                 DataBlock(
                   icon: "star.fill",
                   label: "User since",
-                  value: "\(Date(timeIntervalSince1970: TimeInterval(created)).toFormat("MMM dd, yyyy"))",
+                  value: "\(Date(timeIntervalSince1970: TimeInterval(created)).joinedLabel)",
                   iconColor: accentColor,
                   labelColor: selectedTheme.postLinks.theme.badge.statsText.color(),
                   valueColor: selectedTheme.postLinks.theme.titleText.color(),

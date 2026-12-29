@@ -31,7 +31,6 @@ struct MasterButton: View {
   var proportional: ProportionalTypes = .no
   var growAnchor: Alignment = .center
   var disabled = false
-  var hoverWorkaround = false
   let action: () -> Void
 
   var body: some View {

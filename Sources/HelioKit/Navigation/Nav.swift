@@ -1,4 +1,3 @@
-import Combine
 import Defaults
 import Foundation
 import SafariServices
@@ -6,7 +5,7 @@ import SwiftUI
 import UIKit
 
 @Observable
-class Nav: Identifiable, Equatable {
+class Nav: Identifiable {
   func back() {
     cancelPendingShareLinkResolution()
     activeRouter.goBack()
@@ -154,8 +153,6 @@ class Nav: Identifiable, Equatable {
     self[activeTab]
   }
 
-  private var cancellables = Set<AnyCancellable>()
-
   init(activeTab: TabIdentifier = .posts) {
     let id = UUID()
     self.id = id
@@ -193,7 +190,6 @@ class Nav: Identifiable, Equatable {
     keep(ReadingSessionSnapshot(
       accountID: accountID,
       feedName: feedName,
-      savedAt: Date(),
       openPost: ReadingSessionStore.latestPostReference(in: self[tab].fullPath),
       scrollAnchorID: previous?.feedName == feedName ? previous?.scrollAnchorID : nil,
     ))
@@ -289,10 +285,6 @@ class Nav: Identifiable, Equatable {
 
   enum CodingKeys: String, CodingKey {
     case id, activeTab, routers
-  }
-
-  static func == (lhs: Nav, rhs: Nav) -> Bool {
-    lhs.id == rhs.id
   }
 
   @ObservationIgnored private var shareLinkTask: Task<Void, Never>?

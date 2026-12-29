@@ -29,7 +29,6 @@ struct ImageMediaPost: View, Equatable {
     lhs.postTitle == rhs.postTitle && lhs.images == rhs.images && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius
   }
 
-  var fullPage = false
   let postTitle: String
   let badgeKit: BadgeKit
   let avatarImageRequest: ImageRequest?
@@ -145,11 +144,5 @@ func scaledCompactModeThumbSize(compact: Bool = CachedDefaults[.PostLinkDefSetti
     compactModeThumbSize * thumbnailSize.rawVal
   } else {
     compactModeThumbSize
-  }
-}
-
-extension Int: Identifiable {
-  public var id: Int {
-    self
   }
 }

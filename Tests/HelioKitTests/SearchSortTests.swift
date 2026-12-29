@@ -59,7 +59,7 @@ struct SearchSortTests {
   @MainActor
   @Test func filteringByFlairKeepsTheOrderClosestToTheFeeds() {
     let manager = FeedItemsManager(sorting: .top(.week), defaultSearchSort: { .new }, fetchFn: { _, _, _, _, _ in .failed })
-    manager.selectedFilter = ShallowCachedFilter(subID: "apple", text: "News", rawType: "flair")
+    manager.selectedFilter = ShallowCachedFilter(text: "News", rawType: "flair")
     #expect(manager.query.search == FeedQuery(flair: "News"))
     #expect(manager.query.searchSort == .top(.week))
     manager.searchQuery.setNow("cats")

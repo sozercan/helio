@@ -1,19 +1,13 @@
-import Defaults
 import SwiftUI
 
 struct PostReplies: View {
   var commentsLoad: CommentsLoad
   var post: Post
-  var subreddit: Subreddit
   var ignoreSpecificComment: Bool
   var highlightID: ThingID?
-  var sort: CommentSortOption
-  var proxy: ScrollViewProxy
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>
   @Environment(\.useTheme) private var selectedTheme
 
-  @Binding var topVisibleCommentId: String?
-  @Binding var previousScrollTarget: String?
   var thread: CommentThread
   var session: PostSession
   var retry: () -> Void = {}
@@ -40,14 +34,6 @@ struct PostReplies: View {
         .transaction { transaction in
           transaction.animation = nil
         }
-        Section {
-          Spacer()
-            .frame(height: 1)
-            .listRowBackground(Color.clear)
-            .id("on-change-spacer")
-        }
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
       }
 
       if !commentsLoad.loaded {

@@ -1,4 +1,3 @@
-import NukeUI
 import SwiftUI
 
 struct LightBoxElementView: View {
@@ -12,7 +11,6 @@ struct LightBoxElementView: View {
   var showOverlay: Bool
   var liveText: LightBoxLiveText?
   var gifScrubber: GIFScrubber?
-  @Binding var isPinching: Bool
   @Binding var isZoomed: Bool
   var body: some View {
     ZoomableScrollView(onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {

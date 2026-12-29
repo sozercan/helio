@@ -37,9 +37,9 @@ extension CommentItem {
     data.body = RedditMarkdown(body)
     data.collapsed = collapsed
     data.parent_id = parent?.fullname
-    var children = ListingData<CommentItem>(after: nil, dist: nil, modhash: nil, geo_filter: nil)
-    children.children = replies.map { ListingChild(kind: nil, data: $0) }
-    data.replies = .second(Listing(kind: "Listing", data: children))
+    var children = ListingData<CommentItem>(after: nil)
+    children.children = replies.map { ListingChild(data: $0) }
+    data.replies = .second(Listing(data: children))
     return .comment(data)
   }
 

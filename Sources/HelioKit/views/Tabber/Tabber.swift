@@ -1,6 +1,4 @@
 import CoreSpotlight
-import Defaults
-import SpriteKit
 import SwiftUI
 
 struct Tabber: View {

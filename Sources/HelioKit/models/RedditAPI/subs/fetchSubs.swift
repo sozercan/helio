@@ -1,4 +1,3 @@
-import CoreData
 import Foundation
 import os
 
@@ -20,18 +19,6 @@ extension RedditAPI {
       }
     } while after != nil
     return .success(subs)
-  }
-
-  @MainActor
-  @discardableResult
-  func updateSubsInCoreData(
-    with subs: [ListingChild<SubredditData>],
-    account: RedditCredential,
-    credentialsManager: RedditCredentialsManager = .shared,
-    context: NSManagedObjectContext? = nil,
-  ) async -> Bool {
-    guard let persistence = AccountListPersistence(account: account, credentialsManager: credentialsManager, context: context) else { return false }
-    return await persistence.replaceSubscriptions(with: subs.compactMap(\.data))
   }
 
   @discardableResult

@@ -1,15 +1,8 @@
 import CoreData
 import Foundation
 
-struct ShallowCachedFilter: Equatable, Identifiable, Hashable {
-  var id: String {
-    self.text + self.subID
-  }
-
-  private(set) var bgColor: String?
-  private(set) var subID: String
+struct ShallowCachedFilter: Equatable, Hashable {
   private(set) var text: String
-  private(set) var textColor: String?
   private(set) var rawType: String
   var type: CachedFilter.FilterType {
     CachedFilter.FilterType(rawValue: self.rawType) ?? .flair
@@ -25,10 +18,8 @@ extension CachedFilter {
     subreddit.map { NSPredicate(format: "subID ==[c] %@", $0.key) } ?? NSPredicate(value: false)
   }
 
-  @NSManaged public var bgColor: String?
   @NSManaged public var subID: String
   @NSManaged public var text: String
-  @NSManaged public var textColor: String?
   @NSManaged fileprivate var rawType: String
 
   static func store(_ flairs: [Flair], for subreddit: SubredditName, in context: NSManagedObjectContext) {
@@ -60,8 +51,6 @@ extension CachedFilter {
       filter.subID = subreddit.key
       filter.type = .flair
       filter.text = text
-      filter.textColor = post.link_flair_text_color
-      filter.bgColor = post.link_flair_background_color
     }
     if context.hasChanges {
       try? context.save()
@@ -69,7 +58,7 @@ extension CachedFilter {
   }
 
   func getShallow() -> ShallowCachedFilter {
-    ShallowCachedFilter(bgColor: bgColor, subID: subID, text: text, textColor: textColor, rawType: rawType)
+    ShallowCachedFilter(text: text, rawType: rawType)
   }
 
   var type: FilterType {
@@ -84,18 +73,10 @@ extension CachedFilter {
   }
 
   func update(_ flair: Flair, subID: String? = nil) {
-    self.bgColor = flair.background_color
     self.text = flair.text
     if let subID {
       self.subID = subID
     }
     self.type = (flair.mod_only ?? false) ? .modOnly : .flair
-    self.textColor = flair.text_color
-  }
-}
-
-extension CachedFilter: Identifiable {
-  public var id: String {
-    self.text + self.subID
   }
 }

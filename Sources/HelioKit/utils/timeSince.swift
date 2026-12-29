@@ -52,3 +52,12 @@ func spokenTimeSince(_ timestamp: Int) -> String {
     return ago(timeInterval / year, "year")
   }
 }
+
+extension Date {
+  var joinedLabel: String {
+    let formatter = DateFormatter()
+    formatter.timeZone = .gmt
+    formatter.dateFormat = "MMM dd, yyyy"
+    return formatter.string(from: self)
+  }
+}

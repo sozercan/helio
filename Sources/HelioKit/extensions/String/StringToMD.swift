@@ -32,5 +32,3 @@ extension String {
     return attributedString
   }
 }
-
-extension String {}

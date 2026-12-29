@@ -1,5 +1,3 @@
-import Defaults
-import NukeUI
 import SwiftUI
 
 struct PostLinkCompactThumbPlaceholder: View, Equatable {
@@ -33,7 +31,6 @@ struct PostLinkCompact: View, Equatable, Identifiable {
 
   let post: Post
   let helioData: PostHelioData
-  weak var controller: UIViewController?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary: Bool
@@ -62,7 +59,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
   @ViewBuilder
   func mediaComponentCall(showURLInstead: Bool = false) -> some View {
     if let data = post.data, let extractedMedia = post.helioData?.extractedMedia {
-      MediaPresenter(post: post, helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: theme.theme.mediaCornerRadius, showURLInstead: showURLInstead, media: extractedMedia, veil: veil, isTappable: extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: true), compact: true, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
+      MediaPresenter(post: post, helioData: helioData, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: theme.theme.mediaCornerRadius, showURLInstead: showURLInstead, media: extractedMedia, veil: veil, isTappable: extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: true), compact: true, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
     }
   }
 
@@ -123,7 +120,7 @@ struct PostLinkCompact: View, Equatable, Identifiable {
             }
 
             let newCommentsCount = post.newCommentsCount
-            BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.badgeKit.numComments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: !theme.theme.badge.avatar.visible && showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost)
+            BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentsCount: formatBigNumber(data.badgeKit.numComments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: !theme.theme.badge.avatar.visible && showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost)
 
             if showSub, theme.theme.badge.avatar.visible {
               let subName = data.subreddit

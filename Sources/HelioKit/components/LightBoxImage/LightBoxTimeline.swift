@@ -14,13 +14,6 @@ enum LightBoxMedia {
     }
   }
 
-  var isScrubbable: Bool {
-    switch self {
-    case let .image(img): img.url.isGIF
-    case .video: true
-    }
-  }
-
   static func of(_ media: MediaExtractedType?) -> [LightBoxMedia] {
     switch media?.shown {
     case let .imgs(images): images.map { .image($0) }

@@ -1,5 +1,3 @@
-import AlertToast
-import AVFoundation
 import Defaults
 import SwiftUI
 
@@ -164,14 +162,14 @@ struct PostView: View, Equatable {
             }
 
             if !defSettings.floatingActions, !isPreview {
-              PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: defSettings.showUpVoteRatio, inline: true)
+              PostFloatingPill(post: post, showUpVoteRatio: defSettings.showUpVoteRatio, inline: true)
                 .listRowInsets(EdgeInsets(top: 0, leading: selectedTheme.posts.padding.horizontal, bottom: 0, trailing: selectedTheme.posts.padding.horizontal))
             }
           }
           .listRowBackground(Color.clear)
 
           if !hideElements {
-            PostReplies(commentsLoad: commentsLoad, post: post, subreddit: subreddit, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, sort: sort, proxy: proxy, commentSwipeActions: commentLinkDefSettings.swipeActions, topVisibleCommentId: Bindable(session).topVisibleCommentId, previousScrollTarget: Bindable(session).previousScrollTarget, thread: thread, session: session, retry: {
+            PostReplies(commentsLoad: commentsLoad, post: post, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, commentSwipeActions: commentLinkDefSettings.swipeActions, thread: thread, session: session, retry: {
               Task(priority: .userInitiated) {
                 await asyncFetch(full: post.data == nil, proxy: proxy)
               }
@@ -439,7 +437,7 @@ struct PostView: View, Equatable {
   }
 
   private func pill(showRatio: Bool, compact: Bool) -> some View {
-    PostFloatingPill(post: post, subreddit: subreddit, showUpVoteRatio: showRatio, compact: compact)
+    PostFloatingPill(post: post, showUpVoteRatio: showRatio, compact: compact)
       .fixedSize()
   }
 }

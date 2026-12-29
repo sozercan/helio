@@ -65,8 +65,8 @@ struct ScreenActionTests {
   }
 
   @Test func feedOptionsListEachFlairOnceAndKeepAllPostsWhileFiltered() {
-    func flair(_ text: String, _ type: CachedFilter.FilterType, color: String? = nil) -> ShallowCachedFilter {
-      ShallowCachedFilter(bgColor: color, subID: "apple", text: text, textColor: nil, rawType: type.rawValue)
+    func flair(_ text: String, _ type: CachedFilter.FilterType) -> ShallowCachedFilter {
+      ShallowCachedFilter(text: text, rawType: type.rawValue)
     }
     func flairChoices(_ action: ScreenAction) -> [String]? {
       guard case let .menu(entries) = action.content else { return nil }
@@ -83,7 +83,7 @@ struct ScreenActionTests {
       }
       return nil
     }
-    let duplicated = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [flair("News", .flair, color: "#ff0000"), flair("News", .flair, color: "#00ff00")], selected: nil, select: { _ in })
+    let duplicated = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [flair("News", .flair), flair("News", .flair)], selected: nil, select: { _ in })
     #expect(flairChoices(duplicated) == ["All Posts", "News"])
     let selected = flair("News", .modOnly)
     let filtered = ScreenAction.feedOptions(layout: .large, setLayout: { _ in }, filters: [selected], selected: selected, select: { _ in })

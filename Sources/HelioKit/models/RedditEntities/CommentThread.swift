@@ -207,7 +207,6 @@ final class CommentThread {
           nested.append((data.identity, listing.data?.children?.compactMap(\.data) ?? []))
         }
         data.replies = nil
-        data.body_html = nil
         let comment = Comment(data: data, account: account)
         comment.helioData?.thread = self
         return .comment(comment)

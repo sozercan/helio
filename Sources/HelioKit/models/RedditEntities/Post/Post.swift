@@ -1,9 +1,5 @@
-import Alamofire
-import CoreData
-import Defaults
 import Foundation
 import SwiftUI
-import YouTubePlayerKit
 
 typealias Post = GenericRedditEntity<PostData, PostHelioData>
 
@@ -101,7 +97,6 @@ extension Post {
       self.helioData?.crosspostOriginal = Self.crosspostOriginal(of: data, account: self.helioData?.account, surface: surface.crosspostInRow, theme: theme, fetchLinkMetadata: fetchLinkMetadata)
 
       self.helioData?.postDimensions = getPostDimensions(post: self, helioData: self.helioData, surface: surface, rawTheme: theme, compact: compact, dynamicTypeSize: textSize)
-      self.helioData?.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: self.helioData, surface: surface, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
       self.helioData?.surface = surface
       self.helioData?.layoutDynamicTypeSize = textSize
       self.helioData?.layoutCompact = compact
@@ -186,7 +181,7 @@ extension Post {
     return Task(priority: .utility) {
       switch await resolve(video) {
       case let .video(sharedVideo):
-        Caches.streamable.set(key: video.cacheKey, value: StreamableCached(url: sharedVideo.url, size: sharedVideo.size), expiresAt: Date().dateByAdding(1, .day).date)
+        Caches.streamable.set(key: video.cacheKey, value: StreamableCached(url: sharedVideo.url, size: sharedVideo.size), expiresAt: Date.now.addingTimeInterval(24 * 60 * 60))
         video.state = .ready(sharedVideo)
       case let .failed(reason):
         video.state = .failed(reason, at: .now)

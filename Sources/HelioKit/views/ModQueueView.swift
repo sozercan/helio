@@ -106,6 +106,6 @@ struct ModQueueView: View {
   }
 
   var body: some View {
-    RedditListingFeed(feedId: "mod-queue", showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, moderationApplies: { false })
+    RedditListingFeed(showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, moderationApplies: { false })
   }
 }

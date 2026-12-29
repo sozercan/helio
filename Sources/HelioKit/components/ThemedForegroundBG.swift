@@ -1,17 +1,12 @@
 import SwiftUI
 
 struct ThemedForegroundBG: View, Equatable {
-  static func == (lhs: ThemedForegroundBG, rhs: ThemedForegroundBG) -> Bool {
-    lhs.theme == rhs.theme && lhs.active == rhs.active && lhs.pressed == rhs.pressed && lhs.shiny == rhs.shiny
-  }
-
   let theme: ThemeForegroundBG
   var active = false
   var pressed = false
   var shiny: Gradient?
-  var shadowStyle: ShadowStyle?
   var body: some View {
-    ThemedForegroundRawBG(shape: Rectangle(), theme: theme, active: active, pressed: pressed, shiny: shiny, shadowStyle: shadowStyle)
+    ThemedForegroundRawBG(shape: Rectangle(), theme: theme, active: active, pressed: pressed, shiny: shiny)
   }
 }
 
@@ -25,7 +20,6 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
   var active = false
   var pressed = false
   var shiny: Gradient?
-  var shadowStyle: ShadowStyle?
   @Environment(\.themeSurface) private var surface
   @Environment(\.isInSidebar) private var isInSidebar
   @Environment(\.windowMetrics) private var windowMetrics
@@ -37,11 +31,7 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
         shape.helioShiny(shiny)
       } else {
         if theme.blurry {
-          if let shadowStyle {
-            shape.fill(.bar.shadow(shadowStyle))
-          } else {
-            shape.fill(.bar)
-          }
+          shape.fill(.bar)
         }
       }
       shape.fill(isWideLayout && isInSidebar && surface == .window ? .clear : theme.color(theme.blurry ? .base : surface.row))

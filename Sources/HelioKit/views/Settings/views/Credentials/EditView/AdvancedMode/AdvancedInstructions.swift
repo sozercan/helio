@@ -71,5 +71,3 @@ struct AdvancedInstructions: View {
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }
-
-extension LottieSwitch {}

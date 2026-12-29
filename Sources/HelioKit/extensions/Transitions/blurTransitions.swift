@@ -1,16 +1,6 @@
 import Foundation
 import SwiftUI
 
-struct BlurAndFadeEffect: ViewModifier {
-  let isActive: Bool
-
-  func body(content: Content) -> some View {
-    content
-      .opacity(isActive ? 1 : 0)
-      .blur(radius: isActive ? 0 : 12)
-  }
-}
-
 struct ScaleAndBlurEffect: ViewModifier {
   let isActive: Bool
 
@@ -28,13 +18,6 @@ extension AnyTransition {
     .modifier(
       active: ScaleAndBlurEffect(isActive: false),
       identity: ScaleAndBlurEffect(isActive: true),
-    )
-  }
-
-  static var fadeBlur: AnyTransition {
-    .modifier(
-      active: BlurAndFadeEffect(isActive: false),
-      identity: BlurAndFadeEffect(isActive: true),
     )
   }
 }

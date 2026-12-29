@@ -1,7 +1,6 @@
 import CoreData
 import Defaults
 import Foundation
-import SwiftData
 import SwiftUI
 import Synchronization
 

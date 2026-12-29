@@ -1,6 +1,5 @@
 import Defaults
 import Nuke
-import SwiftData
 import SwiftUI
 
 struct RedditListingFeed<Header: View, Footer: View>: View {
@@ -22,7 +21,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let refresher: FeedRefresher?
   @Environment(\.screenAccount) private var account
 
-  init(feedId: String, showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
+  init(showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies

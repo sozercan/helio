@@ -29,17 +29,4 @@ extension Color {
   var alpha: CGFloat {
     UIColor(self).alpha
   }
-
-  var hex: String {
-    let uiColor = UIColor(self)
-    var red: CGFloat = 0
-    var green: CGFloat = 0
-    var blue: CGFloat = 0
-    var alpha: CGFloat = 0
-    guard uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
-      return "000000"
-    }
-    let rgb = Int(red * 255) << 16 | Int(green * 255) << 8 | Int(blue * 255) << 0
-    return String(format: "%06x", rgb)
-  }
 }

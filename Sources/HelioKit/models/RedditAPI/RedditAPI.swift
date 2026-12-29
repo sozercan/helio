@@ -1,9 +1,6 @@
 import Alamofire
 import AuthenticationServices
-import Combine
-import Defaults
 import Foundation
-import KeychainAccess
 import os
 import SwiftUI
 
@@ -213,7 +210,7 @@ class RedditAPI {
   ) async -> Result<D, RequestFailure> {
     guard
       credential.isWebSession,
-      WebSessionRoutePlanner.isFallbackEligible(method: method, url: url)
+      WebSessionRoutePlanner.isFallbackEligible(method: method)
     else {
       let resolvedURL = Self.resolveURL(url, for: credential, webSessionAuth: defaultAuth)
       return await perform(resolvedURL, defaultAuth).result
@@ -222,7 +219,7 @@ class RedditAPI {
     let pattern = WebSessionRoutePlanner.patternKey(for: url)
     let logLabel = WebSessionRoutePlanner.logLabel(forPattern: pattern)
     let authorization = credential.authorizationID
-    let allRoutes = WebSessionRoutePlanner.routes(for: url, method: method, defaultAuth: defaultAuth)
+    let allRoutes = WebSessionRoutePlanner.routes(for: url, defaultAuth: defaultAuth)
     let candidateRoutes = routeHealth.orderedRoutes(allRoutes, account: credential.id, authorization: authorization, pattern: pattern)
     guard !candidateRoutes.isEmpty else {
       return .failure(.refused)
@@ -398,16 +395,12 @@ class RedditAPI {
 
   struct RefreshAccessTokenResponse: Decodable {
     let access_token: String
-    let token_type: String
     let expires_in: Int
-    let scope: String
   }
 
   struct GetAccessTokenResponse: Decodable {
     let access_token: String
-    let token_type: String
     let refresh_token: String
-    let scope: String
     let expires_in: Int
   }
 
@@ -423,26 +416,21 @@ class RedditAPI {
   }
 }
 
-struct ListingChild<T: Codable & Hashable>: Codable, Defaults.Serializable, Hashable {
-  let kind: String?
+struct ListingChild<T: Codable & Hashable>: Codable, Hashable {
   var data: T?
 }
 
-struct Listing<T: Codable & Hashable>: Codable, Defaults.Serializable, Hashable {
-  let kind: String?
+struct Listing<T: Codable & Hashable>: Codable, Hashable {
   var data: ListingData<T>?
 }
 
-struct ListingData<T: Codable & Hashable>: Codable, Defaults.Serializable, Hashable {
+struct ListingData<T: Codable & Hashable>: Codable, Hashable {
   let after: String?
-  let dist: Int?
-  let modhash: String?
-  let geo_filter: String?
   var children: [ListingChild<T>]?
   var skippedChildren = 0
 
   private enum CodingKeys: String, CodingKey {
-    case after, dist, modhash, geo_filter, children
+    case after, children
   }
 }
 
@@ -450,9 +438,6 @@ extension ListingData {
   init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     after = try container.decodeIfPresent(String.self, forKey: .after)
-    dist = try container.decodeIfPresent(Int.self, forKey: .dist)
-    modhash = try container.decodeIfPresent(String.self, forKey: .modhash)
-    geo_filter = try container.decodeIfPresent(String.self, forKey: .geo_filter)
     guard let lossyChildren = try container.decodeIfPresent([LossyListingChild<T>].self, forKey: .children) else {
       children = nil
       return

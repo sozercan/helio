@@ -112,7 +112,7 @@ struct FriendsView: View {
                       .fontSize(16, .semibold)
                       .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
                     if let date = friend.date {
-                      Text("Friends since \(Date(timeIntervalSince1970: date).toFormat("MMM dd, yyyy"))")
+                      Text("Friends since \(Date(timeIntervalSince1970: date).joinedLabel)")
                         .fontSize(13)
                         .foregroundStyle(selectedTheme.postLinks.theme.badge.statsText.color())
                     }

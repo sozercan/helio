@@ -1,7 +1,6 @@
 import CoreData
 import Defaults
 import Foundation
-import KeychainAccess
 
 extension Defaults.Keys {
   static let resettablePreferences: [Defaults._AnyKey] = [

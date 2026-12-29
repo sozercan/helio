@@ -44,7 +44,6 @@ struct BetterLottieView: View {
   @State private var playbackMode: LottiePlaybackMode
   @State private var actualAnimationName: String
   @State private var waitingForSwitching = false
-  @State private var firstAppear = true
   @State private var id = UUID().uuidString
 
   init(_ animationName: String, size: Double, loopDelay: Double? = nil, initialDelay: Double = 0, skipInitialProgress: Double = 0, color: Color? = .accentColor, animationSupportsSwitching: Bool = false, contentMode: ContentMode = .fit) {
@@ -70,10 +69,8 @@ struct BetterLottieView: View {
       .valueProvider(colorProvider, for: color == nil ? emptyColorLottieKeypath : colorLottieKeypath)
       .configuration(.init(renderingEngine: .coreAnimation))
       .animationDidLoad { _ in
-        if firstAppear {
-          doThisAfter(initialDelay) {
-            playbackMode = .playing(.fromProgress(skipInitialProgress, toProgress: 1, loopMode: .playOnce))
-          }
+        doThisAfter(initialDelay) {
+          playbackMode = .playing(.fromProgress(skipInitialProgress, toProgress: 1, loopMode: .playOnce))
         }
       }
       .animationDidFinish { completed in

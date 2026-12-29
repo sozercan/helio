@@ -12,7 +12,7 @@ struct ReadingSessionStoreTests {
   }
 
   private func session(_ feedName: String, _ account: UUID) -> ReadingSessionSnapshot {
-    ReadingSessionSnapshot(accountID: account, feedName: feedName, savedAt: Date(timeIntervalSince1970: 1_700_000_000))
+    ReadingSessionSnapshot(accountID: account, feedName: feedName)
   }
 
   @Test func eachWindowKeepsItsOwnPlaceAndANewWindowGetsTheLatest() throws {

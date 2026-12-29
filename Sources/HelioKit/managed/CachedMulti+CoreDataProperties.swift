@@ -36,18 +36,4 @@ public extension CachedMulti {
   }
 }
 
-public extension CachedMulti {
-  @objc(addSubredditsObject:)
-  @NSManaged func addToSubreddits(_ value: CachedSub)
-
-  @objc(removeSubredditsObject:)
-  @NSManaged func removeFromSubreddits(_ value: CachedSub)
-
-  @objc(addSubreddits:)
-  @NSManaged func addToSubreddits(_ values: NSSet)
-
-  @objc(removeSubreddits:)
-  @NSManaged func removeFromSubreddits(_ values: NSSet)
-}
-
 extension CachedMulti: Identifiable {}

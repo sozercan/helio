@@ -1,7 +1,5 @@
-import Combine
 import Foundation
 import Nuke
-import NukeUI
 import SwiftUI
 
 @MainActor
@@ -10,21 +8,9 @@ public struct LazyImageOpt<Content: View>: View {
   @State private var viewModel = FetchImageOpt()
 
   private var context: LazyImageContextOpt?
-  private var makeContent: ((LazyImageStateOpt) -> Content)?
+  private var makeContent: (LazyImageStateOpt) -> Content
   private var transaction: Transaction
   private var pipeline: ImagePipeline = .shared
-  private var onStart: ((ImageTask) -> Void)?
-  private var onDisappearBehavior: DisappearBehavior? = .cancel
-  private var onCompletion: ((Result<ImageResponse, Error>) -> Void)?
-
-  public init(url: URL?) where Content == Image {
-    self.init(request: url.map { ImageRequest(url: $0) })
-  }
-
-  public init(request: ImageRequest?) where Content == Image {
-    self.context = request.map(LazyImageContextOpt.init)
-    self.transaction = Transaction(animation: nil)
-  }
 
   public init(url: URL?,
               transaction: Transaction = Transaction(animation: nil),
@@ -46,15 +32,6 @@ public struct LazyImageOpt<Content: View>: View {
     map { $0.context?.request.processors = processors ?? [] }
   }
 
-  public enum DisappearBehavior {
-    case cancel
-    case lowerPriority
-  }
-
-  public func onDisappear(_ behavior: DisappearBehavior?) -> Self {
-    map { $0.onDisappearBehavior = behavior }
-  }
-
   private func map(_ closure: (inout LazyImageOpt) -> Void) -> Self {
     var copy = self
     closure(&copy)
@@ -63,44 +40,19 @@ public struct LazyImageOpt<Content: View>: View {
 
   public var body: some View {
     ZStack {
-      if let makeContent {
-        makeContent(viewModel)
-      } else {
-        makeDefaultContent(for: viewModel)
-      }
+      makeContent(viewModel)
     }
     .onAppear { onAppear() }
-    .onDisappear { onDisappear() }
+    .onDisappear { viewModel.cancel() }
     .onChange(of: context) {
       viewModel.load($1?.request)
-    }
-  }
-
-  @ViewBuilder
-  private func makeDefaultContent(for state: LazyImageStateOpt) -> some View {
-    if let image = state.image {
-      image
-    } else {
-      Color(.secondarySystemBackground)
     }
   }
 
   private func onAppear() {
     viewModel.transaction = transaction
     viewModel.pipeline = pipeline
-    viewModel.onStart = onStart
-    viewModel.onCompletion = onCompletion
     viewModel.load(context?.request)
-  }
-
-  private func onDisappear() {
-    guard let behavior = onDisappearBehavior else { return }
-    switch behavior {
-    case .cancel:
-      viewModel.cancel()
-    case .lowerPriority:
-      viewModel.priority = .veryLow
-    }
   }
 }
 

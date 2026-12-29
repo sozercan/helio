@@ -1,4 +1,3 @@
-import Alamofire
 import Foundation
 
 extension RedditAPI {

@@ -1,6 +1,3 @@
-import Alamofire
-import Foundation
-
 extension RedditAPI {
   struct SubscribePayload: Codable {
     var action: SubscribeAction

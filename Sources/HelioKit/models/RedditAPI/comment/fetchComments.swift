@@ -31,7 +31,6 @@ extension RedditAPI {
     var sort: String
     var limit: Int
     var depth: Int
-    var comment: String?
     var raw_json = 1
   }
 }

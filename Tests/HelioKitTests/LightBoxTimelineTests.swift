@@ -107,8 +107,6 @@ struct LightBoxTimelineTests {
     }
     #expect(shared.url.absoluteString == "https://v.redd.it/v/HLSPlaylist.m3u8")
     #expect(holder == nil)
-    #expect(timeline.pages[1].media.isScrubbable)
-    #expect(!timeline.pages[0].media.isScrubbable)
   }
 
   @Test func showsOnlyItsOwnImagesOutsideTheFeed() throws {

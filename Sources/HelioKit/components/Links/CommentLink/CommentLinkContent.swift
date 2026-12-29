@@ -7,15 +7,13 @@ struct CommentLinkContentPreview: View {
   var showReplies = true
   var arrowKinds: [ArrowKind]
   var indentLines: Int?
-  var lineLimit: Int?
   var post: Post?
   var comment: Comment
-  var avatarsURL: [String: String]?
   @Environment(\.contentWidth) private var contentWidth
   var body: some View {
     if let helioData = comment.helioData {
       VStack(alignment: .leading, spacing: 0) {
-        CommentLinkContent(isPreview: true, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, helioData: helioData, avatarsURL: avatarsURL)
+        CommentLinkContent(isPreview: true, showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, post: post, comment: comment, helioData: helioData)
       }
       .padding(.vertical, 12)
       .frame(width: contentWidth)
@@ -28,7 +26,6 @@ struct CommentLinkContent: View {
   static let indentLineContentSpacing: Double = 4
   static let indentLinesSpacing: Double = 6
 
-  var disableBG = false
   var highlightID: ThingID?
   @Environment(\.commentSearchFocusID) private var searchFocusID
   var unseen = false
@@ -36,11 +33,9 @@ struct CommentLinkContent: View {
   var showReplies = true
   var arrowKinds: [ArrowKind]
   var indentLines: Int?
-  var lineLimit: Int?
   var post: Post?
   var comment: Comment
   var helioData: CommentHelioData
-  var avatarsURL: [String: String]?
   var hiddenReplyCount = 0
   var hasReplies = false
   var commentSwipeActions: SwipeActionsSet<CommentSwipe>?
@@ -254,23 +249,16 @@ struct CommentLinkContent: View {
             }
             let body = data.body
             VStack {
-              Group {
-                if lineLimit != nil {
-                  Text(body.excerpt)
-                    .lineLimit(lineLimit)
-                } else {
-                  HStack {
-                    Markdown(body.content(showSpoiler: showSpoiler))
-                      .markdownImageProvider(.helio)
-                      .opensLinksInItsColumn()
-                      .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(theme.theme.bodyText.size, dynamicTypeSize: dynamicTypeSize), lineSpacing: theme.theme.linespacing, textSelection: selectable, quoteText: theme.theme.quoteText, linkText: theme.theme.linkText))
-                      .fixedSize(horizontal: false, vertical: true)
+              HStack {
+                Markdown(body.content(showSpoiler: showSpoiler))
+                  .markdownImageProvider(.helio)
+                  .opensLinksInItsColumn()
+                  .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(theme.theme.bodyText.size, dynamicTypeSize: dynamicTypeSize), lineSpacing: theme.theme.linespacing, textSelection: selectable, quoteText: theme.theme.quoteText, linkText: theme.theme.linkText))
+                  .fixedSize(horizontal: false, vertical: true)
 
-                    if body.hasSpoiler {
-                      Spacer()
-                      SpoilerToggle(showSpoiler: $showSpoiler)
-                    }
-                  }
+                if body.hasSpoiler {
+                  Spacer()
+                  SpoilerToggle(showSpoiler: $showSpoiler)
                 }
               }
               .contentFont(theme.theme.bodyText.size, theme.theme.bodyText.weight.t)
@@ -332,11 +320,9 @@ struct CommentLinkContent: View {
           CommentLinkActions(comment: comment, data: data)
         }
       } preview: {
-        CommentLinkContentPreview(showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, lineLimit: lineLimit, post: post, comment: comment, avatarsURL: avatarsURL)
+        CommentLinkContentPreview(showReplies: showReplies, arrowKinds: arrowKinds, indentLines: indentLines, post: post, comment: comment)
           .id("\(data.id)-preview")
       }
-    } else {
-      Text("oops")
     }
   }
 }

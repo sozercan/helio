@@ -17,7 +17,7 @@ struct CredentialsPanel: View {
               CredentialPanelItem(cred: credential, inUse: credential.id == manager.selectedCredential?.id)
             }
           } footer: {
-            Text("To switch accounts, hold the \"me\" (or your username) tab pressed in the bottom bar.")
+            Text("To switch accounts, use the Accounts menu in the Me tab.")
           }
         }
 

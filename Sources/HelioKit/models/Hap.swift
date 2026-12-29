@@ -9,7 +9,6 @@ class Hap {
   }
 
   private var engine: CHHapticEngine?
-  private var engineNeedsStart = true
   private var continuousPlayer: CHHapticAdvancedPatternPlayer?
   private lazy var supportsHaptics: Bool = AppDelegate.instance?.supportsHaptics ?? false
 
@@ -21,10 +20,6 @@ class Hap {
     createContinuousHapticPlayer()
 
     NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
-  }
-
-  deinit {
-    self.stopEngine()
   }
 
   func startContinuous() {
@@ -93,18 +88,6 @@ class Hap {
     }
   }
 
-  func stopEngine() {
-    guard self.supportsHaptics, let engine = self.engine else { return }
-
-    engine.stop(completionHandler: { error in
-      if let error {
-        print("Haptic Engine Shutdown Error: \(error)")
-        return
-      }
-      self.engineNeedsStart = true
-    })
-  }
-
   func startEngine() {
     guard self.supportsHaptics, let engine = self.engine else { return }
 
@@ -112,14 +95,11 @@ class Hap {
     engine.start(completionHandler: { error in
       if let error {
         print("Haptic Engine Startup Error: \(error)")
-        return
       }
-      self.engineNeedsStart = false
     })
   }
 
   func createAndStartHapticEngine() {
-    guard engineNeedsStart else { return }
     do {
       engine = try CHHapticEngine()
     } catch {
@@ -129,34 +109,11 @@ class Hap {
 
     engine.playsHapticsOnly = true
 
-    engine.stoppedHandler = { reason in
-      print("Stop Handler: The engine stopped for reason: \(reason.rawValue)")
-      switch reason {
-      case .audioSessionInterrupt:
-        print("Audio session interrupt")
-      case .applicationSuspended:
-        print("Application suspended")
-      case .idleTimeout:
-        print("Idle timeout")
-      case .systemError:
-        print("System error")
-      case .notifyWhenFinished:
-        print("Playback finished")
-      case .gameControllerDisconnect:
-        print("Controller disconnected.")
-      case .engineDestroyed:
-        print("Engine destroyed.")
-      @unknown default:
-        print("Unknown error")
-      }
-    }
-
     engine.resetHandler = {
       print("Reset Handler: Restarting the engine.")
       do {
         try engine.start()
         engine.playsHapticsOnly = true
-        self.engineNeedsStart = false
         self.createContinuousHapticPlayer()
       } catch {
         print("Failed to start the engine")

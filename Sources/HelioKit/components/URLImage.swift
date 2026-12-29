@@ -1,6 +1,5 @@
 import Defaults
 import Nuke
-import NukeExtensions
 import NukeUI
 import SwiftUI
 import VisionKit
@@ -80,7 +79,6 @@ struct URLImage: View, Equatable {
         CachedPreview(urls: previewURLs, size: size) { EmptyView() }
       }
     }
-    .onDisappear(.cancel)
   }
 
   @ViewBuilder
@@ -104,7 +102,6 @@ struct URLImage: View, Equatable {
             URLImageLoader(size: 50).scaledToFit()
           }
         }
-        .onDisappear(.cancel)
         .processors(processors)
       } else if gifScrubber == nil, let playableVideoURL {
         loopingVideo(playableVideoURL)
@@ -142,30 +139,22 @@ struct URLImage: View, Equatable {
             }
           }
         }
-        .onDisappear(.cancel)
         .processors(processors)
       }
     } else {
       if let imgRequest {
         LazyImageOpt(request: imgRequest, transaction: .init(animation: .default)) { state in
           if let image = state.image {
-            if doLiveText, ImageAnalyzer.isSupported {
-              LiveTextInteraction(image: image, showOverlay: showOverlay)
-                .scaledToFill()
-                .frame(width: size?.width, height: size?.height)
-            } else {
-              image
-                .resizable()
-                .scaledToFill()
-                .frame(width: size?.width, height: size?.height)
-            }
+            image
+              .resizable()
+              .scaledToFill()
+              .frame(width: size?.width, height: size?.height)
           } else if state.error != nil, imgRequest.url != url {
             originalImage(retrying: imgRequest)
           } else {
             CachedPreview(urls: previewURLs.filter { $0 != imgRequest.url }, size: size) { EmptyView() }
           }
         }
-        .onDisappear(.cancel)
       } else {
         LazyImageOpt(url: url) { state in
           if let image = state.image {
@@ -191,7 +180,6 @@ struct URLImage: View, Equatable {
             }
           }
         }
-        .onDisappear(.cancel)
         .processors(processors)
       }
     }
@@ -248,7 +236,6 @@ struct ThumbReqImage: View, Equatable {
         Color.acceptablePrimary.opacity(0.3)
       }
     }
-    .onDisappear(.cancel)
   }
 }
 
