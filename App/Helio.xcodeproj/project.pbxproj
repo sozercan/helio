@@ -40,42 +40,27 @@
 		EC1AC9B12B1FEB0200674B31 /* icon-link.ea5c3354.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */; };
 		EC1AC9B22B1FEB0200674B31 /* icon-assistant.12d68324.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */; };
 		EC1AC9B32B1FEB0200674B31 /* popup.4386a3af.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */; };
-		EC22A3172A5B74CE0062A112 /* ci_post_clone.sh in Resources */ = {isa = PBXBuildFile; fileRef = EC22A3162A5B74CE0062A112 /* ci_post_clone.sh */; };
 		EC31DB182B12F0EB00A777ED /* CircleWave.metal in Sources */ = {isa = PBXBuildFile; fileRef = EC31DB172B12F0EB00A777ED /* CircleWave.metal */; };
 		EC31DB1A2B12F11C00A777ED /* Water.metal in Sources */ = {isa = PBXBuildFile; fileRef = EC31DB192B12F11C00A777ED /* Water.metal */; };
 		EC421D4B2B4B82DD0038C27A /* error-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC421D4A2B4B82DD0038C27A /* error-appear.json */; };
 		EC4792E92B453F1C00487AEE /* error.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792E82B453F1C00487AEE /* error.json */; };
-		EC4792ED2B4689CB00487AEE /* bell.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792EC2B4689CB00487AEE /* bell.json */; };
-		EC4792EF2B4689D200487AEE /* user.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792EE2B4689D100487AEE /* user.json */; };
-		EC4792F12B468AA000487AEE /* list.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792F02B468AA000487AEE /* list.json */; };
-		EC4792F32B468ACF00487AEE /* search.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792F22B468ACF00487AEE /* search.json */; };
-		EC4792F52B468ADA00487AEE /* gear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792F42B468ADA00487AEE /* gear.json */; };
 		EC49A8E52B49D07B00000EBD /* owl.json in Resources */ = {isa = PBXBuildFile; fileRef = EC49A8E42B49D07B00000EBD /* owl.json */; };
 		EC593ADC2A4673B3002D6454 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC593ADB2A4673B3002D6454 /* Assets.xcassets */; };
 		EC60812C2B43C2EA001A1077 /* keys.json in Resources */ = {isa = PBXBuildFile; fileRef = EC60812B2B43C2EA001A1077 /* keys.json */; };
-		EC60812E2B43C2F5001A1077 /* doorlock.json in Resources */ = {isa = PBXBuildFile; fileRef = EC60812D2B43C2F5001A1077 /* doorlock.json */; };
-		EC6081342B43F4F6001A1077 /* checkmark.json in Resources */ = {isa = PBXBuildFile; fileRef = EC6081332B43F4F6001A1077 /* checkmark.json */; };
 		EC6081362B43F59E001A1077 /* warning-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC6081352B43F59E001A1077 /* warning-appear.json */; };
 		EC6081382B43FAA8001A1077 /* thumbup.json in Resources */ = {isa = PBXBuildFile; fileRef = EC6081372B43FAA8001A1077 /* thumbup.json */; };
 		EC6081402B440396001A1077 /* thumbdown.json in Resources */ = {isa = PBXBuildFile; fileRef = EC60813F2B440395001A1077 /* thumbdown.json */; };
-		EC6081422B4403A4001A1077 /* thumbdown-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC6081412B4403A4001A1077 /* thumbdown-appear.json */; };
-		EC6081442B440417001A1077 /* thumbup-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC6081432B440417001A1077 /* thumbup-appear.json */; };
 		EC61D8752B4B478900B236FF /* party-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC61D8742B4B478900B236FF /* party-appear.json */; };
 		EC61D8772B4B47E200B236FF /* spinner.json in Resources */ = {isa = PBXBuildFile; fileRef = EC61D8762B4B47E200B236FF /* spinner.json */; };
-		EC6CBE332A7D6BF80089EAA0 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = EC6CBE322A7D6BF80089EAA0 /* README.md */; };
 		EC6CBE352A7D6E760089EAA0 /* LICENSE.md in Resources */ = {isa = PBXBuildFile; fileRef = EC6CBE342A7D6E760089EAA0 /* LICENSE.md */; };
 		EC8F347C2A6CEBD600EB8249 /* Helio.xcdatamodeld in Sources */ = {isa = PBXBuildFile; fileRef = EC8F347A2A6CEBD600EB8249 /* Helio.xcdatamodeld */; };
 		EC982A2F2B4A267200FFE582 /* edit-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC982A2E2B4A267200FFE582 /* edit-appear.json */; };
-		EC982A382B4A6BE200FFE582 /* confetti.json in Resources */ = {isa = PBXBuildFile; fileRef = EC982A372B4A6BE200FFE582 /* confetti.json */; };
 		EC982A3A2B4A6F8B00FFE582 /* confetti-magic.json in Resources */ = {isa = PBXBuildFile; fileRef = EC982A392B4A6F8B00FFE582 /* confetti-magic.json */; };
-		ECA30A172A5FA08500BB19D1 /* WhatToTest.en-US.txt in Resources */ = {isa = PBXBuildFile; fileRef = ECA30A162A5FA08500BB19D1 /* WhatToTest.en-US.txt */; };
 		ECA3700B2B47D68900C73CB0 /* auth-ext.mov in Resources */ = {isa = PBXBuildFile; fileRef = ECA3700A2B47D68900C73CB0 /* auth-ext.mov */; };
 		ECAA8B682A75261000D9D636 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECAA8B672A75261000D9D636 /* SafariWebExtensionHandler.swift */; };
 		ECAA8B7D2A75261000D9D636 /* helio-everywhere.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = ECAA8B652A75261000D9D636 /* helio-everywhere.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		ECAD01B62BC8738B008C18C0 /* book-opening.json in Resources */ = {isa = PBXBuildFile; fileRef = ECAD01B52BC8738B008C18C0 /* book-opening.json */; };
 		ECAD01B82BC87E29008C18C0 /* article.json in Resources */ = {isa = PBXBuildFile; fileRef = ECAD01B72BC87E29008C18C0 /* article.json */; };
 		ECE5AE122B11F66D00DA2020 /* Wave.metal in Sources */ = {isa = PBXBuildFile; fileRef = ECE5AE112B11F66C00DA2020 /* Wave.metal */; };
-		ECE5AE152B11FD0A00DA2020 /* Dust.sks in Resources */ = {isa = PBXBuildFile; fileRef = ECE5AE132B11FD0A00DA2020 /* Dust.sks */; };
 		ECF72AE72B267CE20078AD0B /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = ECF72AE62B267CE20078AD0B /* _locales */; };
 		617000D6948C897F40573FCA /* HelioMacUpdater in Frameworks */ = {isa = PBXBuildFile; productRef = F1200317C05303A733D436F9 /* HelioMacUpdater */; };
 		748283D8B3F61420CED239C0 /* HelioMacUpdater.bundle in Embed Mac Updater */ = {isa = PBXBuildFile; fileRef = 63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */; platformFilter = maccatalyst; };
@@ -155,17 +140,13 @@
 		5A22E1780AA90B99053F6B14 /* HelioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6098C07B080AC8AD13D1179B /* Pixelate.metal */ = {isa = PBXFileReference; includeInIndex = 1; path = Pixelate.metal; sourceTree = "<group>"; };
 		5292F74B257C9DE07E7CA6DE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		65C3A1C32B136430004609CA /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1C62B136430004609CA /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		65C3A1C82B136445004609CA /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		65C3A1C92B136460004609CA /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1CA2B136460004609CA /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65DC42D62B12696000E78C27 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		65E45A6D2AFD3C1D007DBBFC /* changelog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = changelog.json; sourceTree = "<group>"; };
 		6D6A0F8510E59A6EE7607767 /* HelioApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HelioApp.swift; sourceTree = "<group>"; };
 		0EEFADE657BD4923C12507AA /* PerfSetupUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PerfSetupUITests.swift; sourceTree = "<group>"; };
 		7448FB6DD4714375AB558491 /* SmokeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmokeUITests.swift; sourceTree = "<group>"; };
-		EC051C2A2ACAEFC500E9D9ED /* QuickLookThumbnailing.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLookThumbnailing.framework; path = System/Library/Frameworks/QuickLookThumbnailing.framework; sourceTree = SDKROOT; };
 		EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = themeFileIcon.png; sourceTree = "<group>"; };
 		EC1AC8962B1B6DA600674B31 /* src */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = src; path = "helio-everywhere/src"; sourceTree = SOURCE_ROOT; };
 		EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openInHelio.92b5b04e.js; sourceTree = "<group>"; };
@@ -192,32 +173,21 @@
 		EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-link.ea5c3354.svg"; sourceTree = "<group>"; };
 		EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-assistant.12d68324.svg"; sourceTree = "<group>"; };
 		EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = popup.4386a3af.css; sourceTree = "<group>"; };
-		EC22A3162A5B74CE0062A112 /* ci_post_clone.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = ci_post_clone.sh; sourceTree = "<group>"; };
 		EC2CD94F2B1B3D770040EF85 /* package-lock.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "package-lock.json"; sourceTree = "<group>"; };
 		EC2CD9502B1B3D770040EF85 /* package.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = package.json; sourceTree = "<group>"; };
 		EC2CD9512B1B3D770040EF85 /* .parcelrc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .parcelrc; sourceTree = "<group>"; };
-		EC2CD9522B1B3D770040EF85 /* .prettierrc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .prettierrc; sourceTree = "<group>"; };
 		EC31DB172B12F0EB00A777ED /* CircleWave.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = CircleWave.metal; sourceTree = "<group>"; };
 		EC31DB192B12F11C00A777ED /* Water.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Water.metal; sourceTree = "<group>"; };
 		EC421D4A2B4B82DD0038C27A /* error-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "error-appear.json"; sourceTree = "<group>"; };
 		EC4792E82B453F1C00487AEE /* error.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = error.json; sourceTree = "<group>"; };
-		EC4792EC2B4689CB00487AEE /* bell.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = bell.json; sourceTree = "<group>"; };
-		EC4792EE2B4689D100487AEE /* user.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = user.json; sourceTree = "<group>"; };
-		EC4792F02B468AA000487AEE /* list.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = list.json; sourceTree = "<group>"; };
-		EC4792F22B468ACF00487AEE /* search.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = search.json; sourceTree = "<group>"; };
-		EC4792F42B468ADA00487AEE /* gear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = gear.json; sourceTree = "<group>"; };
 		EC49A8E42B49D07B00000EBD /* owl.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = owl.json; sourceTree = "<group>"; };
 		EC593AD42A4673B2002D6454 /* Helio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Helio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC593ADB2A4673B3002D6454 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EC593AED2A4796C1002D6454 /* Helio.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Helio.entitlements; sourceTree = "<group>"; };
 		EC60812B2B43C2EA001A1077 /* keys.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = keys.json; sourceTree = "<group>"; };
-		EC60812D2B43C2F5001A1077 /* doorlock.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = doorlock.json; sourceTree = "<group>"; };
-		EC6081332B43F4F6001A1077 /* checkmark.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = checkmark.json; sourceTree = "<group>"; };
 		EC6081352B43F59E001A1077 /* warning-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "warning-appear.json"; sourceTree = "<group>"; };
 		EC6081372B43FAA8001A1077 /* thumbup.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = thumbup.json; sourceTree = "<group>"; };
 		EC60813F2B440395001A1077 /* thumbdown.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = thumbdown.json; sourceTree = "<group>"; };
-		EC6081412B4403A4001A1077 /* thumbdown-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "thumbdown-appear.json"; sourceTree = "<group>"; };
-		EC6081432B440417001A1077 /* thumbup-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "thumbup-appear.json"; sourceTree = "<group>"; };
 		EC61D8742B4B478900B236FF /* party-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "party-appear.json"; sourceTree = "<group>"; };
 		EC61D8762B4B47E200B236FF /* spinner.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = spinner.json; sourceTree = "<group>"; };
 		EC6CBE322A7D6BF80089EAA0 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ../README.md; sourceTree = "<group>"; };
@@ -226,17 +196,13 @@
 		EC8F347D2A6CEBD600EB8249 /* Helio 2.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = "Helio 2.xcdatamodel"; sourceTree = "<group>"; };
 		EC8F347B2A6CEBD600EB8249 /* Helio.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = Helio.xcdatamodel; sourceTree = "<group>"; };
 		EC982A2E2B4A267200FFE582 /* edit-appear.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "edit-appear.json"; sourceTree = "<group>"; };
-		EC982A372B4A6BE200FFE582 /* confetti.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = confetti.json; sourceTree = "<group>"; };
 		EC982A392B4A6F8B00FFE582 /* confetti-magic.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "confetti-magic.json"; sourceTree = "<group>"; };
-		ECA30A162A5FA08500BB19D1 /* WhatToTest.en-US.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "WhatToTest.en-US.txt"; sourceTree = "<group>"; };
 		ECA3700A2B47D68900C73CB0 /* auth-ext.mov */ = {isa = PBXFileReference; lastKnownFileType = video.quicktime; path = "auth-ext.mov"; sourceTree = "<group>"; };
 		ECAA8B652A75261000D9D636 /* helio-everywhere.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "helio-everywhere.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		ECAA8B672A75261000D9D636 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		ECAA8B7A2A75261000D9D636 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		ECAD01B52BC8738B008C18C0 /* book-opening.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "book-opening.json"; sourceTree = "<group>"; };
 		ECAD01B72BC87E29008C18C0 /* article.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = article.json; sourceTree = "<group>"; };
 		ECE5AE112B11F66C00DA2020 /* Wave.metal */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.metal; path = Wave.metal; sourceTree = "<group>"; };
-		ECE5AE132B11FD0A00DA2020 /* Dust.sks */ = {isa = PBXFileReference; lastKnownFileType = file.sks; path = Dust.sks; sourceTree = "<group>"; };
 		ECEFC26C2A5E0E440003C6C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ECF72AE62B267CE20078AD0B /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
 		63E8CC0E585F300258C6C1B9 /* HelioMacUpdater.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioMacUpdater.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -297,14 +263,6 @@
 			path = HelioUITests;
 			sourceTree = "<group>";
 		};
-		EC051C292ACAEFC500E9D9ED /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				EC051C2A2ACAEFC500E9D9ED /* QuickLookThumbnailing.framework */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
 		EC143B272B222A50008A567F /* videos */ = {
 			isa = PBXGroup;
 			children = (
@@ -345,26 +303,16 @@
 			path = dist;
 			sourceTree = "<group>";
 		};
-		EC22A3152A5B74AC0062A112 /* ci_scripts */ = {
-			isa = PBXGroup;
-			children = (
-				EC22A3162A5B74CE0062A112 /* ci_post_clone.sh */,
-			);
-			path = ci_scripts;
-			sourceTree = "<group>";
-		};
 		EC593ACB2A4673B2002D6454 = {
 			isa = PBXGroup;
 			children = (
 				ECA30A152A5FA06D00BB19D1 /* TestFlight */,
-				EC22A3152A5B74AC0062A112 /* ci_scripts */,
 				EC593AD62A4673B2002D6454 /* Helio */,
 				ECAA8B662A75261000D9D636 /* helio-everywhere */,
 				F6EFA19B7D35D2C58A0D3459 /* HelioKeychainService */,
 				EC6CBE342A7D6E760089EAA0 /* LICENSE.md */,
 				EC6CBE322A7D6BF80089EAA0 /* README.md */,
 				65DC42D62B12696000E78C27 /* Localizable.xcstrings */,
-				EC051C292ACAEFC500E9D9ED /* Frameworks */,
 				EC593AD52A4673B2002D6454 /* Products */,
 				689AE9C633233A09AF37EC94 /* HelioUITests */,
 			);
@@ -401,27 +349,16 @@
 			children = (
 				EC60812B2B43C2EA001A1077 /* keys.json */,
 				EC6081352B43F59E001A1077 /* warning-appear.json */,
-				EC6081332B43F4F6001A1077 /* checkmark.json */,
 				EC60813F2B440395001A1077 /* thumbdown.json */,
-				EC4792EE2B4689D100487AEE /* user.json */,
-				EC4792F02B468AA000487AEE /* list.json */,
-				EC6081412B4403A4001A1077 /* thumbdown-appear.json */,
 				EC982A2E2B4A267200FFE582 /* edit-appear.json */,
 				EC49A8E42B49D07B00000EBD /* owl.json */,
-				EC4792F22B468ACF00487AEE /* search.json */,
 				EC982A392B4A6F8B00FFE582 /* confetti-magic.json */,
-				EC982A372B4A6BE200FFE582 /* confetti.json */,
 				EC6081372B43FAA8001A1077 /* thumbup.json */,
-				EC4792F42B468ADA00487AEE /* gear.json */,
 				ECAD01B72BC87E29008C18C0 /* article.json */,
-				ECAD01B52BC8738B008C18C0 /* book-opening.json */,
-				EC4792EC2B4689CB00487AEE /* bell.json */,
-				EC6081432B440417001A1077 /* thumbup-appear.json */,
 				EC4792E82B453F1C00487AEE /* error.json */,
 				EC421D4A2B4B82DD0038C27A /* error-appear.json */,
 				EC61D8762B4B47E200B236FF /* spinner.json */,
 				EC61D8742B4B478900B236FF /* party-appear.json */,
-				EC60812D2B43C2F5001A1077 /* doorlock.json */,
 			);
 			path = lottie;
 			sourceTree = "<group>";
@@ -431,25 +368,15 @@
 			children = (
 				EC6081212B43A681001A1077 /* lottie */,
 				EC143B272B222A50008A567F /* videos */,
-				EC796DD22B147E1F00B425A1 /* particles */,
 				ECE5AE102B11F66500DA2020 /* shaders */,
 				EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */,
 			);
 			path = Assets;
 			sourceTree = "<group>";
 		};
-		EC796DD22B147E1F00B425A1 /* particles */ = {
-			isa = PBXGroup;
-			children = (
-				ECE5AE132B11FD0A00DA2020 /* Dust.sks */,
-			);
-			path = particles;
-			sourceTree = "<group>";
-		};
 		ECA30A152A5FA06D00BB19D1 /* TestFlight */ = {
 			isa = PBXGroup;
 			children = (
-				ECA30A162A5FA08500BB19D1 /* WhatToTest.en-US.txt */,
 				65E45A6D2AFD3C1D007DBBFC /* changelog.json */,
 			);
 			path = TestFlight;
@@ -463,10 +390,8 @@
 				EC2CD9512B1B3D770040EF85 /* .parcelrc */,
 				EC2CD94F2B1B3D770040EF85 /* package-lock.json */,
 				EC2CD9502B1B3D770040EF85 /* package.json */,
-				EC2CD9522B1B3D770040EF85 /* .prettierrc */,
 				ECAA8B672A75261000D9D636 /* SafariWebExtensionHandler.swift */,
 				ECAA8B7A2A75261000D9D636 /* Info.plist */,
-				65C3A1C22B136430004609CA /* InfoPlist.strings */,
 			);
 			path = "helio-everywhere";
 			sourceTree = "<group>";
@@ -493,16 +418,6 @@
 		};
 /* End PBXGroup section */
 
-/* Begin PBXHeadersBuildPhase section */
-		ECC9E35D2AE04AB30067452A /* Headers */ = {
-			isa = PBXHeadersBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXHeadersBuildPhase section */
-
 /* Begin PBXNativeTarget section */
 		860E1FE71C154E5A2D63D8A4 /* HelioUITests */ = {
 			isa = PBXNativeTarget;
@@ -526,7 +441,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = EC593AE82A4673B3002D6454 /* Build configuration list for PBXNativeTarget "Helio" */;
 			buildPhases = (
-				ECC9E35D2AE04AB30067452A /* Headers */,
 				EC593AD02A4673B2002D6454 /* Sources */,
 				EC593AD12A4673B2002D6454 /* Frameworks */,
 				EC593AD22A4673B2002D6454 /* Resources */,
@@ -554,7 +468,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = ECAA8B7E2A75261000D9D636 /* Build configuration list for PBXNativeTarget "helio-everywhere" */;
 			buildPhases = (
-				EC2CD98C2B1B447A0040EF85 /* ShellScript */,
 				ECAA8B612A75261000D9D636 /* Sources */,
 				ECAA8B622A75261000D9D636 /* Frameworks */,
 				ECAA8B632A75261000D9D636 /* Resources */,
@@ -664,38 +577,23 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EC6081442B440417001A1077 /* thumbup-appear.json in Resources */,
 				EC982A3A2B4A6F8B00FFE582 /* confetti-magic.json in Resources */,
-				EC22A3172A5B74CE0062A112 /* ci_post_clone.sh in Resources */,
-				EC60812E2B43C2F5001A1077 /* doorlock.json in Resources */,
 				EC421D4B2B4B82DD0038C27A /* error-appear.json in Resources */,
 				65C3A1C72B136430004609CA /* InfoPlist.strings in Resources */,
-				EC982A382B4A6BE200FFE582 /* confetti.json in Resources */,
-				EC6081342B43F4F6001A1077 /* checkmark.json in Resources */,
-				EC4792F12B468AA000487AEE /* list.json in Resources */,
 				EC593ADC2A4673B3002D6454 /* Assets.xcassets in Resources */,
-				EC6CBE332A7D6BF80089EAA0 /* README.md in Resources */,
 				ECAD01B82BC87E29008C18C0 /* article.json in Resources */,
 				EC4792E92B453F1C00487AEE /* error.json in Resources */,
 				EC6081362B43F59E001A1077 /* warning-appear.json in Resources */,
-				EC4792ED2B4689CB00487AEE /* bell.json in Resources */,
 				EC49A8E52B49D07B00000EBD /* owl.json in Resources */,
 				EC6081402B440396001A1077 /* thumbdown.json in Resources */,
-				EC4792F32B468ACF00487AEE /* search.json in Resources */,
-				EC4792F52B468ADA00487AEE /* gear.json in Resources */,
-				EC4792EF2B4689D200487AEE /* user.json in Resources */,
 				65E45A6E2AFD3C1D007DBBFC /* changelog.json in Resources */,
 				EC6CBE352A7D6E760089EAA0 /* LICENSE.md in Resources */,
 				ECA3700B2B47D68900C73CB0 /* auth-ext.mov in Resources */,
 				EC6081382B43FAA8001A1077 /* thumbup.json in Resources */,
-				ECE5AE152B11FD0A00DA2020 /* Dust.sks in Resources */,
-				ECA30A172A5FA08500BB19D1 /* WhatToTest.en-US.txt in Resources */,
 				65DC42D72B12696000E78C27 /* Localizable.xcstrings in Resources */,
 				EC982A2F2B4A267200FFE582 /* edit-appear.json in Resources */,
-				EC6081422B4403A4001A1077 /* thumbdown-appear.json in Resources */,
 				EC60812C2B43C2EA001A1077 /* keys.json in Resources */,
 				EC61D8752B4B478900B236FF /* party-appear.json in Resources */,
-				ECAD01B62BC8738B008C18C0 /* book-opening.json in Resources */,
 				EC051C472ACAF2DC00E9D9ED /* themeFileIcon.png in Resources */,
 				EC61D8772B4B47E200B236FF /* spinner.json in Resources */,
 			);
@@ -736,23 +634,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		EC2CD98C2B1B447A0040EF85 /* ShellScript */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 12;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/zsh;
-			shellScript = "BUILD_NUM=$(git rev-list --count HEAD 2>/dev/null || echo 1)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -f \"$PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD_NUM\" \"$PLIST\" 2>/dev/null || /usr/libexec/PlistBuddy -c \"Add :CFBundleVersion string $BUILD_NUM\" \"$PLIST\"\nfi\n";
-		};
 		EC2CD98D2B1B447A0040EF86 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 12;
@@ -848,16 +729,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
-		65C3A1C22B136430004609CA /* InfoPlist.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				65C3A1C32B136430004609CA /* de */,
-				65C3A1C82B136445004609CA /* fr */,
-				65C3A1C92B136460004609CA /* it */,
-			);
-			name = InfoPlist.strings;
-			sourceTree = "<group>";
-		};
 		65C3A1C52B136430004609CA /* InfoPlist.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -874,31 +745,24 @@
 		48A385338FF34EC414AE7366 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.HelioUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = Helio;
-				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
 		BB0CDF6ECB66A7C3AABD753B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.HelioUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -947,7 +811,6 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				FRAMEWORK_SEARCH_PATHS = "";
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -1013,7 +876,6 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				FRAMEWORK_SEARCH_PATHS = "";
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -1036,18 +898,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "";
-				ASSETCATALOG_COMPILER_APPICON_NAME = iconStandard;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Helio/Helio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NSR65JVW9F;
 				ENABLE_PREVIEWS = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/**";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Helio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Helio;
@@ -1061,7 +918,6 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1082,18 +938,13 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "";
-				ASSETCATALOG_COMPILER_APPICON_NAME = iconStandard;
-				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Helio/Helio.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NSR65JVW9F;
 				ENABLE_PREVIEWS = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/**";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Helio/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Helio;
@@ -1107,7 +958,6 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1131,26 +981,18 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NSR65JVW9F;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "helio-everywhere/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Helio Everywhere";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "";
 				MARKETING_VERSION = 0.1.0;
-				OTHER_LDFLAGS = (
-					"-framework",
-					SafariServices,
-				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.everywhere;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -1165,26 +1007,18 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = NSR65JVW9F;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "helio-everywhere/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Helio Everywhere";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = "";
 				MARKETING_VERSION = 0.1.0;
-				OTHER_LDFLAGS = (
-					"-framework",
-					SafariServices,
-				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.sertacozercan.helio.everywhere;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				PROVISIONING_PROFILE_SPECIFIER = "";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

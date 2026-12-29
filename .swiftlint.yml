@@ -6,10 +6,6 @@ included:
   - Tests
   - App
 
-excluded:
-  - .build
-  - DerivedData
-
 # Existing violations, recorded so --strict fails only on new ones. Fix them over time and
 # regenerate with `swiftlint lint --write-baseline .swiftlint.baseline.json`.
 baseline: .swiftlint.baseline.json
@@ -24,7 +20,6 @@ disabled_rules:
   - implicit_optional_initialization
 
 opt_in_rules:
-  - closure_spacing
   - contains_over_first_not_nil
   - empty_count
   - empty_string
@@ -112,7 +107,6 @@ custom_rules:
     message: "Layout reads WindowMetrics (window size and size class), not UIScreen.main or the device idiom"
     severity: warning
     excluded:
-      - "Sources/HelioKit/globals/WindowMetrics.swift" # seeds the initial value
       - "App/HelioUITests"
     excluded_match_kinds:
       - comment
