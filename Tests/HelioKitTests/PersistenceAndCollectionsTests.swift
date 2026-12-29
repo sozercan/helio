@@ -139,12 +139,21 @@ struct PersistenceControllerTests {
     #expect(controller.container.persistentStoreCoordinator.persistentStores.count == 1)
     #expect(controller.container.persistentStoreCoordinator.persistentStores.first?.type == NSInMemoryStoreType)
 
-    let sub = NSEntityDescription.insertNewObject(forEntityName: "CachedSub", into: controller.container.viewContext)
-    sub.setValue("t5_mem", forKey: "uuid")
-    try controller.container.viewContext.save()
+    let context = controller.container.viewContext
+    let account = UUID()
+    for (uuid, owner) in [("t5_kept", account), ("t5_orphan", UUID())] {
+      let sub = NSEntityDescription.insertNewObject(forEntityName: "CachedSub", into: context)
+      sub.setValue(uuid, forKey: "uuid")
+      sub.setValue(owner, forKey: "helioCredentialID")
+    }
+    try context.save()
+    let subs = NSFetchRequest<NSManagedObject>(entityName: "CachedSub")
+
+    deleteEntities(named: "CachedSub", matching: NSPredicate(format: "helioCredentialID != %@", account as CVarArg), container: controller.container)
+    #expect(try context.fetch(subs).map { $0.value(forKey: "uuid") as? String } == ["t5_kept"])
+
     resetCoreData(container: controller.container)
-    let remaining = try controller.container.viewContext.fetch(NSFetchRequest<NSManagedObject>(entityName: "CachedSub"))
-    #expect(remaining.isEmpty)
+    #expect(try context.fetch(subs).isEmpty)
   }
 }
 

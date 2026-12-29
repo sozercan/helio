@@ -25,40 +25,32 @@ func clearCachedEntities(container: NSPersistentContainer = PersistenceControlle
 }
 
 func resetCoreData(deleting names: Set<String>? = nil, container: NSPersistentContainer = PersistenceController.shared.container) {
-  let entities = container.managedObjectModel.entities
-  let usesSQLite = container.persistentStoreCoordinator.persistentStores.allSatisfy { $0.type == NSSQLiteStoreType }
-  for entity in entities where names?.contains(entity.name ?? "") ?? true {
+  for entity in container.managedObjectModel.entities where names?.contains(entity.name ?? "") ?? true {
     if let name = entity.name {
-      delete(entityName: name)
+      deleteEntities(named: name, container: container)
     }
   }
+}
 
-  func delete(entityName: String) {
-    let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-    if usesSQLite {
-      let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetchRequest)
-      do {
-        _ = try container.viewContext.performAndWait {
-          try container.viewContext.executeAndMergeChanges(deleteRequest)
+func deleteEntities(named name: String, matching predicate: NSPredicate? = nil, container: NSPersistentContainer = PersistenceController.shared.container) {
+  let context = container.viewContext
+  let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: name)
+  fetchRequest.predicate = predicate
+  let supportsBatchDelete = container.persistentStoreCoordinator.persistentStores.allSatisfy { $0.type == NSSQLiteStoreType }
+  context.performAndWait {
+    do {
+      if supportsBatchDelete {
+        try context.executeAndMergeChanges(NSBatchDeleteRequest(fetchRequest: fetchRequest))
+      } else if let objects = try context.fetch(fetchRequest) as? [NSManagedObject] {
+        for object in objects {
+          context.delete(object)
         }
-      } catch let error as NSError {
-        debugPrint(error)
-      }
-    } else {
-      container.viewContext.performAndWait {
-        do {
-          if let objects = try container.viewContext.fetch(fetchRequest) as? [NSManagedObject] {
-            for object in objects {
-              container.viewContext.delete(object)
-            }
-            if container.viewContext.hasChanges {
-              try container.viewContext.save()
-            }
-          }
-        } catch let error as NSError {
-          debugPrint(error)
+        if context.hasChanges {
+          try context.save()
         }
       }
+    } catch let error as NSError {
+      debugPrint(error)
     }
   }
 }
