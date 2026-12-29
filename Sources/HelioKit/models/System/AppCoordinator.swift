@@ -95,7 +95,7 @@ final class AppCoordinator {
   func start() {
     guard !started else { return }
     started = true
-    ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300))
+    ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300), delegate: OriginalImageDataCaching())
     let accounts = RedditCredentialsManager.shared
     showsOnboarding = switch Defaults[.GeneralDefSettings].onboardingState {
     case .active: true
