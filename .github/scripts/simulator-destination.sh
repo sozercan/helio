@@ -29,14 +29,12 @@ iphone_on() {
     echo "No iPhone simulator on $runtime_id; creating one ($device_type)" >&2
     udid=$(xcrun simctl create "CI iPhone" "$device_type" "$runtime_id") || return 0
   fi
-  [ -n "$udid" ] || return 0
   echo "$udid $runtime_id"
 }
 
 pick() {
   local runtime found
   while IFS= read -r runtime; do
-    [ -z "$runtime" ] && continue
     found=$(iphone_on "$runtime")
     if [ -n "$found" ]; then
       echo "$found"

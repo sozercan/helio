@@ -1,16 +1,13 @@
 import Defaults
-import NukeUI
 import SwiftUI
 
-struct PostLink: View, Equatable, Identifiable {
+struct PostLink: View, Equatable {
   static func == (lhs: PostLink, rhs: PostLink) -> Bool {
-    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.repostAvatarRequest?.url == rhs.repostAvatarRequest?.url && lhs.defSettings == rhs.defSettings && lhs.compact == rhs.compact && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
+    lhs.post === rhs.post && lhs.helioData === rhs.helioData && lhs.defSettings == rhs.defSettings && lhs.compact == rhs.compact && lhs.theme == rhs.theme && lhs.contentWidth == rhs.contentWidth && lhs.veil == rhs.veil
   }
 
   let post: Post
   let helioData: PostHelioData
-  weak var controller: UIViewController?
-  var repostAvatarRequest: ImageRequest?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary = false
@@ -19,16 +16,11 @@ struct PostLink: View, Equatable, Identifiable {
   var defSettings: PostLinkDefSettings = CachedDefaults[.PostLinkDefSettings]
   var veil: Sensitivity?
 
-  var id: String {
-    post.id
-  }
-
   var body: some View {
     if compact {
       PostLinkCompact(
         post: post,
         helioData: helioData,
-        controller: controller,
         theme: theme,
         showSub: showSub,
         secondary: secondary,
@@ -41,7 +33,6 @@ struct PostLink: View, Equatable, Identifiable {
       PostLinkNormal(
         post: post,
         helioData: helioData,
-        controller: controller,
         theme: theme,
         showSub: showSub,
         secondary: secondary,

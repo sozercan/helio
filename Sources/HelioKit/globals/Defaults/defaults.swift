@@ -1,7 +1,5 @@
 import Defaults
 import Foundation
-import SwiftUI
-import UIKit
 
 let DEFAULT_POST_SWIPE_ACTIONS = SwipeActionsSet<PostSwipe>(
   id: "post-swipe-actions",

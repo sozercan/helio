@@ -1,5 +1,4 @@
 import CoreData
-import Defaults
 import UIKit
 
 enum QuickAction: Equatable {

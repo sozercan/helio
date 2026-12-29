@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PostFloatingPill: View {
   var post: Post
-  var subreddit: Subreddit
   var showUpVoteRatio: Bool
   var compact: Bool = false
 

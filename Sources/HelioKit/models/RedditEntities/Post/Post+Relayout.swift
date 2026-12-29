@@ -20,7 +20,7 @@ extension MediaExtractedType {
 
   func relayoutingParts(contentWidth: Double, theme: HelioTheme) -> MediaExtractedType {
     guard case let .yt(yt) = self else { return self }
-    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: youTubeThumbnailRequest(yt.thumbnailURL, contentWidth: contentWidth, theme: theme), player: yt.player, author: yt.author, authorURL: yt.authorURL, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
+    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: youTubeThumbnailRequest(yt.thumbnailURL, contentWidth: contentWidth, theme: theme), player: yt.player, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
   }
 }
 
@@ -38,7 +38,6 @@ extension Post {
     guard let helioData, let surface = helioData.surface else { return }
     let textSize = helioData.layoutDynamicTypeSize ?? ContentTextScale.dynamicTypeSize
     helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: helioData.layoutCompact ?? false, dynamicTypeSize: textSize)
-    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
   }
 
   func relayout(on surface: PostSurface, theme: HelioTheme) {
@@ -69,7 +68,6 @@ extension Post {
       helioData.titleAttr = createTitleTagsAttrString(titleTheme: titleText, postData: data, textColor: titleText.color.uiColor(), uncoloredFlair: titleStyle.flair, dynamicTypeSize: textSize)
     }
     helioData.postDimensions = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: compact, dynamicTypeSize: textSize)
-    helioData.postDimensionsForcedNormal = getPostDimensions(post: self, helioData: helioData, surface: surface, rawTheme: theme, compact: false, dynamicTypeSize: textSize)
     helioData.surface = surface
     helioData.layoutCompact = compact
     helioData.layoutDynamicTypeSize = textSize
@@ -128,7 +126,7 @@ final class PageYouTubePlayer {
       current = OwnedPlayer(videoID: yt.videoID, startSeconds: yt.startSeconds, player: YouTubePlayer(source: .video(id: yt.videoID), configuration: .init(startTime: yt.startSeconds)))
     }
     guard let player = current?.player else { return media }
-    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: yt.thumbnailRequest, player: player, author: yt.author, authorURL: yt.authorURL, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
+    return .yt(YTMediaExtracted(videoID: yt.videoID, size: yt.size, thumbnailURL: yt.thumbnailURL, thumbnailRequest: yt.thumbnailRequest, player: player, sourceURL: yt.sourceURL, startSeconds: yt.startSeconds))
   }
 }
 

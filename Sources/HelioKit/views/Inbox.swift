@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct Inbox: View {
@@ -76,7 +75,7 @@ struct Inbox: View {
   var body: some View {
     @Bindable var router = nav[.inbox]
     NavigationStack(path: $router.fullPath) {
-      RedditListingFeed(feedId: "inbox-\(folder.rawValue)", title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, refresher: refresher, extraActions: actions)
+      RedditListingFeed(title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, refresher: refresher, extraActions: actions)
         .id(nav.inboxRoute.id)
         .onChange(of: InboxRefreshSignal.shared.generation) { refresher.refresh() }
         .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: account) }

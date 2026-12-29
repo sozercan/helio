@@ -28,7 +28,6 @@ struct ListingDecodingTests {
     #expect(decoded.data?.children?.compactMap(\.data?.id) == ["a", "c"])
     #expect(decoded.data?.skippedChildren == 1)
     #expect(decoded.data?.after == "t3_next")
-    #expect(decoded.data?.dist == 3)
   }
 
   @Test func aListingOfAnotherTypeStillFailsSoEitherFallsBack() throws {

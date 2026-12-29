@@ -72,10 +72,6 @@ final class UserCollectionsStore: @unchecked Sendable {
     state.withLock(\.filteredLoadFailed)
   }
 
-  var hasLikedLoadError: Bool {
-    state.withLock(\.likedLoadFailed)
-  }
-
   init(
     directory: URL = UserCollectionsStore.defaultDirectory,
     userDefaults: UserDefaults = .standard,

@@ -1,5 +1,5 @@
 {
-  "originHash" : "d0c3cd10b1bd4f6fa71cfb73d9720b3f629ff90c298658739ef91396d2de96bd",
+  "originHash" : "752926523b6ac142b79875d0eaf6f22a751c6500bd5209d56a9e78e856c559f7",
   "pins" : [
     {
       "identity" : "alamofire",
@@ -8,15 +8,6 @@
       "state" : {
         "revision" : "f455c2975872ccd2d9c81594c658af65716e9b9a",
         "version" : "5.9.1"
-      }
-    },
-    {
-      "identity" : "alerttoast",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ImTheSquid/AlertToast.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "9e74dd700c9ab459e46efb65cf508c543cb54f42"
       }
     },
     {
@@ -74,30 +65,12 @@
       }
     },
     {
-      "identity" : "opengraph",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/satoshi-takano/OpenGraph.git",
-      "state" : {
-        "revision" : "15fa71b31cf85695cf7035a077aaa624f679f53a",
-        "version" : "1.6.0"
-      }
-    },
-    {
       "identity" : "pow",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/EmergeTools/Pow",
       "state" : {
         "revision" : "1b4b1dda28c50b95f0872927ee2226fe8b58950e",
         "version" : "1.0.6"
-      }
-    },
-    {
-      "identity" : "smoothgradient",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/raymondjavaxx/SmoothGradient.git",
-      "state" : {
-        "revision" : "61bf248fad31c7921c9985b418e6e9297cd7b861",
-        "version" : "1.0.0"
       }
     },
     {
@@ -116,15 +89,6 @@
       "state" : {
         "revision" : "55441810c0f678c78ed7e2ebd46dde89228e02fc",
         "version" : "2.4.0"
-      }
-    },
-    {
-      "identity" : "swiftdate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/malcommac/SwiftDate.git",
-      "state" : {
-        "revision" : "5d943224c3bb173e6ecf27295611615eba90c80e",
-        "version" : "7.0.0"
       }
     },
     {

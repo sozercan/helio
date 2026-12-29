@@ -1,5 +1,4 @@
 import Alamofire
-import Combine
 import CryptoKit
 import Defaults
 import Foundation
@@ -190,10 +189,6 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
   func isSameUser(as other: RedditCredential) -> Bool {
     guard let user, let otherUser = other.user else { return false }
     return user.isSame(as: otherUser)
-  }
-
-  func isUser(named name: String?) -> Bool {
-    user?.isNamed(name) == true
   }
 
   func withID(_ id: UUID) -> RedditCredential {

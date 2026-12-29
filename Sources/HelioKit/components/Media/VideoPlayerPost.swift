@@ -1,5 +1,4 @@
 import AVFoundation
-import AVKit
 import Combine
 import CoreMedia
 import Defaults
@@ -199,9 +198,7 @@ struct VideoPlayerPost: View, Equatable {
     lhs.url == rhs.url && lhs.sharedVideo == rhs.sharedVideo && lhs.contentWidth == rhs.contentWidth && lhs.compact == rhs.compact && lhs.cornerRadius == rhs.cornerRadius && lhs.maxMediaHeightScreenPercentage == rhs.maxMediaHeightScreenPercentage
   }
 
-  weak var controller: UIViewController?
   var sharedVideo: SharedVideo?
-  let markAsSeen: (() async -> Void)?
   var compact = false
   var contentWidth: CGFloat
   var url: URL
@@ -210,7 +207,6 @@ struct VideoPlayerPost: View, Equatable {
   var cornerRadius: CGFloat = 12
   var lightboxPost: LightBoxPost
   var feedPost: PostHelioData?
-  @State private var fullscreen = false
   @State private var lightbox: LightBoxTimeline?
   @Environment(\.feedPostsSource) private var feed
   @Environment(\.lightBoxPresenter) private var presenter
@@ -238,10 +234,6 @@ struct VideoPlayerPost: View, Equatable {
     videoDefSettings.loop
   }
 
-  private var isFullscreen: Bool {
-    fullscreen || inLightbox
-  }
-
   private func open(_ sharedVideo: SharedVideo) {
     var post = lightboxPost
     post.entity = post.entity ?? entity
@@ -256,10 +248,8 @@ struct VideoPlayerPost: View, Equatable {
     }
   }
 
-  init(controller: UIViewController?, cachedVideo: SharedVideo?, markAsSeen: (() async -> Void)?, compact: Bool = false, contentWidth: CGFloat, url: URL, maxMediaHeightScreenPercentage: MediaHeightLimit, cornerRadius: CGFloat = 12, lightboxPost: LightBoxPost? = nil, feedPost: PostHelioData? = nil) {
-    self.controller = controller
+  init(cachedVideo: SharedVideo?, markAsSeen: (() async -> Void)?, compact: Bool = false, contentWidth: CGFloat, url: URL, maxMediaHeightScreenPercentage: MediaHeightLimit, cornerRadius: CGFloat = 12, lightboxPost: LightBoxPost? = nil, feedPost: PostHelioData? = nil) {
     self.sharedVideo = cachedVideo
-    self.markAsSeen = markAsSeen
     self.compact = compact
     self.contentWidth = contentWidth
     self.url = url
@@ -276,132 +266,113 @@ struct VideoPlayerPost: View, Equatable {
     let finalHeight = maxMediaHeightScreenPercentage.height(propHeight, windowHeight: windowMetrics.size.height)
 
     if let sharedVideo, let player = holder.player {
-      if let controller {
-        AVPlayerRepresentable(fullscreen: $fullscreen, autoPlayVideos: autoPlayVideos, player: player, aspect: .resizeAspectFill, controller: controller)
-          .frame(width: compact ? scaledCompactModeThumbSize() : contentWidth, height: compact ? scaledCompactModeThumbSize() : CGFloat(finalHeight))
-          .accessibilityIgnoresInvertColors()
-          .mask(RR(cornerRadius, Color.black))
-          .allowsHitTesting(false)
-          .contentShape(Rectangle())
-          .onTapGesture {
-            if markAsSeen != nil {
-              Task(priority: .background) { await markAsSeen?() }
-            }
-            withAnimation {
-              fullscreen = true
-            }
-          }
-      } else {
-        ZStack {
-          Group {
-            if isVisible, !inLightbox {
-              InlinePlayerLayer(player: player)
-            } else {
-              Color.clear
-            }
-          }
-          .frame(width: compact ? scaledCompactModeThumbSize() : contentWidth, height: compact ? scaledCompactModeThumbSize() : CGFloat(finalHeight))
-          .accessibilityIgnoresInvertColors()
-          .overlay {
-            if !holder.isReadyToPlay, let posterURL = sharedVideo.posterURL {
-              URLImage(url: posterURL, hideErrorOverlay: true)
-                .allowsHitTesting(false)
-            }
-          }
-          .clipped()
-          .fixedSize()
-          .mask(RR(cornerRadius, Color.black))
-          .allowsHitTesting(false)
-          .contentShape(Rectangle())
-          .highPriorityGesture(TapGesture().onEnded { _ in open(sharedVideo) })
-          .allowsHitTesting(false)
-          .mask(RR(cornerRadius, Color.black))
-          .overlay(
+      ZStack {
+        Group {
+          if isVisible, !inLightbox {
+            InlinePlayerLayer(player: player)
+          } else {
             Color.clear
-              .contentShape(Rectangle())
-              .onTapGesture { open(sharedVideo) },
-          )
-
-          Image(systemName: "play.fill").foregroundStyle(.white.opacity(0.75)).fontSize(32).shadow(color: .black.opacity(0.45), radius: 12, y: 8).opacity(autoPlayVideos || holder.gaveUp ? 0 : 1).allowsHitTesting(false)
-
-          if holder.gaveUp {
-            Button {
-              holder.retry { [weak player] in
-                guard isVisible, let player else { return }
-                observePlayback(player)
-                if autoPlayVideos, !inLightbox {
-                  player.play()
-                }
-              }
-            } label: {
-              Label("Retry", systemImage: "arrow.clockwise")
-                .fontSize(15, .semibold)
-            }
-            .buttonStyle(.glass)
-            .accessibilityHint("Couldn't play this video")
           }
         }
-        .onAppear {
-          isVisible = true
-          observePlayback(player)
+        .frame(width: compact ? scaledCompactModeThumbSize() : contentWidth, height: compact ? scaledCompactModeThumbSize() : CGFloat(finalHeight))
+        .accessibilityIgnoresInvertColors()
+        .overlay {
+          if !holder.isReadyToPlay, let posterURL = sharedVideo.posterURL {
+            URLImage(url: posterURL, hideErrorOverlay: true)
+              .allowsHitTesting(false)
+          }
+        }
+        .clipped()
+        .fixedSize()
+        .mask(RR(cornerRadius, Color.black))
+        .allowsHitTesting(false)
+        .contentShape(Rectangle())
+        .highPriorityGesture(TapGesture().onEnded { _ in open(sharedVideo) })
+        .allowsHitTesting(false)
+        .mask(RR(cornerRadius, Color.black))
+        .overlay(
+          Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { open(sharedVideo) },
+        )
+
+        Image(systemName: "play.fill").foregroundStyle(.white.opacity(0.75)).fontSize(32).shadow(color: .black.opacity(0.45), radius: 12, y: 8).opacity(autoPlayVideos || holder.gaveUp ? 0 : 1).allowsHitTesting(false)
+
+        if holder.gaveUp {
+          Button {
+            holder.retry { [weak player] in
+              guard isVisible, let player else { return }
+              observePlayback(player)
+              if autoPlayVideos, !inLightbox {
+                player.play()
+              }
+            }
+          } label: {
+            Label("Retry", systemImage: "arrow.clockwise")
+              .fontSize(15, .semibold)
+          }
+          .buttonStyle(.glass)
+          .accessibilityHint("Couldn't play this video")
+        }
+      }
+      .onAppear {
+        isVisible = true
+        observePlayback(player)
+        if holder.hasFailed {
+          reload(player)
+        }
+        if autoPlayVideos {
+          player.play()
+        }
+      }
+      .onChange(of: holder.itemFailed) { _, failed in
+        if failed, isVisible {
+          reload(player)
+        }
+      }
+      .onChange(of: scenePhase) { _, newPhase in
+        if newPhase == .active {
           if holder.hasFailed {
             reload(player)
           }
-          if autoPlayVideos {
-            player.play()
-          }
-        }
-        .onChange(of: holder.itemFailed) { _, failed in
-          if failed, isVisible {
-            reload(player)
-          }
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-          if newPhase == .active {
-            if holder.hasFailed {
-              reload(player)
-            }
-            reconcileAutoplay(player, resumesFullscreen: true)
-          }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
           reconcileAutoplay(player)
         }
-        .onDisappear {
-          isVisible = false
-          removeObserver()
-          guard !PictureInPicture.shared.isPlaying(player) else { return }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
+        reconcileAutoplay(player)
+      }
+      .onDisappear {
+        isVisible = false
+        removeObserver()
+        guard !PictureInPicture.shared.isPlaying(player) else { return }
+        player.pause()
+        player.seek(to: .zero)
+      }
+      .onChange(of: inLightbox) { _, open in
+        guard !open, !PictureInPicture.shared.isPlaying(player) else { return }
+        player.volume = 0
+        if autoPlayVideos, isVisible {
+          player.play()
+        } else {
           player.pause()
           player.seek(to: .zero)
         }
-        .onChange(of: inLightbox) { _, open in
-          guard !open, !PictureInPicture.shared.isPlaying(player) else { return }
-          player.volume = 0
-          if autoPlayVideos, isVisible {
-            player.play()
-          } else {
-            player.pause()
-            player.seek(to: .zero)
-          }
-        }
-        .fullScreenCover(item: $lightbox) { lightbox in
-          LightBoxImage(pages: lightbox.pages, i: lightbox.start, reveal: lightbox.reveal, place: lightbox.place)
-        }
+      }
+      .fullScreenCover(item: $lightbox) { lightbox in
+        LightBoxImage(pages: lightbox.pages, i: lightbox.start, reveal: lightbox.reveal, place: lightbox.place)
       }
     }
   }
 
-  func reconcileAutoplay(_ player: AVPlayer, resumesFullscreen: Bool = false) {
+  func reconcileAutoplay(_ player: AVPlayer) {
     let systemEnabled = UIAccessibility.isVideoAutoplayEnabled
     if systemAutoplay != systemEnabled {
       systemAutoplay = systemEnabled
     }
     guard isVisible, !inLightbox, !PictureInPicture.shared.isPlaying(player) else { return }
     if videoDefSettings.autoPlay, systemEnabled {
-      if !isFullscreen || resumesFullscreen {
-        player.play()
-      }
-    } else if !isFullscreen {
+      player.play()
+    } else {
       player.pause()
     }
   }
@@ -503,169 +474,3 @@ final class PictureInPicture {
     }
   }
 }
-
-struct AVPlayerRepresentable: UIViewRepresentable {
-  @Binding var fullscreen: Bool
-  var autoPlayVideos: Bool
-  let player: AVPlayer
-  let aspect: AVLayerVideoGravity
-  var controller: UIViewController
-
-  func makeUIView(context: Context) -> UIView {
-    let view = UIView()
-    let playerController = NiceAVPlayer(fullscreen: $fullscreen, autoPlayVideos: autoPlayVideos)
-    playerController.allowsVideoFrameAnalysis = false
-    playerController.player = player
-    playerController.videoGravity = aspect
-
-    context.coordinator.controller = playerController
-    controller.addChild(playerController)
-    playerController.view.frame = view.bounds
-    view.addSubview(playerController.view)
-    playerController.didMove(toParent: controller)
-    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    return view
-  }
-
-  func updateUIView(_ view: UIView, context: Context) {
-    if let playerController = context.coordinator.controller, playerController.autoPlayVideos != autoPlayVideos {
-      playerController.autoPlayVideos = autoPlayVideos
-    }
-    if fullscreen {
-      context.coordinator.controller?.enterFullScreen(animated: true)
-    }
-  }
-
-  static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
-    if let playerController = coordinator.controller {
-      playerController.willMove(toParent: nil)
-      playerController.view.removeFromSuperview()
-      playerController.removeFromParent()
-      playerController.player = nil
-    }
-    coordinator.controller = nil
-  }
-
-  func makeCoordinator() -> Coordinator {
-    Coordinator()
-  }
-
-  class Coordinator: NSObject {
-    var controller: NiceAVPlayer?
-  }
-}
-
-class NiceAVPlayer: AVPlayerViewController, AVPlayerViewControllerDelegate {
-  @Binding var fullscreen: Bool
-  var autoPlayVideos: Bool
-  var gone = true
-  private var loopObserver: NSObjectProtocol?
-  @Default(.VideoDefSettings) private var videoDefSettings
-  override open var prefersStatusBarHidden: Bool {
-    true
-  }
-
-  init(fullscreen: Binding<Bool>, autoPlayVideos: Bool) {
-    self._fullscreen = fullscreen
-    self.autoPlayVideos = autoPlayVideos
-    super.init(nibName: nil, bundle: nil)
-    self.delegate = self
-    showsPlaybackControls = false
-  }
-
-  required init?(coder aDecoder: NSCoder) {
-    self.autoPlayVideos = false
-    self._fullscreen = Binding(get: { true }, set: { _, _ in })
-    super.init(coder: aDecoder)
-  }
-
-  override func viewDidAppear(_ animated: Bool) {
-    super.viewDidAppear(animated)
-    if videoDefSettings.loop, let player = self.player, loopObserver == nil {
-      loopObserver = NotificationCenter.default.addObserver(
-        forName: .AVPlayerItemDidPlayToEndTime,
-        object: player.currentItem,
-        queue: nil,
-      ) { [weak self] _ in
-        guard self != nil else { return }
-        player.seek(to: .zero)
-        player.play()
-      }
-    }
-    if autoPlayVideos, gone {
-      self.player?.play()
-      gone = false
-    }
-  }
-
-  override func viewDidDisappear(_ animated: Bool) {
-    super.viewDidDisappear(animated)
-    if let token = loopObserver {
-      NotificationCenter.default.removeObserver(token)
-      loopObserver = nil
-    }
-    if !showsPlaybackControls {
-      player?.pause()
-      gone = true
-    }
-  }
-
-  deinit {
-    if let token = loopObserver {
-      NotificationCenter.default.removeObserver(token)
-    }
-  }
-
-  @objc private func didTapView() {
-    enterFullScreen(animated: true)
-    showsPlaybackControls = true
-  }
-
-  func enterFullScreen(animated: Bool) {
-    let selector = NSSelectorFromString("enterFullScreenAnimated:completionHandler:")
-
-    if self.responds(to: selector) {
-      self.perform(selector, with: animated, with: nil)
-    }
-  }
-
-  func playerViewController(
-    _ playerViewController: AVPlayerViewController,
-    willBeginFullScreenPresentationWithAnimationCoordinator coordinator: UIViewControllerTransitionCoordinator,
-  ) {
-    coordinator.animate(alongsideTransition: nil) { [weak self] context in
-      guard let self else { return }
-      if context.isCancelled {
-      } else {
-        self.player?.volume = 1.0
-        self.player?.play()
-        self.showsPlaybackControls = true
-      }
-    }
-  }
-
-  func playerViewController(
-    _ playerViewController: AVPlayerViewController,
-    willEndFullScreenPresentationWithAnimationCoordinator coordinator: UIViewControllerTransitionCoordinator,
-  ) {
-    let isPlaying = self.player?.isPlaying ?? false
-    coordinator.animate(alongsideTransition: nil) { [weak self] context in
-      guard let self else { return }
-      if context.isCancelled {
-      } else {
-        self.fullscreen = false
-        doThisAfter(0.0) {
-          self.player?.volume = 0.0
-        }
-        self.showsPlaybackControls = false
-        if !self.autoPlayVideos {
-          self.player?.pause()
-        } else if isPlaying {
-          self.player?.play()
-        }
-      }
-    }
-  }
-}
-
-extension AVPlayer {}

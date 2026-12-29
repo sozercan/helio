@@ -1,9 +1,6 @@
 import Alamofire
-import Defaults
 import Foundation
 import Nuke
-import NukeUI
-import SwiftUI
 
 extension RedditAPI {
   func fetchUsers(_ ids: [String], account: RedditCredential) async -> MultipleUsersDictionary? {
@@ -62,13 +59,7 @@ extension RedditAPI {
   typealias MultipleUsersDictionary = [String: MultipleUsersUser]
 
   struct MultipleUsersUser: Codable {
-    let name: String?
-    let created_utc: Double?
-    let link_karma: Int?
-    let comment_karma: Int?
     let profile_img: String?
-    let profile_color: String?
-    let profile_over_18: Bool?
   }
 }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Color {
-  func antagonist(threshold: Double = 0.7, extreme: Bool = false) -> Color {
-    self.brightness() > threshold ? extreme ? .black : self.darken(0.65) : extreme ? .white : self.lighten(0.9)
+  func antagonist() -> Color {
+    brightness() > 0.7 ? .black : .white
   }
 }

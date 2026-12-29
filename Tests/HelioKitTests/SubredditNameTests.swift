@@ -70,7 +70,7 @@ struct SubredditNameTests {
   }
 
   private func flair(_ text: String) -> Flair {
-    Flair(type: "text", text_editable: nil, allowable_content: nil, text: text, max_emojis: nil, text_color: nil, mod_only: nil, css_class: nil, background_color: nil, id: text)
+    Flair(text: text, text_color: nil, mod_only: nil, background_color: nil, id: text)
   }
 
   private func filterContext() throws -> NSManagedObjectContext {

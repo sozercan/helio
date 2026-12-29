@@ -160,8 +160,8 @@ struct UserProfileAndFriendsTests {
       currentAccount: { cred },
       fetchFriends: { _ in
         [
-          RedditFriend(id: "t2_2", name: "zeta_user", date: 1_700_000_000, rel_id: nil, note: nil),
-          RedditFriend(id: "t2_1", name: "alpha_user", date: 1_700_000_100, rel_id: nil, note: nil),
+          RedditFriend(id: "t2_2", name: "zeta_user", date: 1_700_000_000, note: nil),
+          RedditFriend(id: "t2_1", name: "alpha_user", date: 1_700_000_100, note: nil),
         ]
       },
       removeFriendRequest: { name, _ in name == "alpha_user" },
@@ -183,9 +183,9 @@ struct UserProfileAndFriendsTests {
       fetchFriends: { cred in
         if cred.userName == "placeholder_first" {
           try? await Task.sleep(for: .milliseconds(50))
-          return [RedditFriend(id: "t2_old", name: "old_friend", date: nil, rel_id: nil, note: nil)]
+          return [RedditFriend(id: "t2_old", name: "old_friend", date: nil, note: nil)]
         }
-        return [RedditFriend(id: "t2_new", name: "new_friend", date: nil, rel_id: nil, note: nil)]
+        return [RedditFriend(id: "t2_new", name: "new_friend", date: nil, note: nil)]
       },
     )
     let firstTask = Task { await model.load() }
@@ -211,7 +211,7 @@ struct UserProfileAndFriendsTests {
         if attempt == 2 {
           try? await Task.sleep(for: .milliseconds(50))
         }
-        return [RedditFriend(id: "t2_1", name: "alpha_user", date: nil, rel_id: nil, note: nil)]
+        return [RedditFriend(id: "t2_1", name: "alpha_user", date: nil, note: nil)]
       },
       removeFriendRequest: { _, _ in true },
     )

@@ -1,22 +1,9 @@
 import Foundation
 import SwiftUI
 
-class ViewControllerHolder: Identifiable, Equatable {
-  static func == (lhs: ViewControllerHolder, rhs: ViewControllerHolder) -> Bool {
-    lhs.id == rhs.id
-  }
-
-  var id: String {
-    "ctrl-holder-\(self.routerID)"
-  }
-
-  let routerID: String
+class ViewControllerHolder {
   private var navigationControllers = NSHashTable<UINavigationController>.weakObjects()
   private var swipeAnywhereEnabled = false
-
-  init(routerID: String) {
-    self.routerID = routerID
-  }
 
   func attach(_ controller: UIViewController) {
     for nav in Self.ancestorNavigationControllers(of: controller) {
@@ -64,7 +51,7 @@ class ViewControllerHolder: Identifiable, Equatable {
 }
 
 @Observable
-class Router: Hashable, Equatable, Identifiable {
+class Router {
   let id: String
 
   enum Column {
@@ -89,11 +76,10 @@ class Router: Hashable, Equatable, Identifiable {
 
   private(set) var isAtRoot = true
 
-  var navController: ViewControllerHolder
+  var navController = ViewControllerHolder()
 
   init(id: String) {
     self.id = id
-    self.navController = ViewControllerHolder(routerID: id)
   }
 
   var fullPath: [NavEntry] {
@@ -240,15 +226,5 @@ class Router: Hashable, Equatable, Identifiable {
     if postColumnStart != nil {
       fullPath = feedStack
     }
-  }
-
-  static func == (lhs: Router, rhs: Router) -> Bool {
-    lhs.id == rhs.id
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(id)
-    hasher.combine(firstSelected)
-    hasher.combine(path)
   }
 }

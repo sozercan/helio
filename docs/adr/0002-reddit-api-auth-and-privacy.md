@@ -33,7 +33,7 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
 
 ### 2. Opt-In API-Key OAuth Credentials
 
-- **Secondary path** (`OnboardingAPIIntro`, `CredentialsPanel`, `CredentialEditView`, `WithCredentialOnly`): every entry point leads with web sign-in, and API keys are offered only as "an API key you already have". Reddit stopped issuing self-service API keys in late 2025 and announced on 30 Sep 2026 that the public Data API closes to unregistered apps from 2027, so a new user usually can't create a key. Existing keys keep working for as long as Reddit honours them.
+- **Secondary path** (`Onboarding`, `CredentialsPanel`, `CredentialEditView`, `WithCredentialOnly`): every entry point leads with web sign-in, and API keys are offered only as "an API key you already have". Reddit stopped issuing self-service API keys in late 2025 and announced on 30 Sep 2026 that the public Data API closes to unregistered apps from 2027, so a new user usually can't create a key. Existing keys keep working for as long as Reddit honours them.
 
 - **Client ID validation** (`Sources/HelioKit/models/Credentials/RedditCredential.swift`): API-key credential validity keys off the 22-character app ID alone without requiring a client secret, supporting both installed-app credentials (no secret) and legacy web-app credentials (22-character ID plus secret).
 - **HTTPS OAuth redirect** (`Sources/HelioKit/models/RedditAPI/RedditAPI.swift`): Reddit requires an `https` redirect URI for web-app keys. Helio uses a static HTTPS redirect page (`https://sozercan.github.io/helio/auth-success`) that forwards the query to `helioapp://auth-success` for `authorize` to handle.
@@ -47,7 +47,7 @@ Helio is a privacy-focused Reddit client with no app-level backend. It supports 
   - An API-key sign-in fails if `/me` doesn't answer, as web sign-in does, so a new sign-in's user is always known.
   - Logging out deletes the same data. An account removed on another device isn't treated as a logout here: its cached lists are cleaned at launch, the rest stays in case the keychain item comes back.
   - The same person signed in with an API key and on the web stays two accounts. Merging them would mean moving their data and choosing which one sends each request.
-- **Who is signed in** is `RedditCredential.isUser(named:)` everywhere; the loaded profile is only for showing details.
+- **Who is signed in** is `RedditUser.isNamed(_:)` everywhere; the loaded profile is only for showing details.
 - **Editing an account** (`Sources/HelioKit/models/Credentials/CredentialDraft.swift`): the editor changes a `CredentialDraft`, not the account. The draft holds the app fields and any sign-in obtained in the editor, and works out the account they add up to: fields that match the original app again mean the original account. Saving a draft without changes writes nothing, so tokens, cookies and names renewed while the editor was open are kept.
 - **Selected account**: when the stored selection isn't saved any more (the account was deleted, or its keychain item is gone), the first signed-in account is used, then the first one. `RedditCredentialsManager` writes that choice back at launch and after a deletion, because views keyed by the stored ID (such as the subs list) would otherwise be empty.
 - **Secret-free authorization identity** (`Sources/HelioKit/models/Credentials/RedditCredential.swift`): `AuthorizationID` is stable across access-token renewals, changes when the OAuth grant or client is replaced, and never retains raw client secrets or refresh tokens.

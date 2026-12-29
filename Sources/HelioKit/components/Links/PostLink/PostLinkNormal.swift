@@ -1,5 +1,3 @@
-import Defaults
-import NukeUI
 import SwiftUI
 
 struct PostLinkNormalSelftext: View, Equatable {
@@ -26,7 +24,6 @@ struct PostLinkNormal: View, Equatable, Identifiable {
 
   let post: Post
   let helioData: PostHelioData
-  weak var controller: UIViewController?
   var theme: SubPostsListTheme
   var showSub = false
   var secondary = false
@@ -59,13 +56,12 @@ struct PostLinkNormal: View, Equatable, Identifiable {
     if let data = post.data {
       if let extractedMedia = helioData.extractedMedia {
         let fullBleed = isFullBleedMedia(extractedMedia, theme: theme.theme, secondary: secondary, compact: false)
-        MediaPresenter(post: post, helioData: helioData, controller: controller, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, media: extractedMedia, veil: veil, isTappable: extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false), compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
+        MediaPresenter(post: post, helioData: helioData, postTitle: data.title, badgeKit: data.badgeKit, avatarImageRequest: helioData.avatarImageRequest, markAsSeen: !defSettings.lightboxReadsPost ? nil : markAsRead, cornerRadius: fullBleed ? 0 : theme.theme.mediaCornerRadius, media: extractedMedia, veil: veil, isTappable: extractedMedia.isTappableInFeed(mediaTappable: defSettings.isMediaTappable, compact: false), compact: false, contentWidth: helioData.postDimensions.mediaSize?.width ?? 0, maxMediaHeightScreenPercentage: defSettings.maxMediaHeightScreenPercentage)
           .padding(.horizontal, fullBleed ? -theme.theme.innerPadding.horizontal : 0)
       } else if let original = helioData.crosspostOriginal, let originalHelioData = original.helioData {
         PostLink(
           post: original,
           helioData: originalHelioData,
-          controller: controller,
           theme: theme,
           showSub: true,
           secondary: true,
@@ -111,7 +107,7 @@ struct PostLinkNormal: View, Equatable, Identifiable {
 
         HStack(alignment: .center) {
           let newCommentsCount = post.newCommentsCount
-          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, avatarURL: nil, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
+          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
 
           Spacer(minLength: 8)
 

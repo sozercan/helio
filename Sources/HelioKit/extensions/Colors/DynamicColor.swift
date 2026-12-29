@@ -1,7 +1,4 @@
-import SwiftUI
 import UIKit
-
-extension Color {}
 
 extension UIColor {
   convenience init(light: UIColor, dark: UIColor, highContrastLight: UIColor? = nil, highContrastDark: UIColor? = nil) {

@@ -1,7 +1,5 @@
 import Alamofire
-import Defaults
 import Foundation
-import UIKit
 
 extension RedditAPI {
   func getFlairs(_ subName: String, account: RedditCredential) async -> [Flair]? {
@@ -14,15 +12,10 @@ extension RedditAPI {
   }
 }
 
-struct Flair: Codable, Hashable, Identifiable, Defaults.Serializable, Sendable {
-  let type: String?
-  let text_editable: Bool?
-  let allowable_content: String?
+struct Flair: Codable, Hashable, Identifiable, Sendable {
   let text: String
-  let max_emojis: Int?
   let text_color: String?
   let mod_only: Bool?
-  let css_class: String?
   let background_color: String?
   let id: String
 }

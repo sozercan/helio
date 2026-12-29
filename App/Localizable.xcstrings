@@ -859,50 +859,6 @@
         }
       }
     },
-    "%lld themes based on popular editor color schemes, like Nord, Catppuccin and Tokyo Night." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Designs auf Basis beliebter Farbschemata für Editoren wie Nord, Catppuccin und Tokyo Night."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld thèmes inspirés de palettes populaires d’éditeurs de code comme Nord, Catppuccin et Tokyo Night."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld temi ispirati alle combinazioni di colori degli editor più popolari, come Nord, Catppuccin e Tokyo Night."
-          }
-        }
-      }
-    },
-    "A post title at this size" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Beitragstitel in dieser Größe"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un titre de publication de cette taille"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il titolo di un post a queste dimensioni"
-          }
-        }
-      }
-    },
     "About r/%@" : {
       "localizations" : {
         "de" : {
@@ -1053,28 +1009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tutti i post"
-          }
-        }
-      }
-    },
-    "Applies to Default and the accent color themes. Solarized, Synthwave, Sunset, Sepia, Dracula and High Contrast keep their own dark colors." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gilt für das Standarddesign und die Designs mit Akzentfarben. Solarized, Synthwave, Sunset, Sepia, Dracula und Hoher Kontrast behalten ihre eigenen dunklen Farben."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S’applique au thème par défaut et aux thèmes avec couleur d’accentuation. Solarized, Synthwave, Sunset, Sepia, Dracula et Contraste élevé conservent leurs propres couleurs sombres."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si applica al tema predefinito e ai temi con colore in risalto. Solarized, Synthwave, Sunset, Sepia, Dracula e Contrasto elevato mantengono i propri colori scuri."
           }
         }
       }
@@ -2377,28 +2311,6 @@
         }
       }
     },
-    "Helio forgets this account and its sign-in. You can sign in again in Settings > Credentials." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio entfernt dieses Konto und die zugehörige Anmeldung. Sie können sich unter „Einstellungen > Zugangsdaten“ erneut anmelden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio oublie ce compte et sa connexion. Vous pourrez vous reconnecter dans Réglages > Identifiants."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio rimuove questo account e i relativi dati di accesso. Puoi accedere di nuovo in Impostazioni > Credenziali."
-          }
-        }
-      }
-    },
     "Helio is free and open source software. It builds on the open-source Winston app and its community." : {
       "localizations" : {
         "de" : {
@@ -2879,28 +2791,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Post successivo"
-          }
-        }
-      }
-    },
-    "No accounts yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine Konten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun compte pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ancora nessun account"
           }
         }
       }
@@ -4115,28 +4005,6 @@
         }
       }
     },
-    "Sign in to start using Helio." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melden Sie sich an, um Helio zu nutzen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connectez-vous pour commencer à utiliser Helio."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accedi per iniziare a usare Helio."
-          }
-        }
-      }
-    },
     "Signing in…" : {
       "localizations" : {
         "de" : {
@@ -4577,28 +4445,6 @@
         }
       }
     },
-    "User" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benutzer"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisateur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utente"
-          }
-        }
-      }
-    },
     "Version %@" : {
       "localizations" : {
         "de" : {
@@ -4841,29 +4687,6 @@
         }
       }
     },
-    " " : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " "
-          }
-        }
-      }
-    },
     " · " : {
       "localizations" : {
         "de" : {
@@ -4882,29 +4705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : " · "
-          }
-        }
-      }
-    },
-    " testers! (but it needs help)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tester! (Aber es braucht Hilfe)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " testeurs ! (mais nous avons besoin d'aide)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " tester! (ma ha bisogno di aiuto)"
           }
         }
       }
@@ -5059,51 +4859,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "..."
-          }
-        }
-      }
-    },
-    "\"Shiny\" Text and Buttons" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\"Glänziger\" Text und Knöpfe"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testo e pulsanti \"brillanti\""
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texte et boutons « brillants »"
-          }
-        }
-      }
-    },
-    "(%lld)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(%lld)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(%lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(%lld)"
           }
         }
       }
@@ -5578,28 +5333,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aggiungi etichetta"
-          }
-        }
-      }
-    },
-    "Already have an API key?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sie haben schon einen API-Schlüssel?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez déjà une clé d’API ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hai già una chiave API?"
           }
         }
       }
@@ -6440,51 +6173,7 @@
         }
       }
     },
-    "Filters apply to subreddits, Home, Popular, All and multireddits, not to Saved or profiles. Subreddit filters don't apply when you open that subreddit." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filter gelten für Subreddits, Home, Popular, All und Multireddits, nicht für Gespeichert oder Profile. Subreddit-Filter gelten nicht, wenn Sie diesen Subreddit öffnen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les filtres s’appliquent aux subreddits, à Home, Popular, All et aux multireddits, mais pas aux Enregistrés ni aux profils. Les filtres de subreddit ne s’appliquent pas quand vous ouvrez ce subreddit."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I filtri si applicano a subreddit, Home, Popular, All e multireddit, non a Salvati né ai profili. I filtri dei subreddit non si applicano quando apri quel subreddit."
-          }
-        }
-      }
-    },
     "Find in Comments" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Kommentaren suchen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher dans les commentaires"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trova nei commenti"
-          }
-        }
-      }
-    },
-    "Find in comments" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6876,28 +6565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ho già una chiave API"
-          }
-        }
-      }
-    },
-    "If you made one on Reddit's site before, you can still use it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn Sie früher einen auf der Reddit-Website erstellt haben, können Sie ihn weiter verwenden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si vous en avez créé une sur le site de Reddit, vous pouvez toujours l’utiliser."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ne hai creata una sul sito di Reddit, puoi ancora usarla."
           }
         }
       }
@@ -8024,28 +7691,6 @@
         }
       }
     },
-    "Posts from these subreddits won't appear in Home, Popular, All or your multireddits." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beiträge aus diesen Subreddits werden in Home, Popular, All und Ihren Multireddits nicht angezeigt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les publications de ces subreddits n’apparaîtront pas dans Home, Popular, All ni dans vos multireddits."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I post di questi subreddit non appariranno in Home, Popular, All o nei tuoi multireddit."
-          }
-        }
-      }
-    },
     "Preview" : {
       "localizations" : {
         "de" : {
@@ -9058,28 +8703,6 @@
         }
       }
     },
-    "The photo is re-encoded before upload, which removes its location and other metadata." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Foto wird vor dem Hochladen neu kodiert, wodurch Standort und andere Metadaten entfernt werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La photo est réencodée avant l’envoi, ce qui supprime sa position et ses autres métadonnées."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La foto viene ricodificata prima del caricamento, rimuovendo la posizione e altri metadati."
-          }
-        }
-      }
-    },
     "This subreddit doesn't have a public wiki" : {
       "localizations" : {
         "de" : {
@@ -9542,74 +9165,6 @@
         }
       }
     },
-    "🥳" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🥳"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🥳"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🥳"
-          }
-        }
-      }
-    },
-    "7000" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7000"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7000"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7000"
-          }
-        }
-      }
-    },
-    "aA" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aA"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aA"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "aA"
-          }
-        }
-      }
-    },
     "About" : {
       "localizations" : {
         "de" : {
@@ -9632,29 +9187,6 @@
         }
       }
     },
-    "Accessibility" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Barrierefreiheit"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accessibilità"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accessibilité"
-          }
-        }
-      }
-    },
     "Account" : {
       "localizations" : {
         "de" : {
@@ -9673,50 +9205,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compte"
-          }
-        }
-      }
-    },
-    "Add a new credential" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neue Zugangsdaten hinzufügen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter des identifiants"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi nuove credenziali"
-          }
-        }
-      }
-    },
-    "Add More Items" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weitere Elemente hinzufügen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter d’autres éléments"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aggiungi altri elementi"
           }
         }
       }
@@ -9787,29 +9275,6 @@
         }
       }
     },
-    "Announcements" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ankündigungen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annunci"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annonces"
-          }
-        }
-      }
-    },
     "Any questions" : {
       "localizations" : {
         "de" : {
@@ -9832,28 +9297,6 @@
         }
       }
     },
-    "App icon" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App Icon"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Icona dell'app"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Icône de l’app"
-          }
-        }
-      }
-    },
     "Appearance" : {
       "localizations" : {
         "de" : {
@@ -9872,50 +9315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apparence"
-          }
-        }
-      }
-    },
-    "Are you sure you wanna discard?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sind Sie sicher, dass Sie verwerfen möchten?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sei sicuro di voler scartare?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment abandonner ?"
-          }
-        }
-      }
-    },
-    "Are you sure?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sind Sie sicher?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Êtes-vous sûr ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sei sicuro?"
           }
         }
       }
@@ -10030,50 +9429,6 @@
         }
       }
     },
-    "BG type" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hintergrund Typ"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipo di sfondo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type d’arrière-plan"
-          }
-        }
-      }
-    },
-    "Blur background" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hintergrund unscharf"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sfocatura dello sfondo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flouter l’arrière-plan"
-          }
-        }
-      }
-    },
     "Blur NSFW" : {
       "localizations" : {
         "de" : {
@@ -10114,28 +9469,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flouter le NSFW dans les publications ouvertes"
-          }
-        }
-      }
-    },
-    "by %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "di %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "par %@"
           }
         }
       }
@@ -10202,29 +9535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réduire les commentaires d’AutoModerator"
-          }
-        }
-      }
-    },
-    "Colored Usernames" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Farbige Benutzernamen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nomi utente colorati"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noms d’utilisateur en couleur"
           }
         }
       }
@@ -10341,29 +9651,6 @@
         }
       }
     },
-    "Compact Mode" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kompakter Modus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modalità compatta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mode compact"
-          }
-        }
-      }
-    },
     "Compact Posts" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10383,28 +9670,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Publications compactes"
-          }
-        }
-      }
-    },
-    "Copied!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kopiert!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiato!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copié !"
           }
         }
       }
@@ -10585,29 +9850,6 @@
         }
       }
     },
-    "Current Theme" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktuelles Design"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tema attuale"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thème actuel"
-          }
-        }
-      }
-    },
     "Default Launch Feed" : {
       "localizations" : {
         "de" : {
@@ -10696,28 +9938,6 @@
         }
       }
     },
-    "default theme by tapping" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Standardmäßige Sortierung der Suche"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tema predefinito toccando"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "thème par défaut en touchant"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "de" : {
@@ -10736,51 +9956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elimina"
-          }
-        }
-      }
-    },
-    "Depressive load full :(" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Depressives volles Laden :("
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento completo depressivo :("
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement complet déprimant :("
-          }
-        }
-      }
-    },
-    "Depressive load more :(" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Depressives mehr Laden :("
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caricamento aggiuntivo depressivo :("
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement supplémentaire déprimant :("
           }
         }
       }
@@ -10807,51 +9982,6 @@
         }
       }
     },
-    "Description:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beschreibung:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descrizione:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Description :"
-          }
-        }
-      }
-    },
-    "Disable subs list letter sections" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deaktiviere die Buchstabenabschnitte in der Abonnementliste für Subreddits."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disabilita le sezioni di lettere nella lista dei subreddit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactiver les sections alphabétiques de la liste"
-          }
-        }
-      }
-    },
     "Do you really wanna delete this credential?" : {
       "localizations" : {
         "de" : {
@@ -10870,50 +10000,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuoi davvero eliminare queste credenziali?"
-          }
-        }
-      }
-    },
-    "Do you really wanna dismiss the oboarding? You can reopen it later." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Möchten Sie die Einführung wirklich schließen? Sie können sie später erneut öffnen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voulez-vous vraiment fermer la présentation ? Vous pourrez la rouvrir plus tard."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuoi davvero chiudere l’introduzione? Puoi riaprirla più tardi."
-          }
-        }
-      }
-    },
-    "Do you wanna reset this property?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Möchten Sie diese Eigenschaft zurücksetzen?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Êtes-vous sûr de réinitialiser cette propriété ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuoi resettare questa proprietà?"
           }
         }
       }
@@ -10958,28 +10044,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trascina a Destra"
-          }
-        }
-      }
-    },
-    "Duplicate" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duplizieren"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dupliquer"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duplica"
           }
         }
       }
@@ -11204,72 +10268,6 @@
         }
       }
     },
-    "First, I need an API key" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zuerst benötige ich einen API-Schlüssel"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D'abord, j'ai besoin d'une clé API"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prima di tutto, ho bisogno di una chiave API"
-          }
-        }
-      }
-    },
-    "For that, just click the button below, scroll down the page and click \"Accept\"." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicken Sie dazu einfach unten auf den Button, scrollen Sie die Seite nach unten und klicken Sie auf \"Akzeptieren\"."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour cela, cliquez sur le bouton ci-dessous, descendez la page et cliquez sur \"Accepter\"."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per questo, clicca semplicemente il pulsante sottostante, scorri la pagina e clicca su \"Accetta\"."
-          }
-        }
-      }
-    },
-    "Force subs as tag" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subs als Tag erzwingen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forza i subs come tag"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les subs comme étiquettes"
-          }
-        }
-      }
-    },
     "Found subs" : {
       "localizations" : {
         "de" : {
@@ -11336,116 +10334,6 @@
         }
       }
     },
-    "Go back to Safari and copy your new \"app\"'s ID that's probably somewhere like this:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehen Sie zurück zu Safari und kopieren Sie Ihre neue \"app\"'s ID, die wahrscheinlich irgendwo hier ist:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna a Safari e copia l'ID della tua nuova \"app\", che probabilmente si trova in una posizione simile a questa:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retournez dans Safari et copiez l’identifiant de votre nouvelle « app », qui se trouve probablement ici :"
-          }
-        }
-      }
-    },
-    "Go back to Safari and create a new \"app\" (it's a name for a kind of API key) by clicking the button on the site that look just like this one:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehen Sie zurück zu Safari und erstellen Sie eine neue \"App\" (es ist ein Name für eine Art API-Schlüssel) indem Sie auf die Schaltfläche auf der Seite klicken, die wie folgt aussieht:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna a Safari e crea un nuovo \"app\" (è un nome per un tipo di chiave API) cliccando sul pulsante sul sito che assomiglia a questo:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retournez dans Safari et créez une nouvelle « app » (un genre de clé d’API) en cliquant sur le bouton du site qui ressemble à celui-ci :"
-          }
-        }
-      }
-    },
-    "Go back to Safari and fill the form like below and click the \"create app\" button." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehen Sie zurück zu Safari und füllen Sie das Formular wie unten angegeben aus und klicken Sie auf die Schaltfläche \"erstelle eine weitere App\"."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna su Safari e compila il modulo come indicato di seguito, poi clicca sul pulsante \"crea app\"."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retournez dans Safari, remplissez le formulaire comme ci-dessous et cliquez sur le bouton « create app »."
-          }
-        }
-      }
-    },
-    "Go back to Safari and now copy your new \"app\"'s **secret** that's probably somewhere like this:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gehen Sie zurück zu Safari und kopieren Sie Ihr neues \"app\"'s **secret**, das wahrscheinlich irgendwo hier ist:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Torna su Safari e ora copia il **segreto** del tuo nuovo \"app\", che probabilmente si trova in una posizione simile a questa:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retournez dans Safari et copiez le **secret** de votre nouvelle « app », qui se trouve probablement ici :"
-          }
-        }
-      }
-    },
-    "Go to credentials settings" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu den Zugangsdaten-Einstellungen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aller aux réglages des identifiants"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vai alle impostazioni delle credenziali"
-          }
-        }
-      }
-    },
     "Go to previous screen" : {
       "localizations" : {
         "de" : {
@@ -11508,51 +10396,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compris !"
-          }
-        }
-      }
-    },
-    "Hello, World!" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hallo, Welt!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciao mondo!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bonjour tout le monde !"
-          }
-        }
-      }
-    },
-    "Here are the values if you wanna quick copy them:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hier sind die Werte, falls Sie sie einfach kopieren möchten:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ecco i valori se vuoi copiarli rapidamente:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voici les valeurs si vous voulez les copier rapidement :"
           }
         }
       }
@@ -11624,73 +10467,6 @@
         }
       }
     },
-    "However..." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jedoch..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cependant..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuttavia..."
-          }
-        }
-      }
-    },
-    "I got an OAuth error" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich habe einen OAuth-Fehler erhalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "J’ai eu une erreur OAuth"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ho ricevuto un errore OAuth"
-          }
-        }
-      }
-    },
-    "I mean, hello!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich meine, Hallo!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je veux dire, Bonjour!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voglio dire, ciao!"
-          }
-        }
-      }
-    },
     "I wanna do it manually" : {
       "localizations" : {
         "de" : {
@@ -11709,75 +10485,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voglio farlo manualmente"
-          }
-        }
-      }
-    },
-    "I'm " : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich bin "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je suis "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sono "
-          }
-        }
-      }
-    },
-    "I'm a beautiful beta client (made with A BUNCH of love) for Reddit where you can use your own API key." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich bin ein schöner Beta-Client (erstellt mit EINENM HAUFEN liebe) für Reddit, wo du deinen eigenen API-Schlüssel verwenden kannst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je suis un beau client bêta (fait avec un BUNCH d'amour) pour Reddit où vous pouvez utiliser votre propre clé API."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sono un bellissimo client beta (realizzato con un SACCO di amore) per Reddit dove puoi utilizzare la tua chiave API."
-          }
-        }
-      }
-    },
-    "I'm a beautiful client (made with A BUNCH of love) for Reddit where you can use your own API key." : {
-      "comment" : "A description of Helio.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ich bin ein schöner Reddit-Client (mit VIEL Liebe gemacht), in dem Sie Ihren eigenen API-Schlüssel verwenden können."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je suis un beau client Reddit (fait avec BEAUCOUP d’amour) où vous pouvez utiliser votre propre clé d’API."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sono un bel client per Reddit (fatto con TANTO amore) in cui puoi usare la tua chiave API."
           }
         }
       }
@@ -11822,28 +10529,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud"
-          }
-        }
-      }
-    },
-    "Icon" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Symbol"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Icône"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Icona"
           }
         }
       }
@@ -11936,28 +10621,6 @@
         }
       }
     },
-    "Information" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Informationen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Informations"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Informazioni"
-          }
-        }
-      }
-    },
     "ing" : {
       "localizations" : {
         "de" : {
@@ -11976,28 +10639,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ing"
-          }
-        }
-      }
-    },
-    "Inline upvote toolbar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inline Upvote Toolbar"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Barra degli upvote incorporata"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Barre de vote intégrée"
           }
         }
       }
@@ -12024,74 +10665,6 @@
         }
       }
     },
-    "It worked!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es hat funktioniert!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ça a marché !"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ha funzionato!"
-          }
-        }
-      }
-    },
-    "It's a long text, we won't spam you with that without your consent." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es ist ein langer Text, mit dem wir dich ohne Zustimmung nicht spammen werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "C'est un long texte, nous ne vous spammerons pas sans votre consentement."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È un testo lungo, non ti disturberemo con ciò senza il tuo consenso."
-          }
-        }
-      }
-    },
-    "It's also always available in the Settings tab :)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es ist auch immer in den Einstellung verfügbar :)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il est également toujours disponible dans l'onglet Paramètres :)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "È sempre disponibile anche nella scheda Impostazioni :)"
-          }
-        }
-      }
-    },
     "Join the Discord server" : {
       "localizations" : {
         "de" : {
@@ -12114,29 +10687,6 @@
         }
       }
     },
-    "Join the Discord Server" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tritt unserem Discord Server bei"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unisciti al server Discord"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rejoindre le serveur Discord"
-          }
-        }
-      }
-    },
     "Jump to Next Comment" : {
       "localizations" : {
         "de" : {
@@ -12155,96 +10705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vai al commento successivo"
-          }
-        }
-      }
-    },
-    "Just a sec..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einen Moment..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo un attimo..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une seconde…"
-          }
-        }
-      }
-    },
-    "Large" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Groß"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grande"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grand"
-          }
-        }
-      }
-    },
-    "Last step, now you need to allow the new API key to access your account (yes, it's confusing)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzter Schritt. Jetzt musst du dem API-Schlüssel zugriff zu deinem Account gewähren (Ja, es ist verwirrend)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultimo passo, ora è necessario consentire alla nuova chiave API di accedere al proprio account (sì, è un po' confuso)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernière étape : autorisez la nouvelle clé d’API à accéder à votre compte (oui, c’est déroutant)."
-          }
-        }
-      }
-    },
-    "Left" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sinistra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gauche"
           }
         }
       }
@@ -12425,29 +10885,6 @@
         }
       }
     },
-    "Many users wanted to be able to support the project without a monthly subscription (like Patreon), so now we got a tip jar!" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viele Benutzer wollten das Projekt ohne monatliches Abonnement unterstützen (wie Patreon), deswegen haben wir jetzt eine Trinkgeldschachtel!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Molti utenti desideravano poter sostenere il progetto senza un abbonamento mensile (come su Patreon), quindi ora abbiamo una \"tip jar\"!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beaucoup d’utilisateurs voulaient soutenir le projet sans abonnement mensuel (comme Patreon), alors voici une cagnotte !"
-          }
-        }
-      }
-    },
     "Max Posts Image Height" : {
       "localizations" : {
         "de" : {
@@ -12488,95 +10925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Io"
-          }
-        }
-      }
-    },
-    "Medium" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medium"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moyen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medio"
-          }
-        }
-      }
-    },
-    "Meow, I mean..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miau, Ich meine..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miao, voglio dire..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miaou, enfin…"
-          }
-        }
-      }
-    },
-    "Meow!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miau!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miaou!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Miao!"
-          }
-        }
-      }
-    },
-    "Metadatas" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metadaten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Métadonnées"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metadati"
           }
         }
       }
@@ -12691,29 +11039,6 @@
         }
       }
     },
-    "New post" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Post"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuovo post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouvelle publication"
-          }
-        }
-      }
-    },
     "Nice!" : {
       "localizations" : {
         "de" : {
@@ -12780,29 +11105,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nessuna analisi o tracciamento"
-          }
-        }
-      }
-    },
-    "No comments around..." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Kommentare gefunden..."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun commento trovato..."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun commentaire par ici…"
           }
         }
       }
@@ -12875,51 +11177,6 @@
         }
       }
     },
-    "Now paste it here:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt hier einfügen:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ora incollalo qui:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collez-le ici :"
-          }
-        }
-      }
-    },
-    "Now we got a tip jar!" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt haben wir eine Trinkgeldschachtel!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ora abbiamo una \"tip jar\"!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous avons maintenant une cagnotte !"
-          }
-        }
-      }
-    },
     "Now we need you to authorize your API credentials to access your own account. I know, it's redundant." : {
       "localizations" : {
         "de" : {
@@ -12986,28 +11243,6 @@
         }
       }
     },
-    "Omg, no credentials!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oh nein, keine Zugangsdaten!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oh non, aucun identifiant !"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oh no, nessuna credenziale!"
-          }
-        }
-      }
-    },
     "OMG!" : {
       "localizations" : {
         "de" : {
@@ -13030,51 +11265,6 @@
         }
       }
     },
-    "on " : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "auf "
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "il "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "sur "
-          }
-        }
-      }
-    },
-    "oops" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ups"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "oops"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "oups"
-          }
-        }
-      }
-    },
     "Oops" : {
       "localizations" : {
         "de" : {
@@ -13093,29 +11283,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oups"
-          }
-        }
-      }
-    },
-    "Open links in Safari" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links in Safari öffnen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri i link in Safari"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir les liens dans Safari"
           }
         }
       }
@@ -13160,50 +11327,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apri la pagina dell’API di Reddit"
-          }
-        }
-      }
-    },
-    "Open Reddit API settings in Safari by clicking the button below, then switch back to Helio." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie Reddit API-Einstellungen in Safari, indem Sie auf die Schaltfläche unten klicken, und wechseln Sie dann zurück zu Helio."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri le impostazioni dell'API di Reddit in Safari cliccando il pulsante sottostante, quindi torna a Helio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez les réglages de l’API Reddit dans Safari avec le bouton ci-dessous, puis revenez dans Helio."
-          }
-        }
-      }
-    },
-    "Open subreddit options on tap" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subreddit-Optionen beim Tippen öffnen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir les options du subreddit au toucher"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri le opzioni del subreddit al tocco"
           }
         }
       }
@@ -13296,50 +11419,6 @@
         }
       }
     },
-    "Paste here the app ID" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hier die App-ID einfügen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incolla qui l'ID dell'app"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collez ici l’identifiant de l’app"
-          }
-        }
-      }
-    },
-    "Paste the secret key here" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Den geheimen Schlüssel hier einfügen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incolla qui la chiave segreta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collez la clé secrète ici"
-          }
-        }
-      }
-    },
     "Pause background audio on fullscreen" : {
       "localizations" : {
         "de" : {
@@ -13358,75 +11437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metti in pausa l’audio in background a schermo intero"
-          }
-        }
-      }
-    },
-    "Pinned" : {
-      "comment" : "A section title for pinned posts.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Angeheftet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Épinglé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fissato"
-          }
-        }
-      }
-    },
-    "Placeholder image" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Platzhalterbild"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Immagine segnaposto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Image de substitution"
-          }
-        }
-      }
-    },
-    "Please go into \"My Theme\" and create a new one if you want to edit it" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bitte gehen Sie zu \"Mein Theme\" und erstellen Sie ein neues, wenn Sie es bearbeiten möchten"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per favore, vai su \"I miei temi\" e crea un nuovo tema se vuoi modificarlo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Allez dans « Mon thème » et créez-en un nouveau si vous voulez le modifier"
           }
         }
       }
@@ -13453,143 +11463,6 @@
         }
       }
     },
-    "Post Link Body Size" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Größe des Beitragslinks"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensione del corpo del link del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille du texte des publications (liste)"
-          }
-        }
-      }
-    },
-    "Post Link Title Size" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beitragslink Titelgröße"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensione del titolo del link del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille des titres des publications (liste)"
-          }
-        }
-      }
-    },
-    "Post page" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beitragsseite"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pagina del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Page de publication"
-          }
-        }
-      }
-    },
-    "Post Page Body Size" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Größe der Beitragsseite"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensione del corpo della pagina del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille du texte de la page de publication"
-          }
-        }
-      }
-    },
-    "Post Page Title Size" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beitragslink Titelgröße"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensione del titolo della pagina del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille du titre de la page de publication"
-          }
-        }
-      }
-    },
-    "Post title" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beitragstitel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titolo del post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titre de la publication"
-          }
-        }
-      }
-    },
     "Posts" : {
       "localizations" : {
         "de" : {
@@ -13608,72 +11481,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Publications"
-          }
-        }
-      }
-    },
-    "Posts feed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beiträge Feed"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feed dei post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Flux de publications"
-          }
-        }
-      }
-    },
-    "Posts links" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beiträge Links"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Link dei post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liens des publications"
-          }
-        }
-      }
-    },
-    "Posts Swipe Settings" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beiträge Swipe Einstellungen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impostazioni di scorrimento dei post"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balayages des publications"
           }
         }
       }
@@ -13878,51 +11685,6 @@
         }
       }
     },
-    "Restart welcome tutorial" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Willkommensanleitung neu starten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recommencer le tutoriel de bienvenue"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ricomincia il tutorial di benvenuto"
-          }
-        }
-      }
-    },
-    "Right" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechts"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Destra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Droite"
-          }
-        }
-      }
-    },
     "Save" : {
       "localizations" : {
         "de" : {
@@ -14055,29 +11817,6 @@
         }
       }
     },
-    "Search r/%@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durchsuche r/%@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cerca r/%@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher dans r/%@"
-          }
-        }
-      }
-    },
     "Secrets Unveiled" : {
       "localizations" : {
         "de" : {
@@ -14096,50 +11835,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Secrets révélés"
-          }
-        }
-      }
-    },
-    "Seen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesehen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vu"
-          }
-        }
-      }
-    },
-    "Select a tip above" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wählen Sie oben ein Trinkgeld aus"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez un pourboire ci-dessus"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli una mancia qui sopra"
           }
         }
       }
@@ -14166,28 +11861,6 @@
         }
       }
     },
-    "Sets how many posts to load per chunk (loads more on scroll)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legt fest, wie viele Beiträge am Stück geladen werden sollen (lädt mehr beim Scrollen)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Imposta quanti post caricare per blocco (carica di più con lo scorrimento)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre de publications chargées à la fois (d’autres se chargent au défilement)"
-          }
-        }
-      }
-    },
     "Settings" : {
       "localizations" : {
         "de" : {
@@ -14206,28 +11879,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réglages"
-          }
-        }
-      }
-    },
-    "Settings in this panel requires a restart to take effect. You don't need to do it now though." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen in diesem Panel erfordern einen Neustart, um wirksam zu werden. Sie müssen dies jedoch jetzt nicht tun."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le impostazioni in questo pannello richiedono un riavvio per avere effetto. Non è necessario farlo ora, però."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les réglages de ce panneau nécessitent un redémarrage pour s’appliquer. Inutile de le faire tout de suite."
           }
         }
       }
@@ -14254,234 +11905,6 @@
         }
       }
     },
-    "Show Author" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autor anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra Autore"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher l’auteur"
-          }
-        }
-      }
-    },
-    "Show avatar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avatar anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra avatar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher l’avatar"
-          }
-        }
-      }
-    },
-    "Show divider" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trennlinie anzeigen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le séparateur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra il separatore"
-          }
-        }
-      }
-    },
-    "Show Self Text" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeige Selbsttext"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra testo proprio"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le texte"
-          }
-        }
-      }
-    },
-    "Show Subreddit at Top" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subreddit oben anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra Subreddit in alto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le subreddit en haut"
-          }
-        }
-      }
-    },
-    "Show Thumbnail Placeholder" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thumbnail Platzhalter anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra segnaposto per le miniature"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher une vignette de substitution"
-          }
-        }
-      }
-    },
-    "Show Title at Top" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titel oben anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra titolo in alto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le titre en haut"
-          }
-        }
-      }
-    },
-    "Show Upvote Ratio" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upvote-Verhältnis anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra il rapporto degli upvote"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le ratio de votes positifs"
-          }
-        }
-      }
-    },
-    "Show Username in Tab Bar" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benutzernamen in der Tableiste anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra il nome utente nella barra delle schede"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le nom d’utilisateur dans la barre d’onglets"
-          }
-        }
-      }
-    },
-    "Show Voting Buttons" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abstimm-Buttons anzeigen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra i pulsanti di voto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les boutons de vote"
-          }
-        }
-      }
-    },
     "Shows what's blurred" : {
       "localizations" : {
         "de" : {
@@ -14504,29 +11927,6 @@
         }
       }
     },
-    "Small" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klein"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Piccolo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Petit"
-          }
-        }
-      }
-    },
     "Something went wrong" : {
       "localizations" : {
         "de" : {
@@ -14545,28 +11945,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qualcosa è andato storto"
-          }
-        }
-      }
-    },
-    "Something went wrong, you probably didn't enter the correct information in the previous steps." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etwas ist schief gelaufen, Sie haben wahrscheinlich nicht die richtigen Informationen in den vorherigen Schritten eingegeben."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qualcosa è andato storto, probabilmente non hai inserito le informazioni corrette nei passaggi precedenti."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un problème est survenu, vous n’avez probablement pas saisi les bonnes informations aux étapes précédentes."
           }
         }
       }
@@ -14611,140 +11989,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C’è un problema con le credenziali di questo account."
-          }
-        }
-      }
-    },
-    "Start by duplicating the" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duplizieren Sie zuerst das"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commencez par dupliquer le"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inizia duplicando il"
-          }
-        }
-      }
-    },
-    "Start duplicating the" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dupliziere die"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inizia a duplicare il"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commencez à dupliquer le"
-          }
-        }
-      }
-    },
-    "Status:" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status:"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stato:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "État :"
-          }
-        }
-      }
-    },
-    "Sticky" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gepinnt"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importante"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Épinglé"
-          }
-        }
-      }
-    },
-    "Style" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stile"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Style"
-          }
-        }
-      }
-    },
-    "Sub" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sub"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sub"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sub"
           }
         }
       }
@@ -14837,29 +12081,6 @@
         }
       }
     },
-    "Support our Work!" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unterstütze unsere Arbeit!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supporta il nostro lavoro!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soutenez notre travail !"
-          }
-        }
-      }
-    },
     "Sweeeet!" : {
       "localizations" : {
         "de" : {
@@ -14878,29 +12099,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fantasticooo!"
-          }
-        }
-      }
-    },
-    "Sync API Key" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisiere API-Schlüssel"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizza Chiave API"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchroniser la clé d’API"
           }
         }
       }
@@ -14949,74 +12147,6 @@
         }
       }
     },
-    "Tap to copy" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Kopieren tippen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca per copiare"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez pour copier"
-          }
-        }
-      }
-    },
-    "Tap to expand" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Ausklappen tippen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca per espandere"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez pour développer"
-          }
-        }
-      }
-    },
-    "Tap to read" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippen zum Lesen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca per leggere"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez pour lire"
-          }
-        }
-      }
-    },
     "Tap to start a demo video" : {
       "localizations" : {
         "de" : {
@@ -15057,73 +12187,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Touchez pour déflouter"
-          }
-        }
-      }
-    },
-    "Thank you so much!" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vielen, vielen Dank!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grazie mille!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merci beaucoup !"
-          }
-        }
-      }
-    },
-    "Thanks for supporting the project!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Danke, dass Sie das Projekt unterstützen!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merci de soutenir le projet !"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grazie per il supporto al progetto!"
-          }
-        }
-      }
-    },
-    "That error seems happen randomly. It usually helps if you create another credential in Reddit site and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Fehler tritt anscheinend zufällig auf. Meist hilft es, auf der Reddit-Website neue Zugangsdaten zu erstellen und es erneut zu versuchen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette erreur semble aléatoire. Créer d’autres identifiants sur le site de Reddit et réessayer aide généralement."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo errore sembra casuale. Di solito aiuta creare nuove credenziali sul sito di Reddit e riprovare."
           }
         }
       }
@@ -15240,29 +12303,6 @@
         }
       }
     },
-    "Theme Store Tint" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Theme Store Tönung"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Theme Store Tint"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Teinte de la boutique de thèmes"
-          }
-        }
-      }
-    },
     "Themes" : {
       "localizations" : {
         "de" : {
@@ -15285,72 +12325,6 @@
         }
       }
     },
-    "Theming" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Theming"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temi"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thèmes"
-          }
-        }
-      }
-    },
-    "Then, come back here!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dann komme hier zurück!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poi, torna qui!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puis revenez ici !"
-          }
-        }
-      }
-    },
-    "There are two ways for doing that:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dafür gibt es zwei Möglichkeiten:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il y a deux façons de le faire :"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ci sono due modi per farlo:"
-          }
-        }
-      }
-    },
     "There was an error" : {
       "localizations" : {
         "de" : {
@@ -15369,28 +12343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si è verificato un errore"
-          }
-        }
-      }
-    },
-    "They say the stars hide a secret..." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Man sagt, die Sterne verbergen ein Geheimnis …"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On dit que les étoiles cachent un secret…"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si dice che le stelle nascondano un segreto…"
           }
         }
       }
@@ -15439,141 +12391,6 @@
         }
       }
     },
-    "This theme changes a few settings that requires an app restart to take effect." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Theme ändert ein paar Einstellungen, die einen Neustart der App erfordern."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo tema modifica alcune impostazioni che richiedono un riavvio dell'app per avere effetto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce thème modifie quelques réglages qui nécessitent un redémarrage de l’app."
-          }
-        }
-      }
-    },
-    "This will allow you to do go back by swiping anywhere in the screen, but will disable post and comments swipe gestures." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dies erlaubt es überall zu wischen, um zurückzugehen, aber es deaktiviert Posts und Kommentare Swipe Gesten."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ciò ti permetterà di tornare indietro effettuando uno swipe ovunque sullo schermo, ma disabiliterà i gesti di swipe per i post e i commenti."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pourrez revenir en arrière en balayant n’importe où sur l’écran, mais les balayages sur les publications et les commentaires seront désactivés."
-          }
-        }
-      }
-    },
-    "Thumbnail Position" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Thumbnail Position"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posizione delle miniature"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Position de la vignette"
-          }
-        }
-      }
-    },
-    "Thumbnail Size" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Größe der Thumbnails"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dimensioni delle miniature"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taille de la vignette"
-          }
-        }
-      }
-    },
-    "Tip %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Trinkgeld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pourboire de %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mancia di %@"
-          }
-        }
-      }
-    },
-    "Tip jar" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trinkgeldbecher"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Donazioni"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cagnotte"
-          }
-        }
-      }
-    },
     "Title" : {
       "localizations" : {
         "de" : {
@@ -15596,46 +12413,24 @@
         }
       }
     },
-    "To switch accounts, hold the \"me\" (or your username) tab pressed in the bottom bar." : {
+    "To switch accounts, use the Accounts menu in the Me tab." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um das Konto zu wechseln, halten Sie den Tab „Ich“ (oder Ihren Benutzernamen) in der unteren Leiste gedrückt."
+            "value" : "Um das Konto zu wechseln, verwenden Sie das Menü „Konten“ im Tab „Ich“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour changer de compte, maintenez l’onglet « Moi » (ou votre nom d’utilisateur) dans la barre du bas."
+            "value" : "Pour changer de compte, utilisez le menu « Comptes » de l’onglet « Moi »."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per cambiare account, tieni premuta la scheda \"Io\" (o il tuo nome utente) nella barra in basso."
-          }
-        }
-      }
-    },
-    "To use Reddit, Helio uses a special key you can generate yourself in Reddit's site." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um Reddit nutzen zu können, verwendet Helio einen speziellen Schlüssel, den Sie sich auf Reddit's Website generieren können."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per utilizzare Reddit, Helio utilizza una chiave speciale che puoi generare tu stesso sul sito di Reddit."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour utiliser Reddit, Helio a besoin d’une clé spéciale que vous pouvez générer vous-même sur le site de Reddit."
+            "value" : "Per cambiare account, usa il menu \"Account\" nella scheda \"Io\"."
           }
         }
       }
@@ -15658,74 +12453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "u/%@"
-          }
-        }
-      }
-    },
-    "Unseen type" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungesehen Typ"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unseen type"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Type de non-lu"
-          }
-        }
-      }
-    },
-    "Upload Error" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload fehlgeschlagen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Errore durante il caricamento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erreur d’envoi"
-          }
-        }
-      }
-    },
-    "Upload Theme" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Design hochladen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carica Tema"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envoyer un thème"
           }
         }
       }
@@ -15772,29 +12499,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visualizza su GitHub"
-          }
-        }
-      }
-    },
-    "Voting Buttons Position" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Position der Vote-Knöpfe"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Posizione Pulsanti Di Votazione"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Position des boutons de vote"
           }
         }
       }
@@ -15887,28 +12591,6 @@
         }
       }
     },
-    "Well, you got 2 options:" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sie haben zwei Möglichkeiten:"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez deux options :"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hai due opzioni:"
-          }
-        }
-      }
-    },
     "What else can you do" : {
       "localizations" : {
         "de" : {
@@ -15949,51 +12631,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "E adesso?"
-          }
-        }
-      }
-    },
-    "Whats New" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neu in dieser Version"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Novità"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nouveautés"
-          }
-        }
-      }
-    },
-    "Where are the subs?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wo sind die Subs?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dove sono i sub?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Où sont les subs ?"
           }
         }
       }
@@ -16066,50 +12703,6 @@
         }
       }
     },
-    "Helio is ready to be used!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio ist bereit für den Einsatz!"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio è pronto per essere usato!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helio est prêt !"
-          }
-        }
-      }
-    },
-    "x" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "x"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "x"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "x"
-          }
-        }
-      }
-    },
     "Yes" : {
       "localizations" : {
         "de" : {
@@ -16154,28 +12747,6 @@
         }
       }
     },
-    "Yes, reset" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ja, zurücksetzen"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sì, resetta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oui, réinitialiser"
-          }
-        }
-      }
-    },
     "You can go back to the tutorial screen again or try the advanced mode, but if you're truly lost, I recommend you to join our Discord server." : {
       "localizations" : {
         "de" : {
@@ -16216,51 +12787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tocca il video per metterlo in pausa."
-          }
-        }
-      }
-    },
-    "You don't have any local themes" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du hast keine lokalen Themes"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non hai nessun tema locale"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous n’avez aucun thème local"
-          }
-        }
-      }
-    },
-    "Your iPhone does not support Live Text :(" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ihr iPhone unterstützt keinen Live-Text :("
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il tuo iPhone non supporta Live Text :("
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre iPhone ne prend pas en charge le texte en direct :("
           }
         }
       }

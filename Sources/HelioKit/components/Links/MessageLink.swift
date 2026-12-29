@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct MessageLink: View {
@@ -67,11 +66,11 @@ struct MessageLink: View {
           Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
         }
         Button(readToggleTitle(data), systemImage: (data.new ?? false) ? "envelope.open" : "envelope.badge") {
-          Task { _ = await message.toggleRead(account: account?.credential) }
+          Task { await message.toggleRead(account: account?.credential) }
         }
       }
       .accessibilityAction(named: Text(readToggleTitle(data))) {
-        Task { _ = await message.toggleRead(account: account?.credential) }
+        Task { await message.toggleRead(account: account?.credential) }
       }
       .task(id: readAll) {
         guard let data = message.data, readAll.applies(to: data, currentAuthorization: account?.authorization) else { return }

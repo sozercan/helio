@@ -123,7 +123,7 @@ struct AccountOwnersTests {
       for account in [account, other] {
         Defaults[.GeneralDefSettings].redditCredentialSelectedID = account.id
         RecentlyReadStore.shared.record(postID: "placeholder", subreddit: "example", title: "Title", author: "author", accountID: account.id)
-        ReadingSessionStore.save(ReadingSessionSnapshot(accountID: account.id, feedName: "example", savedAt: Date()), window: "closed window")
+        ReadingSessionStore.save(ReadingSessionSnapshot(accountID: account.id, feedName: "example"), window: "closed window")
         nav[.posts].onFeedVisit?("example", true)
         try HiddenContent.shared.blocked("blocked", for: #require(account.authorizationID))
         let authorization = try #require(account.authorizationID)

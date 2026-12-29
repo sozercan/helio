@@ -1,5 +1,4 @@
 import Alamofire
-@preconcurrency import CoreData
 import Foundation
 import os
 import Synchronization
@@ -38,17 +37,6 @@ extension RedditAPI {
         .error("Failed to fetch multis: \(error.logKind, privacy: .public)")
       return false
     }
-  }
-
-  @MainActor
-  func updateMultisInCoreData(
-    with data: [MultiContainerResponse],
-    account: RedditCredential,
-    credentialsManager: RedditCredentialsManager = .shared,
-    context: NSManagedObjectContext? = nil,
-  ) async -> Bool {
-    guard let persistence = AccountListPersistence(account: account, credentialsManager: credentialsManager, context: context) else { return false }
-    return await persistence.replaceMultis(with: data.compactMap(\.data))
   }
 
   struct FetchMyMultisPayload: Codable {

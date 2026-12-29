@@ -2,49 +2,19 @@
 
 # File options
 --swiftversion 6.2
---exclude .build,DerivedData,App/helio-everywhere/Resources
 
 # Format options
 --indent 2
 --tabwidth 2
---smarttabs enabled
---linebreaks lf
---maxwidth none
---header ignore
---allman false
---elseposition same-line
---closingparen balanced
---commas always
 --semicolons never
---trimwhitespace always
---ifdef indent
---indentcase false
---xcodeindentation disabled
 --importgrouping testable-bottom
---patternlet hoist
---ranges spaced
---operatorfunc spaced
---nospaceoperators
---nowrapoperators
---empty void
---voidtype void
 --shortoptionals always
 --stripunusedargs closure-only
 --typeattributes prev-line
---varattributes preserve
---funcattributes preserve
---wraparguments preserve
---wrapparameters preserve
---wrapcollections preserve
---wrapreturntype preserve
---wrapconditions preserve
---yodaswap always
 --decimalgrouping ignore
 --binarygrouping ignore
 --hexgrouping ignore
 --octalgrouping ignore
---hexliteralcase uppercase
---exponentcase lowercase
 
 # Rules
 # Implicit self is fine; don't churn every closure adding or stripping it.

@@ -8,21 +8,11 @@ extension ImageResource {
 
 extension ColorResource {
   static let acceptablePrimary = ColorResource(name: "acceptablePrimary", bundle: .main)
-  static let listBG = ColorResource(name: "listBG", bundle: .main)
   static let primaryInverted = ColorResource(name: "primaryInverted", bundle: .main)
-  static let starsBGGradient = ColorResource(name: "starsBGGradient", bundle: .main)
 }
 
 extension Color {
   static var acceptablePrimary: Color {
     Color(.acceptablePrimary)
-  }
-
-  static var listBG: Color {
-    Color(.listBG)
-  }
-
-  static var starsBGGradient: Color {
-    Color(.starsBGGradient)
   }
 }

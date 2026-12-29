@@ -9,8 +9,8 @@ struct CommentSearchTests {
       .comment("c1", body: "I love SWIFT", replies: [.comment("c2", body: "nothing here", collapsed: true, replies: [.comment("c3", body: "Swift concurrency is great")])]),
       .comment("c4", body: "unrelated", author: "Swift"),
     ])
-    #expect(CommentSearch.matches(in: thread, query: "swift") == ["c1t1", "c3t1", "c4t1"])
-    #expect(CommentSearch.matches(in: thread, query: "  ").isEmpty)
+    #expect(CommentSearch.matches(in: CommentSearch.snapshot(of: thread), query: "swift") == ["c1t1", "c3t1", "c4t1"])
+    #expect(CommentSearch.matches(in: CommentSearch.snapshot(of: thread), query: "  ").isEmpty)
   }
 
   @Test func ignoresAccentsInBodiesButRequiresAnExactCaseInsensitiveAuthor() {

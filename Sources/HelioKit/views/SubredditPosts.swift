@@ -38,7 +38,7 @@ struct SubredditPosts: View, Equatable {
 
   var body: some View {
     let feed = subreddit.feed
-    RedditListingFeed(feedId: subreddit.id, showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: subreddit), initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
+    RedditListingFeed(showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: subreddit), initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
       .sheet(isPresented: $submitting) {
         SubmitPostSheet(subreddit: subreddit.name?.name ?? "", account: account)
       }

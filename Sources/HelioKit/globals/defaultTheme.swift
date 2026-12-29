@@ -242,10 +242,6 @@ extension HelioTheme {
         spacing: 0,
         divider: palette.feedDivider,
         bg: .color(palette.background),
-        stickyFilters: false,
-        filterText: .init(size: 17, color: .init(light: .init(hex: "000000"), dark: .init(hex: "000000")), weight: .semibold),
-        filterPadding: .init(horizontal: 6, vertical: 8),
-        filterOpacity: 0.3,
       ),
       posts: .init(
         padding: .init(horizontal: 16, vertical: 12),

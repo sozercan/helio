@@ -36,10 +36,7 @@ final class ShareImage: UIActivityItemProvider, @unchecked Sendable {
 class ShareUtils {
   private static var pendingPresentations: [ObjectIdentifier: (id: UUID, task: Task<Void, Never>)] = [:]
 
-  static func topViewController(_ base: UIViewController? = nil) -> UIViewController? {
-    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-    let root = base ?? (WindowState.current?.window ?? scene?.keyWindow ?? scene?.windows.first)?.rootViewController
+  static func topViewController(_ root: UIViewController?) -> UIViewController? {
     if let nav = root as? UINavigationController {
       return topViewController(nav.visibleViewController ?? nav)
     }
@@ -110,7 +107,7 @@ class ShareUtils {
   }
 
   static func waitForPresentationReady(
-    resolveTop: @MainActor () -> UIViewController? = { topViewController() },
+    resolveTop: @MainActor () -> UIViewController?,
     maxAttempts: Int = 20,
     yield: @MainActor () async -> Void = { await Task.yield() },
     sleep: @MainActor () async -> Void = { try? await Task.sleep(for: .milliseconds(25)) },

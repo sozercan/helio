@@ -55,14 +55,8 @@ struct WebSessionRoute: Equatable, Hashable, Sendable {
 }
 
 enum WebSessionRoutePlanner {
-  static func isFallbackEligible(method: HTTPMethod, url: String) -> Bool {
-    if method == .get {
-      return true
-    }
-    if method == .post {
-      return endpointKey(for: url) == "/api/morechildren"
-    }
-    return false
+  static func isFallbackEligible(method: HTTPMethod) -> Bool {
+    method == .get
   }
 
   static func endpointKey(for url: String) -> String {
@@ -140,11 +134,8 @@ enum WebSessionRoutePlanner {
     }
   }
 
-  static func routes(for url: String, method: HTTPMethod, defaultAuth: RedditAPI.WebSessionAuth) -> [WebSessionRoute] {
+  static func routes(for url: String, defaultAuth: RedditAPI.WebSessionAuth) -> [WebSessionRoute] {
     let primary = primaryRoute(for: defaultAuth)
-    guard isFallbackEligible(method: method, url: url) else {
-      return [primary]
-    }
     let pattern = patternKey(for: url)
     let candidates: [WebSessionRoute] = switch pattern {
     case "/api/info", "/api/morechildren":

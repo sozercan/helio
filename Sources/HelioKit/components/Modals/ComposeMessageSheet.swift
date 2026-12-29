@@ -1,17 +1,9 @@
 import SwiftUI
 
 struct ComposeMessageSheet: View {
-  enum Mode: Equatable {
+  enum Mode {
     case new(recipient: String)
     case reply(Message)
-
-    static func == (lhs: Mode, rhs: Mode) -> Bool {
-      switch (lhs, rhs) {
-      case let (.new(l), .new(r)): l == r
-      case let (.reply(l), .reply(r)): l.id == r.id
-      default: false
-      }
-    }
   }
 
   var mode: Mode

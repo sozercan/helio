@@ -1,7 +1,5 @@
-import Combine
 import Foundation
 import Nuke
-import NukeUI
 import SwiftUI
 
 @MainActor
@@ -20,10 +18,6 @@ public extension LazyImageStateOpt {
   }
 
   var image: Image? {
-    #if os(macOS)
-      imageContainer.map { Image(nsImage: $0.image) }
-    #else
-      imageContainer.map { Image(uiImage: $0.image) }
-    #endif
+    imageContainer.map { Image(uiImage: $0.image) }
   }
 }

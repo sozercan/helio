@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import NukeUI
 import SwiftUI
@@ -40,7 +39,6 @@ struct BadgeKit: Equatable {
   let numComments: Int
   let saved: Bool
   let author: Author
-  let authorFullname: String
   let userFlair: FlairLabel?
   let created: Double
 }
@@ -50,7 +48,7 @@ struct BadgeView: View, Equatable {
   @Environment(\.navPlace) private var navPlace
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
-    lhs.avatarURL == rhs.avatarURL && lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
+    lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
   }
 
   var avatarRequest: ImageRequest?
@@ -61,7 +59,6 @@ struct BadgeView: View, Equatable {
   var author: Author
   var userFlair: FlairLabel?
   var created: Double
-  var avatarURL: String?
   var theme: BadgeTheme
   var commentTheme: CommentTheme?
   var commentsCount: String?
@@ -276,13 +273,11 @@ struct BadgeStat: View {
 
 struct Badge: View {
   var post: Post
-  var usernameColor: Color?
-  var avatarURL: String?
   var theme: BadgeTheme
 
   var body: some View {
     if let data = post.data {
-      BadgeView(saved: data.saved, usernameColor: usernameColor, author: Author(data.author), userFlair: data.authorFlair, created: data.created, avatarURL: avatarURL, theme: theme, commentsCount: formatBigNumber(data.num_comments), score: data.displayedScore, subName: data.subreddit)
+      BadgeView(saved: data.saved, author: Author(data.author), userFlair: data.authorFlair, created: data.created, theme: theme, commentsCount: formatBigNumber(data.num_comments), score: data.displayedScore, subName: data.subreddit)
     }
   }
 }

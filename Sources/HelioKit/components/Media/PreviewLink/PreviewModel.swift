@@ -1,7 +1,5 @@
-import Defaults
 import Foundation
 import NukeUI
-import OpenGraph
 import SwiftUI
 import Synchronization
 
@@ -13,7 +11,6 @@ final class PreviewModel: Equatable {
 
   var imageReq: ImageRequest?
   var title: String?
-  var url: URL?
   var description: String?
   var loading = true
 
@@ -72,7 +69,6 @@ final class PreviewModel: Equatable {
         imageReq = newImageReq
         title = og.title
         description = og.description
-        url = URL(string: og.url ?? "")
         loading = false
       }
     } else {

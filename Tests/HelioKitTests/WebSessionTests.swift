@@ -417,7 +417,7 @@ struct WebSessionRoutingTests {
     let session = session(body: "<html>blocked</html>", statusCode: 403)
     let api = RedditAPI(session: session, routeHealth: health)
 
-    for route in WebSessionRoutePlanner.routes(for: "https://oauth.reddit.com/r/all/hot.json", method: .get, defaultAuth: .bearer) {
+    for route in WebSessionRoutePlanner.routes(for: "https://oauth.reddit.com/r/all/hot.json", defaultAuth: .bearer) {
       for _ in 0 ..< WebSessionRouteHealth.blockThreshold {
         health.recordBlock(account: account.id, authorization: account.authorizationID, pattern: "/r/all/*", route: route)
       }
@@ -465,8 +465,7 @@ struct WebSessionRoutingTests {
     #expect(WebSessionRoutePlanner.patternKey(for: "https://oauth.reddit.com/r/swift+ios/search.json") == "/r/+/search")
     #expect(WebSessionRoute.wwwDotJSONCookie.apply(to: "https://oauth.reddit.com/api/info?id=t3_1") == "https://www.reddit.com/api/info/.json?id=t3_1")
     #expect(WebSessionRoute.wwwDotJSONCookie.apply(to: "https://oauth.reddit.com/api/morechildren.json") == "https://www.reddit.com/api/morechildren/.json")
-    #expect(!WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/vote"))
-    #expect(WebSessionRoutePlanner.isFallbackEligible(method: .post, url: "https://oauth.reddit.com/api/morechildren.json"))
+    #expect(!WebSessionRoutePlanner.isFallbackEligible(method: .post))
   }
 
   @Test func logLabelsHoldNoUsernameOrCollectionName() {

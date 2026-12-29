@@ -60,7 +60,6 @@ struct PostPollCard: View {
   let permalink: String
   @Environment(\.nav) private var nav
   @Environment(\.navPlace) private var navPlace
-  @Environment(\.openURL) private var openURL
 
   private var pollURL: URL? {
     if permalink.hasPrefix("http") {

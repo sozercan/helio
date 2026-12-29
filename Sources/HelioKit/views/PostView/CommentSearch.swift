@@ -25,10 +25,6 @@ enum CommentSearch {
     }.map(\.id)
   }
 
-  static func matches(in thread: CommentThread, query: String) -> [String] {
-    matches(in: snapshot(of: thread), query: query)
-  }
-
   static func contentVersion(of thread: CommentThread) -> Int {
     var hasher = Hasher()
     for comment in thread.comments {

@@ -8,7 +8,6 @@ struct RedditFriend: Codable, Hashable, Identifiable {
   let id: String
   let name: String
   let date: Double?
-  let rel_id: String?
   let note: String?
 }
 

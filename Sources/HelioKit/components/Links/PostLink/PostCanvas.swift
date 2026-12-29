@@ -160,7 +160,6 @@ struct CanvasTile: View, Equatable {
         Color.primary.opacity(0.08)
       }
     }
-    .onDisappear(.cancel)
     .frame(width: size, height: size)
     .blur(radius: veil == nil ? 0 : 24, opaque: true)
     .overlay {

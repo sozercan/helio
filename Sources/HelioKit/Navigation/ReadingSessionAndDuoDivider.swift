@@ -1,24 +1,20 @@
 import CoreData
-import Defaults
 import Foundation
 
 struct ReadingSessionSnapshot: Equatable, Codable, Sendable {
   let accountID: UUID
   let feedName: String
-  let savedAt: Date
   let openPost: PostRef?
   var scrollAnchorID: String?
 
   init(
     accountID: UUID,
     feedName: String,
-    savedAt: Date,
     openPost: PostRef? = nil,
     scrollAnchorID: String? = nil,
   ) {
     self.accountID = accountID
     self.feedName = feedName
-    self.savedAt = savedAt
     self.openPost = openPost
     self.scrollAnchorID = scrollAnchorID
   }

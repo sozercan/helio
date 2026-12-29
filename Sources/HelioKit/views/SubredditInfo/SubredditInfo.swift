@@ -1,4 +1,3 @@
-import SwiftDate
 import SwiftUI
 
 enum SubInfoTabs: String, CaseIterable, Identifiable {
@@ -30,7 +29,7 @@ struct SubredditInfo: View {
             VStack {
               Text("r/\(data.display_name ?? "")")
                 .fontSize(22, .bold)
-              Text("Created \(data.created == nil ? "at some point" : Date(timeIntervalSince1970: TimeInterval(data.created!)).toFormat("MMM dd, yyyy"))")
+              Text("Created \(data.created == nil ? "at some point" : Date(timeIntervalSince1970: TimeInterval(data.created!)).joinedLabel)")
                 .fontSize(16, .medium)
                 .foregroundStyle(Color.secondaryText)
               HStack {

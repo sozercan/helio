@@ -100,10 +100,6 @@ struct NavEntry: Hashable {
     model { User(identity: name) }
   }
 
-  func isSameScreen(as other: NavEntry) -> Bool {
-    screen === other.screen
-  }
-
   func keeping(_ shown: NavEntry) -> NavEntry {
     guard shown == self, shown.screen !== screen else { return self }
     if case let .feed(feed) = route {

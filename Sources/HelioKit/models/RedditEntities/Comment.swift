@@ -98,14 +98,12 @@ extension Comment {
 }
 
 @Observable
-class CommentHelioData: Hashable {
+class CommentHelioData: Equatable {
   static func == (lhs: CommentHelioData, rhs: CommentHelioData) -> Bool {
     lhs.avatarImageRequest?.url == rhs.avatarImageRequest?.url
   }
 
   var avatarImageRequest: ImageRequest?
-  var commentBodySize: CGSize = .zero
-  var bodyAttr: NSAttributedString?
   var userCollapse: Bool?
   let startsCollapsed: Bool
   @ObservationIgnored weak var thread: CommentThread?
@@ -113,40 +111,25 @@ class CommentHelioData: Hashable {
   init(startsCollapsed: Bool) {
     self.startsCollapsed = startsCollapsed
   }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine(avatarImageRequest?.description)
-    hasher.combine(commentBodySize)
-  }
 }
 
 struct CommentData: GenericRedditEntityDataType {
-  var subreddit_id: String?
   var subreddit: String?
   var likes: Bool?
   var replies: Either<String, Listing<CommentItem>>?
   var saved: Bool?
   var id: String
-  var archived: Bool?
   var author = ""
-  var created_utc: Double?
-  var send_replies: Bool?
   var parent_id: String?
-  var score: Int?
   var author_fullname: String?
   var approved_by: String?
   var can_mod_post: Bool?
   var removed: Bool?
   var distinguished: String?
-  var stickied: Bool?
-  var mod_note: String?
   var collapsed: Bool?
   var body: RedditMarkdown = ""
-  var top_awarded_type: String?
   var name: String?
   var is_submitter: Bool?
-  var downs: Int?
-  var body_html: String?
   var score_hidden: Bool?
   var permalink: String?
   var created: Double?
@@ -154,12 +137,7 @@ struct CommentData: GenericRedditEntityDataType {
   var author_flair_richtext: [FlairRichtext]?
   var link_id: String?
   var link_title: String?
-  var subreddit_name_prefixed: String?
   var depth: Int?
-  var author_flair_background_color: String?
-  var collapsed_because_crowd_control: String?
-  var mod_reports: [[String]]?
-  var num_reports: Int?
   var ups: Int?
   var helioSelecting: Bool? = false
 
@@ -176,7 +154,6 @@ struct CommentData: GenericRedditEntityDataType {
       numComments: 0,
       saved: saved ?? false,
       author: Author(author),
-      authorFullname: author_fullname ?? "",
       userFlair: authorFlair,
       created: created ?? 0,
     )
@@ -188,7 +165,6 @@ struct CommentData: GenericRedditEntityDataType {
     data.ups = ups ?? 1
     data.author_fullname = author_fullname ?? author?.id.map { ThingID(.user, $0).fullname }
     data.created = created ?? Date.now.timeIntervalSince1970
-    data.created_utc = created_utc ?? data.created
     data.depth = self.depth ?? depth
     data.link_id = link_id ?? link
     data.subreddit = self.subreddit ?? subreddit

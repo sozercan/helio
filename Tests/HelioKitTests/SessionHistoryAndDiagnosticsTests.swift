@@ -11,7 +11,7 @@ struct SessionHistoryAndDiagnosticsTests {
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
     let accountID = UUID()
-    let session = ReadingSessionSnapshot(accountID: accountID, feedName: "swift", savedAt: Date(timeIntervalSince1970: 1_700_000_000), openPost: PostRef(postID: "abc123", subreddit: "swift"), scrollAnchorID: "post-42")
+    let session = ReadingSessionSnapshot(accountID: accountID, feedName: "swift", openPost: PostRef(postID: "abc123", subreddit: "swift"), scrollAnchorID: "post-42")
     ReadingSessionStore.save(session, window: nil, defaults: defaults)
     #expect(ReadingSessionStore.load(accountID: accountID, window: nil, defaults: defaults) == session)
 

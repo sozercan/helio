@@ -16,9 +16,7 @@ api.streamable.com
 api.redgifs.com
 www.redgifs.com  # Referer for RedGIFs playback
 # Links the user opens, and the OAuth redirect page
-redd.it  # Reddit short links
 github.com
 raw.githubusercontent.com
 discord.gg
-google.com
 sozercan.github.io

@@ -190,7 +190,7 @@ enum MessageSwipe: String, SwipeAction {
   var command: SwipeCommand<Message> {
     switch self {
     case .toggleRead: .init(.init("Read/Unread", "eye.fill", "eye.slash.fill", color: "FFFFFF", background: "0B84FE"), active: { item, _ in item.data?.new != true }, run: { message, context in
-        _ = await message.toggleRead(account: context.account?.credential)
+        await message.toggleRead(account: context.account?.credential)
       })
     case .none: .none
     }

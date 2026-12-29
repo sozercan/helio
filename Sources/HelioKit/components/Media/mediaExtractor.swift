@@ -1,7 +1,5 @@
-import Alamofire
 import Foundation
 import Nuke
-import NukeUI
 import SwiftUI
 import YouTubePlayerKit
 
@@ -35,8 +33,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
   let thumbnailURL: URL
   let thumbnailRequest: ImageRequest
   let player: YouTubePlayer
-  let author: String
-  let authorURL: URL
   let sourceURL: URL?
   let startSeconds: Int?
   var id: String {
@@ -49,8 +45,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
     thumbnailURL: URL,
     thumbnailRequest: ImageRequest,
     player: YouTubePlayer,
-    author: String,
-    authorURL: URL,
     sourceURL: URL? = nil,
     startSeconds: Int? = nil,
   ) {
@@ -59,8 +53,6 @@ struct YTMediaExtracted: Equatable, Identifiable {
     self.thumbnailURL = thumbnailURL
     self.thumbnailRequest = thumbnailRequest
     self.player = player
-    self.author = author
-    self.authorURL = authorURL
     self.sourceURL = sourceURL
     self.startSeconds = startSeconds
   }
@@ -195,26 +187,24 @@ private func extractYouTubeMedia(_ data: PostData, contentWidth: Double, theme: 
      let oembed = data.media?.oembed,
      let html = oembed.html,
      let ytID = extractYoutubeIdFromOEmbed(html),
-     let thumbURL = oembed.thumbnail_url.flatMap(URL.init(string:)) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
-     let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
+     let thumbURL = oembed.thumbnail_url.flatMap(URL.init(string:)) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg")
   {
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
     let size = MediaSize(width: oembed.width, height: oembed.height) ?? .widescreen
-    return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: oembed.author_name ?? "", authorURL: oembed.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
+    return YTMediaExtracted(videoID: ytID, size: size, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), sourceURL: originalURL, startSeconds: startSeconds)
   }
 
   if isGenuineYouTubeHost(data.url),
      case let .youtube(ytID) = parseRedditURL(data.url),
      !ytID.isEmpty,
-     let thumbURL = previewPosterURL(data) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg"),
-     let watchURL = URL(string: "https://www.youtube.com/watch?v=\(ytID)")
+     let thumbURL = previewPosterURL(data) ?? URL(string: "https://i.ytimg.com/vi/\(ytID)/hqdefault.jpg")
   {
     let originalURL = URL(string: data.url)
     let startSeconds = parseYouTubeStartSeconds(from: data.url)
     let thumbReq = youTubeThumbnailRequest(thumbURL, contentWidth: contentWidth, theme: theme)
-    return YTMediaExtracted(videoID: ytID, size: .widescreen, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), author: data.media?.oembed?.author_name ?? "", authorURL: data.media?.oembed?.author_url.flatMap(URL.init(string:)) ?? watchURL, sourceURL: originalURL ?? watchURL, startSeconds: startSeconds)
+    return YTMediaExtracted(videoID: ytID, size: .widescreen, thumbnailURL: thumbURL, thumbnailRequest: thumbReq, player: makeYouTubePlayer(videoID: ytID, startSeconds: startSeconds), sourceURL: originalURL, startSeconds: startSeconds)
   }
   return nil
 }

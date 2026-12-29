@@ -2,7 +2,6 @@ import Defaults
 import SwiftUI
 
 struct SubredditLinkContainer: View {
-  var noHPad = false
   var sub: Subreddit
   var body: some View {
     SubredditLink(noHPad: true, sub: sub)
@@ -16,7 +15,6 @@ struct SubredditLink: View {
   var sub: Subreddit
   var body: some View {
     if let data = sub.data {
-      @State var isSubbed = data.user_is_subscriber ?? false
       HStack(spacing: 12) {
         SubredditIcon(subredditIconKit: data.subredditIconKit, size: 64)
           .veiled(Defaults[.PostLinkDefSettings].blurNSFW && data.over18 == true ? .nsfw : nil, smallIcon: true)

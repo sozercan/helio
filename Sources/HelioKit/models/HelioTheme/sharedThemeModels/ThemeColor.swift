@@ -31,11 +31,7 @@ final class ThemeColorsCache: @unchecked Sendable {
   }
 }
 
-struct ThemeColor: Codable, Hashable, Equatable, Identifiable {
-  var id: String {
-    "\(self.hex)\(self.alpha)"
-  }
-
+struct ThemeColor: Codable, Hashable, Equatable {
   var hex: String
   var alpha: CGFloat = 1.0
   var highContrastHex: String?

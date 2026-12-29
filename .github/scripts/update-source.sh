@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo="https://github.com/sozercan/helio"
-icon="https://raw.githubusercontent.com/sozercan/helio/main/App/Helio/Assets.xcassets/appIcons/iconStandard.appiconset/iconStandard.png"
-tint="F5A623"
-description="Helio is a privacy-focused, open-source Reddit client for iOS and Mac. No analytics, no tracking, no ads. Sign in with your Reddit account; no API key is needed. Sideloaded builds can't use iCloud, so data stays on the device."
-
 while [ $# -gt 0 ]; do
   case "$1" in
     --source) source_file="$2" ;;
@@ -19,37 +14,6 @@ while [ $# -gt 0 ]; do
 done
 : "${source_file:?--source is required}" "${metadata_file:?--metadata is required}"
 : "${url:?--url is required}" "${size:?--size is required}" "${notes_file:?--notes is required}"
-
-bundle_id=$(jq -r .bundleIdentifier "$metadata_file")
-
-if [ -f "$source_file" ]; then
-  source_json=$(cat "$source_file")
-else
-  source_json=$(jq -n --arg id "$bundle_id" --arg repo "$repo" --arg icon "$icon" \
-    --arg tint "$tint" --arg description "$description" '{
-    name: "Helio",
-    identifier: "\($id).source",
-    subtitle: "Privacy-focused Reddit client",
-    description: $description,
-    iconURL: $icon,
-    website: $repo,
-    tintColor: $tint,
-    apps: [{
-      name: "Helio",
-      bundleIdentifier: $id,
-      developerName: "Sertac Ozercan",
-      subtitle: "Privacy-focused Reddit client",
-      localizedDescription: $description,
-      iconURL: $icon,
-      tintColor: $tint,
-      category: "social",
-      screenshots: [],
-      versions: [],
-      appPermissions: {entitlements: [], privacy: {}}
-    }],
-    news: []
-  }')
-fi
 
 updated=$(jq --slurpfile meta "$metadata_file" --rawfile notes "$notes_file" --arg url "$url" \
   --argjson size "$size" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
@@ -70,5 +34,5 @@ updated=$(jq --slurpfile meta "$metadata_file" --rawfile notes "$notes_file" --a
             minOSVersion: $m.minOSVersion
           }] + [.versions[] | select(.version != $m.version)]
       end)
-' <<<"$source_json")
+' "$source_file")
 printf '%s\n' "$updated" > "$source_file"

@@ -267,7 +267,7 @@ struct RelayoutTests {
     post.setupHelioData(contentWidth: 400, theme: theme, fetchAvatar: false)
     let rowPlayer = YouTubePlayer(source: .video(id: "abc"))
     let thumbnail = try #require(URL(string: "https://i.ytimg.com/vi/abc/hqdefault.jpg"))
-    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: .widescreen, thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer, author: "", authorURL: thumbnail))
+    post.helioData?.extractedMediaForcedNormal = .yt(YTMediaExtracted(videoID: "abc", size: .widescreen, thumbnailURL: thumbnail, thumbnailRequest: ImageRequest(url: thumbnail), player: rowPlayer))
     let page = PageYouTubePlayer()
     let otherPage = PageYouTubePlayer()
     func player(_ owner: PageYouTubePlayer, width: Double) throws -> YouTubePlayer? {
@@ -344,7 +344,6 @@ struct RelayoutTests {
     let post = Post(data: data, contentWidth: 500, theme: theme, fetchAvatar: false)
     let inRow = try #require(post.helioData?.crosspostOriginal?.helioData)
     #expect(!inRow.postDimensions.compact)
-    #expect(inRow.postDimensions == inRow.postDimensionsForcedNormal)
 
     post.relayout(contentWidth: 600, theme: theme)
     #expect(!inRow.postDimensions.compact)

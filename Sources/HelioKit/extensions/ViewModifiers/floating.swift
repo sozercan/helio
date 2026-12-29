@@ -1,4 +1,3 @@
-import Defaults
 import Foundation
 import SwiftUI
 
@@ -16,7 +15,7 @@ struct FloatingModifier: ViewModifier {
 
   private func themedBackground(_ content: Content) -> some View {
     content
-      .background(ThemedForegroundRawBG(shape: Capsule(style: .continuous), theme: selectedTheme.general.floatingPanelsBG, shadowStyle: .drop(color: .black.opacity(0.33), radius: 16, x: 0, y: 12)).allowsHitTesting(false))
+      .background(ThemedForegroundRawBG(shape: Capsule(style: .continuous), theme: selectedTheme.general.floatingPanelsBG).allowsHitTesting(false))
       .overlay {
         Capsule(style: .continuous)
           .stroke(Color.primary.opacity(0.05), lineWidth: 0.5)

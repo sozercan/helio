@@ -1,4 +1,3 @@
-import Defaults
 import SwiftUI
 
 struct CommentLinkFull: View {
@@ -8,8 +7,6 @@ struct CommentLinkFull: View {
   var arrowKinds: [ArrowKind]
   var parent: ThingID?
   var depth: Int
-  @State private var loadMoreLoading = false
-  @State private var id = UUID().uuidString
   @Environment(\.useTheme) private var selectedTheme
 
   var body: some View {
@@ -32,7 +29,7 @@ struct CommentLinkFull: View {
       VStack {
         HStack {
           Image(systemName: "plus.message.fill")
-          Text(loadMoreLoading ? "Just a sec..." : "View full conversation")
+          Text("View full conversation")
         }
         .allowsHitTesting(false)
         .padding(.vertical, 12)
@@ -52,8 +49,5 @@ struct CommentLinkFull: View {
         nav.to(.post(post), from: navPlace)
       }
     }
-    .allowsHitTesting(!loadMoreLoading)
-    .opacity(loadMoreLoading ? 0.5 : 1)
-    .id(id)
   }
 }

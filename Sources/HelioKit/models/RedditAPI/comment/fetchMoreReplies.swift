@@ -39,7 +39,6 @@ extension RedditAPI {
   }
 
   struct MoreRepliesResponseJSON: Codable {
-    let errors: [String]?
     let data: MoreRepliesResponseThings?
   }
 

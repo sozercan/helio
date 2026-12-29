@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import YouTubePlayerKit
 
 struct PreviewLink: View {
   var url: URL

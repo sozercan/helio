@@ -3,7 +3,7 @@ import SwiftUI
 import SwiftyUI
 import UIKit
 
-struct PrependTag: Hashable, Equatable {
+struct PrependTag {
   let label: String
   let bgColor: UIColor
   let textColor: UIColor
@@ -98,7 +98,7 @@ private func titleColored(_ attrString: NSAttributedString, title: String, color
 
 struct Prepend: UIViewRepresentable, Equatable {
   static func == (lhs: Prepend, rhs: Prepend) -> Bool {
-    lhs.attrString === rhs.attrString && lhs.title == rhs.title && lhs.size == rhs.size && lhs.color == rhs.color && lhs.fontWeight == rhs.fontWeight
+    lhs.attrString === rhs.attrString && lhs.title == rhs.title && lhs.size == rhs.size && lhs.color == rhs.color
   }
 
   final class Coordinator {
@@ -107,7 +107,6 @@ struct Prepend: UIViewRepresentable, Equatable {
 
   var attrString: NSAttributedString
   var title: String
-  var fontWeight: UIFont.Weight
   var color: UIColor
   var size: CGSize
 
