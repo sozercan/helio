@@ -109,10 +109,6 @@ extension Post {
       self.helioData?.titleAttr = createTitleTagsAttrString(titleTheme: theme.postLinks.theme.titleText, postData: data, textColor: theme.postLinks.theme.titleText.color.uiColor(), uncoloredFlair: theme.postLinks.theme.titleFlair, dynamicTypeSize: textSize)
       self.helioData?.layoutTitleStyle = theme.postLinks.theme.titleStyle
 
-      if fetchLinkMetadata, case let .hosted(video) = helioData?.extractedMedia, video.provider == .streamable, video.shouldResolve() {
-        resolveHostedVideo(video)
-      }
-
       if updateAvatarFamily {
         Task(priority: .utility) {
           await RedditAPI.shared.updatePostsWithAvatar(posts: Self.avatarSubjects(for: [self]), avatarSize: theme.postLinks.theme.badge.avatar.size)

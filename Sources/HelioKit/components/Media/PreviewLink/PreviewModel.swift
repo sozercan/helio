@@ -26,26 +26,20 @@ final class PreviewModel: Equatable {
     return cache
   }()
 
-  static func shared(_ url: URL, compact: Bool, fetch: Bool = true) -> PreviewModel {
+  static func shared(_ url: URL, compact: Bool) -> PreviewModel {
     let key = "\(compact ? "c" : "n")|\(url.absoluteString)" as NSString
     if let model = instances.object(forKey: key) {
-      if fetch {
-        model.loadIfNeeded()
-      }
       return model
     }
-    let model = PreviewModel(url, compact: compact, sharedKey: key, fetch: fetch)
+    let model = PreviewModel(url, compact: compact, sharedKey: key)
     instances.setObject(model, forKey: key)
     return model
   }
 
-  private init(_ url: URL, compact: Bool, sharedKey: NSString? = nil, fetch: Bool = true) {
+  private init(_ url: URL, compact: Bool, sharedKey: NSString? = nil) {
     self.previewURL = url
     self.sharedKey = sharedKey
     self.compact = compact
-    if fetch {
-      loadIfNeeded()
-    }
   }
 
   private let compact: Bool

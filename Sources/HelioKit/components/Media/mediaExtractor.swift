@@ -95,7 +95,7 @@ extension MediaExtractedType {
     return switch video.state {
     case .unresolved, .resolving: self
     case let .ready(sharedVideo): .video(sharedVideo)
-    case .failed: .link(PreviewModel.shared(video.pageURL, compact: false, fetch: false))
+    case .failed: .link(PreviewModel.shared(video.pageURL, compact: false))
     }
   }
 
@@ -319,7 +319,7 @@ private func extractLink(_ data: PostData, compact: Bool, fetchLinkMetadata: Boo
   }
 
   if isRedditPath || data.post_hint == "link" || !data.domain.isEmpty, let linkURL = URL(string: linkedURL) {
-    return .link(PreviewModel.shared(linkURL, compact: compact, fetch: fetchLinkMetadata))
+    return .link(PreviewModel.shared(linkURL, compact: compact))
   }
 
   return nil
