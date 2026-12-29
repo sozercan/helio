@@ -42,6 +42,7 @@ Helio ships as a Swift package (`HelioKit`) wrapped by a thin Xcode app shell (`
   - `QuickActionTests` uses `@Suite(.serialized)` and `@MainActor` because tab switches on the `Nav` instances they build finish on the main actor.
   - `CredentialStoreMutationTests` uses synchronous, non-async helpers so shared `Defaults` mutations are always restored before any suspension point where another test could observe them.
   - `AccountListSyncAuthorizationTests.CommitGate` pauses only the private Core Data context queue (never the UI actor). Its 60-second deadline is strictly a deadlock guard—not a performance assertion—sized to tolerate parallel CI suites initializing keychain or Core Data on the UI actor.
+  - `WebHTMLMetadataTests.completePrefixCancelsAnUnfinishedTransfer` gives its request a 120-second timeout and itself a 60-second deadline for the same reason: on a busy CI machine the whole suite can stall for 30 seconds, longer than the app's 15-second request timeout.
   - `CredentialAuthorizationLeaseTests.Gate` coordinates lease contention via explicit condition events with a 0.25s guard window (during which a broken check-then-commit implementation would complete invalidation while a real lease blocks it), runs deliberate lock contention on a raw `Thread` instead of a Swift cooperative executor worker (preventing pool starvation and deadlocks on small CI pools), and forbids any suspension between `gate.attemptMutation()` and the synchronous UI-owned invalidation.
 
 ### 5. Performance Benchmark Harness (`Tools/perf`)

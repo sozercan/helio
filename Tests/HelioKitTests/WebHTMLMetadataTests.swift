@@ -52,17 +52,17 @@ struct WebHTMLMetadataTests {
     let session = streamingSession()
     let (stops, continuation) = AsyncStream<Void>.makeStream()
     PreviewStreamProtocol.stopped.withLock { $0 = continuation }
-    let timeout = Task {
-      try await Task.sleep(for: .seconds(5))
+    let deadline = Task {
+      try await Task.sleep(for: .seconds(60))
       continuation.finish()
       session.invalidateAndCancel()
     }
     defer {
-      timeout.cancel()
+      deadline.cancel()
       PreviewStreamProtocol.stopped.withLock { $0 = nil }
       session.invalidateAndCancel()
     }
-    let meta = await WebHTMLMetadata.fetchBounded(url: url, session: session)
+    let meta = await WebHTMLMetadata.fetchBounded(url: url, session: session, timeout: 120)
     #expect(meta?.url == "https://example.test/early")
     var iterator = stops.makeAsyncIterator()
     let stopped: Void? = await iterator.next()

@@ -631,12 +631,12 @@ struct DeferredLinkPreviewTests {
     let video = try #require(hostedVideo(post))
     await post.resolveHostedVideo(video) { _ in .failed(.transport) }.value
     let failed = try #require(hostedVideo(post))
-    guard case .failed(.transport, _) = failed.state, case .link = post.helioData?.extractedMedia?.shown else {
+    guard case let .failed(.transport, failedAt) = failed.state, case .link = post.helioData?.extractedMedia?.shown else {
       Issue.record("expected the page's link while the video can't load")
       return
     }
-    #expect(!failed.shouldResolve())
-    #expect(failed.shouldResolve(at: .now.addingTimeInterval(HostedVideo.retryInterval + 1)))
+    #expect(!failed.shouldResolve(at: failedAt))
+    #expect(failed.shouldResolve(at: failedAt.addingTimeInterval(HostedVideo.retryInterval + 1)))
 
     post.relayout(contentWidth: 900, theme: defaultTheme)
     #expect(hostedVideo(post) == failed)
