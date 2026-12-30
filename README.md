@@ -74,7 +74,7 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
 
 **Every screen size**
 - iPad and Mac show the subreddits sidebar, the feed and the open post side by side, and open posts and subreddits in their own windows.
-- On an unfolded iPhone Duo, the feed and the post sit on either side of the hinge, with a divider you can drag. In landscape, turn on **Single View** in the feed’s **Filter and view options** menu to open posts full width. With two windows side by side, each one gets the single-screen layout.
+- On an unfolded iPhone Duo, the feed and the post sit on either side of the hinge, with a divider you can drag. In landscape, turn on **Single View** in the feed’s **Filter and view options** menu to open posts full width. Fold it partway and the split moves to the fold: side by side when held like a book, feed above post when standing like a laptop. With two windows side by side, each one gets the single-screen layout.
 - The Mac app has a native toolbar and menu bar, keyboard shortcuts, and updates itself.
 
 **Making it yours**

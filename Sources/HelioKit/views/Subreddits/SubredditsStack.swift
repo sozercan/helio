@@ -19,7 +19,7 @@ struct SubredditsStack: View {
   }
 
   @State private var layout = SplitLayout(sizeClass: nil, frame: .zero, division: nil)
-  @State private var panesWidth: CGFloat = 0
+  @State private var panesFrame: CGRect = .zero
   @State private var lastFrame = FrameBox()
 
   init(router: Router) {
@@ -54,6 +54,7 @@ struct SubredditsStack: View {
     }
     .onChange(of: horizontalSizeClass) { updateLayout() }
     .onChange(of: windowMetrics.divisionFrame) { updateLayout() }
+    .onChange(of: windowMetrics.divisionActive) { updateLayout() }
     .onChange(of: duoSingleView) { updateLayout() }
     .onChange(of: currentLayout.showsColumns, initial: true) { _, showsColumns in
       router.showsPostBesideFeed = showsColumns
@@ -74,12 +75,12 @@ struct SubredditsStack: View {
 
   private func updateLayout() {
     let frame = lastFrame.frame
-    let next = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame, duoSingleView: duoSingleView)
+    let next = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame, folded: windowMetrics.divisionActive, duoSingleView: duoSingleView)
     if next != layout {
       layout = next
     }
-    if next.usesPanes, panesWidth != frame.width {
-      panesWidth = frame.width
+    if next.usesPanes, panesFrame != frame {
+      panesFrame = frame
     }
   }
 
@@ -118,21 +119,29 @@ struct SubredditsStack: View {
   private static let panesCoordinateSpace = "duo-split-panes"
 
   private func panes(_ layout: SplitLayout) -> some View {
-    let totalWidth = panesWidth
+    let totalWidth = panesFrame.width
     let share: CGFloat? = savedDuoFeedShare > 0 ? CGFloat(savedDuoFeedShare) : nil
     let settledFeedWidth = DuoSplitDividerGeometry.resolvedFeedWidth(
       savedShare: share,
       totalWidth: totalWidth,
       defaultWidth: layout.feedPaneWidth,
     )
-    let canResize = DuoSplitDividerGeometry.canResize(totalWidth: totalWidth)
+    let canResize = layout.fold == nil && DuoSplitDividerGeometry.canResize(totalWidth: totalWidth)
     let fallbackBase = DuoSplitDividerGeometry.availablePaneWidth(totalWidth: totalWidth) / 2
     let baseWidth = settledFeedWidth ?? fallbackBase
-    return HStack(spacing: 0) {
+    let stacked = layout.stacksPanes
+    let arrangement = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+    return arrangement {
       feedPane
-        .environment(\.paneHingeEdges, .trailing)
-        .frame(width: settledFeedWidth)
-      if canResize {
+        .environment(\.paneHingeEdges, stacked ? [] : .trailing)
+        .frame(
+          width: stacked ? nil : layout.fold?.feedLength ?? settledFeedWidth,
+          height: stacked ? layout.fold?.feedLength : nil,
+        )
+      if let fold = layout.fold {
+        Divider()
+          .frame(width: stacked ? nil : fold.gap, height: stacked ? fold.gap : nil)
+      } else if canResize {
         DuoSplitPaneDivider(
           baseWidth: baseWidth,
           totalWidth: totalWidth,
@@ -144,7 +153,7 @@ struct SubredditsStack: View {
         Divider()
       }
       postColumn(layout)
-        .environment(\.paneHingeEdges, .leading)
+        .environment(\.paneHingeEdges, stacked ? [] : .leading)
         .environment(\.horizontalSizeClass, .compact)
     }
     .coordinateSpace(name: Self.panesCoordinateSpace)
@@ -275,6 +284,17 @@ struct SplitLayout: Equatable {
   let measured: Bool
   let hingeFeedWidth: CGFloat?
   let hingeWidth: CGFloat
+  let fold: Fold?
+
+  struct Fold: Equatable {
+    let axis: Axis
+    let feedLength: CGFloat
+    let gap: CGFloat
+  }
+
+  var stacksPanes: Bool {
+    fold?.axis == .vertical
+  }
 
   var feedPaneWidth: CGFloat? {
     hingeFeedWidth.map { min($0 + hingeWidth / 2, Self.idealFeedWidth) }
@@ -284,15 +304,24 @@ struct SplitLayout: Equatable {
     showsColumns && !usesPanes
   }
 
-  init(sizeClass: UserInterfaceSizeClass?, frame: CGRect, division: CGRect?, duoSingleView: Bool = false) {
+  init(sizeClass: UserInterfaceSizeClass?, frame: CGRect, division: CGRect?, folded: Bool = false, duoSingleView: Bool = false) {
     let width = frame.width
     let measured = width > 0
     self.measured = measured
-    let division = division.flatMap { $0.height > $0.width ? $0 : nil }
-    let hinge = division.flatMap { measured && $0.minX > frame.minX && $0.maxX < frame.maxX ? $0 : nil }
-    supportsDuoSingleView = hinge != nil && width > frame.height
+    let column = division.flatMap { $0.height > $0.width ? $0 : nil }
+    let hinge = column.flatMap { measured && $0.minX > frame.minX && $0.maxX < frame.maxX ? $0 : nil }
+    fold = if !folded {
+      nil
+    } else if let hinge {
+      Fold(axis: .horizontal, feedLength: hinge.minX - frame.minX, gap: hinge.width)
+    } else if let division, column == nil, division.minY > frame.minY, division.maxY < frame.maxY {
+      Fold(axis: .vertical, feedLength: division.minY - frame.minY, gap: division.height)
+    } else {
+      nil
+    }
+    supportsDuoSingleView = hinge != nil && fold == nil && width > frame.height
     let singleView = supportsDuoSingleView && duoSingleView
-    usesPanes = !singleView && (measured ? hinge != nil : division != nil)
+    usesPanes = !singleView && (fold != nil || (measured ? hinge != nil : column != nil))
     showsColumns = !singleView && (usesPanes || (sizeClass != .compact && (!measured || width >= Self.minFeedWidth + Self.minPostWidth)))
     fitsSidebar = showsColumns && !usesPanes && (!measured || width >= Self.sidebarWidth + Self.idealFeedWidth + Self.minPostWidth)
     hingeFeedWidth = hinge.map { $0.minX - frame.minX }
