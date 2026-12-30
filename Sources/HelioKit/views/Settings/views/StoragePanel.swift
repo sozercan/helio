@@ -165,14 +165,7 @@ struct StoragePanel: View {
   }
 
   func clearCache() {
-    do {
-      let dataCache = try DataCache(name: imageDataCacheName)
-      dataCache.flush()
-    } catch {
-      cacheLogger.error("Could not flush the image cache \(error.localizedDescription, privacy: .private)")
-    }
-
-    Nuke.ImageCache.shared.removeAll()
+    ImagePipeline.shared.clearCaches()
 
     Nuke.DataLoader.sharedUrlCache.removeAllCachedResponses()
 
