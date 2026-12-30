@@ -13,6 +13,7 @@ struct PostContent: View, Equatable {
   var forceCollapse: Bool = false
   var recordReadHistory: Bool = true
   @State private var collapsed = false
+  @State private var mediaExpanded = false
   @State private var showSpoiler = false
   @State private var shouldOfferInlineTranslation = false
   @State private var youTubePlayer = PageYouTubePlayer()
@@ -23,6 +24,7 @@ struct PostContent: View, Equatable {
   @Environment(\.contentWidth) private var contentWidth
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.contentTypeSize) private var contentTypeSize
+  @Environment(\.isBesideFeedPane) private var isBesideFeedPane
 
   @Environment(\.navPlace) private var navPlace
 
@@ -76,6 +78,10 @@ struct PostContent: View, Equatable {
     PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
   }
 
+  private var mediaStrip: PostMediaStrip.Summary? {
+    isBesideFeedPane && helioData.rowShowsMedia && !mediaExpanded ? PostMediaStrip.Summary(helioData.extractedMedia) : nil
+  }
+
   @ViewBuilder
   private func details(_ data: PostData) -> some View {
     let postsTheme = selectedTheme.posts
@@ -100,7 +106,12 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let layout = post.pageLayout(on: surface, theme: selectedTheme) {
+                if let mediaStrip, mediaVeil == nil {
+                  PostMediaStrip(summary: mediaStrip) {
+                    withAnimation(.smooth) { mediaExpanded = true }
+                  }
+                  .frame(width: getPostContentWidth(contentWidth: contentWidth, theme: selectedTheme))
+                } else if let layout = post.pageLayout(on: surface, theme: selectedTheme) {
                   if let pageMedia = layout.media {
                     let extractedMedia = youTubePlayer.owning(pageMedia)
                     let feedTheme = selectedTheme.postLinks.theme

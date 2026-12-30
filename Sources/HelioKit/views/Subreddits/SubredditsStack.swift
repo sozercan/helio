@@ -177,6 +177,7 @@ struct SubredditsStack: View {
       Group {
         if let post = router.postColumn.first {
           RouterDestinationView(dest: post, place: .posts(.post))
+            .environment(\.isBesideFeedPane, layout.usesPanes)
             .id(post.route)
             .hidesNavigationBarOnMac(layout.showsColumns)
             .closesWebPage(post, router: router)

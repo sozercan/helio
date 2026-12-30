@@ -18,6 +18,7 @@ class PostHelioData: Equatable {
   var postDimensions: PostDimensions = .zero
   var surface: PostSurface?
   var layoutCompact: Bool?
+  private(set) var rowShowsMedia = false
   var layoutDynamicTypeSize: DynamicTypeSize?
   var layoutTitleStyle: PostLinkTheme.TitleStyle?
   var titleAttr: NSAttributedString?
@@ -50,6 +51,12 @@ class PostHelioData: Equatable {
 
   func isCompact(on surface: PostSurface) -> Bool {
     !surface.alwaysLarge && layout == .compact
+  }
+
+  func rowAppeared(showingMedia: Bool) {
+    if rowShowsMedia != showingMedia {
+      rowShowsMedia = showingMedia
+    }
   }
 
   func updateHostedVideo(_ video: HostedVideo) {

@@ -29,6 +29,7 @@ struct PostLink: View, Equatable {
         veil: veil,
       )
       .equatable()
+      .onAppear { rowAppeared(showingMedia: false) }
     } else {
       PostLinkNormal(
         post: post,
@@ -41,6 +42,14 @@ struct PostLink: View, Equatable {
         veil: veil,
       )
       .equatable()
+      .onChange(of: ObjectIdentifier(helioData), initial: true) { rowAppeared(showingMedia: veil == nil) }
+      .onChange(of: veil) { rowAppeared(showingMedia: veil == nil) }
+    }
+  }
+
+  private func rowAppeared(showingMedia: Bool) {
+    if !secondary {
+      helioData.rowAppeared(showingMedia: showingMedia)
     }
   }
 }
