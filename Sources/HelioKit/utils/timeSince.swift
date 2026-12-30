@@ -2,7 +2,7 @@ import Foundation
 
 func timeSince(_ timestamp: Int) -> String {
   let currentTime = Int(Date().timeIntervalSince1970)
-  let timeInterval = currentTime - timestamp
+  let timeInterval = max(0, currentTime - timestamp)
 
   let minute = 60
   let hour = minute * 60
@@ -31,7 +31,7 @@ func absoluteTimestamp(_ timestamp: Int, locale: Locale = .current, timeZone: Ti
 }
 
 func spokenTimeSince(_ timestamp: Int) -> String {
-  let timeInterval = Int(Date().timeIntervalSince1970) - timestamp
+  let timeInterval = max(0, Int(Date().timeIntervalSince1970) - timestamp)
   let minute = 60
   let hour = minute * 60
   let day = hour * 24

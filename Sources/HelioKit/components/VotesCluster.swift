@@ -146,7 +146,7 @@ struct VotesClusterInfo: View {
         if likeRatio != nil, let ratio = likeRatio {
           HStack(spacing: 1) {
             Image(systemName: "face.smiling")
-            Text(String(Int(ratio * 100)) + "%")
+            Text("\(Int((ratio * 100).rounded()))%")
           }
           .fontSize(12, .medium)
           .foregroundStyle(theme.posts.badge.neutralScoreColor)

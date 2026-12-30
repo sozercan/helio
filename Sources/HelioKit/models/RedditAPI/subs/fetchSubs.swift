@@ -5,6 +5,7 @@ extension RedditAPI {
   func fetchAllSubs(account: RedditCredential) async -> Result<[SubredditData], RequestFailure> {
     var subs: [SubredditData] = []
     var after: String?
+    var cursors: Set<String> = []
     repeat {
       let result: PageResult<SubredditData> = await fetchPage("\(RedditAPI.redditApiURLBase)/subreddits/mine/subscriber.json", params: FetchSubsPayload(limit: 100, after: after), account: account)
       switch result {
@@ -12,6 +13,9 @@ extension RedditAPI {
         guard page.skipped == 0 else { return .failure(.unreadable) }
         subs += page.items
         after = page.after.flatMap { $0.isEmpty ? nil : $0 }
+        if let after, !cursors.insert(after).inserted {
+          return .failure(.unreadable)
+        }
       case let .failure(error):
         Logger(subsystem: "com.sertacozercan.helio", category: "AccountListSync")
           .error("Failed to fetch subscriptions: \(error.logKind, privacy: .public)")

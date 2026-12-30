@@ -4,6 +4,7 @@ import SwiftUI
 struct GeneralPanel: View {
   @Default(.BehaviorDefSettings) private var behavior
   @Default(.GeneralDefSettings) private var general
+  @Default(.indexSubredditsInSpotlight) private var indexSubredditsInSpotlight
   @Environment(\.useTheme) private var theme
   #if targetEnvironment(macCatalyst)
     @Bindable private var macUpdater = MacUpdater.shared
@@ -34,11 +35,11 @@ struct GeneralPanel: View {
         }
 
         Section {
-          Toggle("Show subscriptions in Spotlight", isOn: Binding(get: { Defaults[.indexSubredditsInSpotlight] }, set: { enabled in
-            Defaults[.indexSubredditsInSpotlight] = enabled
-            SpotlightSync.shared.refreshFromStore()
-          }))
-          .settingID(.showSubscriptionsInSpotlight)
+          Toggle("Show subscriptions in Spotlight", isOn: $indexSubredditsInSpotlight)
+            .onChange(of: indexSubredditsInSpotlight) {
+              SpotlightSync.shared.refreshFromStore()
+            }
+            .settingID(.showSubscriptionsInSpotlight)
         } footer: {
           Text("Lets you find your subscribed subreddits from Spotlight search. The index stays on this device.")
         }

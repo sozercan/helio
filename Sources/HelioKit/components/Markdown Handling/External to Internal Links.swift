@@ -86,7 +86,7 @@ class MarkdownUtil {
     )
 
     processedText = processedText.replacingOccurrences(
-      of: "(?<!\\S)(/?u/\\w+)\\b",
+      of: "(?<!\\S)(/?u/[\\w-]+)",
       with: "[$1](helioapp://$1)",
       options: [.regularExpression, .caseInsensitive],
     )

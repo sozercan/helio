@@ -170,7 +170,8 @@ enum CommentSwipe: String, SwipeAction {
         comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
     case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
-        UIPasteboard.general.string = comment.data?.body.plainText ?? ""
+        guard let text = comment.data?.body.plainText else { return }
+        UIPasteboard.general.string = text
       }
     case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, context in
         _ = await comment.del(account: context.account?.credential)

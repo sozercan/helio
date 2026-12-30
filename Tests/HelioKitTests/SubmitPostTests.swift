@@ -10,6 +10,7 @@ struct SubmitPostTests {
   @Test func requiresATitleAndWhatTheKindNeeds() {
     #expect(body(.text, url: "https://ignored.example") == .text("body"))
     #expect(body(.text, title: "   ") == nil)
+    #expect(body(.link, url: "HTTPS://example.com") == .link("HTTPS://example.com"))
     #expect(body(.text, title: String(repeating: "a", count: 301)) == nil)
     #expect(body(.link, url: "not a url") == nil)
     #expect(body(.link, url: " https://example.com ") == .link("https://example.com"))

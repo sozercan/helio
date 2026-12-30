@@ -14,20 +14,17 @@ struct SubredditRulesTab: View {
         .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
         .onAppear {
           Task(priority: .userInitiated) {
-            if let newData = await subreddit.fetchRules(account: account?.credential) {
-              withAnimation {
-                data = newData
-              }
-            }
+            let newData = await subreddit.fetchRules(account: account?.credential)
             withAnimation {
+              data = newData
               loading = false
             }
           }
         }
     } else {
-      if let data, let rules = data.rules {
+      if let rules = data?.rules, !rules.isEmpty {
         Section {
-          ForEach(Array(rules.enumerated()), id: \.element.short_name) { i, rule in
+          ForEach(Array(rules.enumerated()), id: \.offset) { i, rule in
             HStack(alignment: .top, spacing: 12) {
               Text(String(i + 1))
                 .frame(width: 24, height: 24)
@@ -48,8 +45,17 @@ struct SubredditRulesTab: View {
             .multilineTextAlignment(.leading)
           }
         }
-      } else {
+      } else if data != nil {
         Text("This sub doesn't have any rules")
+      } else {
+        ContentUnavailableView {
+          Label("Couldn't load the rules", systemImage: "exclamationmark.triangle")
+        } actions: {
+          Button("Try Again") {
+            withAnimation { loading = true }
+          }
+        }
+        .listRowBackground(Color.clear)
       }
     }
   }

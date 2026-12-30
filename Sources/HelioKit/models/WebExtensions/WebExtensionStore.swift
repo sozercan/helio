@@ -96,8 +96,8 @@ final class WebExtensionStore {
     let id = UUID().uuidString
     let ext = ManagedWebExtension(id: id, name: Self.displayName(manifest: manifest, folder: source), version: manifest["version"] as? String, isEnabled: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    try FileManager.default.copyItem(at: source, to: folder(of: ext))
     do {
+      try FileManager.default.copyItem(at: source, to: folder(of: ext))
       try save(extensions + [ext])
     } catch {
       try? FileManager.default.removeItem(at: folder(of: ext))
