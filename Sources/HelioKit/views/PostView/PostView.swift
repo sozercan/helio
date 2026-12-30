@@ -40,7 +40,11 @@ struct PostView: View, Equatable {
   }
 
   private func selectSort(_ sort: CommentSortOption) {
+    let changed = sort != session.sort
     session.selectSort(sort, for: post.id)
+    if changed {
+      updatePost()
+    }
   }
 
   private var commentsLoad: CommentsLoad {
@@ -72,12 +76,13 @@ struct PostView: View, Equatable {
     self.highlightID = highlightID
 
     let sort = Self.initialSort(for: post)
+    let awaitsSuggestedSort = Self.awaitsSuggestedSort(for: post)
     #if targetEnvironment(macCatalyst)
       let startHidden = false
     #else
       let startHidden = true
     #endif
-    _kept = State(initialValue: state.keep { PostSession(account: .selected, sort: sort, hideElements: startHidden) })
+    _kept = State(initialValue: state.keep { PostSession(account: .selected, sort: sort, awaitsSuggestedSort: awaitsSuggestedSort, hideElements: startHidden) })
   }
 
   private var surface: PostSurface {
@@ -85,9 +90,18 @@ struct PostView: View, Equatable {
   }
 
   static func initialSort(for post: Post) -> CommentSortOption {
-    let defSettings = CachedDefaults[.PostPageDefSettings]
-    let preferred = CachedDefaults[.CommentsSectionDefSettings].preferredSort
-    return defSettings.perPostSort ? (defSettings.postSorts[post.id] ?? preferred) : preferred
+    let settings = CachedDefaults[.CommentsSectionDefSettings]
+    let suggested = settings.usesSuggestedSort ? post.data?.suggestedSort : nil
+    return savedSort(for: post) ?? suggested ?? settings.preferredSort
+  }
+
+  static func awaitsSuggestedSort(for post: Post) -> Bool {
+    post.data == nil && savedSort(for: post) == nil && CachedDefaults[.CommentsSectionDefSettings].usesSuggestedSort
+  }
+
+  private static func savedSort(for post: Post) -> CommentSortOption? {
+    let settings = CachedDefaults[.PostPageDefSettings]
+    return settings.perPostSort ? settings.postSorts[post.id] : nil
   }
 
   func asyncFetch(refreshing: Bool = false, full: Bool = true, savesCount: Bool = true, proxy: ScrollViewProxy? = nil, takesPrefetch: Bool = false) async {
@@ -102,8 +116,10 @@ struct PostView: View, Equatable {
     }
     let commentID = ignoreSpecificComment ? nil : highlightID
     let prefetch = PostCommentsPrefetch.shared
-    let prefetched = takesPrefetch && !isPreview ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
-    let result = await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full, surface: surface, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    let result = await session.loadThread(commentID: commentID, data: { post.data }, isCurrent: { commentsLoad.isCurrent(request) }, fetch: { sort, again in
+      let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
+      return await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full && !again, surface: surface, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
+    })
     guard commentsLoad.isCurrent(request) else { return }
     let loaded: CommentThread
     switch result {
@@ -228,9 +244,6 @@ struct PostView: View, Equatable {
       .navigationSubtitle(navSubtitle)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), place: navPlace, findInComments: startFinding, setCollapsed: setCollapsed) }
-      .onChange(of: sort) { _ in
-        updatePost()
-      }
       .onChange(of: commentsLoad.loaded) { _, loaded in
         guard loaded, awaitsHighlight, !hideElements else { return }
         awaitsHighlight = false
@@ -460,11 +473,38 @@ final class PostSession {
   @ObservationIgnored private var shownRowIDs: [String: Int] = [:]
   @ObservationIgnored private var savedRowIDs: Set<String> = []
   @ObservationIgnored private(set) var scrolled = false
+  @ObservationIgnored private var awaitsSuggestedSort: Bool
 
-  init(account: ScreenAccount?, sort: CommentSortOption, hideElements: Bool = true) {
+  init(account: ScreenAccount?, sort: CommentSortOption, awaitsSuggestedSort: Bool = false, hideElements: Bool = true) {
     self.account = account
     self.sort = sort
+    self.awaitsSuggestedSort = awaitsSuggestedSort
     self.hideElements = hideElements
+  }
+
+  private func suggestedSort(in data: PostData?) -> CommentSortOption? {
+    guard awaitsSuggestedSort, let suggested = data?.suggestedSort, suggested != sort else { return nil }
+    return suggested
+  }
+
+  func loadThread(
+    commentID: ThingID?,
+    data: () -> PostData?,
+    isCurrent: () -> Bool,
+    fetch: (_ sort: CommentSortOption, _ again: Bool) async -> Result<CommentThread, RequestFailure>,
+  ) async -> Result<CommentThread, RequestFailure> {
+    guard commentID == nil else { return await fetch(sort, false) }
+    if let suggested = suggestedSort(in: data()) {
+      sort = suggested
+    }
+    let first = await fetch(sort, false)
+    guard case .success = first, isCurrent() else { return first }
+    defer { awaitsSuggestedSort = false }
+    guard let suggested = suggestedSort(in: data()) else { return first }
+    let resorted = await fetch(suggested, true)
+    guard case .success = resorted, isCurrent() else { return first }
+    sort = suggested
+    return resorted
   }
 
   func finishLoading(_ failure: RequestFailure? = nil, showsAtOnce: Bool) {
@@ -489,6 +529,7 @@ final class PostSession {
 
   func selectSort(_ option: CommentSortOption, for postID: String) {
     sort = option
+    awaitsSuggestedSort = false
     guard Defaults[.PostPageDefSettings].perPostSort else { return }
     Defaults[.PostPageDefSettings].postSorts[postID] = option
   }

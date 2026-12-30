@@ -4445,6 +4445,28 @@
         }
       }
     },
+    "Use suggested sort" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagene Sortierung verwenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser le tri suggéré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa l'ordinamento suggerito"
+          }
+        }
+      }
+    },
     "Version %@" : {
       "localizations" : {
         "de" : {
