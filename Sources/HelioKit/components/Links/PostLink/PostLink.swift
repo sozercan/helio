@@ -197,6 +197,8 @@ struct PostLinkBG: View, Equatable {
 func isOpenBesideFeed(postID: String, place: NavPlace, in nav: Nav) -> Bool {
   guard place.column == .feed else { return false }
   let router = nav[place.tab]
-  if router.pairedTab != nil { return router.tabSelection?.route.post?.id.bareID == postID }
+  if router.pairedTab != nil {
+    return router.tabSelection?.route.post?.id.bareID == postID
+  }
   return place.tab == .posts && router.showsPostBesideFeed && router.postColumn.first?.route.post?.id.bareID == postID
 }

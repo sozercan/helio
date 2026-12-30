@@ -3,7 +3,9 @@ import MarkdownUI
 import SwiftUI
 
 extension ScreenState {
-  var postPresentation: PostPresentation { keep { PostPresentation() }.model }
+  var postPresentation: PostPresentation {
+    keep { PostPresentation() }.model
+  }
 }
 
 @Observable

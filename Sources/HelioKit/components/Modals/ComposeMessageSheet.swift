@@ -66,10 +66,14 @@ struct ComposeMessageSheet: View {
           VStack(alignment: .leading, spacing: 12) {
             if case let .reply(message) = mode, !preview {
               Text(message.data?.subject ?? String(localized: "Message")).font(.headline)
-              if let author = message.data?.author { Text("u/\(author)").foregroundStyle(.secondary) }
+              if let author = message.data?.author {
+                Text("u/\(author)").foregroundStyle(.secondary)
+              }
               Quotation(text: message.data?.body?.quotationText ?? "", quote: $quote)
             } else {
-              if !subject.isEmpty { Text(subject).font(.headline) }
+              if !subject.isEmpty {
+                Text(subject).font(.headline)
+              }
               DraftPreview(text: text)
             }
           }.frame(maxWidth: .infinity, alignment: .leading)
@@ -81,7 +85,9 @@ struct ComposeMessageSheet: View {
     .interactiveDismissDisabled(sending || !text.isEmpty)
     .coversWindow()
     .onAppear {
-      if case let .new(initial) = mode, recipient.isEmpty { recipient = initial }
+      if case let .new(initial) = mode, recipient.isEmpty {
+        recipient = initial
+      }
     }
   }
 

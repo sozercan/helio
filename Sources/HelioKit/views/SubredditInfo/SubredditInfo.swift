@@ -51,7 +51,9 @@ struct SubredditInfo: View {
           HStack {
             Label(LocalizedStringKey(tab.rawValue), systemImage: tab.symbol)
             Spacer()
-            if selected { Image(systemName: "checkmark") }
+            if selected {
+              Image(systemName: "checkmark")
+            }
           }
           .padding(.horizontal, 16)
           .frame(minHeight: 44)
@@ -143,7 +145,11 @@ struct SubredditInfo: View {
     .themedListBG(theme.lists.bg)
     .navigationBarTitleDisplayMode(.inline)
     .navigationTitle(pane == .activity ? LocalizedStringKey(session.selectedTab.rawValue) : "")
-    .task { if pane != .activity { await load() } }
+    .task {
+      if pane != .activity {
+        await load()
+      }
+    }
   }
 
   private func load() async {

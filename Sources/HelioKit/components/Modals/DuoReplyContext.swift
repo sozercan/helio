@@ -121,7 +121,9 @@ private struct SelectablePassage: UIViewRepresentable {
   let text: String
   @Binding var selection: String
 
-  func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+  func makeCoordinator() -> Coordinator {
+    Coordinator(selection: $selection)
+  }
 
   func makeUIView(context: Context) -> UITextView {
     let view = UITextView()
@@ -137,7 +139,9 @@ private struct SelectablePassage: UIViewRepresentable {
   }
 
   func updateUIView(_ view: UITextView, context: Context) {
-    if view.text != text { view.text = text }
+    if view.text != text {
+      view.text = text
+    }
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
@@ -147,7 +151,10 @@ private struct SelectablePassage: UIViewRepresentable {
 
   final class Coordinator: NSObject, UITextViewDelegate {
     @Binding var selection: String
-    init(selection: Binding<String>) { _selection = selection }
+    init(selection: Binding<String>) {
+      _selection = selection
+    }
+
     func textViewDidChangeSelection(_ textView: UITextView) {
       selection = textView.selectedTextRange.flatMap { textView.text(in: $0) } ?? ""
     }

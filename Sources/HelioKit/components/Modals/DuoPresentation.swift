@@ -56,7 +56,9 @@ private struct DuoPresentation<Item: Identifiable, Sheet: View>: ViewModifier {
     return Binding {
       item?.id == choice.id ? item : nil
     } set: { value in
-      if item?.id == choice.id { item = value }
+      if item?.id == choice.id {
+        item = value
+      }
     }
   }
 

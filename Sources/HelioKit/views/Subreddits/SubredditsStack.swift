@@ -90,8 +90,12 @@ struct SubredditsStack: View {
     let next = SplitLayout(sizeClass: horizontalSizeClass, frame: frame, division: windowMetrics.divisionFrame, folded: windowMetrics.divisionActive, duoSingleView: duoSingleView)
     if next != layout {
       router.transitionPanes(from: layout, to: next)
-      if !next.usesPanes || next.fold != nil { expanded = nil }
-      if !next.usesPanes { source = nil }
+      if !next.usesPanes || next.fold != nil {
+        expanded = nil
+      }
+      if !next.usesPanes {
+        source = nil
+      }
       layout = next
     }
     if next.usesPanes, panesFrame != frame {
@@ -182,25 +186,11 @@ struct SubredditsStack: View {
         Divider()
       }
       if expanded != .feed {
-        Group {
-          if let destination {
-            DuoDetailStack(destination: destination, router: router, place: .posts(.post))
-              .environment(\.duoSource, nil)
-              .environment(\.duoExpand, nil)
-          } else if directory {
-            NavigationStack {
-              feedRoot.ignoresPaneHingeInsets()
-            }
-            .environment(\.navPlace, .posts(.feed))
-            .columnContentWidth()
-          } else {
-            postColumn(layout)
-          }
-        }
-        .environment(\.layoutDirection, direction)
-        .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .trailing : .leading)
-        .environment(\.horizontalSizeClass, .compact)
-        .gesture(PaneTouch(router: router, column: .post))
+        detailPane(layout, destination: destination, directory: directory)
+          .environment(\.layoutDirection, direction)
+          .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .trailing : .leading)
+          .environment(\.horizontalSizeClass, .compact)
+          .gesture(PaneTouch(router: router, column: .post))
       }
     }
     .environment(\.layoutDirection, reversed ? (direction == .leftToRight ? .rightToLeft : .leftToRight) : direction)
@@ -217,19 +207,50 @@ struct SubredditsStack: View {
         source = nil
       }
     }
-    .onChange(of: source) { if source != nil { router.activePane = .post } }
-    .onChange(of: router.activePane) { if expanded == .feed, router.activePane == .post { expanded = nil } }
+    .onChange(of: source) {
+      if source != nil {
+        router.activePane = .post
+      }
+    }
+    .onChange(of: router.activePane) {
+      if expanded == .feed, router.activePane == .post {
+        expanded = nil
+      }
+    }
     .environment(\.duoSwap, stacked || full ? nil : $swapped)
     .environment(\.duoSource, full ? nil : $source)
     .onChange(of: router.feedPanePath.last) {
-      if expanded == .feed { expanded = nil }
+      if expanded == .feed {
+        expanded = nil
+      }
     }
     .onChange(of: router.postColumn.first) { _, post in
       source = nil
-      if expanded == .feed, post != nil { expanded = nil }
-      if expanded == .post, post == nil { expanded = nil }
+      if expanded == .feed, post != nil {
+        expanded = nil
+      }
+      if expanded == .post, post == nil {
+        expanded = nil
+      }
     }
     .coordinateSpace(name: Self.panesCoordinateSpace)
+  }
+
+  @ViewBuilder
+  private func detailPane(_ layout: SplitLayout, destination: DuoDestination?, directory: Bool) -> some View {
+    if let destination {
+      DuoDetailStack(destination: destination, router: router, place: .posts(.post))
+        .environment(\.duoSource, nil)
+        .environment(\.duoExpand, nil)
+    } else if directory {
+      NavigationStack {
+        feedRoot.ignoresPaneHingeInsets()
+      }
+      .environment(\.navPlace, .posts(.feed))
+      .columnContentWidth()
+    } else {
+      postColumn(layout)
+    }
   }
 
   @ViewBuilder
@@ -248,7 +269,9 @@ struct SubredditsStack: View {
     let path = Binding<[NavEntry]>(get: {
       directory ? [] : paired ? router.paneRootPath : router.feedPanePath
     }, set: { path in
-      if directory { return }
+      if directory {
+        return
+      }
       if paired {
         router.paneRootPath = path
       } else if duoDirectory, path.isEmpty, router.feedPanePath.count == 1, !router.pinsPost, !router.postColumn.isEmpty {
@@ -466,7 +489,9 @@ private struct PaneTouch: UIGestureRecognizerRepresentable {
     var column: Router.Column = .feed
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-      if router?.activePane != column { router?.activePane = column }
+      if router?.activePane != column {
+        router?.activePane = column
+      }
       state = .failed
     }
   }

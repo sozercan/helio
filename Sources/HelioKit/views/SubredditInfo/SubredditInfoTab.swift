@@ -29,7 +29,9 @@ struct SubredditInfoTab: View {
   @Environment(\.readingPane) private var pane
   var body: some View {
     if let data = subreddit.data {
-      if pane == .combined { CommunityStats(subreddit: subreddit) }
+      if pane == .combined {
+        CommunityStats(subreddit: subreddit)
+      }
       VStack {
         Text("Description")
           .fontSize(20, .bold)

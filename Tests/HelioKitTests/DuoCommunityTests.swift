@@ -128,7 +128,9 @@ struct DuoCommunityTests {
       }
 
       func updateUIView(_ uiView: UIView, context: Context) {}
-      func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+      func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+      }
     }
 
     @Test(arguments: [true, false])
@@ -181,7 +183,9 @@ struct DuoCommunityTests {
       window.layoutIfNeeded()
       try await Task.sleep(for: .milliseconds(250))
       func lists(_ view: UIView) -> [CGRect] {
-        if view is UICollectionView { return [view.convert(view.bounds, to: host.view)] }
+        if view is UICollectionView {
+          return [view.convert(view.bounds, to: host.view)]
+        }
         return view.subviews.flatMap(lists)
       }
       let frames = lists(host.view)

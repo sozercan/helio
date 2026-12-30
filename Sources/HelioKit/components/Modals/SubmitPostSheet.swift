@@ -40,9 +40,15 @@ struct SubmitPostSheet: View {
             Text("r/\(subreddit)").font(.subheadline).foregroundStyle(.secondary)
             Text(form.title.isEmpty ? String(localized: "Title") : form.title).font(.title3.bold())
             HStack {
-              if let flair = form.flair { Text(flair.text ?? flair.id) }
-              if form.nsfw { Text("NSFW").foregroundStyle(.red) }
-              if form.spoiler { Text("Spoiler") }
+              if let flair = form.flair {
+                Text(flair.text ?? flair.id)
+              }
+              if form.nsfw {
+                Text("NSFW").foregroundStyle(.red)
+              }
+              if form.spoiler {
+                Text("Spoiler")
+              }
             }.font(.caption.bold())
             switch form.kind {
             case .text: DraftPreview(text: form.text)

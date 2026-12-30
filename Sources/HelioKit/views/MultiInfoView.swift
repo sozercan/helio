@@ -47,7 +47,9 @@ struct MultiInfoView: View {
               HStack {
                 Text("r/\(name)")
                 Spacer()
-                if selected { Image(systemName: "checkmark") }
+                if selected {
+                  Image(systemName: "checkmark")
+                }
               }.contentShape(Rectangle())
             }
             .accessibilityAddTraits(selected ? .isSelected : [])

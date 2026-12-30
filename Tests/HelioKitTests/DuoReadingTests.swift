@@ -42,7 +42,9 @@ struct DuoReadingTests {
       window.layoutIfNeeded()
       try await Task.sleep(for: .milliseconds(250))
       func lists(_ view: UIView) -> [CGRect] {
-        if view is UICollectionView { return [view.convert(view.bounds, to: host.view)] }
+        if view is UICollectionView {
+          return [view.convert(view.bounds, to: host.view)]
+        }
         return view.subviews.flatMap(lists)
       }
       let frames = lists(host.view)
@@ -58,9 +60,14 @@ struct DuoReadingTests {
 
     private struct Marker: UIViewRepresentable {
       let view: UIView
-      func makeUIView(context: Context) -> UIView { view }
+      func makeUIView(context: Context) -> UIView {
+        view
+      }
+
       func updateUIView(_ uiView: UIView, context: Context) {}
-      func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? { proposal.replacingUnspecifiedDimensions() }
+      func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIView, context: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
+      }
     }
 
     @Test func renderedPanesFollowTheFoldAndPreserveTheirPrimaryView() async throws {

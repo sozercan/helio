@@ -75,7 +75,9 @@ struct UserView: View {
 
   private func selectSection(_ section: UserListingSection) {
     withAnimation(.easeInOut(duration: 0.2)) {
-      if pane == .details { nav[navPlace.tab].paneDetails = [] }
+      if pane == .details {
+        nav[navPlace.tab].paneDetails = []
+      }
       session.selectedSection = section
     }
   }
@@ -305,7 +307,9 @@ struct UserView: View {
           .transition(.opacity)
         }
 
-        if pane == .details { sectionRows }
+        if pane == .details {
+          sectionRows
+        }
 
         if isCurrentUser, user.data?.is_mod == true {
           navigationRow("Mod Queue", icon: "shield.lefthalf.filled", destination: .modQueue)
@@ -381,7 +385,9 @@ struct UserView: View {
           HStack {
             Label(section.label, systemImage: section.systemImage)
             Spacer()
-            if selected { Image(systemName: "checkmark") }
+            if selected {
+              Image(systemName: "checkmark")
+            }
           }
           .font(.body.weight(selected ? .semibold : .regular))
           .foregroundStyle(selected ? selectedTheme.general.accentColor() : selectedTheme.postLinks.theme.titleText.color())
@@ -399,7 +405,9 @@ struct UserView: View {
   private var activity: some View {
     let section = selectedSection
     return RedditListingFeed(showSubInPosts: true, title: pane == .activity ? section.heading : profileTitle, theme: selectedTheme.lists.bg, fetch: Self.fetcher(for: user, section: section), header: {
-      if pane == .combined { profileHeader }
+      if pane == .combined {
+        profileHeader
+      }
     }, disableSearch: true, source: section, refresher: session.refresher, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, nothingSentText: isCurrentUser ? nil : section.nothingSentText(for: user.name), onRefresh: reloadUserForCurrentAccount)
       .navigationBarTitleDisplayMode(.inline)
       .task(id: selectedTheme.comments.theme.badge.avatar.visible) {

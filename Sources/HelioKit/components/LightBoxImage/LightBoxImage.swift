@@ -219,7 +219,9 @@ struct LightBoxImage: View {
     } second: { split in
       if let post = selectedPost {
         VStack(spacing: 0) {
-          if split.stacked { laptopControls }
+          if split.stacked {
+            laptopControls
+          }
           NavigationStack {
             PostView(post: post, subreddit: post.subreddit, state: discussion.state(for: post.identity))
               .environment(\.duoShowsSource, post.data?.selftext?.isEmpty != false && post.data?.poll_data == nil)
@@ -263,7 +265,11 @@ struct LightBoxImage: View {
                   }
                   .frame(width: 48, height: 48)
                   .clipShape(.rect(cornerRadius: 8))
-                  .overlay { if activeIndex == index { RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2) } }
+                  .overlay {
+                    if activeIndex == index {
+                      RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                    }
+                  }
                 }
                 .id(index)
                 .accessibilityLabel("Image \(pages[index].index + 1) of \(pages[index].count)")
@@ -463,11 +469,15 @@ final class ViewerDiscussion {
   private var screens: [ThingID: ScreenState] = [:]
 
   init(post: ThingID?, state: ScreenState?) {
-    if let post, let state { screens[post] = state }
+    if let post, let state {
+      screens[post] = state
+    }
   }
 
   func state(for id: ThingID) -> ScreenState {
-    if let screen = screens[id] { return screen }
+    if let screen = screens[id] {
+      return screen
+    }
     let screen = ScreenState()
     screens[id] = screen
     return screen

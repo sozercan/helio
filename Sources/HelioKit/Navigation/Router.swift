@@ -97,7 +97,11 @@ class Router {
 
   var paneDetails: [NavEntry] {
     get { Array(entries.dropFirst(paneRootIndex.map { $0 + 1 } ?? 0)) }
-    set { if newValue != paneDetails { fullPath = paneRootPath + newValue } }
+    set {
+      if newValue != paneDetails {
+        fullPath = paneRootPath + newValue
+      }
+    }
   }
 
   var canBrowseDirectory: Bool {
@@ -112,7 +116,9 @@ class Router {
   }
 
   private var primaryCount: Int {
-    if pairedTab != nil, let paneRootIndex { return paneRootIndex + 1 }
+    if pairedTab != nil, let paneRootIndex {
+      return paneRootIndex + 1
+    }
     return pairedTab == .me && showsProfileShortcut ? 1 : 0
   }
 
@@ -206,7 +212,9 @@ class Router {
   }
 
   var canGoBack: Bool {
-    if !parkedPost.isEmpty { return true }
+    if !parkedPost.isEmpty {
+      return true
+    }
     guard firstIsSidebarSelection, let first = fullPath.first else { return !fullPath.isEmpty }
     if case .setting = first.route {
       return fullPath.count > 1
@@ -318,7 +326,9 @@ class Router {
       }
     }
     set {
-      if newValue != compactPath { fullPath = newValue.map(\.dest) }
+      if newValue != compactPath {
+        fullPath = newValue.map(\.dest)
+      }
     }
   }
 

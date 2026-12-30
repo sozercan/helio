@@ -93,7 +93,9 @@ struct DuoTabStack<Root: View>: View {
   private final class Stack {}
 
   private var destination: DuoDestination? {
-    if let entry = router.paneRootPath.last { return DuoDestination(entry: entry, stack: stack) }
+    if let entry = router.paneRootPath.last {
+      return DuoDestination(entry: entry, stack: stack)
+    }
     return router.showsProfileShortcut ? nil : ownProfile
   }
 
@@ -104,9 +106,13 @@ struct DuoTabStack<Root: View>: View {
           .ignoresPaneHingeInsets()
           .injectInTabDestinations(.tab(tab))
           .navigationDestination(isPresented: Binding(get: { split == nil && message != nil }, set: { presented in
-            if !presented, router.pairedTab == nil { message = nil }
+            if !presented, router.pairedTab == nil {
+              message = nil
+            }
           })) {
-            if let message { MessageDetail(message: message) }
+            if let message {
+              MessageDetail(message: message)
+            }
           }
       }
       .columnContentWidth()
@@ -151,8 +157,16 @@ struct DuoTabStack<Root: View>: View {
       }
     }
     .environment(\.screenStack, stack)
-    .onChange(of: router.tabSelection) { if router.tabSelection != nil { message = nil } }
-    .onChange(of: nav.inboxRoute.id) { if tab == .inbox { message = nil } }
+    .onChange(of: router.tabSelection) {
+      if router.tabSelection != nil {
+        message = nil
+      }
+    }
+    .onChange(of: nav.inboxRoute.id) {
+      if tab == .inbox {
+        message = nil
+      }
+    }
     .onChange(of: account?.authorization) { message = nil }
   }
 }
@@ -219,7 +233,9 @@ private struct MessageDetail: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 12) {
           Text(data.subject ?? String(localized: "Message")).font(.headline)
-          if let sender = data.author { Text("u/\(sender)").foregroundStyle(.secondary) }
+          if let sender = data.author {
+            Text("u/\(sender)").foregroundStyle(.secondary)
+          }
           Text((data.body ?? "").inline).textSelection(.enabled)
           if let compose, message.identity.kind == .message, account?.user?.isNamed(data.author) != true {
             Button("Reply", systemImage: "arrowshape.turn.up.left") { compose(.reply(message)) }
