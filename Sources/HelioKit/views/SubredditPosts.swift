@@ -26,11 +26,11 @@ struct SubredditPosts: View, Equatable {
 
   var titleFormatted: String {
     switch subreddit.feed {
-    case .home: "Home"
+    case .home: String(localized: "Home")
     case .forYou: String(localized: "For You")
-    case .popular: "Popular"
-    case .all: "All"
-    case .saved: "Saved"
+    case .popular: String(localized: "Popular")
+    case .all: String(localized: "All")
+    case .saved: String(localized: "Saved")
     case .discover: String(localized: "Discover")
     case let .subreddit(name), let .combined(name): "\(subFeedSettings.showPrefixOnFeedTitle ? "r/" : "")\(subreddit.name ?? name)"
     }

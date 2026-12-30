@@ -3,8 +3,8 @@ import SwiftUI
 struct BigCredBtn<C: View>: View {
   @Binding var nav: [CredentialEditStack.Mode]
   var img: () -> C
-  var title: String
-  var description: String
+  var title: LocalizedStringKey
+  var description: LocalizedStringKey
   var page: CredentialEditStack.Mode
   var recommended: Bool = false
 

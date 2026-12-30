@@ -20,7 +20,7 @@ enum ArrowKind: Equatable {
 
 struct Arrows: View, Equatable {
   static func == (lhs: Arrows, rhs: Arrows) -> Bool {
-    lhs.kind == rhs.kind
+    lhs.kind == rhs.kind && lhs.offset == rhs.offset
   }
 
   var kind: ArrowKind

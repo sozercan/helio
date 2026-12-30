@@ -49,6 +49,7 @@ struct BadgeView: View, Equatable {
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
     lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
+      && lhs.showAuthorOnPostLinks == rhs.showAuthorOnPostLinks && lhs.unseen == rhs.unseen && lhs.usernameColor == rhs.usernameColor && lhs.created == rhs.created && lhs.upvoteRatio == rhs.upvoteRatio && lhs.bylineStyle == rhs.bylineStyle
   }
 
   var avatarRequest: ImageRequest?

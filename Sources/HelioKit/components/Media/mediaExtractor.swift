@@ -262,7 +262,7 @@ func mediaExtractor(compact: Bool, contentWidth: Double, heightLimit: Double = .
     return .imgs([extractSingleImage(data, url: imgURL, size: MediaSize(width: width, height: height), in: space, compactThumbnailsGIFs: true)])
   }
 
-  if VIDEOS_FORMATS.contains(where: { data.url.hasSuffix($0) }), let url = URL(string: data.url) {
+  if let url = URL(string: data.url), VIDEO_EXTENSIONS.contains(url.pathExtension.lowercased()) {
     return .video(SharedVideo.get(url: url, size: videoSize(data, width: nil, height: nil), posterURL: previewPosterURL(data)))
   }
 

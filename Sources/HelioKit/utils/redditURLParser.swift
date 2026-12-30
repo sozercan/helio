@@ -27,11 +27,12 @@ func unwrapRedirectWrapperURL(_ rawUrlString: String) -> String {
     {
       return target
     }
-    if components.path.hasPrefix("/amp/s/") {
-      return "https://" + String(components.path.dropFirst("/amp/s/".count))
+    let path = components.percentEncodedPath
+    if path.hasPrefix("/amp/s/") {
+      return "https://" + String(path.dropFirst("/amp/s/".count))
     }
-    if components.path.hasPrefix("/amp/") {
-      return "https://" + String(components.path.dropFirst("/amp/".count))
+    if path.hasPrefix("/amp/") {
+      return "https://" + String(path.dropFirst("/amp/".count))
     }
   }
 

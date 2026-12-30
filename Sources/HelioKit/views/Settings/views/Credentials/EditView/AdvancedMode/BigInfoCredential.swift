@@ -35,6 +35,7 @@ struct BigInfoCredential: View {
               .brightness(copied ? 0.2 : 0)
               .symbolEffect(.bounce, value: bounce)
           }
+          .accessibilityLabel("Copy")
 
           if let refresh {
             Button {
@@ -62,6 +63,7 @@ struct BigInfoCredential: View {
                 .brightness(refreshed ? 0.2 : 0)
                 .rotationEffect(.degrees(spin ? 360 : 0))
             }
+            .accessibilityLabel("Refresh")
           }
         }
         .fontSize(16, .semibold)

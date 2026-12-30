@@ -1,0 +1,6 @@
+{
+  "name": "helio",
+  "description": "Functional and UI tests. Keeps the services behind push, Photos, Spotlight, web, iCloud and natural language.",
+  "except": ["web", "photos", "store", "search", "icloud"],
+  "keep": ["com.apple.naturallanguaged"]
+}

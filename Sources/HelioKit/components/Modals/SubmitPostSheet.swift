@@ -56,6 +56,7 @@ struct SubmitPostSheet: View {
         case .link:
           Section {
             TextField("https://", text: $form.url)
+              .accessibilityLabel("Link")
               .keyboardType(.URL)
               .textInputAutocapitalization(.never)
               .autocorrectionDisabled()
@@ -69,6 +70,7 @@ struct SubmitPostSheet: View {
                   .scaledToFit()
                   .frame(maxHeight: 240)
                   .clipShape(RoundedRectangle(cornerRadius: 12))
+                  .accessibilityLabel("Change photo")
               } else {
                 Label("Choose a Photo", systemImage: "photo.badge.plus")
               }

@@ -22,9 +22,9 @@ struct SubscribeButton: View {
           } else {
             if subscribed {
               if isSmall {
-                Image(systemName: "checkmark").padding(.horizontal, 5)
+                Image(systemName: "checkmark").padding(.horizontal, 5).accessibilityLabel("Subscribed")
               } else {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
               }
             } else {
               if isSmall {
@@ -50,19 +50,7 @@ struct SubscribeButton: View {
       .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(isSmall ? Color.accentColor.opacity(subscribed ? 0 : 1.5) : .secondary.opacity(subscribed ? 0 : 0.2), lineWidth: 2))
       .brightness(pressing ? -0.1 : 0)
       .contentShape(Rectangle())
-      .onTapGesture {
-        guard !loading, let account else { return }
-        withAnimation(spring) {
-          loading = true
-        }
-        doThisAfter(0.3) {
-          subreddit.subscribeToggle(account: account.credential) {
-            withAnimation(spring) {
-              loading = false
-            }
-          }
-        }
-      }
+      .onTapGesture { toggle() }
       .simultaneousGesture(
         LongPressGesture(minimumDuration: 1)
           .updating($pressing, body: { val, state, transaction in
@@ -70,6 +58,21 @@ struct SubscribeButton: View {
             state = val
           }),
       )
+      .accessibleButton(toggle)
+    }
+  }
+
+  private func toggle() {
+    guard !loading, let account else { return }
+    withAnimation(spring) {
+      loading = true
+    }
+    doThisAfter(0.3) {
+      subreddit.subscribeToggle(account: account.credential) {
+        withAnimation(spring) {
+          loading = false
+        }
+      }
     }
   }
 }

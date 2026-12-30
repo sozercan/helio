@@ -10,6 +10,7 @@ private class RouteRefusalProtocol: URLProtocol, @unchecked Sendable {
     var statusCode: Int
     var contentType: String
     var body: Data
+    var location: String?
   }
 
   static let requests = Mutex<[URLRequest]>([])
@@ -30,7 +31,7 @@ private class RouteRefusalProtocol: URLProtocol, @unchecked Sendable {
       url: reply.url ?? request.url!,
       statusCode: reply.statusCode,
       httpVersion: nil,
-      headerFields: ["Content-Type": reply.contentType],
+      headerFields: ["Content-Type": reply.contentType].merging(reply.location.map { ["Location": $0] } ?? [:]) { $1 },
     )!
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     client?.urlProtocol(self, didLoad: reply.body)
@@ -286,6 +287,105 @@ struct RouteRefusalAndGatedTests {
     #expect(RouteRefusalProtocol.requests.withLock(\.count) == sent)
   }
 
+  private static let warningPage = """
+  <html><body>
+  <form method="post" action="https://old.reddit.com/logout"><input type="hidden" name="uh" value="placeholder-modhash"></form>
+  <form class="pretty-form" action="" method="post">
+  <input type="hidden" name="uh" value="placeholder-modhash"><input type="hidden" name="sr_name" value="GatedTest" />
+  <input type="hidden" name="dest" value="https://old.reddit.com/r/GatedTest/?a=1&amp;b=2" />
+  <button type="submit" name="accept" value="no">no thank you</button>
+  <button type="submit" name="accept" value="yes">continue</button>
+  </form></body></html>
+  """
+
+  @Test func readsOnlyTheWarningFormForThatCommunity() throws {
+    let url = try #require(RedditAPI.contentWarningURL(for: "gatedtest"))
+    #expect(url.absoluteString == "https://old.reddit.com/gated?dest=https%3A%2F%2Fold%2Ereddit%2Ecom%2Fr%2Fgatedtest%2F")
+    #expect(RedditAPI.contentWarningURL(for: "../other") == nil)
+    func form(_ html: String, _ subreddit: String = "gatedtest") -> ContentWarningForm? {
+      ContentWarningForm(html: html, pageURL: url, subreddit: subreddit)
+    }
+    let read = try #require(form(Self.warningPage))
+    #expect(read.url == url)
+    #expect(read.fields == ["uh": "placeholder-modhash", "sr_name": "GatedTest", "dest": "https://old.reddit.com/r/GatedTest/?a=1&b=2", "accept": "yes"])
+    #expect(form(Self.warningPage, "other") == nil)
+    #expect(form(Self.warningPage.replacingOccurrences(of: "value=\"yes\"", with: "value=\"maybe\"")) == nil)
+    #expect(form("<html><form method=\"post\" action=\"/post/login\"><input name=\"user\"></form></html>") == nil)
+    func action(_ action: String) -> URL? {
+      form(Self.warningPage.replacingOccurrences(of: "action=\"\"", with: "action=\"\(action)\""))?.url
+    }
+    #expect(action("/gated?dest=x&amp;y=1") == URL(string: "https://old.reddit.com/gated?dest=x&y=1"))
+    #expect(action("https://example.com/gated") == nil)
+    #expect(action("http://old.reddit.com/gated") == nil)
+  }
+
+  private func acceptWarning(as account: RedditCredential? = nil, page: RouteRefusalProtocol.Response, answer: RouteRefusalProtocol.Response? = nil) async -> (result: Result<Void, RequestFailure>, requests: [URLRequest]) {
+    let session = makeSession { request in
+      request.httpMethod == "POST" ? answer ?? .init(statusCode: 500, contentType: "text/html", body: Data()) : page
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    let result = await api.acceptContentWarning(for: "gatedtest", account: account ?? webAccount())
+    return (result, RouteRefusalProtocol.requests.withLock { $0 })
+  }
+
+  private static func redirect(_ location: String) -> RouteRefusalProtocol.Response {
+    .init(statusCode: 302, contentType: "text/html", body: Data(), location: location)
+  }
+
+  private static let warning = RouteRefusalProtocol.Response(statusCode: 403, contentType: "text/html; charset=UTF-8", body: Data(warningPage.utf8))
+
+  @Test func continuingSendsRedditsFormAsTheAccount() async {
+    let (result, requests) = await acceptWarning(page: Self.warning, answer: Self.redirect("https://old.reddit.com/r/GatedTest/"))
+    #expect(result.failure == nil)
+    #expect(requests.map(\.httpMethod) == ["GET", "POST"])
+    #expect(requests.allSatisfy { $0.url?.host == "old.reddit.com" && $0.url?.path == "/gated" })
+    #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "Cookie") == "reddit_session=placeholder-cookie" && $0.value(forHTTPHeaderField: "Authorization") == nil })
+    #expect(requests.last?.value(forHTTPHeaderField: "Origin") == "https://old.reddit.com")
+  }
+
+  @Test func aWarningAlreadyAcceptedSendsNoForm() async {
+    let (result, requests) = await acceptWarning(page: Self.redirect("/r/gatedtest/"))
+    #expect(result.failure == nil)
+    #expect(requests.count == 1)
+  }
+
+  @Test func anythingButTheWarningFormSendsNothingAndFails() async {
+    let login = await acceptWarning(page: Self.redirect("https://old.reddit.com/login/?dest=x"))
+    #expect(login.result.failure == .notSignedIn)
+    #expect(login.requests.count == 1)
+    let elsewhere = await acceptWarning(page: Self.redirect("https://example.com/r/gatedtest/"))
+    #expect(elsewhere.result.failure == .unreadable)
+    #expect(elsewhere.requests.count == 1)
+    let otherPage = await acceptWarning(page: .init(statusCode: 200, contentType: "text/html", body: Data("<html></html>".utf8)))
+    #expect(otherPage.result.failure == .unreadable)
+    #expect(otherPage.requests.count == 1)
+  }
+
+  @Test func aRefusedFormFails() async {
+    let refused = await acceptWarning(page: Self.warning, answer: .init(statusCode: 403, contentType: "text/html", body: Data("no".utf8)))
+    #expect(refused.result.failure == .status(403))
+    let signedOut = await acceptWarning(page: Self.warning, answer: Self.redirect("https://www.reddit.com/login"))
+    #expect(signedOut.result.failure == .notSignedIn)
+  }
+
+  @MainActor
+  @Test func remembersAnAcceptedWarningPerAccount() {
+    let accepted = AcceptedContentWarnings()
+    let account = ScreenAccount(webAccount())
+    accepted.insert("GatedTest", for: account)
+    #expect(accepted.contains("gatedtest", for: account))
+    #expect(!accepted.contains("other", for: account))
+    #expect(!accepted.contains("gatedtest", for: ScreenAccount(.web("reddit_session=other-placeholder-cookie"))))
+    #expect(!accepted.contains("gatedtest", for: nil))
+  }
+
+  @Test func anAPIKeyAccountCantAcceptAWarningInTheApp() async {
+    let account = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-access-token", refreshToken: "placeholder-grant", expiration: 3600, lastRefresh: Date(), userName: "placeholder_user")
+    let (result, requests) = await acceptWarning(as: account, page: Self.warning)
+    #expect(result.failure == .notSignedIn)
+    #expect(requests.isEmpty)
+  }
+
   @Test func anAccountWithoutASignInFailsAsNotSignedIn() async {
     let session = makeSession { _ in .init(statusCode: 200, contentType: "application/json", body: Data("{}".utf8)) }
     let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
@@ -307,6 +407,15 @@ struct RouteRefusalAndGatedTests {
     } else {
       #expect(subs.value?.map(\.display_name) == ["placeholder_sub"])
     }
+  }
+
+  @Test(.timeLimit(.minutes(1))) func aSubscriptionListThatRepeatsAPageFails() async {
+    let session = makeSession { _ in
+      .init(statusCode: 200, contentType: "application/json", body: Data(#"{"kind":"Listing","data":{"after":"t5_a","children":[]}}"#.utf8))
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    #expect(await api.fetchAllSubs(account: webAccount()).failure == .unreadable)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 2)
   }
 
   @MainActor

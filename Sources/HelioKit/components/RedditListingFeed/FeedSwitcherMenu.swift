@@ -54,6 +54,7 @@ struct FeedTitleMenuLabel: View {
       Image(systemName: "chevron.down")
         .font(large ? .title3.weight(.semibold) : .footnote.weight(.semibold))
         .foregroundStyle(Color.accentColor)
+        .accessibilityHidden(true)
     }
     .accessibilityElement(children: .combine)
     .accessibilityHint("Switch feed")

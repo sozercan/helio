@@ -5,7 +5,6 @@ struct GuidedWaitingScene: View {
   @Binding var scene: CredentialEditAssistantMode.AssistantScene
   @Binding var commonScene: CredentialEditAssistantMode.AssistantCommonScene?
   @State private var state: WaitingState = .start
-  @Environment(\.openURL) private var openURL
 
   enum WaitingState { case lost, start }
 
@@ -38,7 +37,7 @@ struct GuidedWaitingScene: View {
           }
 
         case .lost:
-          Text("You can go back to the tutorial screen again or try the advanced mode, but if you're truly lost, I recommend you to join our Discord server.").fontSize(19, .semibold, design: .serif).opacity(0.85).padding(.bottom, 16)
+          Text("You can go back to the tutorial screen again or try the advanced mode.").fontSize(19, .semibold, design: .serif).opacity(0.85).padding(.bottom, 16)
             .transition(.scaleAndBlur.animation(.spring.delay(0.1)))
         }
 
@@ -60,12 +59,9 @@ struct GuidedWaitingScene: View {
           .transition(.scaleAndBlur.animation(.spring.delay(0.3)))
 
           HelioButton(config: .secondary) {
-            openURL(URL(string: "https://discord.gg/Jw3Syb3nrz")!)
+            nav.append(.advanced)
           } label: {
-            HStack {
-              Image(.discordLogo).size(20)
-              Text("Join the Discord server")
-            }
+            Label("I wanna do it manually", systemImage: "hand.raised.fingers.spread.fill")
           }
           .transition(.scaleAndBlur.animation(.spring.delay(0.4)))
         }

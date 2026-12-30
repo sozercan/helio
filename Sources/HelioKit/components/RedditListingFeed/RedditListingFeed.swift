@@ -19,9 +19,10 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let fetch: FeedItemsManager.ItemsFetchFn
   private let source: AnyHashable?
   private let refresher: FeedRefresher?
+  private let nothingSentText: String?
   @Environment(\.screenAccount) private var account
 
-  init(showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
+  init(showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), nothingSentText: String? = nil, onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
@@ -36,6 +37,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     self.disableSearch = disableSearch
     self.source = source
     self.refresher = refresher
+    self.nothingSentText = nothingSentText
     self.fetch = fetch
     let includesHiddenPosts: @MainActor () -> Bool = { [subreddit] in
       guard let subreddit,
@@ -48,6 +50,10 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, fetchFn: fetch) }
     self._kept = .init(initialValue: state.keep(make))
     self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit?.feed.community), animation: .default)
+  }
+
+  private static var emptyText: String {
+    String(localized: "Nothing around here :(")
   }
 
   @FetchRequest private var filters: FetchedResults<CachedFilter>
@@ -165,7 +171,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                 .id("initial-loading-indicator")
             }
           case .empty:
-            Text("Nothing around here :(")
+            Text(itemsManager.redditSentNothing ? nothingSentText ?? Self.emptyText : Self.emptyText)
+              .multilineTextAlignment(.center)
               .frame(maxWidth: .infinity)
           case .error, .endOfFeed, .items, .onlyHiddenPosts:
             if canvas {
@@ -327,13 +334,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           SubredditInfoToolbarItem(subreddit: sub, community: community, place: navPlace)
         }
       }
-      .relayoutPosts({ itemsManager.entities.compactMap {
-        if case let .post(post) = $0 {
-          post
-        } else {
-          nil
-        }
-      } }, contentWidth: contentWidth, theme: selectedTheme)
+      .relayoutPosts({ itemsManager.feedPosts }, contentWidth: contentWidth, theme: selectedTheme)
       .refreshable { await refetch() }
       .feedCommandTarget(CommandTargets.Target(
         kind: .feed,
@@ -343,13 +344,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           searchPresented = true
           searchFocused = true
         },
-        posts: { itemsManager.entities.compactMap {
-          if case let .post(post) = $0 {
-            post
-          } else {
-            nil
-          }
-        } },
+        posts: { itemsManager.feedPosts },
         canLoadMore: { itemsManager.canLoadMore },
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactByDefault: compactByDefault),
@@ -386,7 +381,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
           if let anchor = itemsManager.scrollAnchorID {
             if canvas {
-              let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+              let rowID: String?? = canvasGrid(minX: feedMinX).rows(itemsManager.feedPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
               if let rowID {
                 doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
               }
@@ -488,7 +483,7 @@ extension RedditListingFeed {
           RedditCredentialsManager.selectedAccountID == accountID,
           itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
     if canvas {
-      let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+      let rowID: String?? = canvasGrid(minX: feedMinX).rows(itemsManager.feedPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
       if let rowID {
         doThisAfter(0.1) {
           guard restoreAnchorGeneration == generation,
@@ -515,18 +510,8 @@ extension RedditListingFeed {
     return CanvasGrid(width: contentWidth, division: division)
   }
 
-  private var canvasPosts: [Post] {
-    itemsManager.entities.compactMap { entity -> Post? in
-      if case let .post(post) = entity {
-        post
-      } else {
-        nil
-      }
-    }
-  }
-
   private func canvasRows(grid: CanvasGrid, feedSnapshot: SubredditFeedDefSettings, settings: PostLinkDefSettings) -> some View {
-    ForEach(grid.rows(canvasPosts), id: \.first?.id) { row in
+    ForEach(grid.rows(itemsManager.feedPosts), id: \.first?.id) { row in
       CanvasRow(posts: row, grid: grid) { post in
         if let sub = post.helioData?.subreddit {
           CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: settings), readOnScroll: settings.readOnScroll)

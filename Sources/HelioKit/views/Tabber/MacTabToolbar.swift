@@ -6,7 +6,13 @@
     private static let tabsID = NSToolbarItem.Identifier("helio.tabs")
     private static let tabs: [Nav.TabIdentifier] = [.posts, .inbox, .me, .search, .settings]
 
-    private var titles: [Nav.TabIdentifier: String] = [.posts: "Posts", .inbox: "Inbox", .me: "Me", .search: "Search", .settings: "Settings"]
+    private var titles: [Nav.TabIdentifier: String] = [
+      .posts: String(localized: "Posts"),
+      .inbox: String(localized: "Inbox"),
+      .me: String(localized: "Me"),
+      .search: String(localized: "Search"),
+      .settings: String(localized: "Settings"),
+    ]
     private var group: NSToolbarItemGroup?
     private weak var toolbar: NSToolbar?
     private var actions: [NSToolbarItem.Identifier: ScreenAction] = [:]

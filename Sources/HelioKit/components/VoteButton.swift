@@ -23,7 +23,7 @@ struct VoteButton: View, Equatable {
   var active: Bool
   var color: Color
   var image: String
-  var label: String
+  var label: LocalizedStringKey
   var action: () -> Void
   @Environment(\.glassVoteButtons) private var glass
   @Environment(\.colorScheme) private var colorScheme

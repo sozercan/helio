@@ -22,12 +22,12 @@ class Biometrics {
       case .touchID:
         "Touch ID"
       case .none:
-        "None"
+        String(localized: "None")
       @unknown default:
-        "Unknown"
+        String(localized: "Unknown")
       }
     } else {
-      "Passcode"
+      String(localized: "Passcode")
     }
   }
 
@@ -37,7 +37,7 @@ class Biometrics {
     guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
       return (error as? LAError)?.code == .passcodeNotSet ? .unavailable : .failure
     }
-    let authenticated = try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Identify Yourself!")
+    let authenticated = try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Identify Yourself!"))
     return authenticated == true ? .success : .failure
   }
 }

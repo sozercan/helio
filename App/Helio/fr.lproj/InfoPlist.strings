@@ -1,0 +1,17 @@
+/* Bundle display name */
+"CFBundleDisplayName" = "Helio";
+
+/* Bundle name */
+"CFBundleName" = "Helio";
+
+/* Privacy - Documents Folder Usage Description */
+"NSDocumentsFolderUsageDescription" = "Helio a besoin d’accéder à vos documents pour enregistrer et importer des thèmes.";
+
+/* Privacy - Face ID Usage Description */
+"NSFaceIDUsageDescription" = "Utilisez Face ID pour verrouiller et déverrouiller Helio";
+
+/* Privacy - Photo Library Usage Description */
+"NSPhotoLibraryUsageDescription" = "Helio a besoin d’accéder à votre photothèque pour y enregistrer des images.";
+
+/* (No Comment) */
+"Helio theme file" = "Fichier de thème Helio";

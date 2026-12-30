@@ -56,26 +56,17 @@ struct CommentSkipper: View {
     .gesture(
       LongPressGesture(minimumDuration: 0.35)
         .onEnded { _ in
-          Hap.shared.play(intensity: 0.75, sharpness: 0.9)
-          withAnimation {
-            jump(direction: -1, targets: targets)
-          }
+          skip(direction: -1, targets: targets)
         }
         .exclusively(
           before: TapGesture().onEnded {
-            Hap.shared.play(intensity: 0.75, sharpness: 0.9)
-            withAnimation {
-              jump(direction: 1, targets: targets)
-            }
+            skip(direction: 1, targets: targets)
           },
         ),
     )
     .focusable()
     .onKeyPress(keys: [.space, .return]) { _ in
-      Hap.shared.play(intensity: 0.75, sharpness: 0.9)
-      withAnimation {
-        jump(direction: 1, targets: targets)
-      }
+      skip(direction: 1, targets: targets)
       return .handled
     }
     .onChange(of: userScrollGeneration) { _, _ in
@@ -90,16 +81,17 @@ struct CommentSkipper: View {
     .accessibilityValue(position.map { Text("\($0) of \(targets.count)") } ?? (hasMatches ? Text(targets.count, format: .number) : Text("")))
     .accessibilityHint("Long press to jump to previous")
     .accessibilityAction {
-      Hap.shared.play(intensity: 0.75, sharpness: 0.9)
-      withAnimation {
-        jump(direction: 1, targets: targets)
-      }
+      skip(direction: 1, targets: targets)
     }
     .accessibilityAction(named: hasMatches ? (isOP ? "Previous comment by the original poster" : "Jump to Previous New Comment") : "Jump to Previous Comment") {
-      Hap.shared.play(intensity: 0.75, sharpness: 0.9)
-      withAnimation {
-        jump(direction: -1, targets: targets)
-      }
+      skip(direction: -1, targets: targets)
+    }
+  }
+
+  private func skip(direction: Int, targets: [String]) {
+    Hap.shared.play(intensity: 0.75, sharpness: 0.9)
+    withAnimation {
+      jump(direction: direction, targets: targets)
     }
   }
 

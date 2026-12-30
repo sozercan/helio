@@ -90,6 +90,8 @@ struct CommentsPanel: View {
             }
           }
           .settingID(.defaultCommentSort)
+          Toggle("Use suggested sort", isOn: $comments.usesSuggestedSort)
+            .settingID(.suggestedCommentSort)
           Toggle("Save sort per post", isOn: $page.perPostSort)
             .settingID(.saveSortPerPost)
         }

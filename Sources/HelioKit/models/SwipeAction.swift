@@ -131,7 +131,7 @@ enum PostSwipe: String, SwipeAction {
         post.data.map { UserCollectionsStore.shared.isSubredditFiltered($0.subreddit) } ?? false
       }, run: { post, _ in
         if let subreddit = post.data?.subreddit {
-          await post.toggleFilterSubreddit(subreddit)
+          UserCollectionsStore.shared.toggleFilteredSubreddit(subreddit)
         }
       })
     case .hide: .init(.init("Hide", "eye.slash.fill", "eye.fill", color: "FFFFFF", background: "8E8E93"), active: { post, account in post.isHidden(for: account?.authorization) }, run: { post, context in
@@ -170,7 +170,8 @@ enum CommentSwipe: String, SwipeAction {
         comment.data?.helioSelecting = comment.data?.helioSelecting != true
       }
     case .copy: .init(.init("Copy text", "clipboard.fill")) { comment, _ in
-        UIPasteboard.general.string = comment.data?.body.plainText ?? ""
+        guard let text = comment.data?.body.plainText else { return }
+        UIPasteboard.general.string = text
       }
     case .delete: .init(.init("Delete comment", "trash", color: "FFFFFF", background: "FF463B"), enabled: Self.isAuthor) { comment, context in
         _ = await comment.del(account: context.account?.credential)

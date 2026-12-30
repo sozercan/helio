@@ -8,7 +8,7 @@ private let cacheLogger = Logger(subsystem: "com.sertacozercan.helio", category:
 
 struct StoragePanel: View {
   private let userCollections = UserCollectionsStore.shared
-  @State private var totalCacheSize: String = ""
+  @State private var totalCacheSize: Int64?
   @Environment(\.useTheme) private var theme
   @State private var backup: SettingsBackup?
   @State private var exporting = false
@@ -77,7 +77,11 @@ struct StoragePanel: View {
             clearCache()
             resetCaches()
           } label: {
-            Label("Clear Cache (\(totalCacheSize))", systemImage: "trash")
+            if let totalCacheSize {
+              Label("Clear Cache (\(totalCacheSize.formatted(.byteCount(style: .file))))", systemImage: "trash")
+            } else {
+              Label("Clear Cache", systemImage: "trash")
+            }
           }
           .settingID(.clearCache)
           .task {
@@ -134,10 +138,9 @@ struct StoragePanel: View {
   }
 
   func calculateTotalCacheSize() async {
-    let totalSize = await Task.detached(priority: .utility) {
-      appCacheDirectories().reduce(0) { $0 + Self.calculateDirectorySize(directory: $1) }
+    totalCacheSize = await Task.detached(priority: .utility) {
+      Int64(appCacheDirectories().reduce(0) { $0 + Self.calculateDirectorySize(directory: $1) })
     }.value
-    totalCacheSize = ByteCountFormatter.string(fromByteCount: Int64(totalSize), countStyle: .file)
   }
 
   nonisolated static func calculateDirectorySize(directory: URL?) -> Int {
@@ -175,7 +178,7 @@ struct StoragePanel: View {
 
     clearCachedEntities()
 
-    totalCacheSize = "0 bytes"
+    totalCacheSize = 0
   }
 }
 

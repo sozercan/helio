@@ -3,7 +3,7 @@ import SwiftUI
 
 struct AvatarView: View, Equatable {
   static func == (lhs: AvatarView, rhs: AvatarView) -> Bool {
-    lhs.saved == rhs.saved && lhs.avatarImgRequest?.url == rhs.avatarImgRequest?.url && lhs.theme == rhs.theme && rhs.avatarSize == lhs.avatarSize
+    lhs.saved == rhs.saved && lhs.avatarImgRequest?.url == rhs.avatarImgRequest?.url && lhs.theme == rhs.theme && lhs.avatarSize == rhs.avatarSize && lhs.author == rhs.author
   }
 
   var saved: Bool

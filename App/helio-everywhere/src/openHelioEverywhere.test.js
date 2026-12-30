@@ -110,7 +110,6 @@ for (const event of ['complete', 'error']) {
 }
 
 test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA navigation', () => {
-  const commonSource = fs.readFileSync(new URL('./common.js', import.meta.url), 'utf8')
   const bannerSource = fs.readFileSync(new URL('./OpenInHelioBanner/openInHelio.js', import.meta.url), 'utf8')
   let insertedHTML = ''
   const linkAttrs = {}
@@ -157,8 +156,10 @@ test('OpenInHelioBanner mounts cleanly without undeclared url and updates on SPA
     },
     setTimeout,
   }
-  vm.runInNewContext(`${commonSource}\n${bannerSource}`, ctx)
+  vm.runInNewContext(bannerSource, ctx)
   assert.ok(insertedHTML.includes('href="helioapp://reddit.com/r/swift/comments/abc123/title/"'))
+  assert.ok(insertedHTML.includes('<img alt=""'))
+  assert.match(insertedHTML, /<button [^>]*aria-label="Close banner"/)
 
   ctx.window.location.pathname = '/r/apple/'
   ctx.window.location.search = '?sort=new'

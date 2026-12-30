@@ -99,7 +99,7 @@ extension ScreenAction {
         return .choice(range.rawValue.capitalized, systemImage: range.icon, isOn: sorting == value) { set(value) }
       })
     }
-    return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down", content: .menu(flat + nested))
+    return ScreenAction(id: .sortPosts, title: String(localized: "Sort Posts"), systemImage: sorting?.meta.icon ?? "arrow.up.arrow.down", content: .menu(flat + nested))
   }
 
   static func sortSearch(_ sorting: SearchSort, set: @escaping (SearchSort) -> Void) -> ScreenAction {
@@ -109,7 +109,7 @@ extension ScreenAction {
     let ranges: [Entry] = sorting.timeRange == nil ? [] : SearchSort.TimeRange.allCases.map { range in
       .choice(range.searchLabel, systemImage: range.icon, isOn: sorting.timeRange == range) { set(SearchSort(sorting.order, range: range)) }
     }
-    return ScreenAction(id: .sortPosts, title: "Sort Posts", systemImage: "arrow.up.arrow.down", content: .menu(orders + (ranges.isEmpty ? [] : [.submenu(String(localized: "Time range"), systemImage: "clock", ranges)])))
+    return ScreenAction(id: .sortPosts, title: String(localized: "Sort Posts"), systemImage: "arrow.up.arrow.down", content: .menu(orders + (ranges.isEmpty ? [] : [.submenu(String(localized: "Time range"), systemImage: "clock", ranges)])))
   }
 
   static func feedOptions(
@@ -129,21 +129,21 @@ extension ScreenAction {
     })]
     var preferenceEntries: [Entry] = []
     if let blurNSFW, let toggleBlurNSFW {
-      preferenceEntries.append(.choice("Blur NSFW", systemImage: blurNSFW ? "eye.slash" : "eye", isOn: blurNSFW, select: toggleBlurNSFW))
+      preferenceEntries.append(.choice(String(localized: "Blur NSFW"), systemImage: blurNSFW ? "eye.slash" : "eye", isOn: blurNSFW, select: toggleBlurNSFW))
     }
     if let showHidden, let toggleShowHidden {
-      preferenceEntries.append(.choice("Include Hidden Posts", systemImage: showHidden ? "eye.fill" : "eye.slash", isOn: showHidden, select: toggleShowHidden))
+      preferenceEntries.append(.choice(String(localized: "Include Hidden Posts"), systemImage: showHidden ? "eye.fill" : "eye.slash", isOn: showHidden, select: toggleShowHidden))
     }
     if !preferenceEntries.isEmpty {
-      entries.append(.section("Subreddit", preferenceEntries))
+      entries.append(.section(String(localized: "Subreddit"), preferenceEntries))
     }
     var seen = Set<String>()
     let shown = filters.filter { $0.type == .flair && seen.insert($0.text).inserted }
     if !shown.isEmpty || selected != nil {
-      entries.append(.section("Flair", [.choice("All Posts", systemImage: "square.stack", isOn: selected == nil) { select(nil) }]
+      entries.append(.section(String(localized: "Flair"), [.choice(String(localized: "All Posts"), systemImage: "square.stack", isOn: selected == nil) { select(nil) }]
           + shown.map { filter in .choice(filter.text, isOn: selected?.text == filter.text) { select(filter) } }))
     }
-    return ScreenAction(id: .feedOptions, title: "Feed Options", systemImage: selected == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill", content: .menu(entries))
+    return ScreenAction(id: .feedOptions, title: String(localized: "Feed Options"), systemImage: selected == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill", content: .menu(entries))
   }
 
   static func sortComments(_ sort: CommentSortOption?, jumpMode: CommentSkipperMode? = nil, setCollapsed: ((Bool) -> Void)? = nil, set: @escaping (CommentSortOption) -> Void) -> ScreenAction {
@@ -165,7 +165,7 @@ extension ScreenAction {
   }
 
   static func findInComments(_ start: @escaping () -> Void) -> ScreenAction {
-    ScreenAction(id: .findInComments, title: "Find in Comments", systemImage: "text.magnifyingglass", content: .button(start))
+    ScreenAction(id: .findInComments, title: String(localized: "Find in Comments"), systemImage: "text.magnifyingglass", content: .button(start))
   }
 
   static func inboxFolder(_ folder: InboxFolder, set: @escaping (InboxFolder) -> Void) -> ScreenAction {
@@ -187,13 +187,13 @@ extension ScreenAction {
   }
 
   static func subredditInfo(_ sub: Subreddit, from place: NavPlace, nav: Nav) -> ScreenAction {
-    ScreenAction(id: .subredditInfo, title: "About r/\(sub.name?.name ?? "")", systemImage: "info.circle", content: .button { [weak nav] in
+    ScreenAction(id: .subredditInfo, title: String(localized: "About r/\(sub.name?.name ?? "")"), systemImage: "info.circle", content: .button { [weak nav] in
       nav?.to(.subredditInfo(sub), from: place)
     })
   }
 
   static func openInBrowser(_ url: URL) -> ScreenAction {
-    ScreenAction(id: .openInBrowser, title: "Open in Browser", systemImage: "safari", content: .button {
+    ScreenAction(id: .openInBrowser, title: String(localized: "Open in Browser"), systemImage: "safari", content: .button {
       UIApplication.shared.open(url)
     })
   }
@@ -210,18 +210,18 @@ extension ScreenAction {
     var entries: [Entry] = []
     if credentials.contains(where: { $0.id != selected.id }) {
       entries.append(.section(nil, credentials.map { cred in
-        .choice(cred.userName ?? "Account", isOn: cred.id == selected.id) {
+        .choice(cred.userName ?? String(localized: "Account"), isOn: cred.id == selected.id) {
           Defaults[.GeneralDefSettings].redditCredentialSelectedID = cred.id
         }
       }))
     }
-    entries.append(.section(nil, [.choice("Add Account", systemImage: "person.badge.plus", isOn: false) {
+    entries.append(.section(nil, [.choice(String(localized: "Add Account"), systemImage: "person.badge.plus", isOn: false) {
       addAccount()
     }]))
     entries.append(.section(nil, [.choice(LogOutConfirmation.title(selected), systemImage: "rectangle.portrait.and.arrow.right", isOn: false) {
       logOut(selected)
     }]))
-    return ScreenAction(id: .switchAccount, title: "Accounts", systemImage: "person.2.circle", content: .menu(entries))
+    return ScreenAction(id: .switchAccount, title: String(localized: "Accounts"), systemImage: "person.2.circle", content: .menu(entries))
   }
 }
 

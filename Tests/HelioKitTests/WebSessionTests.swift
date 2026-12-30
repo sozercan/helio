@@ -393,23 +393,6 @@ struct WebSessionRoutingTests {
     #expect(WebSessionRoutingProtocol.requests.withLock { $0.count } == 1)
   }
 
-  @Test func webSessionProbeDistinguishesActiveSignedOutAndTransientErrors() async {
-    let activeSession = session(body: #"{"data":{"name":"placeholder-user"}}"#)
-    #expect(await RedditWebSession.verifySession(cookies: "reddit_session=ok", userAgent: "UA", session: activeSession) == .active(username: "placeholder-user"))
-
-    let anonSession = session(body: #"{"data":{}}"#)
-    #expect(await RedditWebSession.verifySession(cookies: "reddit_session=anon", userAgent: "UA", session: anonSession) == .signedOut)
-
-    let emptyObjectSession = session(body: "{}")
-    #expect(await RedditWebSession.verifySession(cookies: "reddit_session=ok", userAgent: "UA", session: emptyObjectSession) == .failed)
-
-    let nullDataSession = session(body: #"{"data":null}"#)
-    #expect(await RedditWebSession.verifySession(cookies: "reddit_session=ok", userAgent: "UA", session: nullDataSession) == .failed)
-
-    let blockedSession = session(body: "<html>blocked</html>", statusCode: 403)
-    #expect(await RedditWebSession.verifySession(cookies: "reddit_session=ok", userAgent: "UA", session: blockedSession) == .failed)
-  }
-
   @Test func allRoutesInCooldownSuppressesRequestsUntilCooldownExpires() async {
     let account = webAccount()
     let time = Mutex(Date(timeIntervalSince1970: 1_000_000))

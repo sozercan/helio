@@ -108,7 +108,7 @@ private struct FavoriteButton: View {
     Button {
       subreddit.favoriteToggle(account: account?.credential)
     } label: {
-      Label("Favorites", systemImage: favorite ? "star.fill" : "star")
+      Label(favorite ? "Remove from Favorites" : "Add to Favorites", systemImage: favorite ? "star.fill" : "star")
         .foregroundStyle(.blue)
         .labelStyle(.iconOnly)
     }
