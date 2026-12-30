@@ -13,6 +13,7 @@ swiftformat . && swiftlint --strict && swift run -q --package-path Tools/repo-ch
 
 - Code and tests live in the `HelioKit` package. `App/` is the Xcode shell and owns every resource, which code finds in `Bundle.main`.
 - After changing `App/helio-everywhere/src`, run `npm run build` there and commit `dist/`.
+- If `simslim` is installed, slim any simulator you create for functional or UI tests before its first boot: `simslim on <udid> --no-boot --except web,photos,store,search,icloud --keep com.apple.naturallanguaged`. Keep simulators for performance measurements stock, so results stay comparable, and never run `simslim watch`, which slims every simulator.
 - Build with Xcode 27.2; CI also builds Mac Catalyst (`-destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO`).
 
 ## Judgment calls
