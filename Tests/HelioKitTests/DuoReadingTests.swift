@@ -16,7 +16,7 @@ struct DuoReadingTests {
       let user = try User(data: JSONDecoder().decode(UserData.self, from: Data(#"{"name":"Placeholder_User","id":"abc","link_karma":12,"comment_karma":34}"#.utf8)))
       let nav = Nav(activeTab: .me)
       let state = ScreenState()
-      let profile = DuoProfile(user: user, state: state)
+      let profile = DuoDestination(user: user, state: state)
       let session = state.keep { UserViewSession() }.model
       session.selectedSection = .submitted
       let credential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
@@ -150,7 +150,7 @@ struct DuoReadingTests {
     router.open(community, from: .post)
     router.open(post, from: .post)
     #expect(router.tabPrimaryPath.isEmpty)
-    #expect(router.profileDetails == [community, post])
+    #expect(router.paneDetails == [community, post])
     router.open(.friends, from: .feed)
     #expect(router.tabPrimaryPath == [.friends])
   }
@@ -179,13 +179,13 @@ struct DuoReadingTests {
       router.fullPath = [feed, post]
       let discussion = post.state(in: router)
       router.open(profile, from: column)
-      #expect(router.profilePath == [feed, post, profile])
-      #expect(router.profileDetails.isEmpty)
+      #expect(router.paneRootPath == [feed, post, profile])
+      #expect(router.paneDetails.isEmpty)
       router.open(other, from: .post)
-      #expect(router.profileDetails == [other])
-      router.profileDetails = []
+      #expect(router.paneDetails == [other])
+      router.paneDetails = []
       #expect(router.fullPath.last == profile)
-      router.profilePath.removeLast()
+      router.paneRootPath.removeLast()
       #expect(router.feedPanePath == [feed])
       let restored = try #require(router.postColumn.first)
       #expect(restored.state(in: router) === discussion)
@@ -200,15 +200,15 @@ struct DuoReadingTests {
     router.open(entry, from: .feed)
     let details = entry.state(in: router).keep { UserViewSession() }.model
     details.selectedSection = .comments
-    let profile = try #require(DuoProfile(entry: entry, stack: router))
+    let profile = try #require(DuoDestination(entry: entry, stack: router))
     #expect(profile.state.keep { UserViewSession() }.model === details)
     router.open(post, from: .post)
     router.open(nested, from: .post)
     #expect(router.tabPrimaryPath == [entry, post, nested])
-    #expect(router.profileDetails.isEmpty)
+    #expect(router.paneDetails.isEmpty)
     router.tabPrimaryPath.removeLast()
     #expect(router.tabPrimaryPath == [entry])
-    #expect(router.profileDetails == [post])
+    #expect(router.paneDetails == [post])
     router.pairedTab = nil
     #expect(router.fullPath == [entry, post])
     #expect(router.fullPath.first?.state(in: router).keep { UserViewSession() }.model.selectedSection == .comments)

@@ -78,6 +78,9 @@ No analytics, no tracking, no ads. Your account talks only to Reddit.
 - On Duo, use **Post Panes → Post and Comments** to read a post or article alongside the discussion. The media viewer can show comments too. In laptop mode it puts playback controls or gallery thumbnails below the fold. Reply with the conversation or a live preview beside the editor and quote a selected passage.
 - Pin a discussion while switching communities, swap sides, find the open post in the feed, or expand a pane while flat. Long-press the divider for width presets. **Filter and view options → Layouts by Posture** sets a different feed layout for each posture; **Use Feed Layout** restores the usual per-feed choice.
 - Search, Inbox and the mod queue keep their lists open beside the selected result on Duo. Profiles show the bio, karma and section picker on one side and activity on the other. Choose Posts or Comments to switch the activity pane, or open a thread there without leaving the profile.
+- Turn on **Browse Communities** in the feed menu or the Subreddits toolbar to keep subscriptions beside the selected feed. Open a post to switch to feed and discussion, then use **Back to Communities** to return. In **Edit Multireddit**, select a member to browse its feed beside the editor.
+- Community details stay beside Info, Rules, Wiki or My posts. Settings also follows a horizontal fold. Translate shows the original and translation with separate scrolling and copy controls.
+- New posts have a live preview and a Rules tab. Crossposts keep the original beside the destination form, and private message replies can quote a selection or show a live Markdown preview. In laptop mode the editor sits below the fold.
 - The Mac app has a native toolbar and menu bar, keyboard shortcuts, and updates itself.
 
 **Making it yours**

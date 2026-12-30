@@ -73,6 +73,14 @@ class Nav: Identifiable {
     case crosspost(Post, ScreenAccount?, from: NavPlace)
     case userTag(String)
     case composeMessage(String, ScreenAccount?)
+    case submitPost(String, ScreenAccount?, from: NavPlace)
+
+    var supportsDuo: Bool {
+      switch self {
+      case .composeMessage, .submitPost, .crosspost, .translateText: true
+      default: false
+      }
+    }
 
     var id: String {
       var newID = ""
@@ -87,6 +95,7 @@ class Nav: Identifiable {
       case let .crosspost(post, _, _): newID = "crosspost-\(post.id)"
       case let .userTag(name): newID = "user-tag-\(name)"
       case let .composeMessage(name, _): newID = "compose-\(name)"
+      case let .submitPost(name, _, _): newID = "submit-\(name)"
       }
       return "\(newID)-presenting-sheet-Nav"
     }
@@ -305,6 +314,13 @@ class Nav: Identifiable {
     case system(URL), webPage, safariView
   }
 
+  private func fromCommunityPanel(_ place: NavPlace) -> Bool {
+    let router = self[place.tab]
+    guard place.column == .post, router.pairedTab != nil, router.paneDetails.isEmpty,
+          case .subredditInfo = router.fullPath.last?.route else { return false }
+    return true
+  }
+
   @MainActor
   func webLinkTarget(for url: URL, from place: NavPlace, source: WebLinkSource) -> WebLinkTarget {
     if source != .incoming, Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser {
@@ -312,7 +328,7 @@ class Nav: Identifiable {
     }
     guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return .system(url) }
     if source == .contentWarning || Self.opensWebPagesInApp || WebExtensionStore.shared.hasEnabledExtensions
-      || (source != .incoming && place.tab == .posts && self[.posts].showsPostBesideFeed)
+      || (source != .incoming && (fromCommunityPanel(place) || (place.tab == .posts && self[.posts].showsPostBesideFeed)))
     {
       return .webPage
     }
@@ -397,7 +413,7 @@ class Nav: Identifiable {
       if let onResolution {
         onResolution(resolved ?? shareURL)
       } else if let resolved, let dest = Self.linkDestination(for: resolved) {
-        if place.tab == .posts {
+        if place.tab == .posts || self.fromCommunityPanel(place) {
           withAnimation { self.to(dest, from: place) }
         } else {
           withAnimation { self.navigateTo(.posts, dest, true) }
@@ -417,7 +433,7 @@ class Nav: Identifiable {
     case let .reddit(target):
       guard let dest = Self.destination(for: target) else { return }
       withAnimation {
-        if place.tab == .posts {
+        if place.tab == .posts || fromCommunityPanel(place) {
           to(dest, from: place)
         } else {
           navigateTo(.posts, dest, true)

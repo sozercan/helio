@@ -72,8 +72,6 @@ struct ReplyModal<Content: View>: View {
   @Environment(\.useTheme) private var selectedTheme
   @State private var account: ScreenAccount?
   @State private var offerRecovery = false
-  @Environment(\.windowMetrics) private var metrics
-  @Environment(\.layoutDirection) private var direction
   @State private var quote: String?
   private let context: ReplyModalInstance.Target?
 
@@ -157,19 +155,10 @@ struct ReplyModal<Content: View>: View {
   }
 
   var body: some View {
-    GeometryReader { proxy in
-      let split = DuoDivision(frame: proxy.frame(in: .global), division: metrics.divisionFrame, active: metrics.divisionActive, direction: direction)
-      let stacked = split?.stacked == true
-      let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-      layout {
-        if let split, let context {
-          DuoReplyContext(target: context, text: replyText, quote: $quote)
-            .disabled(loading)
-            .frame(width: stacked ? nil : split.length, height: stacked ? split.length : nil)
-          Divider().frame(width: stacked ? nil : split.gap, height: stacked ? split.gap : nil)
-        }
-        editor(paired: split != nil && context != nil)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+    DuoComposer(enabled: context != nil, editor: editor) {
+      if let context {
+        DuoReplyContext(target: context, text: replyText, quote: $quote)
+          .disabled(loading)
       }
     }
     .interactiveDismissDisabled(loading)

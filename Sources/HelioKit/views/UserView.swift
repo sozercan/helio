@@ -2,14 +2,6 @@ import Defaults
 import NukeUI
 import SwiftUI
 
-enum ProfilePane {
-  case combined, details, activity
-}
-
-extension EnvironmentValues {
-  @Entry var profilePane = ProfilePane.combined
-}
-
 struct UserView: View {
   @Environment(\.nav) private var nav
   var user: User
@@ -18,7 +10,7 @@ struct UserView: View {
   @Environment(\.screenAccount) private var account
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.navPlace) private var navPlace
-  @Environment(\.profilePane) private var pane
+  @Environment(\.readingPane) private var pane
 
   private let state: ScreenState
   private let session: UserViewSession
@@ -83,7 +75,7 @@ struct UserView: View {
 
   private func selectSection(_ section: UserListingSection) {
     withAnimation(.easeInOut(duration: 0.2)) {
-      if pane == .details { nav[navPlace.tab].profileDetails = [] }
+      if pane == .details { nav[navPlace.tab].paneDetails = [] }
       session.selectedSection = section
     }
   }

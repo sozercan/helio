@@ -1,21 +1,33 @@
 import SwiftUI
 
+@MainActor @Observable
+final class MultiEditorSession {
+  var names: [String] = []
+  var loadedNames = false
+  var adding = false
+  var newName = ""
+  var working = false
+  var error: String?
+  var account: ScreenAccount?
+}
+
 struct MultiInfoView: View {
   var multi: Multi
-
+  @Bindable private var session: MultiEditorSession
+  @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var place
+  @Environment(\.readingPane) private var pane
   @Environment(\.useTheme) private var theme
   @Environment(\.dismiss) private var dismiss
-  @State private var names: [String] = []
-  @State private var loadedNames = false
-  @State private var adding = false
-  @State private var newName = ""
-  @State private var working = false
-  @State private var error: String?
   @Environment(\.screenAccount) private var screenAccount
-  @State private var account: ScreenAccount?
+
+  init(multi: Multi, state: ScreenState) {
+    self.multi = multi
+    session = state.keep { MultiEditorSession() }.model
+  }
 
   private var credential: RedditCredential? {
-    account?.credential
+    session.account?.credential
   }
 
   private var path: String {
@@ -25,19 +37,34 @@ struct MultiInfoView: View {
   var body: some View {
     List {
       Section {
-        ForEach(names, id: \.self) { name in
-          Text("r/\(name)")
+        ForEach(session.names, id: \.self) { name in
+          if pane == .details {
+            let sub = Subreddit(name: name)
+            let selected = nav[place.tab].paneDetails.first?.route == .feed(sub.feed)
+            Button {
+              nav.to(.feed(sub), from: place)
+            } label: {
+              HStack {
+                Text("r/\(name)")
+                Spacer()
+                if selected { Image(systemName: "checkmark") }
+              }.contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(selected ? .isSelected : [])
+          } else {
+            Text("r/\(name)")
+          }
         }
         .onDelete { offsets in
-          let removed = offsets.map { names[$0] }
+          let removed = offsets.map { session.names[$0] }
           Task { await remove(removed) }
         }
         Button("Add Subreddit", systemImage: "plus") {
-          newName = ""
-          adding = true
+          session.newName = ""
+          session.adding = true
         }
       } footer: {
-        if let error {
+        if let error = session.error {
           Text(error).foregroundStyle(.red)
         }
       }
@@ -47,13 +74,13 @@ struct MultiInfoView: View {
         Button("Delete Multireddit", systemImage: "trash", role: .destructive) {
           Task {
             guard let credential else { return }
-            working = true
-            defer { working = false }
+            session.working = true
+            defer { session.working = false }
             if await RedditAPI.shared.deleteMulti(path: path, account: credential) {
               await resync(credential)
               dismiss()
             } else {
-              error = String(localized: "Couldn't delete the multireddit. Try again.")
+              session.error = String(localized: "Couldn't delete the multireddit. Try again.")
             }
           }
         }
@@ -61,60 +88,64 @@ struct MultiInfoView: View {
       .themedListSection()
     }
     .themedListBG(theme.lists.bg)
-    .disabled(working)
+    .disabled(session.working)
     .navigationTitle(multi.data?.display_name ?? String(localized: "Multireddit"))
-    .alert("Add a subreddit", isPresented: $adding) {
-      TextField("Subreddit", text: $newName)
+    .alert("Add a subreddit", isPresented: $session.adding) {
+      TextField("Subreddit", text: $session.newName)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-      Button("Add") { Task { await add(newName) } }
+      Button("Add") { Task { await add(session.newName) } }
       Button("Cancel", role: .cancel) {}
     }
     .onChange(of: screenAccount?.id) { _, id in
-      if let account, account.id != id {
+      if let account = session.account, account.id != id {
         dismiss()
       }
     }
     .onAppear {
-      if !loadedNames {
-        loadedNames = true
-        account = screenAccount
-        names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
+      if !session.loadedNames {
+        session.loadedNames = true
+        session.account = screenAccount
+        session.names = multi.data?.subreddits?.map { $0.data?.display_name ?? $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } ?? []
       }
     }
   }
 
   private func add(_ name: String) async {
-    guard let cleaned = SubredditName(name), !names.contains(where: { SubredditName($0) == cleaned }), let credential else { return }
-    working = true
-    defer { working = false }
+    guard let cleaned = SubredditName(name), !session.names.contains(where: { SubredditName($0) == cleaned }), let credential else { return }
+    session.working = true
+    defer { session.working = false }
     if await RedditAPI.shared.addSubreddit(cleaned.name, toMulti: path, account: credential) {
-      error = nil
-      names.append(cleaned.name)
+      session.error = nil
+      session.names.append(cleaned.name)
       await resync(credential)
     } else {
-      error = String(localized: "Couldn't add r/\(cleaned.name). Check the name and try again.")
+      session.error = String(localized: "Couldn't add r/\(cleaned.name). Check the name and try again.")
     }
   }
 
   private func remove(_ removed: [String]) async {
     guard let credential else { return }
-    working = true
-    defer { working = false }
-    error = nil
+    session.working = true
+    defer { session.working = false }
+    session.error = nil
     for name in removed {
       if await RedditAPI.shared.removeSubreddit(name, fromMulti: path, account: credential) {
-        names.removeAll { $0 == name }
+        session.names.removeAll { $0 == name }
+        let router = nav[place.tab]
+        if router.paneRootPath.last?.route == .multiInfo(multi.identity), router.paneDetails.first?.route == .feed(Feed(named: name)) {
+          router.paneDetails = []
+        }
       } else {
-        error = String(localized: "Couldn't remove r/\(name). Try again.")
+        session.error = String(localized: "Couldn't remove r/\(name). Try again.")
       }
     }
     await resync(credential)
   }
 
   private func resync(_ credential: RedditCredential) async {
-    if await !RedditAPI.shared.fetchMyMultis(account: credential), error == nil {
-      error = String(localized: "Saved on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to update it.")
+    if await !RedditAPI.shared.fetchMyMultis(account: credential), session.error == nil {
+      session.error = String(localized: "Saved on Reddit, but the list here couldn't refresh. Pull to refresh the subreddit list to update it.")
     }
   }
 }

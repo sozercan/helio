@@ -780,7 +780,14 @@ struct RedditLinkTests {
     nav[.posts].showsPostBesideFeed = true
     #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .webPage)
 
+    let pane = NavPlace(tab: .search, column: .post)
+    nav[.search].pairedTab = .search
+    #expect(nav.webLinkTarget(for: article, from: pane, source: .link) == compact)
+    nav[.search].fullPath = [.subredditInfo(Subreddit(name: "example"))]
+    #expect(nav.webLinkTarget(for: article, from: pane, source: .link) == .webPage)
+
     Defaults[.BehaviorDefSettings].openLinksInDefaultBrowser = true
+    #expect(nav.webLinkTarget(for: article, from: pane, source: .link) == .system(article))
     #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .system(article))
     #expect(nav.webLinkTarget(for: article, from: .posts(.feed), source: .link) == .system(article))
     #expect(nav.webLinkTarget(for: mail, from: .posts(.feed), source: .link) == .system(mail))

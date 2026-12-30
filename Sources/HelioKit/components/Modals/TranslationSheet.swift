@@ -238,6 +238,40 @@ struct TranslationSheet: View {
   }
 
   var body: some View {
+    DuoPair { split in
+      if split != nil {
+        NavigationStack {
+          ScrollView { original.padding() }
+            .navigationTitle("Original")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+              ToolbarItem(placement: .primaryAction) {
+                Button("Copy Original", systemImage: "doc.on.doc") { UIPasteboard.general.string = sourceText }
+              }
+            }
+        }
+      } else {
+        translation(paired: false)
+      }
+    } second: { _ in
+      translation(paired: true)
+    }
+    .task(id: sourceText) { prepareTranslation() }
+    #if canImport(Translation)
+      .translationTask(configuration) { session in
+        await runTranslation(using: session)
+      }
+    #endif
+  }
+
+  private var original: some View {
+    Text(sourceText)
+      .textSelection(.enabled)
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func translation(paired: Bool) -> some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
@@ -264,16 +298,12 @@ struct TranslationSheet: View {
               .foregroundStyle(.secondary)
           }
 
-          Divider()
-
-          VStack(alignment: .leading, spacing: 6) {
-            Text("Original")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-            Text(sourceText)
-              .foregroundStyle(.secondary)
-              .textSelection(.enabled)
-              .frame(maxWidth: .infinity, alignment: .leading)
+          if !paired {
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+              Text("Original").font(.caption).foregroundStyle(.secondary)
+              original.foregroundStyle(.secondary)
+            }
           }
         }
         .padding()
@@ -281,8 +311,8 @@ struct TranslationSheet: View {
       .navigationTitle("Translate")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Done") { dismiss() }
+        if !paired {
+          ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
         }
         if let translatedText {
           ToolbarItem(placement: .primaryAction) {
@@ -292,14 +322,6 @@ struct TranslationSheet: View {
           }
         }
       }
-      .task(id: sourceText) {
-        prepareTranslation()
-      }
-      #if canImport(Translation)
-      .translationTask(configuration) { session in
-        await runTranslation(using: session)
-      }
-      #endif
     }
   }
 

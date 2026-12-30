@@ -9,7 +9,7 @@ struct GlobalDestinationsProvider<C: View>: View {
     @Bindable var nav = nav
     content()
       .replyModalPresenter()
-      .sheet(item: $nav.presentingSheet) { data in
+      .duoSheet(item: $nav.presentingSheet, supportsPair: \.supportsDuo) { data in
         Group {
           switch data {
           case let .editingCredential(draft): CredentialEditStack(draft: draft).id("editing-credential-view-\(draft.id)")
@@ -23,6 +23,7 @@ struct GlobalDestinationsProvider<C: View>: View {
           case let .translateText(text): TranslationSheet(sourceText: text)
           case let .report(post, account): ReportPostSheet(post: post, account: account)
           case let .crosspost(post, account, place): CrosspostSheet(post: post, account: account).environment(\.navPlace, place)
+          case let .submitPost(subreddit, account, place): SubmitPostSheet(subreddit: subreddit, account: account).environment(\.navPlace, place)
           case let .userTag(name): UserTagSheet(username: name)
           case let .composeMessage(name, account): ComposeMessageSheet(mode: .new(recipient: name), account: account) { InboxRefreshSignal.shared.request() }
           }

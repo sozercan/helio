@@ -70,14 +70,19 @@ struct DuoPair<First: View, Second: View>: View {
   }
 }
 
+enum ReadingPane {
+  case combined, details, activity
+}
+
 extension EnvironmentValues {
+  @Entry var readingPane = ReadingPane.combined
   @Entry var inspectMessage: Binding<Message?>?
 }
 
 struct DuoTabStack<Root: View>: View {
   let tab: Nav.TabIdentifier
   @Bindable var router: Router
-  var ownProfile: DuoProfile?
+  var ownProfile: DuoDestination?
   @ViewBuilder let root: () -> Root
   @Environment(\.nav) private var nav
   @Environment(\.useTheme) private var theme
@@ -87,8 +92,8 @@ struct DuoTabStack<Root: View>: View {
 
   private final class Stack {}
 
-  private var profile: DuoProfile? {
-    if let entry = router.profilePath.last { return DuoProfile(entry: entry, stack: stack) }
+  private var destination: DuoDestination? {
+    if let entry = router.paneRootPath.last { return DuoDestination(entry: entry, stack: stack) }
     return router.showsProfileShortcut ? nil : ownProfile
   }
 
@@ -105,15 +110,15 @@ struct DuoTabStack<Root: View>: View {
           }
       }
       .columnContentWidth()
-      .environment(\.profilePane, split == nil ? .combined : .details)
+      .environment(\.readingPane, split == nil ? .combined : .details)
       .environment(\.inspectMessage, split != nil && tab == .inbox ? $message : nil)
       .onChange(of: split != nil, initial: true) { _, paired in
         router.pairedTab = paired ? tab : nil
       }
     } second: { _ in
       let place = NavPlace(tab: tab, column: .post)
-      if let profile {
-        DuoProfileActivity(profile: profile, router: router, place: place)
+      if let destination {
+        DuoDetailStack(destination: destination, router: router, place: place)
       } else {
         NavigationStack(path: $router.tabDetailPath) {
           Group {
@@ -152,38 +157,52 @@ struct DuoTabStack<Root: View>: View {
   }
 }
 
-struct DuoProfile {
-  let user: User
+struct DuoDestination {
+  enum Content {
+    case profile(User, own: Bool)
+    case community(Subreddit)
+    case multireddit
+  }
+
+  let content: Content
   let state: ScreenState
-  let own: Bool
 
   init(user: User, state: ScreenState) {
-    self.user = user
+    content = .profile(user, own: true)
     self.state = state
-    own = true
   }
 
   @MainActor init?(entry: NavEntry, stack: AnyObject) {
-    guard case let .user(name) = entry.route else { return nil }
-    user = entry.user(name)
+    switch entry.route {
+    case let .user(name): content = .profile(entry.user(name), own: false)
+    case let .subredditInfo(feed): content = .community(entry.subreddit(feed))
+    case .multiInfo: content = .multireddit
+    default: return nil
+    }
     state = entry.state(in: stack)
-    own = false
   }
 }
 
-struct DuoProfileActivity: View {
-  let profile: DuoProfile
+struct DuoDetailStack: View {
+  let destination: DuoDestination
   @Bindable var router: Router
   let place: NavPlace
 
   var body: some View {
-    NavigationStack(path: $router.profileDetails) {
-      UserView(user: profile.user, isOwnProfile: profile.own, state: profile.state)
-        .environment(\.profilePane, .activity)
-        .id(ObjectIdentifier(profile.state))
-        .ignoresPaneHingeInsets()
-        .attachViewControllerToRouter(tabID: place.tab)
-        .injectInTabDestinations(place, measuresWidth: true)
+    NavigationStack(path: $router.paneDetails) {
+      Group {
+        switch destination.content {
+        case let .profile(user, own): UserView(user: user, isOwnProfile: own, state: destination.state)
+        case let .community(subreddit): SubredditInfo(subreddit: subreddit, state: destination.state)
+        case .multireddit:
+          ContentUnavailableView("No Community Selected", systemImage: "rectangle.stack", description: Text("Choose a community to see its posts."))
+        }
+      }
+      .environment(\.readingPane, .activity)
+      .id(ObjectIdentifier(destination.state))
+      .ignoresPaneHingeInsets()
+      .attachViewControllerToRouter(tabID: place.tab)
+      .injectInTabDestinations(place, measuresWidth: true)
     }
     .environment(\.navPlace, place)
     .columnContentWidth()

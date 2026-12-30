@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct SubredditInfoTab: View {
+struct CommunityStats: View {
   var subreddit: Subreddit
   @State var loading = true
   @Environment(\.screenAccount) private var account
@@ -20,7 +20,16 @@ struct SubredditInfoTab: View {
           }
         }
       }
+    }
+  }
+}
 
+struct SubredditInfoTab: View {
+  var subreddit: Subreddit
+  @Environment(\.readingPane) private var pane
+  var body: some View {
+    if let data = subreddit.data {
+      if pane == .combined { CommunityStats(subreddit: subreddit) }
       VStack {
         Text("Description")
           .fontSize(20, .bold)

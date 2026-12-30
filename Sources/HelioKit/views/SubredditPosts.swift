@@ -10,7 +10,8 @@ struct SubredditPosts: View, Equatable {
   let state: ScreenState
 
   @Environment(\.useTheme) private var selectedTheme
-  @State private var submitting = false
+  @Environment(\.nav) private var nav
+  @Environment(\.navPlace) private var place
   @Environment(\.screenAccount) private var account
   @Default(.SubredditFeedDefSettings) private var subFeedSettings
 
@@ -40,9 +41,8 @@ struct SubredditPosts: View, Equatable {
 
   var body: some View {
     let feed = subreddit.feed
-    RedditListingFeed(showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: subreddit), initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost { submitting = true }] : [], state: state)
-      .sheet(isPresented: $submitting) {
-        SubmitPostSheet(subreddit: subreddit.name?.name ?? "", account: account)
-      }
+    RedditListingFeed(showSubInPosts: feed.isBuiltIn, title: titleFormatted, theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: subreddit), initialSorting: feed.isSorted ? subFeedSettings.initialSort(for: feed) : nil, disableSearch: !feed.isSearchable, subreddit: subreddit, hideReadPosts: feed != .saved, hideFilteredSubreddits: feed.isBuiltIn && feed != .saved, hideFilteredContent: feed != .saved, extraActions: Self.acceptsPosts(subreddit) ? [.newPost {
+      nav.present(.submitPost(subreddit.name?.name ?? "", account, from: place))
+    }] : [], state: state)
   }
 }

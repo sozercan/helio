@@ -630,6 +630,7 @@ struct FeedSortMenu: View {
 private struct FeedOptionsMenu: View {
   @Environment(\.windowMetrics) private var metrics
   @Environment(\.duoSingleView) private var duoSingleView
+  @Environment(\.duoDirectory) private var duoDirectory
   @Environment(\.nav) private var nav
   @Environment(\.navPlace) private var navPlace
   var subreddit: Subreddit
@@ -690,6 +691,9 @@ private struct FeedOptionsMenu: View {
             }.pickerStyle(.menu)
           }
         }
+      }
+      if let duoDirectory, navPlace == .posts(.feed) {
+        Toggle("Browse Communities", systemImage: "sidebar.left", isOn: duoDirectory)
       }
       if let duoSingleView {
         Section {

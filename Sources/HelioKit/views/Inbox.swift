@@ -90,7 +90,7 @@ struct Inbox: View {
         presentPendingReply()
       }
     }
-    .sheet(item: $composing, onDismiss: presentPendingReply) { item in
+    .duoSheet(item: $composing, onDismiss: presentPendingReply) { item in
       ComposeMessageSheet(mode: item.mode, account: item.account) {
         if folder == .sent || folder == .messages {
           refresher.refresh()

@@ -57,12 +57,12 @@ struct RouterDestinationView: View {
       SubredditPosts(subreddit: dest.subreddit(feed), state: state)
         .id(feed.rowID)
     case let .subredditInfo(feed):
-      SubredditInfo(subreddit: dest.subreddit(feed))
+      SubredditInfo(subreddit: dest.subreddit(feed), state: state)
     case let .multi(path):
       MultiPostsView(multi: dest.multi(path), state: state)
         .id(path.rowID)
     case let .multiInfo(path):
-      MultiInfoView(multi: dest.multi(path))
+      MultiInfoView(multi: dest.multi(path), state: state)
     case let .user(name):
       UserView(user: dest.user(name), state: state)
     case .friends:

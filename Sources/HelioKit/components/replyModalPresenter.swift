@@ -2,24 +2,9 @@ import SwiftUI
 
 struct ReplyModalPresenter: ViewModifier {
   @Environment(\.replyModal) private var replies
-  @Environment(\.windowMetrics) private var metrics
-  @State private var sheet: ReplyModalInstance.Subject?
-  @State private var full: ReplyModalInstance.Subject?
 
   func body(content: Content) -> some View {
-    content
-      .onChange(of: replies.subject, initial: true) { _, subject in
-        if subject == nil {
-          full = nil
-          sheet = nil
-        } else if metrics.duoPosture != nil {
-          full = subject
-        } else {
-          sheet = subject
-        }
-      }
-      .sheet(item: $sheet, onDismiss: { replies.subject = nil }, content: composer)
-      .fullScreenCover(item: $full, onDismiss: { replies.subject = nil }, content: composer)
+    content.duoSheet(item: Bindable(replies).subject, content: composer)
   }
 
   @ViewBuilder

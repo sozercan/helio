@@ -12,7 +12,6 @@ struct DuoReplyContext: View {
   let text: String
   @Binding var quote: String?
   @State private var preview = false
-  @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   var body: some View {
     VStack(spacing: 0) {
@@ -24,15 +23,7 @@ struct DuoReplyContext: View {
       .padding()
       ScrollView {
         if preview {
-          if text.isEmpty {
-            Text("Nothing to preview").foregroundStyle(.secondary)
-          } else {
-            Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
-              .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
-              .environment(\.openURL, OpenURLAction { _ in .discarded })
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.horizontal)
-          }
+          DraftPreview(text: text).padding(.horizontal)
         } else {
           ReplyConversation(target: target, quote: $quote)
         }
@@ -83,7 +74,35 @@ private struct ReplyConversation: View {
   }
 }
 
-private struct Quotation: View {
+private struct DraftImagePlaceholder: ImageProvider, InlineImageProvider {
+  func makeImage(url: URL?) -> some View {
+    Label(url?.host() ?? String(localized: "Image"), systemImage: "photo")
+  }
+
+  func image(with url: URL, label: String) async throws -> Image {
+    Image(systemName: "photo")
+  }
+}
+
+struct DraftPreview: View {
+  let text: String
+  @Environment(\.contentTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      Text("Nothing to preview").foregroundStyle(.secondary)
+    } else {
+      Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
+        .markdownImageProvider(DraftImagePlaceholder())
+        .markdownInlineImageProvider(DraftImagePlaceholder())
+        .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
+        .environment(\.openURL, OpenURLAction { _ in .discarded })
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}
+
+struct Quotation: View {
   let text: String
   @Binding var quote: String?
   @State private var selection = ""

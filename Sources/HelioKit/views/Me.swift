@@ -12,7 +12,7 @@ struct Me: View {
   }
 
   var body: some View {
-    let profile = RedditCredentialsManager.profile.user.map { DuoProfile(user: $0, state: profileState) }
+    let profile = RedditCredentialsManager.profile.user.map { DuoDestination(user: $0, state: profileState) }
     DuoTabStack(tab: .me, router: router, ownProfile: profile) {
       Group {
         if let user = RedditCredentialsManager.profile.user {

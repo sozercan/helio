@@ -79,6 +79,7 @@ struct Subreddits: View, Equatable {
   }
 
   @State private var chosenRow: RowSelection?
+  @Environment(\.duoDirectory) private var directory
 
   private var selection: Binding<RowSelection?> {
     Binding {
@@ -249,6 +250,15 @@ struct Subreddits: View, Equatable {
       SpotlightSync.shared.update(key.names)
     }
     .navigationTitle("Subreddits")
+    .toolbar {
+      if let directory {
+        ToolbarItem(placement: .topBarLeading) {
+          Toggle("Browse Communities", systemImage: "sidebar.left", isOn: directory)
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
+        }
+      }
+    }
   }
 
   private func refresh() async {

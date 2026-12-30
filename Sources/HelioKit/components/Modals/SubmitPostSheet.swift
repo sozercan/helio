@@ -19,6 +19,7 @@ struct SubmitPostSheet: View {
   @State private var posted = false
   @State private var account: ScreenAccount?
   @State private var offerRecovery = false
+  @State private var rulesFor: String?
 
   init(subreddit: String, account: ScreenAccount?) {
     self.subreddit = subreddit
@@ -30,6 +31,62 @@ struct SubmitPostSheet: View {
   }
 
   var body: some View {
+    DuoComposer(editorLeading: true) { _ in
+      editor
+    } companion: {
+      PostCompanion(subreddit: subreddit, account: account, rulesFor: $rulesFor) {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 14) {
+            Text("r/\(subreddit)").font(.subheadline).foregroundStyle(.secondary)
+            Text(form.title.isEmpty ? String(localized: "Title") : form.title).font(.title3.bold())
+            HStack {
+              if let flair = form.flair { Text(flair.text ?? flair.id) }
+              if form.nsfw { Text("NSFW").foregroundStyle(.red) }
+              if form.spoiler { Text("Spoiler") }
+            }.font(.caption.bold())
+            switch form.kind {
+            case .text: DraftPreview(text: form.text)
+            case .link: Text(verbatim: form.url).foregroundStyle(.tint).textSelection(.enabled)
+            case .image:
+              if let imageData, let image = UIImage(data: imageData) {
+                Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 12))
+              } else {
+                ContentUnavailableView("Choose a Photo", systemImage: "photo")
+              }
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading).padding()
+        }
+      }
+    }
+    .interactiveDismissDisabled(posting)
+    .coversWindow()
+    .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
+    .task {
+      loadDraft()
+      if let credential = account?.credential, let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit, account: credential) {
+        flairs = loaded
+      }
+    }
+    .task(id: photo) {
+      imageData = nil
+      guard let photo else { return }
+      let data = try? await photo.loadTransferable(type: Data.self)
+      let prepared = data.flatMap { RedditAPI.prepareUploadImage($0)?.data }
+      guard !Task.isCancelled else { return }
+      imageData = prepared
+    }
+    .task(id: form) {
+      try? await Task.sleep(for: .milliseconds(500))
+      guard !Task.isCancelled, !posted else { return }
+      saveDraft()
+    }
+    .onDisappear {
+      guard !posted else { return }
+      saveDraft()
+    }
+  }
+
+  private var editor: some View {
     NavigationStack {
       Form {
         account?.label
@@ -119,32 +176,6 @@ struct SubmitPostSheet: View {
           }
         }
       }
-      .interactiveDismissDisabled(posting)
-    }
-    .coversWindow()
-    .recoverLegacyDraft(isPresented: $offerRecovery) { loadDraft(recover: true) }
-    .task {
-      loadDraft()
-      if let credential = account?.credential, let loaded = await RedditAPI.shared.fetchLinkFlairs(subreddit, account: credential) {
-        flairs = loaded
-      }
-    }
-    .task(id: photo) {
-      imageData = nil
-      guard let photo else { return }
-      let data = try? await photo.loadTransferable(type: Data.self)
-      let prepared = data.flatMap { RedditAPI.prepareUploadImage($0)?.data }
-      guard !Task.isCancelled else { return }
-      imageData = prepared
-    }
-    .task(id: form) {
-      try? await Task.sleep(for: .milliseconds(500))
-      guard !Task.isCancelled, !posted else { return }
-      saveDraft()
-    }
-    .onDisappear {
-      guard !posted else { return }
-      saveDraft()
     }
   }
 

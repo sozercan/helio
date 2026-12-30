@@ -76,7 +76,7 @@ class Router {
     if new.showsColumns {
       foldedIntoFeed = false
     } else if old.usesPanes {
-      foldedIntoFeed = !new.supportsDuoSingleView && profileIndex == nil && activePane == .feed && !postColumn.isEmpty && !feedStack.isEmpty
+      foldedIntoFeed = !new.supportsDuoSingleView && paneRootIndex == nil && activePane == .feed && !postColumn.isEmpty && !feedStack.isEmpty
     }
   }
 
@@ -86,21 +86,22 @@ class Router {
 
   var pairedTab: Nav.TabIdentifier?
 
-  var profileIndex: Int? {
-    entries.lastIndex {
-      if case .user = $0.route { return true }
-      return false
-    }
+  var paneRootIndex: Int? {
+    entries.lastIndex { $0.route.ownsDuoPanes }
   }
 
-  var profilePath: [NavEntry] {
-    get { profileIndex.map { Array(entries.prefix($0 + 1)) } ?? [] }
+  var paneRootPath: [NavEntry] {
+    get { paneRootIndex.map { Array(entries.prefix($0 + 1)) } ?? [] }
     set { fullPath = newValue }
   }
 
-  var profileDetails: [NavEntry] {
-    get { Array(entries.dropFirst(profileIndex.map { $0 + 1 } ?? 0)) }
-    set { if newValue != profileDetails { fullPath = profilePath + newValue } }
+  var paneDetails: [NavEntry] {
+    get { Array(entries.dropFirst(paneRootIndex.map { $0 + 1 } ?? 0)) }
+    set { if newValue != paneDetails { fullPath = paneRootPath + newValue } }
+  }
+
+  var canBrowseDirectory: Bool {
+    postColumn.isEmpty && (entries.isEmpty || (entries.count == 1 && entries.first?.route.isFeed == true))
   }
 
   var showsProfileShortcut: Bool {
@@ -111,7 +112,7 @@ class Router {
   }
 
   private var primaryCount: Int {
-    if pairedTab != nil, let profileIndex { return profileIndex + 1 }
+    if pairedTab != nil, let paneRootIndex { return paneRootIndex + 1 }
     return pairedTab == .me && showsProfileShortcut ? 1 : 0
   }
 
@@ -247,14 +248,14 @@ class Router {
   }
 
   func open(_ dest: NavEntry, from column: Column) {
-    if usesDuoPanes, case .user = dest.route {
+    if usesDuoPanes, dest.route.ownsDuoPanes {
       activePane = .post
       navigateTo(dest)
       return
     }
-    if usesDuoPanes, column == .feed, profileIndex != nil {
+    if usesDuoPanes, column == .feed, paneRootIndex != nil {
       reportOpen(dest)
-      setPath(profilePath + [dest], choosing: dest)
+      setPath(paneRootPath + [dest], choosing: dest)
       return
     }
     if foldedIntoFeed {

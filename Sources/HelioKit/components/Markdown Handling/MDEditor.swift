@@ -1,4 +1,3 @@
-import MarkdownUI
 import SwiftUI
 
 private let placeholders: [String] = [
@@ -24,7 +23,6 @@ struct MDEditor: View {
   @State var placeholder: String = placeholders.randomElement()!
   @State private var selection: TextSelection?
   @State private var previewing = false
-  @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   private static let toolbarFormats: [MarkdownFormat] = [.bold, .italic, .strikethrough, .link, .quote, .spoiler, .code, .bulletList, .numberedList, .heading, .superscript, .codeBlock]
 
@@ -41,18 +39,9 @@ struct MDEditor: View {
       }
 
       if previewing {
-        Group {
-          if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text("Nothing to preview")
-              .foregroundStyle(.secondary)
-          } else {
-            Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
-              .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
-              .environment(\.openURL, OpenURLAction { _ in .discarded })
-          }
-        }
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .padding(.top, 4)
+        DraftPreview(text: text)
+          .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+          .padding(.top, 4)
       } else {
         ScrollView(.horizontal) {
           HStack(spacing: 4) {

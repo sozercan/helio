@@ -172,7 +172,7 @@ final class CommandTargets {
   }
 
   static func feedPostID(in router: Router) -> String? {
-    if router.usesDuoPanes, router.profileIndex != nil { return nil }
+    if router.usesDuoPanes, router.paneRootIndex != nil { return nil }
     guard !router.foldedIntoFeed, !router.pinsPost,
           let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop.route), let post = router.postColumn.first?.route.post,
           router.showsPostBesideFeed || router.postPath.isEmpty else { return nil }

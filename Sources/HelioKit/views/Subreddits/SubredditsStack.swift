@@ -3,6 +3,7 @@ import SwiftUI
 
 extension EnvironmentValues {
   @Entry var duoSingleView: Binding<Bool>?
+  @Entry var duoDirectory: Binding<Bool>?
   @Entry var duoExpand: Binding<Router.Column?>?
   @Entry var duoSource: Binding<NavEntry?>?
   @Entry var duoSwap: Binding<Bool>?
@@ -36,6 +37,7 @@ struct SubredditsStack: View {
   @AppStorage("Helio.DuoSwapSides") private var swapped = false
   @Environment(\.layoutDirection) private var direction
   @AppStorage("Helio.DuoSingleView") private var duoSingleView = false
+  @AppStorage("Helio.DuoDirectory") private var duoDirectory = false
   @AppStorage(DuoSplitDividerGeometry.defaultShareKey) private var savedDuoFeedShare: Double = 0
 
   var body: some View {
@@ -143,7 +145,8 @@ struct SubredditsStack: View {
     let fallbackBase = DuoSplitDividerGeometry.availablePaneWidth(totalWidth: totalWidth) / 2
     let baseWidth = settledFeedWidth ?? fallbackBase
     let stacked = layout.stacksPanes
-    let profile = router.profilePath.last.flatMap { DuoProfile(entry: $0, stack: stack) }
+    let destination = router.paneRootPath.last.flatMap { DuoDestination(entry: $0, stack: stack) }
+    let directory = duoDirectory && router.canBrowseDirectory && expanded == nil
     let reversed = swapped && !stacked
     let full = expanded != nil
     let feedOnRight = !stacked && (reversed != (direction == .rightToLeft))
@@ -151,7 +154,7 @@ struct SubredditsStack: View {
     let arrangement = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
     return arrangement {
       if expanded != .post {
-        feedPane(showProfile: profile != nil)
+        feedPane(paired: destination != nil, directory: directory)
           .environment(\.layoutDirection, direction)
           .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .leading : .trailing)
           .frame(
@@ -180,10 +183,16 @@ struct SubredditsStack: View {
       }
       if expanded != .feed {
         Group {
-          if let profile {
-            DuoProfileActivity(profile: profile, router: router, place: .posts(.post))
+          if let destination {
+            DuoDetailStack(destination: destination, router: router, place: .posts(.post))
               .environment(\.duoSource, nil)
               .environment(\.duoExpand, nil)
+          } else if directory {
+            NavigationStack {
+              feedRoot.ignoresPaneHingeInsets()
+            }
+            .environment(\.navPlace, .posts(.feed))
+            .columnContentWidth()
           } else {
             postColumn(layout)
           }
@@ -195,8 +204,10 @@ struct SubredditsStack: View {
       }
     }
     .environment(\.layoutDirection, reversed ? (direction == .leftToRight ? .rightToLeft : .leftToRight) : direction)
-    .environment(\.duoExpand, layout.fold == nil && profile == nil ? $expanded : nil)
-    .onChange(of: router.profileIndex) {
+    .environment(\.duoExpand, layout.fold == nil && destination == nil && !directory ? $expanded : nil)
+    .environment(\.duoDirectory, destination == nil ? $duoDirectory : nil)
+    .onChange(of: duoDirectory) { expanded = nil }
+    .onChange(of: router.paneRootIndex) {
       source = nil
       expanded = nil
     }
@@ -227,14 +238,27 @@ struct SubredditsStack: View {
     Button("Wider Feed", systemImage: "sidebar.right") { savedDuoFeedShare = 0.6 }
     Button("Wider Post", systemImage: "sidebar.left") { savedDuoFeedShare = 0.4 }
     Button("Swap Sides", systemImage: "arrow.left.arrow.right") { swapped.toggle() }
+    Toggle("Browse Communities", systemImage: "sidebar.left", isOn: $duoDirectory)
     if layout.supportsDuoSingleView {
       Toggle("Single View", systemImage: "rectangle", isOn: $duoSingleView)
     }
   }
 
-  private func feedPane(showProfile: Bool) -> some View {
-    NavigationStack(path: showProfile ? $router.profilePath : $router.feedPanePath) {
-      subsList(inSidebar: false)
+  private func feedPane(paired: Bool, directory: Bool) -> some View {
+    let path = Binding<[NavEntry]>(get: {
+      directory ? [] : paired ? router.paneRootPath : router.feedPanePath
+    }, set: { path in
+      if directory { return }
+      if paired {
+        router.paneRootPath = path
+      } else if duoDirectory, path.isEmpty, router.feedPanePath.count == 1, !router.pinsPost, !router.postColumn.isEmpty {
+        router.closePost()
+      } else {
+        router.feedPanePath = path
+      }
+    })
+    return NavigationStack(path: path) {
+      subsList(inSidebar: directory)
         .ignoresPaneHingeInsets()
         .injectInTabDestinations(.posts(.feed))
         .navigationDestination(item: $source) { entry in
@@ -244,7 +268,7 @@ struct SubredditsStack: View {
         }
     }
     .environment(\.navPlace, .posts(.feed))
-    .environment(\.profilePane, showProfile ? .details : .combined)
+    .environment(\.readingPane, paired ? .details : .combined)
     .columnContentWidth()
     .environment(\.horizontalSizeClass, .compact)
   }
@@ -265,6 +289,13 @@ struct SubredditsStack: View {
       Group {
         if let post = router.postColumn.first {
           RouterDestinationView(dest: post, place: .posts(.post))
+            .toolbar {
+              if duoDirectory, layout.usesPanes, router.postPath.isEmpty, router.feedPanePath.count == 1, !router.pinsPost {
+                ToolbarItem(placement: .topBarLeading) {
+                  Button("Back to Communities", systemImage: "chevron.backward") { router.closePost() }
+                }
+              }
+            }
             .environment(\.isBesideFeedPane, layout.usesPanes && expanded == nil)
             .environment(\.duoShowsSource, layout.usesPanes && source == post && expanded == nil)
             .id(post.route)
