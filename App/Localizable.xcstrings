@@ -9517,28 +9517,6 @@
         }
       }
     },
-    "Ask in the Discord server" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf dem Discord-Server fragen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demander sur le serveur Discord"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chiedi sul server Discord"
-          }
-        }
-      }
-    },
     "Authorize" : {
       "localizations" : {
         "de" : {
@@ -10859,28 +10837,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Istruzioni"
-          }
-        }
-      }
-    },
-    "Join the Discord server" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dem Discord-Server beitreten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rejoindre le serveur Discord"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unisciti al server Discord"
           }
         }
       }
@@ -12945,24 +12901,24 @@
         }
       }
     },
-    "You can go back to the tutorial screen again or try the advanced mode, but if you're truly lost, I recommend you to join our Discord server." : {
+    "You can go back to the tutorial screen again or try the advanced mode." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sie können zur Anleitung zurückkehren oder den erweiterten Modus ausprobieren. Wenn Sie wirklich nicht weiterkommen, treten Sie unserem Discord-Server bei."
+            "value" : "Sie können zur Anleitung zurückkehren oder den erweiterten Modus ausprobieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez revenir au tutoriel ou essayer le mode avancé, mais si vous êtes vraiment perdu, rejoignez notre serveur Discord."
+            "value" : "Vous pouvez revenir au tutoriel ou essayer le mode avancé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puoi tornare al tutorial o provare la modalità avanzata, ma se sei davvero perso ti consiglio di unirti al nostro server Discord."
+            "value" : "Puoi tornare al tutorial o provare la modalità avanzata."
           }
         }
       }
