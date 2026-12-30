@@ -276,6 +276,27 @@ struct FeedPrefetchTests {
     #expect(opens == [true, false, false, false, false])
   }
 
+  @Test func anEarlyRequestThatTimesOutShowsTheErrorAndReloadSendsItsOwn() async {
+    let account = account
+    let prefetch = FeedPrefetch(fetch: { _, _ in .failure(.network(.timedOut)) }, credential: { account }, isUnlocked: { true }, isInBackground: { false }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) })
+    prefetch.start(for: feed("apple"), from: router)
+    var ownRequests = 0
+    let manager = FeedItemsManager(sorting: request(.subreddit("apple")).sort, currentCredential: { account }, rateLimitedUntil: { _, _ in nil }, fetchFn: { _, sorting, _, _, context in
+      let early = context.opensFeed ? prefetch.take(.init(account: context.credential.authorizationID, feed: .subreddit("apple"), sort: sorting ?? .best, limit: context.limit)) : nil
+      if let early {
+        return await early.value.map { _ in Page(items: [], after: nil) }
+      }
+      ownRequests += 1
+      return .success(Page(items: [.post(Post(id: "a", subreddit: "apple"))], after: "p2"))
+    })
+    await manager.loadIfNeeded()
+    #expect(manager.displayMode == .error(.reload, .network(.timedOut)))
+    #expect(ownRequests == 0)
+    await manager.retry()
+    #expect(manager.displayMode == .items)
+    #expect(ownRequests == 1)
+  }
+
   @Test func aFeedShowsTheEarlyPageThatUsedUpTheRateLimit() async {
     let requests = Requests()
     let prefetch = prefetch(requests)
