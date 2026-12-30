@@ -365,6 +365,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
       .modifier(DropsFilteredPosts(manager: itemsManager))
+      .tracksRowsScrolledPast()
       .onScrollPhaseChange { oldPhase, phase in
         if phase == .interacting || phase == .decelerating {
           restoreAnchorGeneration &+= 1

@@ -12,6 +12,7 @@ struct FeedRowTests {
     var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
     json["id"] = id
     json["name"] = "t3_\(id)"
+    json["is_self"] = true
     let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
     return .post(Post(data: data, fetchAvatar: false))
   }
