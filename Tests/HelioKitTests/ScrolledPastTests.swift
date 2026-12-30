@@ -397,6 +397,43 @@ struct ListScrollStateTests {
     #expect(passed)
   }
 
+  @Test(arguments: zip([170.7, 14], [-11.3, -61.7]))
+  func aRowThatMovesBeforeTheListIsPassedWhenTheListCatchesUp(old: CGFloat, new: CGFloat) {
+    var passed = false
+    scroll.moved(to: 2805)
+    scroll.move(.init(distanceBelowTop: old, position: scroll.position) { passed = true }, to: new)
+    #expect(!passed)
+    scroll.moved(to: 2805 + old - new)
+    #expect(passed)
+  }
+
+  @Test func aRowMovedByTheFeedBeforeADragIsNotPassedByIt() {
+    var passed = false
+    scroll.isUserScrolling = false
+    scroll.move(.init(distanceBelowTop: 8, position: scroll.position) { passed = true }, to: -12)
+    scroll.isUserScrolling = true
+    scroll.moved(to: 20)
+    #expect(!passed)
+  }
+
+  @Test func aRowHiddenBetweenScrollStepsIsNotPassed() {
+    var passed = false
+    scroll.remove(.init(distanceBelowTop: 20, position: scroll.position) { passed = true })
+    scroll.move(.init(distanceBelowTop: 200, position: scroll.position) {}, to: 160)
+    scroll.moved(to: 40)
+    #expect(!passed)
+  }
+
+  @Test(arguments: [10, 60, 400])
+  func aRowMovedByTheFeedBetweenScrollStepsIsNotPassed(nextStep: CGFloat) {
+    var passed = false
+    scroll.moved(to: 100)
+    scroll.move(.init(distanceBelowTop: 8, position: scroll.position) { passed = true }, to: -192)
+    scroll.moved(to: 100 + nextStep)
+    scroll.moved(to: 1000)
+    #expect(!passed)
+  }
+
   @Test(arguments: [true, false])
   func aRowMovedByTheFeedDoesNotWait(keepsScrolling: Bool) {
     var passed = false
