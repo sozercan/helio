@@ -17,6 +17,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
     InboxNotifier.shared.start()
     AppLockCover.shared.start()
     AppCoordinator.shared.observeLifecycle()
+    LaunchFeedPrefetch.shared.observeLaunch()
 
     return true
   }
@@ -25,6 +26,8 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
     if let shortcutItem = options.shortcutItem {
       pendingQuickActions[connectingSceneSession.persistentIdentifier] = QuickAction(shortcutItem)
     }
+
+    LaunchFeedPrefetch.shared.sceneConnects(opensLaunchFeed: !application.supportsMultipleScenes && !options.opensSomethingElse)
 
     let sceneConfiguration = UISceneConfiguration(name: "Custom Configuration", sessionRole: connectingSceneSession.role)
     sceneConfiguration.delegateClass = CustomSceneDelegate.self

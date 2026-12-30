@@ -41,12 +41,17 @@ final class FeedPrefetch {
     early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep)
   }
 
-  func start(for dest: NavEntry, from router: Router) {
+  func start(for dest: NavEntry, from router: Router? = nil) {
     guard case let .feed(feed) = dest.route, !dest.hasScreenState, isUnlocked(), let credential = credential(), let authorization = credential.authorizationID, feed.path(userName: credential.userName) != nil, !isInBackground() else { return }
     let settings = Defaults[.SubredditFeedDefSettings]
     let request = Request(account: authorization, feed: feed, sort: settings.initialSort(for: feed), limit: settings.chunkLoadSize, showAll: settings.showsHidden(in: feed))
     let fetch = fetch
-    early.start(request, from: router.id) { await fetch(request, credential) }
+    early.start(request, from: router?.id) { await fetch(request, credential) }
+  }
+
+  func launched(into router: Router) {
+    early.adopt(by: router.id)
+    pathChanged(of: router)
   }
 
   func pathChanged(of router: Router) {

@@ -227,6 +227,7 @@ struct SubredditsStack: View {
     } else if let feed = Self.launchFeed(defaultFeed: behaviorDefSettings.preferenceDefaultFeed, showsColumns: layout.showsColumns, current: router.firstSelected, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)) {
       router.launch(into: feed)
     }
+    FeedPrefetch.shared.launched(into: router)
     withAnimation {
       loaded = true
     }

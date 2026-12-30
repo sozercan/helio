@@ -43,6 +43,12 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
     return entry.task
   }
 
+  func adopt(by opener: String) {
+    for request in pending.keys where pending[request]?.opener == nil {
+      pending[request]?.opener = opener
+    }
+  }
+
   func cancel(openedBy opener: String, unless isStillOpen: (Request) -> Bool) {
     cancel { $1.opener == opener && !isStillOpen($0) }
   }
