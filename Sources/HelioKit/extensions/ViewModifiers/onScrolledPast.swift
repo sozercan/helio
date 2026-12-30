@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 final class ListScrollState {
   struct Row {
-    let bottom: CGFloat
+    let distanceBelowTop: CGFloat
     let position: Position
     let action: () -> Void
   }
@@ -13,18 +13,21 @@ final class ListScrollState {
     var jumps = 0
   }
 
-  var visibleFrame = CGRect.zero
+  var visibleTop: CGFloat = 0
   var isUserScrolling = false
   private(set) var position = Position()
-  private var isMovingDown = false
   private var removed: [Row] = []
+  private var aheadOfOffset: [Row] = []
 
   func moved(to offset: CGFloat) {
-    isMovingDown = isUserScrolling && offset > position.offset
     position.offset = offset
     if !isUserScrolling {
       position.jumps += 1
     }
+    for row in aheadOfOffset where row.distanceBelowTop <= scrolled(since: row.position) {
+      row.action()
+    }
+    aheadOfOffset = []
     removed = []
   }
 
@@ -32,15 +35,23 @@ final class ListScrollState {
     removed.append(row)
   }
 
-  func move(_ row: Row, to bottom: CGFloat) {
-    guard isMovingDown, row.position.jumps == position.jumps, row.position.offset < position.offset else { return }
-    let distance = row.bottom - bottom
+  func move(_ row: Row, to distanceBelowTop: CGFloat) {
+    let scrolled = scrolled(since: row.position)
+    guard scrolled > 0 else { return }
+    let moved = row.distanceBelowTop - distanceBelowTop
     for other in removed + [row] where other.position == row.position {
-      if other.bottom > visibleFrame.minY, other.bottom - distance <= visibleFrame.minY {
+      guard other.distanceBelowTop > 0, other.distanceBelowTop <= moved else { continue }
+      if other.distanceBelowTop <= scrolled {
         other.action()
+      } else {
+        aheadOfOffset.append(other)
       }
     }
     removed.removeAll { $0.position == row.position }
+  }
+
+  private func scrolled(since position: Position) -> CGFloat {
+    position.jumps == self.position.jumps ? self.position.offset - position.offset : 0
   }
 }
 
@@ -55,30 +66,35 @@ private struct TracksRowsScrolledPast: ViewModifier {
     content
       .environment(\.listScrollState, scroll)
       .onScrollPhaseChange { scroll.isUserScrolling = $1 == .interacting || $1 == .decelerating }
-      .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { scroll.moved(to: $1) }
-      .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { scroll.visibleFrame = $0 }
+      .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { scroll.moved(to: $1) }
+      .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { scroll.visibleTop = $0 }
   }
 }
 
 private struct ScrolledPastModifier: ViewModifier {
+  private final class Sample {
+    var row: ListScrollState.Row?
+  }
+
   let action: () -> Void
   @Environment(\.listScrollState) private var scroll
-  @SilentState private var row: ListScrollState.Row?
+  @State private var sample = Sample()
 
   func body(content: Content) -> some View {
     content
       .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottom in
         guard let scroll else { return }
-        if let row {
-          scroll.move(row, to: bottom)
+        let distanceBelowTop = bottom - scroll.visibleTop
+        if let row = sample.row {
+          scroll.move(row, to: distanceBelowTop)
         }
-        row = .init(bottom: bottom, position: scroll.position, action: action)
+        sample.row = .init(distanceBelowTop: distanceBelowTop, position: scroll.position, action: action)
       }
       .onDisappear {
-        if let row {
+        if let row = sample.row {
           scroll?.remove(row)
         }
-        row = nil
+        sample.row = nil
       }
   }
 }

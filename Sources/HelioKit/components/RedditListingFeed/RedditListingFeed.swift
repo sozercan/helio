@@ -226,6 +226,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                         nav.to(.post(Post(id: postID.bareID, subreddit: data.subreddit), comment: comment.identity), from: navPlace)
                       }
                     }
+                    .onScrolledPast {}
                     .modifier(lifecycle)
                     .padding(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
                   case let .user(user):
