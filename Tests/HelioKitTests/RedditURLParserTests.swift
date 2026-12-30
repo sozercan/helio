@@ -39,6 +39,16 @@ struct RedditURLParserTests {
     #expect(parseRedditURL(mail) == .comment(id: "c1", postID: "p1", subreddit: "swift"))
   }
 
+  @Test func unwrapsBingClickLinks() {
+    let target = "https://example.com/news?a=1&b=~~~"
+    let encoded = Data(target.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    #expect(unwrapRedirectWrapperURL("https://www.bing.com/ck/a?!&&p=abc&u=a1\(encoded)&ntb=1") == target)
+
+    let script = Data("javascript:alert(1)".utf8).base64EncodedString().replacingOccurrences(of: "=", with: "")
+    let unsafe = "https://www.bing.com/ck/a?u=a1\(script)"
+    #expect(unwrapRedirectWrapperURL(unsafe) == unsafe)
+  }
+
   @Test func unwrapsAmpLinksWithoutChangingTheirEscapes() {
     #expect(unwrapRedirectWrapperURL("https://www.google.com/amp/s/example.com/what%3F/a%23b") == "https://example.com/what%3F/a%23b")
     #expect(unwrapRedirectWrapperURL("https://www.google.co.uk/amp/example.com/news") == "https://example.com/news")
