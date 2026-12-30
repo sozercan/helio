@@ -9,7 +9,6 @@ struct LightBoxOverlay: View {
   var entity: Post?
   var opacity: CGFloat
   var safeArea = EdgeInsets()
-  var closeEdge: HorizontalEdge = .trailing
   var navPlace: NavPlace
   var img: ImgExtracted?
   var liveText: LightBoxLiveText?
@@ -26,6 +25,7 @@ struct LightBoxOverlay: View {
   @Environment(\.nav) private var nav
   @Environment(\.screenAccount) private var account
   @State private var shareTask: Task<Void, Never>?
+  @State private var expanded = false
 
   private var controlInset: CGFloat {
     max(safeArea.leading, safeArea.trailing)
@@ -42,45 +42,31 @@ struct LightBoxOverlay: View {
 
   var body: some View {
     let theme = overlayTheme
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 8) {
-        Text(postTitle)
-          .fontSize(20, .semibold)
-          .allowsHitTesting(false)
-        if entity?.data?.sensitivity.contains(.spoiler) == true {
-          SpoilerTag()
-        }
-        BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, theme: theme.postLinks.theme.badge)
-          .id(postKey)
-      }
-      .padding(.leading, safeArea.leading + (closeEdge == .leading ? 4 : 0))
-      .padding(.trailing, safeArea.trailing + (closeEdge == .trailing ? 56 : 0))
-      .padding(.horizontal, 12)
-      .padding(.top, 64)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background { edgeShade(top: true) }
+    VStack(spacing: 0) {
+      titleCard(theme: theme.postLinks.theme.badge)
+        .frame(maxWidth: 440)
+        .padding(.leading, safeArea.leading + 68)
+        .padding(.trailing, safeArea.trailing + 68)
+        .padding(.top, safeArea.top + 8)
+        .layoutPriority(1)
 
-      Spacer(minLength: 0)
+      Spacer(minLength: 16)
 
-      VStack(spacing: 8) {
-        if count > 1 {
-          Text("\(index + 1)/\(count)")
-            .fontSize(16, .semibold)
-            .accessibilityLabel("Image \(index + 1) of \(count)")
-            .allowsHitTesting(false)
-        }
-
+      VStack(spacing: 12) {
         if let scrubber {
-          MediaProgressBar(scrubber: scrubber)
-            .padding(.horizontal, 24 + controlInset)
+          LightBoxProgressCapsule(scrubber: scrubber)
+            .padding(.horizontal, 20 + controlInset)
         }
 
         HStack(spacing: 0) {
           Spacer(minLength: max(8, safeArea.leading))
           ViewThatFits(in: .horizontal) {
-            controlBar(stacked: false)
-            controlBar(stacked: true)
+            controlRow
+              .padding(.horizontal, 12)
+            controlRow
+            VStack(spacing: 8) { controlGroups }
           }
+          .frame(maxWidth: 440)
           .layoutPriority(1)
           Spacer(minLength: max(8, safeArea.trailing))
         }
@@ -88,38 +74,133 @@ struct LightBoxOverlay: View {
         .controlSize(.small)
       }
       .padding(.bottom, 32)
-      .background { edgeShade(top: false) }
+      .layoutPriority(1)
     }
     .environment(\.colorScheme, .dark)
-    .multilineTextAlignment(.leading)
     .foregroundStyle(.white)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .compositingGroup()
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .opacity(opacity)
     .allowsHitTesting(opacity != 0)
+    .onChange(of: postKey) { expanded = false }
   }
 
-  private func edgeShade(top: Bool) -> some View {
-    let start: UnitPoint = top ? .top : .bottom
-    let end: UnitPoint = top ? .bottom : .top
-    let shade = Color.black.opacity(0.68)
-    return LinearGradient(colors: [.black.opacity(0.8), shade], startPoint: start, endPoint: end)
-      .overlay(alignment: top ? .bottom : .top) {
-        LinearGradient(colors: [shade, .clear], startPoint: start, endPoint: end)
-          .frame(height: 72)
-          .offset(y: top ? 72 : -72)
+  private var isSpoiler: Bool {
+    entity?.data?.sensitivity.contains(.spoiler) == true
+  }
+
+  private func titleCard(theme: BadgeTheme) -> some View {
+    VStack(spacing: 0) {
+      if expanded {
+        ViewThatFits(in: .vertical) {
+          titleDetails(theme: theme)
+          ScrollView { titleDetails(theme: theme) }
+        }
+      } else {
+        titleButton
       }
-      .allowsHitTesting(false)
+    }
+    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
   }
 
-  private func controlBar(stacked: Bool) -> some View {
-    let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-    return layout {
-      HStack(spacing: 0) { voteGroup }
-      HStack(spacing: 0) { actionButtons }
+  private var titleButton: some View {
+    let created = Int(badgeKit.created)
+    let byline = [isSpoiler ? Sensitivity.spoiler.label : nil, badgeKit.author.label, timeSince(created)]
+    let position = String(localized: "\(index + 1) of \(count)")
+    let spoken = [postTitle, isSpoiler ? Sensitivity.spoiler.label : nil, "u/\(badgeKit.author.label)", spokenTimeSince(created), count > 1 ? String(localized: "Image \(index + 1) of \(count)") : nil]
+    return Button(action: toggleTitle) {
+      VStack(spacing: 1) {
+        Text(postTitle)
+          .fontSize(15, .semibold)
+        HStack(spacing: 0) {
+          Text(byline.compactMap(\.self).joined(separator: " · "))
+          if count > 1 {
+            Text(verbatim: " · \(position)")
+              .layoutPriority(1)
+          }
+        }
+        .fontSize(12, .medium)
+        .monospacedDigit()
+      }
+      .lineLimit(1)
+      .padding(.horizontal, 18)
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
     }
-    .padding(6)
-    .glassEffect(.regular.tint(.black.opacity(0.35)), in: RoundedRectangle(cornerRadius: 28))
+    .buttonStyle(.plain)
+    .accessibilityLabel(spoken.compactMap(\.self).joined(separator: ", "))
+    .accessibilityValue("Collapsed")
+  }
+
+  private func titleDetails(theme: BadgeTheme) -> some View {
+    VStack(spacing: 10) {
+      Button(action: toggleTitle) {
+        Text(postTitle)
+          .fontSize(17, .semibold)
+          .multilineTextAlignment(.center)
+          .frame(maxWidth: .infinity)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue("Expanded")
+      BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, theme: theme)
+        .id(postKey)
+      if isSpoiler || count > 1 {
+        HStack(spacing: 8) {
+          if isSpoiler {
+            Text(Sensitivity.spoiler.label)
+              .padding(.horizontal, 8)
+              .padding(.vertical, 2)
+              .background(.white.opacity(0.2), in: Capsule())
+          }
+          if count > 1 {
+            Text("\(index + 1) of \(count)")
+              .accessibilityLabel("Image \(index + 1) of \(count)")
+          }
+        }
+        .fontSize(13, .medium)
+      }
+    }
+    .padding(16)
+  }
+
+  private func toggleTitle() {
+    withAnimation(motionAware(spring)) { expanded.toggle() }
+  }
+
+  private var hasActions: Bool {
+    video.map { !$0.failed } ?? (img != nil)
+  }
+
+  private var controlRow: some View {
+    HStack(spacing: 0) {
+      if entity?.data != nil, hasActions {
+        voteCapsule
+        Spacer(minLength: 8)
+        actionCapsule
+      } else {
+        controlGroups
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var controlGroups: some View {
+    if entity?.data != nil {
+      voteCapsule
+    }
+    if hasActions {
+      actionCapsule
+    }
+  }
+
+  private var voteCapsule: some View {
+    HStack(spacing: 0) { voteGroup }
+      .modifier(LightBoxControlCapsule())
+  }
+
+  private var actionCapsule: some View {
+    HStack(spacing: 0) { actionButtons }
+      .modifier(LightBoxControlCapsule())
   }
 
   @ViewBuilder
@@ -127,6 +208,7 @@ struct LightBoxOverlay: View {
     if let entity, let data = entity.data {
       VotesCluster(votesKit: data.votesKit, voteAction: { await entity.vote($0, account: account?.credential) }, vertical: false, showUpVoteRatio: false)
         .environment(\.glassVoteButtons, true)
+        .environment(\.votesOverMedia, true)
       Button {
         openComments(entity)
       } label: {
@@ -229,6 +311,26 @@ struct LightBoxOverlay: View {
       }
       .contentShape(Circle())
       .onDisappear { shareTask?.cancel() }
+    }
+  }
+}
+
+private struct LightBoxControlCapsule: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .padding(2)
+      .glassEffect(.regular, in: Capsule())
+  }
+}
+
+private struct LightBoxProgressCapsule: View {
+  let scrubber: any MediaScrubbable
+
+  var body: some View {
+    if scrubber.position != nil {
+      MediaProgressBar(scrubber: scrubber)
+        .padding(.horizontal, 16)
+        .glassEffect(.regular, in: Capsule())
     }
   }
 }

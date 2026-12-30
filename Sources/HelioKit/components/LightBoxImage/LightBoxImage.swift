@@ -34,6 +34,7 @@ struct LightBoxImage: View {
   @State private var scrubIndex: Int?
   @State private var pageWidth: CGFloat = .screenW
   @State private var containerSpan: ClosedRange<CGFloat> = 0 ... .screenW
+  @State private var topInset: CGFloat = 0
   @State private var seenPosts: Set<String> = []
   @GestureState private var dragging = false
 
@@ -157,9 +158,9 @@ struct LightBoxImage: View {
     }
   }
 
-  private var sideInsets: EdgeInsets {
+  private var overlayInsets: EdgeInsets {
     let content = windowMetrics.contentFrame
-    return EdgeInsets(top: 0, leading: max(0, content.minX - containerSpan.lowerBound), bottom: 0, trailing: max(0, containerSpan.upperBound - content.maxX))
+    return EdgeInsets(top: topInset, leading: max(0, content.minX - containerSpan.lowerBound), bottom: 0, trailing: max(0, containerSpan.upperBound - content.maxX))
   }
 
   private var closeEdge: HorizontalEdge {
@@ -172,7 +173,7 @@ struct LightBoxImage: View {
       let page = pages[activeIndex]
       let gallery = page.count > 1 ? pages.filter { $0.post.key == page.post.key }.compactMap(\.media.image) : []
       let liveText = doLiveText ? media.liveText(activeIndex) : nil
-      LightBoxOverlay(postKey: page.post.key, postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: liveText?.highlighted == true ? 0 : opacity, safeArea: sideInsets, closeEdge: closeEdge, navPlace: place, img: page.media.image, liveText: liveText, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
+      LightBoxOverlay(postKey: page.post.key, postTitle: postTitle, badgeKit: badgeKit, avatarImageRequest: page.post.avatarImageRequest, entity: page.post.entity, opacity: liveText?.highlighted == true ? 0 : opacity, safeArea: overlayInsets, navPlace: place, img: page.media.image, liveText: liveText, gallery: gallery, video: media.video(activeIndex, onPictureInPictureStart: close), index: page.index, count: page.count, scrubber: media.scrubber(at: activeIndex), loading: $loading, done: $done, doneNote: $doneNote)
     }
   }
 
@@ -204,7 +205,6 @@ struct LightBoxImage: View {
     let paired = canSplit && (prefersDiscussion ?? laptop)
     DuoPair(enabled: paired) { split in
       viewer
-        .clipped()
         .overlay(alignment: closeEdge == .leading ? .topTrailing : .topLeading) {
           if canSplit, showOverlay {
             Button(split == nil ? "Post and Comments" : "Full Screen", systemImage: split == nil ? "rectangle.split.2x1" : "arrow.up.left.and.arrow.down.right") {
@@ -291,7 +291,9 @@ struct LightBoxImage: View {
         .onChange(of: geometry.size.width, initial: true) { _, width in pageWidth = width }
         .onChange(of: frame.minX ... frame.maxX, initial: true) { _, span in containerSpan = span }
     }
+    .clipped()
     .ignoresSafeArea()
+    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
     .overlay(alignment: closeEdge == .leading ? .topLeading : .topTrailing) {
       let interpolate = interpolatorBuilder([0, 100], value: abs(drag.height))
       closeButton(opacity: !appearContent || !showOverlay ? 0 : interpolate([1, 0], false))

@@ -44,7 +44,9 @@ struct MediaProgressBar: View {
 
   var body: some View {
     if let position = scrubber.position {
-      VStack(spacing: 6) {
+      let times = MediaScrub.timestamps(position.time, of: position.duration)
+      HStack(spacing: 10) {
+        Text(times.elapsed)
         GeometryReader { geometry in
           let width = geometry.size.width
           Capsule()
@@ -70,16 +72,11 @@ struct MediaProgressBar: View {
                 .onEnded { _ in endDrag() },
             )
         }
-        .frame(height: 24)
-        let times = MediaScrub.timestamps(position.time, of: position.duration)
-        HStack {
-          Text(times.elapsed)
-          Spacer()
-          Text(times.remaining)
-        }
-        .font(.caption.weight(.medium).monospacedDigit())
-        .foregroundStyle(.white.opacity(0.8))
+        .frame(height: 36)
+        Text(times.remaining)
       }
+      .font(.caption.weight(.medium).monospacedDigit())
+      .foregroundStyle(.white)
       .onChange(of: touching) { _, touching in
         if !touching {
           endDrag()
