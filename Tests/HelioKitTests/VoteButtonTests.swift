@@ -3,6 +3,9 @@ import Testing
 @testable import HelioKit
 
 @MainActor
+#if targetEnvironment(macCatalyst)
+  @Suite(.enabled(if: Bundle.main.bundleURL.pathExtension == "app", "Catalyst needs an application host to create a UIWindow"))
+#endif
 struct VoteButtonTests {
   private static func glassLayers(in layer: CALayer) -> Int {
     let own = NSStringFromClass(type(of: layer)) == "CABackdropLayer" ? 1 : 0
@@ -12,7 +15,13 @@ struct VoteButtonTests {
   private static func glassLayers(active: Bool, onGlass: Bool) async throws -> Int {
     let button = VoteButton(active: active, color: .upvote, image: "arrow.up", label: "Upvote") {}
     let host = UIHostingController(rootView: button.environment(\.glassVoteButtons, onGlass))
-    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+    #if targetEnvironment(macCatalyst)
+      let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+      let window = UIWindow(windowScene: scene)
+    #else
+      let window = UIWindow()
+    #endif
+    window.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
     window.rootViewController = host
     window.isHidden = false
     defer { window.isHidden = true }
