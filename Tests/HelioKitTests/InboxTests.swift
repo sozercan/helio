@@ -7,6 +7,7 @@ import Testing
 private class InboxRequestProtocol: URLProtocol, @unchecked Sendable {
   static let requests = Mutex<[URLRequest]>([])
   static let body = Mutex(#"{"kind":"Listing","data":{"children":[],"after":null}}"#)
+  static let status = Mutex(200)
 
   override class func canInit(with request: URLRequest) -> Bool {
     true
@@ -18,7 +19,7 @@ private class InboxRequestProtocol: URLProtocol, @unchecked Sendable {
 
   override func startLoading() {
     Self.requests.withLock { $0.append(request) }
-    let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+    let response = HTTPURLResponse(url: request.url!, statusCode: Self.status.withLock { $0 }, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     client?.urlProtocol(self, didLoad: Data(Self.body.withLock { $0 }.utf8))
     client?.urlProtocolDidFinishLoading(self)
@@ -31,7 +32,8 @@ private class InboxRequestProtocol: URLProtocol, @unchecked Sendable {
 struct InboxTests {
   private let credential = RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-access-token", refreshToken: "placeholder-grant", expiration: 3600, lastRefresh: Date(), userName: "placeholder")
 
-  private func api(body: String) -> RedditAPI {
+  private func api(body: String, status: Int = 200) -> RedditAPI {
+    InboxRequestProtocol.status.withLock { $0 = status }
     InboxRequestProtocol.requests.withLock { $0 = [] }
     InboxRequestProtocol.body.withLock { $0 = body }
     let configuration = URLSessionConfiguration.ephemeral
@@ -71,6 +73,38 @@ struct InboxTests {
     let request = try #require(InboxRequestProtocol.requests.withLock { $0 }.first)
     #expect(request.url?.path == "/api/read_all_messages")
     #expect(request.httpMethod == "POST")
+  }
+
+  @MainActor
+  private func openTwiceQuickly(status: Int) async throws -> (message: Message, unreadCount: Int) {
+    let credential = credential
+    let api = api(body: "{}", status: status)
+    let user = try JSONDecoder().decode(UserData.self, from: Data(#"{"id":"placeholder","name":"placeholder","inbox_count":4}"#.utf8))
+    let profile = SelectedAccountProfile(currentAccount: { credential }, fetch: { _ in user }, confirmUser: { _, _ in })
+    await profile.refresh()
+    let message = try Message(data: JSONDecoder().decode(MessageData.self, from: Data(#"{"id":"abc","name":"t4_abc","new":true}"#.utf8)))
+    let first = message.markReadIfNew(account: credential, api: api, profile: profile)
+    let second = message.markReadIfNew(account: credential, api: api, profile: profile)
+    try await #require(first).value
+    try await #require(second).value
+    return (message, profile.unreadCount)
+  }
+
+  @MainActor
+  @Test func openingAMessageTwiceQuicklyReadsItOnce() async throws {
+    let (message, unreadCount) = try await openTwiceQuickly(status: 200)
+    #expect(InboxRequestProtocol.requests.withLock { $0 }.map(\.url?.path) == ["/api/read_message"])
+    #expect(message.data?.new == false)
+    #expect(unreadCount == 3)
+  }
+
+  @MainActor
+  @Test func aFailedReadLeavesTheMessageAndCountUnread() async throws {
+    let (message, unreadCount) = try await openTwiceQuickly(status: 500)
+    let paths = InboxRequestProtocol.requests.withLock { $0 }.map(\.url?.path)
+    #expect(!paths.isEmpty && paths.allSatisfy { $0 == "/api/read_message" })
+    #expect(message.data?.new == true)
+    #expect(unreadCount == 4)
   }
 
   @Test func cleansRecipientNames() {
