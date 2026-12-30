@@ -36,7 +36,7 @@ struct VoteButton: View, Equatable {
         .foregroundStyle(active ? color.readableSymbolColor(in: colorScheme) : Color.secondary)
         .frame(width: glass ? VoteButton.glassSize : VoteButton.size, height: glass ? VoteButton.glassSize : VoteButton.size)
         .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .glassEffect(active && glass ? .regular.tint(color) : .identity, in: Circle())
+        .modifier(VoteGlass(enabled: glass, tint: active ? color : nil))
         .frame(width: VoteButton.hitSize, height: VoteButton.hitSize)
         .contentShape(Rectangle())
         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: 5))
@@ -45,5 +45,18 @@ struct VoteButton: View, Equatable {
     .hoverEffect(.highlight)
     .accessibilityLabel(label)
     .accessibilityAddTraits(active ? .isSelected : [])
+  }
+}
+
+private struct VoteGlass: ViewModifier {
+  let enabled: Bool
+  let tint: Color?
+
+  func body(content: Content) -> some View {
+    if enabled {
+      content.glassEffect(tint.map { .regular.tint($0) } ?? .identity, in: Circle())
+    } else {
+      content
+    }
   }
 }
