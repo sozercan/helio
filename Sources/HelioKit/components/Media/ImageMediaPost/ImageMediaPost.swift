@@ -26,7 +26,7 @@ struct ImageMediaPost: View, Equatable {
   }
 
   static func == (lhs: ImageMediaPost, rhs: ImageMediaPost) -> Bool {
-    lhs.postTitle == rhs.postTitle && lhs.images == rhs.images && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius
+    lhs.postTitle == rhs.postTitle && lhs.images == rhs.images && lhs.compact == rhs.compact && lhs.contentWidth == rhs.contentWidth && lhs.badgeKit == rhs.badgeKit && lhs.cornerRadius == rhs.cornerRadius && lhs.maxMediaHeightScreenPercentage == rhs.maxMediaHeightScreenPercentage
   }
 
   let postTitle: String

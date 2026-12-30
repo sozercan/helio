@@ -26,6 +26,7 @@ struct MarkdownCodeTests {
   @Test func leavesMentionsInsideCodeAlone() {
     let text = "ask u/someone in r/swift: `u/someone r/swift`"
     #expect(MarkdownUtil.formatForMarkdown(text) == "ask [u/someone](helioapp://u/someone) in [r/swift](helioapp://r/swift): `u/someone r/swift`")
+    #expect(MarkdownUtil.formatForMarkdown("thanks u/some-one_else, r/swift") == "thanks [u/some-one_else](helioapp://u/some-one_else), [r/swift](helioapp://r/swift)")
     let fenced = "~~~\nr/swift and /u/someone\n~~~"
     #expect(MarkdownUtil.formatForMarkdown(fenced) == fenced)
   }

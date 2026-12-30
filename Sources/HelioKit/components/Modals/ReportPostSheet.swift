@@ -36,6 +36,11 @@ struct ReportPostSheet: View {
     String(localized: "Self-harm or suicide"),
   ]
 
+  static func reasons(_ rules: [String]) -> [String] {
+    var seen: Set<String> = []
+    return rules.filter { seen.insert($0).inserted }
+  }
+
   private var reason: String? {
     let custom = other.trimmingCharacters(in: .whitespacesAndNewlines)
     return selected ?? (custom.isEmpty ? nil : custom)
@@ -92,9 +97,9 @@ struct ReportPostSheet: View {
     .coversWindow()
     .task {
       guard let subreddit = (post.data?.subreddit).flatMap({ SubredditName($0) }), let credential = account?.credential, let rules = await RedditAPI.shared.fetchSubRules(subreddit, account: credential) else { return }
-      subredditRules = rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? []
+      subredditRules = Self.reasons(rules.rules?.filter { $0.kind != "comment" }.compactMap { $0.violation_reason ?? $0.short_name } ?? [])
       if let site = rules.site_rules, !site.isEmpty {
-        siteRules = site
+        siteRules = Self.reasons(site)
       }
     }
   }

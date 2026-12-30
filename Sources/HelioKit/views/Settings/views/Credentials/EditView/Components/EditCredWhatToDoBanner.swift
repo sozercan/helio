@@ -88,11 +88,7 @@ struct EditCredWhatToDoBannerBody: View, Equatable {
   }
 }
 
-struct EditCredWhatToDoBanner: View, Equatable {
-  static func == (lhs: EditCredWhatToDoBanner, rhs: EditCredWhatToDoBanner) -> Bool {
-    lhs.draft.account.validationStatus != rhs.draft.account.validationStatus
-  }
-
+struct EditCredWhatToDoBanner: View {
   @Binding var draft: CredentialDraft
   var padding: EdgeInsets = .init(top: 12, leading: 16, bottom: 14, trailing: 16)
   var advanced = false

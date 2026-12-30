@@ -199,7 +199,7 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
 
   mutating func setProfile(from me: UserData) {
     user = RedditUser(id: me.id, name: me.name)
-    if let avatar = me.subreddit?.icon_img ?? me.icon_img ?? me.snoovatar_img, let rootAvatar = rootURL(avatar)?.absoluteString {
+    if let avatar = firstNonEmptyString(me.subreddit?.icon_img, me.icon_img, me.snoovatar_img), let rootAvatar = rootURL(avatar)?.absoluteString {
       profilePicture = rootAvatar
     }
   }

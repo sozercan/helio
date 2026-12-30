@@ -10,24 +10,30 @@ extension Message {
 
   func markReadIfNew(account: RedditCredential?) {
     guard data?.new == true else { return }
-    Task { await toggleRead(account: account) }
+    Task { await setRead(true, account: account) }
   }
 
   func toggleRead(account: RedditCredential?) async {
+    await setRead(data?.new == true, account: account)
+  }
+
+  private func setRead(_ read: Bool, account: RedditCredential?) async {
     if let account, let fullname = data?.name {
-      let old = data?.new ?? false
-      await MainActor.run {
+      let changed = await MainActor.run {
+        guard (data?.new ?? false) == read else { return false }
         withAnimation {
-          data?.new = !old
+          data?.new = !read
         }
+        return true
       }
-      let result = await old ? RedditAPI.shared.readMessage(fullname, account: account) : RedditAPI.shared.unreadMessage(fullname, account: account)
+      guard changed else { return }
+      let result = await read ? RedditAPI.shared.readMessage(fullname, account: account) : RedditAPI.shared.unreadMessage(fullname, account: account)
       await MainActor.run {
         if result {
-          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: account.authorizationID)
+          RedditCredentialsManager.profile.adjustUnread(by: read ? -1 : 1, for: account.authorizationID)
         } else {
           withAnimation {
-            data?.new = old
+            data?.new = read
           }
         }
       }

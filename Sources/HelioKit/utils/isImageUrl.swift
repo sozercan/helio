@@ -1,15 +1,8 @@
 import Foundation
 
-let imageUrlRegex = #"^https?:\/\/.*\.(?:png|jpe?g|bmp|tiff|webp|svgz?|ico)(?:\?.*)?$"#
+private let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "bmp", "tiff", "webp", "svg", "svgz", "ico"]
 
-func isImageUrl(_ urlString: String) -> Bool {
-  if let range = urlString.range(
-    of: imageUrlRegex,
-    options: .regularExpression,
-    range: nil,
-    locale: nil,
-  ) {
-    return range.lowerBound == urlString.startIndex && range.upperBound == urlString.endIndex
-  }
-  return false
+func isImageUrl(_ url: URL) -> Bool {
+  guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return false }
+  return imageExtensions.contains(url.pathExtension.lowercased())
 }

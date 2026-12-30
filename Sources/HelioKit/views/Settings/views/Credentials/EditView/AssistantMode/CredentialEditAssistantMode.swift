@@ -107,6 +107,7 @@ struct CredentialEditAssistantMode: View {
 
       withAnimation(.spring) {
         scene = .urlError
+        commonScene = nil
       }
     }
   }

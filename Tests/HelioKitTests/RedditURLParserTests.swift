@@ -38,4 +38,9 @@ struct RedditURLParserTests {
     let mail = "https://click.redditmail.com/CL0/https:%2F%2Fwww.reddit.com%2Fr%2Fswift%2Fcomments%2Fp1%2Fslug%2Fc1%2F/1/abc"
     #expect(parseRedditURL(mail) == .comment(id: "c1", postID: "p1", subreddit: "swift"))
   }
+
+  @Test func unwrapsAmpLinksWithoutChangingTheirEscapes() {
+    #expect(unwrapRedirectWrapperURL("https://www.google.com/amp/s/example.com/what%3F/a%23b") == "https://example.com/what%3F/a%23b")
+    #expect(unwrapRedirectWrapperURL("https://www.google.co.uk/amp/example.com/news") == "https://example.com/news")
+  }
 }

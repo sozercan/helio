@@ -333,7 +333,7 @@ class Nav: Identifiable {
 
   @MainActor
   private func openWeb(_ url: URL, from place: NavPlace, source: WebLinkSource = .link) {
-    if isImageUrl(url.absoluteString) {
+    if isImageUrl(url) {
       let viewer = UIHostingController(rootView: ImageView(url: url))
       viewer.overrideUserInterfaceStyle = .dark
       (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(viewer, animated: true)

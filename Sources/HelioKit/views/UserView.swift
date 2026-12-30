@@ -127,13 +127,13 @@ struct UserView: View {
         if let data = user.data {
           Group {
             ZStack {
-              if let bannerImgFull = data.subreddit?.banner_img, !bannerImgFull.isEmpty, let bannerImg = URL(string: String(bannerImgFull.split(separator: "?")[0])) {
+              if let bannerImgFull = data.subreddit?.banner_img, !bannerImgFull.isEmpty, let bannerImg = rootURL(bannerImgFull) {
                 URLImage(url: bannerImg)
                   .scaledToFill()
                   .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 160)
                   .mask(RR(16, Color.black))
               }
-              if let iconFull = data.subreddit?.icon_img, iconFull != "", let icon = URL(string: String(iconFull.split(separator: "?")[0])) {
+              if let iconFull = data.subreddit?.icon_img, !iconFull.isEmpty, let icon = rootURL(iconFull) {
                 URLImage(url: icon)
                   .scaledToFill()
                   .frame(width: 125, height: 125)

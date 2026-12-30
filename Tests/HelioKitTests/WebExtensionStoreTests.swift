@@ -96,6 +96,19 @@ struct WebExtensionStoreTests {
     #expect(store.extensions == [ext])
   }
 
+  @Test func aCopyThatFailsLeavesNoFiles() throws {
+    let store = WebExtensionStore(directory: root.appending(path: "store"))
+    let source = try extensionFolder(["name": "Blocker"])
+    let locked = source.appending(path: "z-unreadable.js")
+    try Data("x".utf8).write(to: locked)
+    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path) }
+
+    #expect(throws: (any Error).self) { try store.add(from: source) }
+    #expect(store.extensions.isEmpty)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path).isEmpty)
+  }
+
   @Test func aLocalizedNameComesFromTheDefaultLocale() throws {
     let folder = try extensionFolder(["name": "__MSG_extName__", "default_locale": "en"], messages: ["extName": ["message": "uBlock Origin Lite"]])
     #expect(WebExtensionStore.displayName(manifest: ["name": "__MSG_extName__", "default_locale": "en"], folder: folder) == "uBlock Origin Lite")
