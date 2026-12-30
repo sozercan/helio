@@ -71,8 +71,9 @@ struct ThemeTones {
   var tertiaryText: String
   var quoteText: String
   var primaryText: String
+  var readTitle: String
 
-  init(cell: String, band: String, listRow: String, background: String, divider: String, secondaryText: String, tertiaryText: String, quoteText: String, primaryText: String? = nil) {
+  init(cell: String, band: String, listRow: String, background: String, divider: String, secondaryText: String, tertiaryText: String, quoteText: String, primaryText: String? = nil, readTitle: String? = nil) {
     self.cell = cell
     self.band = band
     self.listRow = listRow
@@ -82,6 +83,7 @@ struct ThemeTones {
     self.tertiaryText = tertiaryText
     self.quoteText = quoteText
     self.primaryText = primaryText ?? (HexColor.luminance(cell) < 0.18 ? themeFontPrimary.dark.hex : themeFontPrimary.light.hex)
+    self.readTitle = readTitle ?? secondaryText
   }
 
   static let light = ThemeTones(cell: "FFFFFF", band: "F2F3F7", listRow: "FFFFFF", background: "F2F3F7", divider: "CCCCCC", secondaryText: "666666", tertiaryText: "6E6F75", quoteText: "6B6E78")
@@ -114,6 +116,7 @@ struct ThemePalette {
   var feedDivider: LineTheme
   var depthColors: [ColorSchemes<ThemeColor>]
   var titleFlair: PostLinkTheme.TitleFlair?
+  var readTitle: ColorSchemes<ThemeColor>?
 
   init(accent: ColorSchemes<ThemeColor>, light: ThemeTones, dark: ThemeTones) {
     func pair(_ tone: KeyPath<ThemeTones, String>) -> ColorSchemes<ThemeColor> {
@@ -138,6 +141,8 @@ struct ThemePalette {
     listRow = pair(\.listRow)
     feedDivider = .init(style: .fancy, thickness: 8, color: band)
     depthColors = rainbowIndentColors
+    let readTitle = strengthened(\.readTitle, minimum: 7)
+    self.readTitle = readTitle == fontSecondary ? nil : readTitle
   }
 
   static func standard(accent: ColorSchemes<ThemeColor> = themeAccentColor, dark: DarkBackground) -> ThemePalette {
@@ -238,6 +243,7 @@ extension HelioTheme {
           compactSelftextPostLinkPlaceholderImg: .init(type: .icon, color: .init(light: .init(hex: "000000", alpha: 0.2), dark: .init(hex: "ffffff", alpha: 0.2))),
           showDivider: false,
           titleFlair: palette.titleFlair,
+          readTitleColor: palette.readTitle,
         ),
         spacing: 0,
         divider: palette.feedDivider,
