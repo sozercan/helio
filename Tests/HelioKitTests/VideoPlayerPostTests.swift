@@ -160,6 +160,30 @@ struct VideoPlayerPostTests {
     window.isHidden = true
   }
 
+  @Test func reloadInTheBackgroundPausesAVideoWhosePauseWasRejected() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.rate == 1 }
+    scene.phase = .background
+    await wait { player.rate == 0 }
+    let first = try #require(player.currentItem)
+    player.play()
+    try await settle()
+    #expect(player.rate == 1)
+
+    NotificationCenter.default.post(name: .AVPlayerItemFailedToPlayToEndTime, object: first)
+    await wait { player.currentItem !== first && player.rate == 0 }
+    #expect(player.currentItem !== first)
+    #expect(player.rate == 0)
+
+    scene.phase = .active
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
   @Test func onlyTheFullscreenViewerKeepsTheDisplayAwake() throws {
     let url = try #require(URL(string: "file:///placeholder.mp4"))
     let holder = VideoPlayerHolder(url: url)

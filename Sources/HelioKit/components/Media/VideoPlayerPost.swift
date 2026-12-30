@@ -315,11 +315,8 @@ struct VideoPlayerPost: View, Equatable {
         if holder.gaveUp {
           Button {
             holder.retry { [weak player] in
-              guard isVisible, let player else { return }
-              observePlayback(player)
-              if !inLightbox {
-                autoplay(player)
-              }
+              guard let player else { return }
+              itemReplaced(player)
             }
           } label: {
             Label("Retry", systemImage: "arrow.clockwise")
@@ -414,12 +411,18 @@ struct VideoPlayerPost: View, Equatable {
 
   func reload(_ player: AVPlayer) {
     _ = holder.reload {
-      guard isVisible else { return }
-      observePlayback(player)
-      if !inLightbox {
-        autoplay(player)
-      }
+      itemReplaced(player)
     }
+  }
+
+  private func itemReplaced(_ player: AVPlayer) {
+    guard isVisible else { return }
+    observePlayback(player)
+    guard !inLightbox else { return }
+    if inBackground {
+      pauseUnlessWatched(player)
+    }
+    autoplay(player)
   }
 
   func observePlayback(_ player: AVPlayer) {
