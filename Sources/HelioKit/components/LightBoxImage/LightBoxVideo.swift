@@ -161,6 +161,7 @@ final class LightBoxVideo: MediaScrubbable {
     guard !active, let player else { return }
     active = true
     wantsPlayback = true
+    holder.beginViewing(self)
     player.isMuted = isMuted
     player.volume = 1
     if holder.hasFailed {
@@ -190,11 +191,12 @@ final class LightBoxVideo: MediaScrubbable {
 
   func resume() {
     guard active, let player else { return }
-    wantsPlayback = true
     if holder.hasFailed {
       recover()
     }
-    play(player)
+    if wantsPlayback {
+      play(player)
+    }
   }
 
   func deactivate() {
@@ -206,6 +208,7 @@ final class LightBoxVideo: MediaScrubbable {
       return
     }
     player.pause()
+    holder.endViewing(self)
     if borrowed {
       player.defaultRate = originalDefaultRate
       player.volume = 0
@@ -219,6 +222,7 @@ final class LightBoxVideo: MediaScrubbable {
       released = true
       return
     }
+    holder.endViewing(self)
     if borrowed {
       player?.defaultRate = originalDefaultRate
     }

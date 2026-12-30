@@ -65,16 +65,18 @@ struct LoopingVideo: View {
         isVisible = true
         let playback = playback ?? LoopingVideoPlayback(url: url)
         self.playback = playback
-        playback.player.play()
+        if scenePhase != .background {
+          playback.player.play()
+        }
       }
       .onDisappear {
         isVisible = false
         playback?.player.pause()
       }
-      .onChange(of: scenePhase) { _, phase in
+      .onChange(of: scenePhase) { oldPhase, phase in
         if phase == .background {
           playback?.player.pause()
-        } else if phase == .active, isVisible {
+        } else if phase == .active || oldPhase == .background, isVisible {
           playback?.player.play()
         }
       }

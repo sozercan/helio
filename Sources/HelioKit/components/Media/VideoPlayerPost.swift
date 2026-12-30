@@ -14,6 +14,7 @@ final class VideoPlayerHolder {
     guard let url else { return nil }
     let created = AVPlayer(playerItem: AVPlayerItem(url: url))
     created.volume = 0.0
+    created.preventsDisplaySleepDuringVideoPlayback = false
     _player = created
     observeCurrentItem()
     return created
@@ -33,6 +34,7 @@ final class VideoPlayerHolder {
   @ObservationIgnored private var statusObservation: NSKeyValueObservation?
   @ObservationIgnored private var reloads = 0
   @ObservationIgnored private let maxReloads = 2
+  @ObservationIgnored private weak var viewer: AnyObject?
 
   init(
     url: URL?,
@@ -125,6 +127,17 @@ final class VideoPlayerHolder {
     recoveredSource = nil
     resourceLoaderDelegate = nil
     reload(onItemReplaced: onItemReplaced)
+  }
+
+  func beginViewing(_ viewer: AnyObject) {
+    self.viewer = viewer
+    player?.preventsDisplaySleepDuringVideoPlayback = true
+  }
+
+  func endViewing(_ viewer: AnyObject) {
+    guard self.viewer === viewer else { return }
+    self.viewer = nil
+    player?.preventsDisplaySleepDuringVideoPlayback = false
   }
 
   var hasFailed: Bool {
@@ -223,6 +236,7 @@ struct VideoPlayerPost: View, Equatable {
   @Environment(\.scenePhase) private var scenePhase
   @State private var observerBag = VideoObserverBag()
   @State private var isVisible = false
+  @State private var inBackground = false
   @State private var systemAutoplay = UIAccessibility.isVideoAutoplayEnabled
   @State private var holder: VideoPlayerHolder
 
@@ -301,11 +315,8 @@ struct VideoPlayerPost: View, Equatable {
         if holder.gaveUp {
           Button {
             holder.retry { [weak player] in
-              guard isVisible, let player else { return }
-              observePlayback(player)
-              if autoPlayVideos, !inLightbox {
-                player.play()
-              }
+              guard let player else { return }
+              itemReplaced(player)
             }
           } label: {
             Label("Retry", systemImage: "arrow.clockwise")
@@ -317,25 +328,32 @@ struct VideoPlayerPost: View, Equatable {
       }
       .onAppear {
         isVisible = true
+        inBackground = scenePhase == .background
         observePlayback(player)
         if holder.hasFailed {
           reload(player)
         }
-        if autoPlayVideos {
-          player.play()
-        }
+        autoplay(player)
       }
       .onChange(of: holder.itemFailed) { _, failed in
         if failed, isVisible {
           reload(player)
         }
       }
-      .onChange(of: scenePhase) { _, newPhase in
-        if newPhase == .active {
+      .onChange(of: scenePhase) { oldPhase, newPhase in
+        inBackground = newPhase == .background
+        if inBackground {
+          pauseUnlessWatched(player)
+        } else if newPhase == .active || oldPhase == .background {
           if holder.hasFailed {
             reload(player)
           }
           reconcileAutoplay(player)
+        }
+      }
+      .onChange(of: PictureInPicture.shared.isPlaying(player)) { _, playing in
+        if !playing, inBackground {
+          pauseUnlessWatched(player)
         }
       }
       .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
@@ -352,7 +370,7 @@ struct VideoPlayerPost: View, Equatable {
         guard !open, !PictureInPicture.shared.isPlaying(player) else { return }
         player.volume = 0
         if autoPlayVideos, isVisible {
-          player.play()
+          autoplay(player)
         } else {
           player.pause()
           player.seek(to: .zero)
@@ -371,20 +389,40 @@ struct VideoPlayerPost: View, Equatable {
     }
     guard isVisible, !inLightbox, !PictureInPicture.shared.isPlaying(player) else { return }
     if videoDefSettings.autoPlay, systemEnabled {
-      player.play()
+      autoplay(player)
     } else {
       player.pause()
     }
   }
 
+  private func isWatchedElsewhere(_ player: AVPlayer) -> Bool {
+    PictureInPicture.shared.isPlaying(player) || player.isExternalPlaybackActive
+  }
+
+  private func pauseUnlessWatched(_ player: AVPlayer) {
+    guard !inLightbox, !isWatchedElsewhere(player) else { return }
+    player.pause()
+  }
+
+  private func autoplay(_ player: AVPlayer) {
+    guard autoPlayVideos, !inBackground || isWatchedElsewhere(player) else { return }
+    player.play()
+  }
+
   func reload(_ player: AVPlayer) {
     _ = holder.reload {
-      guard isVisible else { return }
-      observePlayback(player)
-      if autoPlayVideos, !inLightbox {
-        player.play()
-      }
+      itemReplaced(player)
     }
+  }
+
+  private func itemReplaced(_ player: AVPlayer) {
+    guard isVisible else { return }
+    observePlayback(player)
+    guard !inLightbox else { return }
+    if inBackground {
+      pauseUnlessWatched(player)
+    }
+    autoplay(player)
   }
 
   func observePlayback(_ player: AVPlayer) {
@@ -449,11 +487,12 @@ struct InlinePlayerLayer: UIViewRepresentable {
   }
 }
 
+@Observable
 final class PictureInPicture {
   static let shared = PictureInPicture()
   private var holder: VideoPlayerHolder?
-  private var owner: AnyObject?
-  var fullscreenPlayers = 0
+  @ObservationIgnored private var owner: AnyObject?
+  @ObservationIgnored var fullscreenPlayers = 0
 
   func isPlaying(_ player: AVPlayer?) -> Bool {
     player != nil && holder?.player === player
