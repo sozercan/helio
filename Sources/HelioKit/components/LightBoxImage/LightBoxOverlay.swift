@@ -248,7 +248,7 @@ private struct LightBoxVideoButtons: View {
     LightBoxButton(icon: video.isPlaying ? "pause.fill" : "play.fill", label: video.isPlaying ? "Pause" : "Play") {
       video.togglePlayback()
     }
-    LightBoxButton(icon: video.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: video.isMuted ? "Unmute" : "Mute") {
+    LightBoxButton(icon: video.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: video.isMuted ? "Unmute Video" : "Mute Video") {
       video.isMuted.toggle()
     }
     Menu {

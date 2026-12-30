@@ -969,6 +969,28 @@
         }
       }
     },
+    "Unmute Video" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton des Videos einschalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réactiver le son de la vidéo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riattiva l’audio del video"
+          }
+        }
+      }
+    },
     "%lld more images" : {
       "localizations" : {
         "de" : {
@@ -14968,24 +14990,24 @@
         }
       }
     },
-    "Mute" : {
+    "Mute Video" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stummschalten"
+            "value" : "Video stummschalten"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couper le son"
+            "value" : "Couper le son de la vidéo"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disattiva audio"
+            "value" : "Disattiva l’audio del video"
           }
         }
       }
