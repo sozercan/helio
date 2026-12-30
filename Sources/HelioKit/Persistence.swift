@@ -21,20 +21,7 @@ struct PersistenceController {
 
   init(inMemory: Bool = false) {
     let container = NSPersistentCloudKitContainer(name: "Helio")
-    let outcome = Self.loadStores(in: container, inMemory: inMemory)
-    self.container = container
-    self.storeLoadStatus = outcome.status
-    self.lastLoadError = outcome.errorDescription
-
-    accountListsContext = container.newBackgroundContext()
-    accountListsContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    accountListsContext.automaticallyMergesChangesFromParent = true
-
-    self.primaryBGContext = container.newBackgroundContext()
-    self.primaryBGContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    self.primaryBGContext.automaticallyMergesChangesFromParent = true
-    container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    container.viewContext.automaticallyMergesChangesFromParent = true
+    self.init(container: container, inMemory: inMemory)
   }
 
   init(
@@ -48,20 +35,20 @@ struct PersistenceController {
       description.url = storeURL
       description.cloudKitContainerOptions = nil
     }
+    self.init(container: container, inMemory: inMemory)
+  }
+
+  private init(container: NSPersistentCloudKitContainer, inMemory: Bool) {
     let outcome = Self.loadStores(in: container, inMemory: inMemory)
     self.container = container
     self.storeLoadStatus = outcome.status
     self.lastLoadError = outcome.errorDescription
-
-    accountListsContext = container.newBackgroundContext()
-    accountListsContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    accountListsContext.automaticallyMergesChangesFromParent = true
-
+    self.accountListsContext = container.newBackgroundContext()
     self.primaryBGContext = container.newBackgroundContext()
-    self.primaryBGContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    self.primaryBGContext.automaticallyMergesChangesFromParent = true
-    container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
-    container.viewContext.automaticallyMergesChangesFromParent = true
+    for context in [accountListsContext, primaryBGContext, container.viewContext] {
+      context.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
+      context.automaticallyMergesChangesFromParent = true
+    }
   }
 
   private struct LoadOutcome {
@@ -156,9 +143,6 @@ struct PersistenceController {
       return true
     }
     if let sqliteCode = error.userInfo[NSSQLiteErrorDomain] as? Int, sqliteCorruptionCodes.contains(sqliteCode) {
-      return true
-    }
-    if let sqliteCode = error.userInfo[NSSQLiteErrorDomain] as? NSNumber, sqliteCorruptionCodes.contains(sqliteCode.intValue) {
       return true
     }
     if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError, isCorruptionError(underlying) {
