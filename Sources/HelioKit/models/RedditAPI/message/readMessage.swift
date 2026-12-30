@@ -3,7 +3,7 @@ import Foundation
 
 extension RedditAPI {
   func readMessage(_ fullname: String, account: RedditCredential) async -> Bool {
-    let params = ReadMessagePayload(id: fullname)
+    let params = ThingPayload(id: fullname)
     let result = await self.doRequest("\(RedditAPI.redditApiURLBase)/api/read_message?raw_json=1", method: .post, params: params, account: account)
     switch result {
     case .success:
@@ -24,9 +24,5 @@ extension RedditAPI {
 
   struct ReadAllMessagesPayload: Codable {
     var raw_json = 1
-  }
-
-  struct ReadMessagePayload: Codable {
-    var id: String
   }
 }
