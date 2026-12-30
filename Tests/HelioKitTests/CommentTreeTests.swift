@@ -150,6 +150,18 @@ struct CommentDataTests {
   }
 
   @MainActor
+  @Test func aPostAtItsTopHasNoCommentToReturnTo() throws {
+    let session = PostSession(account: nil, sort: .confidence)
+    session.thread = CommentThread([.comment("first"), .comment("second")])
+    let row = try #require(CommentTree.rows(for: session.thread).first)
+    session.rowShown(row.id)
+    session.saveScrollAnchor(atTop: true)
+    #expect(session.scrollAnchorRowID() == nil)
+    session.saveScrollAnchor(atTop: false)
+    #expect(session.scrollAnchorRowID() == row.id)
+  }
+
+  @MainActor
   @Test func commentJumpNavigatorFindsNewCommentsAndSkipsActiveUser() {
     let thread = CommentThread([
       .comment("c1", author: "alice", replies: [.comment("c2", author: "bob"), .comment("c3", author: "CurrentUser")]),

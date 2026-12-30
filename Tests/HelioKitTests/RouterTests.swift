@@ -608,6 +608,43 @@ struct SplitLayoutTests {
     }
   }
 
+  @Test func foldingLikeABookSplitsAtTheHingeEvenInSingleView() {
+    let window = CGRect(x: 0, y: 0, width: 867, height: 669)
+    let hinge = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+    for singleView in [false, true] {
+      let layout = SplitLayout(sizeClass: .regular, frame: window, division: hinge, folded: true, duoSingleView: singleView)
+      #expect(layout.usesPanes)
+      #expect(layout.showsColumns)
+      #expect(!layout.supportsDuoSingleView)
+      #expect(!layout.stacksPanes)
+      #expect(layout.fold == .init(axis: .horizontal, feedLength: 455.5, gap: 40))
+    }
+  }
+
+  @Test func foldingLikeALaptopStacksThePanesAroundTheHinge() {
+    let window = CGRect(x: 0, y: 60, width: 669, height: 780)
+    let hinge = CGRect(x: 0, y: 413.5, width: 669, height: 40)
+    for sizeClass in [UserInterfaceSizeClass.compact, .regular] {
+      let layout = SplitLayout(sizeClass: sizeClass, frame: window, division: hinge, folded: true)
+      #expect(layout.usesPanes)
+      #expect(layout.showsColumns)
+      #expect(layout.stacksPanes)
+      #expect(!layout.sidebarBesideFeed)
+      #expect(layout.fold == .init(axis: .vertical, feedLength: 353.5, gap: 40))
+    }
+  }
+
+  @Test func aFoldOutsideTheWindowDoesNotSplitIt() {
+    let window = CGRect(x: 0, y: 0, width: 413, height: 669)
+    let cases = [CGRect(x: 413, y: 0, width: 40, height: 669), CGRect(x: 0, y: 669, width: 413, height: 40)]
+    for division in cases {
+      let layout = SplitLayout(sizeClass: .compact, frame: window, division: division, folded: true)
+      #expect(layout.fold == nil)
+      #expect(!layout.showsColumns)
+    }
+    #expect(SplitLayout(sizeClass: .compact, frame: window, division: nil, folded: true).fold == nil)
+  }
+
   @Test func wideWindowsKeepTheSplitView() {
     for width in [820.0, 1366] {
       let layout = SplitLayout(sizeClass: .regular, frame: frame(width), division: nil)

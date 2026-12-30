@@ -18,6 +18,7 @@ final class WindowMetrics: @unchecked Sendable {
   @ObservationIgnored private var _isWide: Bool
   @ObservationIgnored private var _displayScale: CGFloat
   @ObservationIgnored private var _divisionFrame: CGRect?
+  @ObservationIgnored private var _divisionActive = false
   @ObservationIgnored private var _usesVerticalBar = false
 
   var size: CGSize {
@@ -50,6 +51,11 @@ final class WindowMetrics: @unchecked Sendable {
     return lock.withLock { _divisionFrame }
   }
 
+  var divisionActive: Bool {
+    access(keyPath: \.divisionActive)
+    return lock.withLock { _divisionActive }
+  }
+
   var usesVerticalBar: Bool {
     access(keyPath: \.usesVerticalBar)
     return lock.withLock { _usesVerticalBar }
@@ -64,9 +70,12 @@ final class WindowMetrics: @unchecked Sendable {
     _displayScale = screen?.scale ?? 3
   }
 
-  func update(size: CGSize? = nil, contentWidth: CGFloat? = nil, contentFrame: CGRect? = nil, divisionFrame: CGRect?? = nil, horizontalSizeClass: UserInterfaceSizeClass? = nil, displayScale: CGFloat? = nil, usesVerticalBar: Bool? = nil) {
+  func update(size: CGSize? = nil, contentWidth: CGFloat? = nil, contentFrame: CGRect? = nil, divisionFrame: CGRect?? = nil, divisionActive: Bool? = nil, horizontalSizeClass: UserInterfaceSizeClass? = nil, displayScale: CGFloat? = nil, usesVerticalBar: Bool? = nil) {
     if let divisionFrame, divisionFrame != self.divisionFrame {
       withMutation(keyPath: \.divisionFrame) { lock.withLock { _divisionFrame = divisionFrame } }
+    }
+    if let divisionActive, divisionActive != self.divisionActive {
+      withMutation(keyPath: \.divisionActive) { lock.withLock { _divisionActive = divisionActive } }
     }
     if let size, size.width > 0, size.height > 0, size != self.size {
       withMutation(keyPath: \.size) { lock.withLock { _size = size } }
@@ -102,12 +111,13 @@ private struct WindowMetricsReader: ViewModifier {
     var contentWidth: CGFloat
     var contentFrame: CGRect
     var divisionFrame: CGRect?
+    var divisionActive: Bool
   }
 
-  private static func divisionFrame(_ proxy: GeometryProxy) -> CGRect? {
+  private static func division(_ proxy: GeometryProxy) -> (frame: CGRect, active: Bool)? {
     #if compiler(>=6.4)
       if #available(iOS 27.1, *) {
-        return proxy.reservedRegions(kind: .division, options: .includeInactive).first?.frame
+        return proxy.reservedRegions(kind: .division, options: .includeInactive).first.map { ($0.frame, $0.isActive) }
       }
     #endif
     return nil
@@ -121,8 +131,9 @@ private struct WindowMetricsReader: ViewModifier {
             let insets = proxy.safeAreaInsets
             let size = CGSize(width: proxy.size.width + insets.leading + insets.trailing, height: proxy.size.height + insets.top + insets.bottom)
             let frame = proxy.frame(in: .global)
-            return Geometry(size: size, contentWidth: proxy.size.width, contentFrame: frame, divisionFrame: Self.divisionFrame(proxy)?.offsetBy(dx: frame.minX, dy: frame.minY))
-          } action: { metrics.update(size: $0.size, contentWidth: $0.contentWidth, contentFrame: $0.contentFrame, divisionFrame: .some($0.divisionFrame)) }
+            let division = Self.division(proxy)
+            return Geometry(size: size, contentWidth: proxy.size.width, contentFrame: frame, divisionFrame: division?.frame.offsetBy(dx: frame.minX, dy: frame.minY), divisionActive: division?.active ?? false)
+          } action: { metrics.update(size: $0.size, contentWidth: $0.contentWidth, contentFrame: $0.contentFrame, divisionFrame: .some($0.divisionFrame), divisionActive: $0.divisionActive) }
       }
       .onChange(of: horizontalSizeClass, initial: true) { _, sizeClass in
         metrics.update(horizontalSizeClass: sizeClass)
