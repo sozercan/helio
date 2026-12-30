@@ -4,7 +4,6 @@ struct GuidedErrorScene: View {
   let text: String
   @Binding var nav: [CredentialEditStack.Mode]
   @Binding var scene: CredentialEditAssistantMode.AssistantScene
-  @Environment(\.openURL) private var openURL
   var body: some View {
     VStack(spacing: 40) {
       VStack(spacing: 8) {
@@ -25,15 +24,6 @@ struct GuidedErrorScene: View {
           nav.append(.advanced)
         } label: {
           Text("I wanna do it manually")
-        }
-
-        HelioButton(config: .secondary) {
-          openURL(URL(string: "https://discord.gg/Jw3Syb3nrz")!)
-        } label: {
-          HStack {
-            Image(.discordLogo).size(20)
-            Text("Ask in the Discord server")
-          }
         }
       }
     }
