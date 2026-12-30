@@ -45,6 +45,28 @@
         }
       }
     },
+    "Accept the warning on Reddit, signed in as %@, then reload." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige die Warnung auf Reddit, angemeldet mit %@, und lade dann neu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceptez l’avertissement sur Reddit, connecté avec %@, puis rechargez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accetta l'avviso su Reddit dopo aver effettuato l'accesso come %@, poi ricarica."
+          }
+        }
+      }
+    },
     "All time" : {
       "localizations" : {
         "de" : {
@@ -107,6 +129,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprimi discussioni"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua"
+          }
+        }
+      }
+    },
+    "Couldn't reach Reddit. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit ist nicht erreichbar. Versuche es erneut."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre Reddit. Réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile raggiungere Reddit. Riprova."
           }
         }
       }
@@ -683,6 +749,28 @@
         }
       }
     },
+    "Reddit didn't accept that from Helio. Accept the warning on Reddit, signed in as %@, then reload." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit hat das von Helio nicht akzeptiert. Bestätige die Warnung auf Reddit, angemeldet mit %@, und lade dann neu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit n’a pas accepté cette demande de Helio. Acceptez l’avertissement sur Reddit, connecté avec %@, puis rechargez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddit non ha accettato la richiesta da Helio. Accetta l'avviso su Reddit dopo aver effettuato l'accesso come %@, poi ricarica."
+          }
+        }
+      }
+    },
     "Relevance" : {
       "localizations" : {
         "de" : {
@@ -745,6 +833,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parole chiave temporanee"
+          }
+        }
+      }
+    },
+    "this account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diesem Konto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce compte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "questo account"
           }
         }
       }
