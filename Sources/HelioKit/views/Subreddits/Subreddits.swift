@@ -190,7 +190,6 @@ struct Subreddits: View, Equatable {
             Section("Favorites") {
               ForEach(favorites) { favorite in
                 subItem(favorite.subreddit(), membership: favorite.membership, inFavorites: true, selected: selectedRow)
-                  .id("\(favorite.name.key)-fav")
               }
               .onDelete { offsets in
                 for offset in offsets {
