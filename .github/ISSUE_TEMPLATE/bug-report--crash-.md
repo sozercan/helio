@@ -2,7 +2,7 @@
 name: Bug report (Crash)
 about: Create a report to help us improve
 title: "[CRASH]"
-labels: bug=causes crash, bug/fix
+labels: bug
 assignees: ''
 
 ---
@@ -24,12 +24,12 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots or screen recordings to help explain your problem.
 
 **Helio (please complete the following information):**
- - Version [e.g. Beta v1.0]
+ - Version [e.g. 0.3.0]
  - Build Number [e.g. 144]
 
 **Device (please complete the following information):**
  - Device: [e.g. iPhone 15]
- - OS: [e.g. iOS 17.0]
+ - OS: [e.g. iOS 26.0]
 
 **Additional context**
 Add any other context about the problem here.

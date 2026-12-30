@@ -33,4 +33,4 @@ Add dependencies in `Package.swift`, not in the Xcode project. Asset catalog sym
 
 ## Releases
 
-To release, push a version tag (`git tag v1.7.0 && git push origin v1.7.0`). The release workflow builds the unsigned IPA and the Mac app, publishes the GitHub release and adds the version to the source feed on `gh-pages`. Run it manually from the Actions tab for a dry run that only builds.
+To release, push a version tag (`git tag v0.4.0 && git push origin v0.4.0`). The release workflow builds the unsigned IPA and the Mac app, publishes the GitHub release and adds the version to the source feed on `gh-pages`. Run it manually from the Actions tab for a dry run that only builds.
