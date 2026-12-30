@@ -7,6 +7,7 @@ if [ -n "${HELIO_SIMULATOR_ID:-}" ]; then
 fi
 
 min_major=26
+simslim_profile="$(dirname "${BASH_SOURCE[0]}")/../simslim.json"
 
 runtimes() {
   xcrun simctl list runtimes available --json | jq -c --argjson min "$min_major" '
@@ -28,6 +29,10 @@ iphone_on() {
     [ -z "$device_type" ] && return 0
     echo "No iPhone simulator on $runtime_id; creating one ($device_type)" >&2
     udid=$(xcrun simctl create "CI iPhone" "$device_type" "$runtime_id") || return 0
+    if command -v simslim >/dev/null; then
+      simslim on "$udid" --no-boot --profile "$simslim_profile" >&2 ||
+        echo "simslim could not slim $udid; continuing without it" >&2
+    fi
   fi
   echo "$udid $runtime_id"
 }
