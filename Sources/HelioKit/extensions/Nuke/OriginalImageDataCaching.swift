@@ -20,7 +20,7 @@ private struct OriginalDataCache: DataCaching {
   }
 
   func containsData(for _: String) -> Bool {
-    cache.containsData(for: key)
+    cachedData(for: key) != nil
   }
 
   func storeData(_: Data, for _: String) {}
@@ -39,7 +39,7 @@ extension Data {
     if starts(with: [0xFF, 0xD8]) {
       return !suffix(2).elementsEqual([0xFF, 0xD9])
     }
-    if starts(with: [0x89, 0x50, 0x4E, 0x47]) {
+    if starts(with: [0x89, 0x50]) {
       return !suffix(8).elementsEqual([0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82])
     }
     return false

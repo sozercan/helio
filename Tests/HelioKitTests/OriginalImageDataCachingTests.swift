@@ -72,7 +72,14 @@ struct OriginalImageDataCachingTests {
     disk.cache.storeData(damaged, for: url.absoluteString)
     disk.cache.flush()
 
-    #expect(try await disk.launch().image(for: sized(200)).cgImage?.width == 200)
+    let pipeline = disk.launch()
+    var lookup = sized(200)
+    lookup.processors = []
+    #expect(pipeline.cache.containsData(for: lookup) == (pipeline.cache.cachedData(for: lookup) != nil))
+    #expect(pipeline.cache.containsData(for: lookup) == ["empty", "web page"].contains(damage))
+
+    #expect(try await pipeline.image(for: sized(200)).cgImage?.width == 200)
+    #expect(pipeline.cache.containsData(for: lookup))
     #expect(disk.loader.requests == [url])
     disk.cache.flush()
     #expect(try disk.files() == [disk.loader.body])
@@ -112,6 +119,22 @@ struct OriginalImageDataCachingTests {
     fresh.options = .disableDiskCacheReads
     _ = try await disk.launch().image(for: fresh)
     #expect(disk.loader.requests.count == 3)
+  }
+
+  @Test func clearingDropsAPhotoThatIsStillWaitingToBeSaved() async throws {
+    let disk = try Disk()
+    defer { disk.delete() }
+    let pipeline = disk.launch()
+    _ = try await pipeline.image(for: sized(200))
+    #expect(disk.cache.containsData(for: url.absoluteString))
+
+    pipeline.clearCaches()
+    #expect(try disk.files().isEmpty)
+    disk.cache.flush()
+    #expect(try disk.files().isEmpty)
+
+    _ = try await pipeline.image(for: sized(200))
+    #expect(disk.loader.requests == [url, url])
   }
 
   private func sized(_ width: Int, of url: URL? = nil) -> ImageRequest {
@@ -154,6 +177,7 @@ private struct Disk {
   }
 
   func delete() {
+    cache.flush()
     try? FileManager.default.removeItem(at: cache.path)
   }
 }
