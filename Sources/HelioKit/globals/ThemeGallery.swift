@@ -27,6 +27,14 @@ enum HexColor {
     return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
   }
 
+  static func lightnessGap(_ a: String, _ b: String) -> Double {
+    func lightness(_ hex: String) -> Double {
+      let y = luminance(hex)
+      return y > 0.008856 ? 116 * cbrt(y) - 16 : 903.3 * y
+    }
+    return abs(lightness(a) - lightness(b))
+  }
+
   static func mix(_ a: String, _ b: String, _ amount: Double) -> String {
     string(zip(channels(a), channels(b)).map { $0 + ($1 - $0) * amount })
   }
@@ -66,6 +74,8 @@ struct GalleryTones {
   let muted: String
   let accent: String
 
+  static let minimumReadTitleGap = 10.0
+
   init(_ background: String, _ surface: String, text: String, muted: String, accent: String) {
     self.background = background
     self.surface = surface
@@ -80,6 +90,8 @@ struct GalleryTones {
     let surfaces = [background, surface]
     let rows = dark ? surfaces + [HexColor.elevated(listRow, .elevatedRow)] : surfaces
     let secondary = HexColor.readable(HexColor.mix(muted, text, 0.25), on: rows, minimum: 4.7)
+    let tertiary = HexColor.readable(muted, on: surfaces, minimum: 4.6)
+    let primary = HexColor.readable(text, on: surfaces, minimum: 7)
     return ThemeTones(
       cell: background,
       band: surface,
@@ -87,9 +99,10 @@ struct GalleryTones {
       background: page,
       divider: HexColor.mix(background, text, 0.2),
       secondaryText: secondary,
-      tertiaryText: HexColor.readable(muted, on: surfaces, minimum: 4.6),
+      tertiaryText: tertiary,
       quoteText: secondary,
-      primaryText: HexColor.readable(text, on: surfaces, minimum: 7),
+      primaryText: primary,
+      readTitle: HexColor.lightnessGap(primary, secondary) >= Self.minimumReadTitleGap ? secondary : tertiary,
     )
   }
 

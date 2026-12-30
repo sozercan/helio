@@ -166,6 +166,28 @@ struct ThemePresetTests {
     }
   }
 
+  @Test func readTitlesStandApartFromUnreadOnesInEveryGalleryTheme() {
+    for preset in ThemePreset.gallery {
+      let theme = preset.theme(.dim).postLinks.theme
+      for mode in [\ColorSchemes<ThemeColor>.light, \.dark] {
+        let title = theme.titleText.color[keyPath: mode]
+        let read = theme.dimmedTitleColor[keyPath: mode]
+        #expect(HexColor.lightnessGap(title.hex, read.hex) >= GalleryTones.minimumReadTitleGap, "\(preset.id) \(read.hex) beside \(title.hex)")
+        #expect(contrast(read, theme.bg.color[keyPath: mode]) >= 4.5, "\(preset.id) \(read.hex) on its cell")
+      }
+    }
+  }
+
+  @Test func otherThemesKeepTheirSecondaryGreyForReadTitles() {
+    for preset in ThemePreset.classic {
+      for dark in DarkBackground.allCases {
+        let theme = preset.theme(dark).postLinks.theme
+        #expect(theme.readTitleColor == nil)
+        #expect(theme.dimmedTitleColor == theme.badge.statsText.color)
+      }
+    }
+  }
+
   @Test func increaseContrastReachesAAAOnEveryBuiltInTheme() {
     for (_, theme) in everyBuiltInTheme() where theme.fileID != ThemePreset.highContrastID {
       let cell = theme.postLinks.theme.bg.color

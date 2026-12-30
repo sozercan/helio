@@ -17,9 +17,14 @@ struct PostLinkTheme: ThemePart {
   @Boxed var compactSelftextPostLinkPlaceholderImg: CompactSelftextPostLinkPlaceholderImg
   var showDivider: Bool
   @Boxed var titleFlair: TitleFlair? = nil
+  @Boxed var readTitleColor: ColorSchemes<ThemeColor>? = nil
 
   var titleStyle: TitleStyle {
     .init(text: titleText, flair: titleFlair)
+  }
+
+  var dimmedTitleColor: ColorSchemes<ThemeColor> {
+    readTitleColor ?? badge.statsText.color
   }
 
   struct TitleFlair: Codable, Hashable {
@@ -61,5 +66,6 @@ extension PostLinkTheme {
     self.compactSelftextPostLinkPlaceholderImg = try container.decode(.compactSelftextPostLinkPlaceholderImg, over: base.compactSelftextPostLinkPlaceholderImg)
     self.showDivider = try container.decode(.showDivider, over: base.showDivider)
     self.titleFlair = try container.decodeIfPresent(TitleFlair.self, forKey: .titleFlair)
+    self.readTitleColor = try container.decodeIfPresent(ColorSchemes<ThemeColor>.self, forKey: .readTitleColor)
   }
 }
