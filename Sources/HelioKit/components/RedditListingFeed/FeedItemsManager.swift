@@ -41,6 +41,7 @@ final class FeedItemsManager {
   @ObservationIgnored private var current: Fetch?
   @ObservationIgnored private var rateLimitRetryTask: Task<Void, Never>?
   @ObservationIgnored private var loadMoreHeldBack = false
+  @ObservationIgnored private var returnsBeforeLoad = 0
   @ObservationIgnored private var listQuery: Query?
 
   struct Query: Equatable {
@@ -104,6 +105,7 @@ final class FeedItemsManager {
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
   private let hasEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool
   private let sleepUntil: @Sendable (Date) async -> Void
+  private let connectionReturns: @MainActor () -> Int
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
   @ObservationIgnored lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
@@ -142,6 +144,7 @@ final class FeedItemsManager {
       guard delay > 0 else { return }
       try? await Task.sleep(for: .seconds(delay))
     },
+    connectionReturns: @escaping @MainActor () -> Int = { ConnectionWatch.shared.returns },
     fetchFn: @escaping ItemsFetchFn,
   ) {
     self.sorting = sorting
@@ -161,6 +164,7 @@ final class FeedItemsManager {
     self.rateLimitedUntil = rateLimitedUntil
     self.hasEarlyPage = hasEarlyPage
     self.sleepUntil = sleepUntil
+    self.connectionReturns = connectionReturns
     self.chunkSize = Defaults[.SubredditFeedDefSettings].chunkLoadSize
   }
 
@@ -214,6 +218,13 @@ final class FeedItemsManager {
     await startFetch(load)?.value
   }
 
+  var canRetryByItself: Bool {
+    guard case let .error(load, failure) = displayMode, failure.isLostConnection, load == .page || entities.isEmpty,
+          connectionReturns() > returnsBeforeLoad,
+          let credential = currentCredential(), credential.authorizationID == account?.authorization else { return false }
+    return credential.hasUsableToken
+  }
+
   private func heldUntil(_ credential: RedditCredential, opensFeed: Bool) -> Date? {
     if opensFeed, query.search == nil, hasEarlyPage(query.sorting, chunkSize, credential) {
       return nil
@@ -252,6 +263,7 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
     initialLoadStarted = true
+    returnsBeforeLoad = connectionReturns()
     if account != ScreenAccount(credential) {
       account = ScreenAccount(credential)
     }

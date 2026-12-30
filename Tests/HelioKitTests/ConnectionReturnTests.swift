@@ -1,0 +1,238 @@
+import Foundation
+import Testing
+@testable import HelioKit
+
+@MainActor
+struct ConnectionReturnTests {
+  @MainActor
+  private final class Settling {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private(set) var started = 0
+
+    func wait() async {
+      await withCheckedContinuation {
+        waiting.append($0)
+        started += 1
+      }
+    }
+
+    func finish() {
+      waiting.forEach { $0.resume() }
+      waiting = []
+    }
+  }
+
+  private func waitUntil(_ condition: () -> Bool) async {
+    for _ in 0 ..< 10000 where !condition() {
+      try? await Task.sleep(for: .milliseconds(1))
+    }
+  }
+
+  private static func credential(lastRefresh: Date = Date()) -> RedditCredential {
+    RedditCredential(apiAppID: "placeholder-client-id", accessToken: "placeholder-token", refreshToken: "placeholder-grant", lastRefresh: lastRefresh)
+  }
+
+  private static let expired = Date(timeIntervalSinceNow: -7200)
+
+  private func post(_ id: String) -> RedditEntityType {
+    .post(Post(data: PostData.fixture(id: id), fetchAvatar: false))
+  }
+
+  @Test func onlyAReturnThatHasSettledCounts() async {
+    let settling = Settling()
+    let watch = ConnectionWatch { _ in await settling.wait() }
+    watch.pathChanged(isSatisfied: true)
+    watch.pathChanged(isSatisfied: false)
+    watch.pathChanged(isSatisfied: true)
+    await waitUntil { settling.started == 1 }
+    #expect(watch.returns == 0)
+    #expect(watch.isOffline)
+    settling.finish()
+    await waitUntil { watch.returns > 0 }
+    #expect(watch.returns == 1)
+    #expect(!watch.isOffline)
+    #expect(settling.started == 1)
+    watch.pathChanged(isSatisfied: false)
+    #expect(watch.isOffline)
+  }
+
+  @Test func aSwitchBetweenNetworksIsNotASecondReturn() async {
+    let settling = Settling()
+    let watch = ConnectionWatch { _ in await settling.wait() }
+    for count in 1 ... 2 {
+      watch.pathChanged(isSatisfied: false)
+      watch.pathChanged(isSatisfied: true)
+      watch.pathChanged(isSatisfied: true)
+      await waitUntil { settling.started == count }
+      settling.finish()
+      await waitUntil { watch.returns == count }
+      watch.pathChanged(isSatisfied: true)
+      #expect(watch.returns == count)
+      #expect(settling.started == count)
+    }
+  }
+
+  @Test func aConnectionThatKeepsDroppingCountsOnlyWhenItStays() async {
+    let settling = Settling()
+    let watch = ConnectionWatch { _ in await settling.wait() }
+    for drop in 1 ... 10 {
+      watch.pathChanged(isSatisfied: false)
+      watch.pathChanged(isSatisfied: true)
+      await waitUntil { settling.started == drop }
+    }
+    #expect(watch.returns == 0)
+    watch.pathChanged(isSatisfied: false)
+    settling.finish()
+    watch.pathChanged(isSatisfied: true)
+    await waitUntil { settling.started == 11 }
+    #expect(watch.returns == 0)
+    settling.finish()
+    await waitUntil { watch.returns > 0 }
+    #expect(watch.returns == 1)
+  }
+
+  @Test func aFeedThatLostItsConnectionRetriesOncePerReturn() async {
+    var returns = 0
+    var requests = 0
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+      requests += 1
+      return .failure(.network(.notConnectedToInternet))
+    })
+    await manager.reload()
+    #expect(!manager.canRetryByItself)
+    for expected in 2 ... 4 {
+      returns += 1
+      #expect(manager.canRetryByItself)
+      await manager.retry()
+      #expect(requests == expected)
+      #expect(!manager.canRetryByItself)
+    }
+    #expect(manager.displayMode == .error(.reload, .network(.notConnectedToInternet)))
+  }
+
+  @Test func aReturnDuringALoadStillCountsWhenThatLoadFails() async {
+    var returns = 0
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+      returns = 1
+      return .failure(.network(.networkConnectionLost))
+    })
+    await manager.reload()
+    #expect(manager.canRetryByItself)
+  }
+
+  @Test(arguments: [RequestFailure.notSignedIn, .cancelled, .rateLimited(until: nil), .refused, .status(403), .status(404), .status(503), .unreadable, .network(nil)])
+  func otherFailuresWaitForATap(failure: RequestFailure) async {
+    var returns = 0
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in .failure(failure) })
+    await manager.reload()
+    returns = 1
+    #expect(!manager.canRetryByItself)
+
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin(connectionReturns: 0)
+    session.finishLoading(failure, showsAtOnce: true)
+    #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
+  }
+
+  @Test func aFailedNextPageLoadsWithoutReplacingTheFeed() async {
+    var returns = 0
+    var online = true
+    var requested: [String?] = []
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { after, _, _, _, _ in
+      requested.append(after)
+      guard online else { return .failure(.network(.notConnectedToInternet)) }
+      return after == nil ? .page([self.post("a")], "p2") : .page([self.post("b")], nil)
+    })
+    await manager.reload()
+    online = false
+    await manager.loadMore()
+    #expect(manager.displayMode == .error(.page, .network(.notConnectedToInternet)))
+    online = true
+    returns = 1
+    #expect(manager.canRetryByItself)
+    await manager.retry()
+    #expect(requested == [nil, "p2", "p2"])
+    #expect(manager.entities.map(\.id) == ["a", "b"])
+  }
+
+  @Test func aFailedRefreshLeavesTheFeedBeingReadAlone() async {
+    var returns = 0
+    var online = true
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+      online ? .page([self.post("a")], "p2") : .failure(.network(.notConnectedToInternet))
+    })
+    await manager.reload()
+    online = false
+    await manager.reload()
+    returns = 1
+    #expect(manager.displayMode == .error(.reload, .network(.notConnectedToInternet)))
+    #expect(!manager.canRetryByItself)
+  }
+
+  @Test func aRateLimitHoldsTheRetryWithoutARequest() async {
+    var returns = 0
+    var requests = 0
+    var limitedUntil: Date?
+    let credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in limitedUntil }, sleepUntil: { _ in }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+      requests += 1
+      return .failure(.network(.notConnectedToInternet))
+    })
+    await manager.reload()
+    limitedUntil = Date(timeIntervalSinceNow: 60)
+    returns = 1
+    await manager.retry()
+    #expect(requests == 1)
+    #expect(manager.displayMode == .error(.reload, .rateLimited(until: limitedUntil)))
+    #expect(!manager.canRetryByItself)
+    manager.discardResults()
+  }
+
+  @Test func aRetryByItselfNeverRenewsASignIn() async {
+    var returns = 0
+    var credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in .failure(.network(.notConnectedToInternet)) })
+    await manager.reload()
+    returns = 1
+    #expect(manager.canRetryByItself)
+    credential.replaceToken(.init(token: "placeholder-token", expiration: 3600, lastRefresh: Self.expired))
+    #expect(!manager.canRetryByItself)
+
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin(connectionReturns: 0)
+    session.finishLoading(.network(.notConnectedToInternet), showsAtOnce: true)
+    #expect(session.canRetryByItself(as: Self.credential(), connectionReturns: 1))
+    #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
+    #expect(!session.canRetryByItself(as: .web("placeholder-cookie=1"), connectionReturns: 1))
+    #expect(!session.canRetryByItself(as: nil, connectionReturns: 1))
+  }
+
+  @Test func aFeedDoesNotRetryAsAnotherAccount() async {
+    var returns = 0
+    var credential = Self.credential()
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in .failure(.network(.notConnectedToInternet)) })
+    await manager.reload()
+    returns = 1
+    credential = Self.credential()
+    #expect(!manager.canRetryByItself)
+  }
+
+  @Test func aPostRetriesOncePerReturnAndOnlyWithoutComments() {
+    let credential = Self.credential()
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin(connectionReturns: 0)
+    session.finishLoading(.network(.networkConnectionLost), showsAtOnce: true)
+    #expect(!session.canRetryByItself(as: credential, connectionReturns: 0))
+    #expect(session.canRetryByItself(as: credential, connectionReturns: 1))
+
+    _ = session.commentsLoad.begin(connectionReturns: 1)
+    #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
+    session.finishLoading(.network(.networkConnectionLost), showsAtOnce: true)
+    #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
+  }
+}
