@@ -108,6 +108,13 @@ struct UserProfileAndFriendsTests {
     #expect(request.authorization == "Bearer placeholder-placeholder_me-token")
   }
 
+  @Test(arguments: UserListingSection.allCases)
+  func onlyPublicSectionsSayTheUserMayHideThem(section: UserListingSection) {
+    let text = section.nothingSentText(for: "placeholder_user")
+    #expect((text == nil) == section.isPrivate)
+    #expect(text?.contains("u/placeholder_user") != false)
+  }
+
   @Test func ownSectionsIncludePrivateFeedsAndPublicSectionsExcludeThem() {
     #expect(UserListingSection.publicSections == [.overview, .submitted, .comments])
     #expect(UserListingSection.ownSections == [.overview, .submitted, .comments, .upvoted, .downvoted, .saved, .hidden, .friends])

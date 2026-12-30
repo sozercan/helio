@@ -398,7 +398,7 @@ struct UserView: View {
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
       .transition(.opacity)
-    }, disableSearch: true, source: section, refresher: kept.model.refresher, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, onRefresh: reloadUserForCurrentAccount)
+    }, disableSearch: true, source: section, refresher: kept.model.refresher, moderationApplies: { section != .hidden }, hidesUnhidden: { section == .hidden }, state: state, nothingSentText: isCurrentUser ? nil : section.nothingSentText(for: user.name), onRefresh: reloadUserForCurrentAccount)
       .navigationBarTitleDisplayMode(.inline)
       .task(id: selectedTheme.comments.theme.badge.avatar.visible) {
         guard let rows = kept.model.refresher.manager?.entities else { return }
