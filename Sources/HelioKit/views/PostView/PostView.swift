@@ -10,7 +10,6 @@ struct PostView: View, Equatable {
   var subreddit: Subreddit
   var forceCollapse: Bool
   var isPreview: Bool
-  var highlightID: ThingID?
   @Default(.PostPageDefSettings) private var defSettings
   @Default(.CommentsSectionDefSettings) var commentsSectionDefSettings
   @Default(.CommentLinkDefSettings) private var commentLinkDefSettings
@@ -29,9 +28,8 @@ struct PostView: View, Equatable {
     kept.model
   }
 
-  private var ignoreSpecificComment: Bool {
-    get { session.ignoreSpecificComment }
-    nonmutating set { session.ignoreSpecificComment = newValue }
+  var highlightID: ThingID? {
+    session.highlightID
   }
 
   private var hideElements: Bool {
@@ -74,7 +72,6 @@ struct PostView: View, Equatable {
     self.subreddit = subreddit
     self.forceCollapse = forceCollapse
     self.isPreview = isPreview
-    self.highlightID = highlightID
 
     let sort = Self.initialSort(for: post)
     let awaitsSuggestedSort = Self.awaitsSuggestedSort(for: post)
@@ -83,7 +80,7 @@ struct PostView: View, Equatable {
     #else
       let startHidden = true
     #endif
-    _kept = State(initialValue: state.keep { PostSession(account: .selected, sort: sort, awaitsSuggestedSort: awaitsSuggestedSort, hideElements: startHidden) })
+    _kept = State(initialValue: state.keep { PostSession(account: .selected, sort: sort, awaitsSuggestedSort: awaitsSuggestedSort, hideElements: startHidden, highlightID: highlightID) })
   }
 
   private var surface: PostSurface {
@@ -110,12 +107,12 @@ struct PostView: View, Equatable {
     let opened = session.account
     let account = refreshing || opened?.credential == nil ? ScreenAccount.selected : opened
     let full = full || account != opened
-    let showsAtOnce = highlightID == nil
+    let commentID = highlightID
+    let showsAtOnce = commentID == nil
     guard let credential = account?.credential else {
       session.finishLoading(.notSignedIn, showsAtOnce: showsAtOnce)
       return
     }
-    let commentID = ignoreSpecificComment ? nil : highlightID
     let prefetch = PostCommentsPrefetch.shared
     let result = await session.loadThread(commentID: commentID, data: { post.data }, isCurrent: { commentsLoad.isCurrent(request) }, fetch: { sort, again in
       let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
@@ -188,19 +185,19 @@ struct PostView: View, Equatable {
           .listRowBackground(Color.clear)
 
           if !hideElements {
-            PostReplies(commentsLoad: commentsLoad, post: post, ignoreSpecificComment: ignoreSpecificComment, highlightID: highlightID, commentSwipeActions: commentLinkDefSettings.swipeActions, thread: thread, session: session, retry: {
+            PostReplies(commentsLoad: commentsLoad, post: post, highlightID: highlightID, commentSwipeActions: commentLinkDefSettings.swipeActions, thread: thread, session: session, retry: {
               Task(priority: .userInitiated) {
                 await asyncFetch(full: post.data == nil, proxy: proxy)
               }
             })
           }
 
-          if !ignoreSpecificComment, highlightID != nil {
+          if highlightID != nil {
             Section {
               Button {
                 globalLoaderStart("Loading full post...")
                 withAnimation {
-                  ignoreSpecificComment = true
+                  session.highlightID = nil
                 }
                 withAnimation(spring) {
                   proxy.scrollTo("post-content", anchor: .bottom)
@@ -473,7 +470,7 @@ final class PostSession {
   let commentsLoad = CommentsLoad()
   var thread = CommentThread()
   private(set) var seenCommentIDs: Set<String>?
-  var ignoreSpecificComment = false
+  var highlightID: ThingID?
   var hideElements = true
   var userScrollGeneration = 0
   @ObservationIgnored var topVisibleCommentId: String?
@@ -483,8 +480,9 @@ final class PostSession {
   @ObservationIgnored private(set) var scrolled = false
   @ObservationIgnored private var awaitsSuggestedSort: Bool
 
-  init(account: ScreenAccount?, sort: CommentSortOption, awaitsSuggestedSort: Bool = false, hideElements: Bool = true) {
+  init(account: ScreenAccount?, sort: CommentSortOption, awaitsSuggestedSort: Bool = false, hideElements: Bool = true, highlightID: ThingID? = nil) {
     self.account = account
+    self.highlightID = highlightID
     self.sort = sort
     self.awaitsSuggestedSort = awaitsSuggestedSort
     self.hideElements = hideElements

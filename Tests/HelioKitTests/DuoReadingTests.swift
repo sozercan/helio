@@ -304,6 +304,26 @@ struct DuoReadingTests {
     #expect(router.fullPath == [feed, post])
   }
 
+  @Test func permalinkScopeFollowsTheDiscussionIntoTheViewerUntilExpanded() {
+    let state = ScreenState()
+    let post = Post(id: "abc", subreddit: "example")
+    let comment = ThingID(.comment, "xyz")
+    let original = PostView(post: post, subreddit: post.subreddit, highlightID: comment, state: state)
+    let discussion = ViewerDiscussion(post: post.identity, state: state)
+    let mediaState = discussion.state(for: post.identity)
+    let viewer = PostView(post: post, subreddit: post.subreddit, state: mediaState)
+    #expect(viewer.highlightID == comment)
+    let other = Post(id: "def", subreddit: "example")
+    let neighbor = PostView(post: other, subreddit: other.subreddit, state: discussion.state(for: other.identity))
+    #expect(neighbor.highlightID == nil)
+    let session = mediaState.keep { PostSession(account: nil, sort: .confidence) }.model
+    session.highlightID = nil
+    #expect(original.highlightID == nil)
+    #expect(viewer.highlightID == nil)
+    let restored = PostView(post: post, subreddit: post.subreddit, highlightID: comment, state: state)
+    #expect(restored.highlightID == nil)
+  }
+
   @Test func sameGalleryRetainsCommentsButPagingToAnotherPostNeverSharesThem() {
     let state = ScreenState()
     let first = ThingID(.post, "abc")
