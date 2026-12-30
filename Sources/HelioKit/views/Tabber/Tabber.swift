@@ -72,6 +72,7 @@ struct Tabber: View {
       Tab(value: Nav.TabIdentifier.me) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
           Me(router: nav[.me])
+            .id(redditCredentialsManager.selectedCredential?.authorizationID)
         }
         .environment(\.navPlace, .tab(.me))
         .columnContentWidth()

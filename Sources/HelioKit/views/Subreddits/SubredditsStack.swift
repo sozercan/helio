@@ -66,6 +66,9 @@ struct SubredditsStack: View {
     .onChange(of: currentLayout.showsColumns, initial: true) { _, showsColumns in
       router.showsPostBesideFeed = showsColumns
     }
+    .onChange(of: currentLayout.usesPanes, initial: true) { _, usesPanes in
+      router.usesDuoPanes = usesPanes
+    }
     .onChange(of: currentLayout.sidebarBesideFeed, initial: true) { _, besideFeed in
       router.firstIsSidebarSelection = besideFeed
     }
@@ -140,6 +143,7 @@ struct SubredditsStack: View {
     let fallbackBase = DuoSplitDividerGeometry.availablePaneWidth(totalWidth: totalWidth) / 2
     let baseWidth = settledFeedWidth ?? fallbackBase
     let stacked = layout.stacksPanes
+    let profile = router.profilePath.last.flatMap { DuoProfile(entry: $0, stack: stack) }
     let reversed = swapped && !stacked
     let full = expanded != nil
     let feedOnRight = !stacked && (reversed != (direction == .rightToLeft))
@@ -147,7 +151,7 @@ struct SubredditsStack: View {
     let arrangement = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
     return arrangement {
       if expanded != .post {
-        feedPane
+        feedPane(showProfile: profile != nil)
           .environment(\.layoutDirection, direction)
           .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .leading : .trailing)
           .frame(
@@ -175,15 +179,27 @@ struct SubredditsStack: View {
         Divider()
       }
       if expanded != .feed {
-        postColumn(layout)
-          .environment(\.layoutDirection, direction)
-          .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .trailing : .leading)
-          .environment(\.horizontalSizeClass, .compact)
-          .gesture(PaneTouch(router: router, column: .post))
+        Group {
+          if let profile {
+            DuoProfileActivity(profile: profile, router: router, place: .posts(.post))
+              .environment(\.duoSource, nil)
+              .environment(\.duoExpand, nil)
+          } else {
+            postColumn(layout)
+          }
+        }
+        .environment(\.layoutDirection, direction)
+        .environment(\.paneHingeEdges, stacked || full ? [] : reversed ? .trailing : .leading)
+        .environment(\.horizontalSizeClass, .compact)
+        .gesture(PaneTouch(router: router, column: .post))
       }
     }
     .environment(\.layoutDirection, reversed ? (direction == .leftToRight ? .rightToLeft : .leftToRight) : direction)
-    .environment(\.duoExpand, layout.fold == nil ? $expanded : nil)
+    .environment(\.duoExpand, layout.fold == nil && profile == nil ? $expanded : nil)
+    .onChange(of: router.profileIndex) {
+      source = nil
+      expanded = nil
+    }
     .onChange(of: expanded) {
       if let expanded {
         router.activePane = expanded
@@ -216,8 +232,8 @@ struct SubredditsStack: View {
     }
   }
 
-  private var feedPane: some View {
-    NavigationStack(path: $router.feedPanePath) {
+  private func feedPane(showProfile: Bool) -> some View {
+    NavigationStack(path: showProfile ? $router.profilePath : $router.feedPanePath) {
       subsList(inSidebar: false)
         .ignoresPaneHingeInsets()
         .injectInTabDestinations(.posts(.feed))
@@ -228,6 +244,7 @@ struct SubredditsStack: View {
         }
     }
     .environment(\.navPlace, .posts(.feed))
+    .environment(\.profilePane, showProfile ? .details : .combined)
     .columnContentWidth()
     .environment(\.horizontalSizeClass, .compact)
   }

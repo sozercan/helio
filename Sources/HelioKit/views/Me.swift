@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Me: View {
   @State var router: Router
+  @State private var profileState = ScreenState()
   @Environment(\.nav) private var nav
   @Environment(\.logOutConfirmation) private var logOut
 
@@ -11,7 +12,8 @@ struct Me: View {
   }
 
   var body: some View {
-    DuoTabStack(tab: .me, router: router) {
+    let profile = RedditCredentialsManager.profile.user.map { DuoProfile(user: $0, state: profileState) }
+    DuoTabStack(tab: .me, router: router, ownProfile: profile) {
       Group {
         if let user = RedditCredentialsManager.profile.user {
           VStack(spacing: 0) {
@@ -24,7 +26,7 @@ struct Me: View {
                 .padding(.vertical, 10)
                 .background(Color.red)
             }
-            UserView(user: user, isOwnProfile: true)
+            UserView(user: user, isOwnProfile: true, state: profileState)
               .id("me-user-view-\(user.id)")
           }
 

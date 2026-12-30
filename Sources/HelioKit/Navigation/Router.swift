@@ -66,6 +66,7 @@ class Router {
   var firstIsSidebarSelection = false
 
   var showsPostBesideFeed = false
+  var usesDuoPanes = false
   var pinsPost = false
   var activePane: Column = .post
   private var parkedPost: [NavEntry] = []
@@ -75,7 +76,7 @@ class Router {
     if new.showsColumns {
       foldedIntoFeed = false
     } else if old.usesPanes {
-      foldedIntoFeed = !new.supportsDuoSingleView && activePane == .feed && !postColumn.isEmpty && !feedStack.isEmpty
+      foldedIntoFeed = !new.supportsDuoSingleView && profileIndex == nil && activePane == .feed && !postColumn.isEmpty && !feedStack.isEmpty
     }
   }
 
@@ -85,9 +86,33 @@ class Router {
 
   var pairedTab: Nav.TabIdentifier?
 
+  var profileIndex: Int? {
+    entries.lastIndex {
+      if case .user = $0.route { return true }
+      return false
+    }
+  }
+
+  var profilePath: [NavEntry] {
+    get { profileIndex.map { Array(entries.prefix($0 + 1)) } ?? [] }
+    set { fullPath = newValue }
+  }
+
+  var profileDetails: [NavEntry] {
+    get { Array(entries.dropFirst(profileIndex.map { $0 + 1 } ?? 0)) }
+    set { if newValue != profileDetails { fullPath = profilePath + newValue } }
+  }
+
+  var showsProfileShortcut: Bool {
+    switch entries.first?.route {
+    case .modQueue, .recentlyRead, .friends: true
+    default: false
+    }
+  }
+
   private var primaryCount: Int {
-    guard pairedTab == .me else { return 0 }
-    return entries.prefix { !$0.route.opensInPostColumn }.count
+    if pairedTab != nil, let profileIndex { return profileIndex + 1 }
+    return pairedTab == .me && showsProfileShortcut ? 1 : 0
   }
 
   var tabPrimaryPath: [NavEntry] {
@@ -222,6 +247,16 @@ class Router {
   }
 
   func open(_ dest: NavEntry, from column: Column) {
+    if usesDuoPanes, case .user = dest.route {
+      activePane = .post
+      navigateTo(dest)
+      return
+    }
+    if usesDuoPanes, column == .feed, profileIndex != nil {
+      reportOpen(dest)
+      setPath(profilePath + [dest], choosing: dest)
+      return
+    }
     if foldedIntoFeed {
       reportOpen(dest)
       setPath(feedStack + [dest], choosing: dest)

@@ -77,6 +77,7 @@ extension EnvironmentValues {
 struct DuoTabStack<Root: View>: View {
   let tab: Nav.TabIdentifier
   @Bindable var router: Router
+  var ownProfile: DuoProfile?
   @ViewBuilder let root: () -> Root
   @Environment(\.nav) private var nav
   @Environment(\.useTheme) private var theme
@@ -85,6 +86,11 @@ struct DuoTabStack<Root: View>: View {
   @State private var message: Message?
 
   private final class Stack {}
+
+  private var profile: DuoProfile? {
+    if let entry = router.profilePath.last { return DuoProfile(entry: entry, stack: stack) }
+    return router.showsProfileShortcut ? nil : ownProfile
+  }
 
   var body: some View {
     DuoPair { split in
@@ -99,45 +105,88 @@ struct DuoTabStack<Root: View>: View {
           }
       }
       .columnContentWidth()
+      .environment(\.profilePane, split == nil ? .combined : .details)
       .environment(\.inspectMessage, split != nil && tab == .inbox ? $message : nil)
       .onChange(of: split != nil, initial: true) { _, paired in
         router.pairedTab = paired ? tab : nil
       }
     } second: { _ in
       let place = NavPlace(tab: tab, column: .post)
-      NavigationStack(path: $router.tabDetailPath) {
-        Group {
-          if let selection = router.tabSelection {
-            RouterDestinationView(dest: selection, place: place)
-              .id(selection.route)
-          } else if let message {
-            MessageDetail(message: message)
-          } else {
-            ContentUnavailableView("No Selection", systemImage: "rectangle.split.2x1", description: Text("Choose an item to see it here."))
+      if let profile {
+        DuoProfileActivity(profile: profile, router: router, place: place)
+      } else {
+        NavigationStack(path: $router.tabDetailPath) {
+          Group {
+            if let selection = router.tabSelection {
+              RouterDestinationView(dest: selection, place: place)
+                .id(selection.route)
+            } else if let message {
+              MessageDetail(message: message)
+            } else {
+              ContentUnavailableView("No Selection", systemImage: "rectangle.split.2x1", description: Text("Choose an item to see it here."))
+            }
           }
-        }
-        .themedListBG(theme.lists.bg)
-        .ignoresPaneHingeInsets()
-        .attachViewControllerToRouter(tabID: tab)
-        .injectInTabDestinations(place, measuresWidth: true)
-        .toolbar {
-          if router.tabSelection != nil || message != nil {
-            ToolbarItem(placement: .topBarLeading) {
-              Button("Close", systemImage: "xmark") {
-                router.fullPath = router.tabPrimaryPath
-                message = nil
+          .themedListBG(theme.lists.bg)
+          .ignoresPaneHingeInsets()
+          .attachViewControllerToRouter(tabID: tab)
+          .injectInTabDestinations(place, measuresWidth: true)
+          .toolbar {
+            if router.tabSelection != nil || message != nil {
+              ToolbarItem(placement: .topBarLeading) {
+                Button("Close", systemImage: "xmark") {
+                  router.fullPath = router.tabPrimaryPath
+                  message = nil
+                }
               }
             }
           }
         }
+        .environment(\.navPlace, place)
+        .columnContentWidth()
       }
-      .environment(\.navPlace, place)
-      .columnContentWidth()
     }
     .environment(\.screenStack, stack)
     .onChange(of: router.tabSelection) { if router.tabSelection != nil { message = nil } }
     .onChange(of: nav.inboxRoute.id) { if tab == .inbox { message = nil } }
     .onChange(of: account?.authorization) { message = nil }
+  }
+}
+
+struct DuoProfile {
+  let user: User
+  let state: ScreenState
+  let own: Bool
+
+  init(user: User, state: ScreenState) {
+    self.user = user
+    self.state = state
+    own = true
+  }
+
+  @MainActor init?(entry: NavEntry, stack: AnyObject) {
+    guard case let .user(name) = entry.route else { return nil }
+    user = entry.user(name)
+    state = entry.state(in: stack)
+    own = false
+  }
+}
+
+struct DuoProfileActivity: View {
+  let profile: DuoProfile
+  @Bindable var router: Router
+  let place: NavPlace
+
+  var body: some View {
+    NavigationStack(path: $router.profileDetails) {
+      UserView(user: profile.user, isOwnProfile: profile.own, state: profile.state)
+        .environment(\.profilePane, .activity)
+        .id(ObjectIdentifier(profile.state))
+        .ignoresPaneHingeInsets()
+        .attachViewControllerToRouter(tabID: place.tab)
+        .injectInTabDestinations(place, measuresWidth: true)
+    }
+    .environment(\.navPlace, place)
+    .columnContentWidth()
   }
 }
 

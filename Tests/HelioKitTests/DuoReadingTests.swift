@@ -12,6 +12,50 @@ struct DuoReadingTests {
   private let other = NavEntry.post(Post(id: "def", subreddit: "example"))
 
   #if !targetEnvironment(macCatalyst)
+    @Test func profileAndActivityUseOppositePanesAndOneFeed() async throws {
+      let user = try User(data: JSONDecoder().decode(UserData.self, from: Data(#"{"name":"Placeholder_User","id":"abc","link_karma":12,"comment_karma":34}"#.utf8)))
+      let nav = Nav(activeTab: .me)
+      let state = ScreenState()
+      let profile = DuoProfile(user: user, state: state)
+      let session = state.keep { UserViewSession() }.model
+      session.selectedSection = .submitted
+      let credential = RedditCredential(apiAppID: "placeholder-client-id", refreshToken: "placeholder-grant")
+      let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, fetchFn: { _, _, _, _, _ in .page([], nil) })
+      await manager.reload()
+      _ = state.keep { manager }
+      let metrics = WindowMetrics()
+      let bounds = CGRect(x: 0, y: 0, width: 840, height: 720)
+      metrics.update(size: bounds.size, contentFrame: bounds, divisionFrame: .some(book), divisionActive: true)
+      let view = DuoTabStack(tab: .me, router: nav[.me], ownProfile: profile) {
+        UserView(user: user, isOwnProfile: true, state: state)
+      }
+      .environment(\.nav, nav)
+      .environment(\.navPlace, .tab(.me))
+      .environment(\.windowMetrics, metrics)
+      .environment(\.useTheme, defaultTheme)
+      let host = UIHostingController(rootView: view)
+      host.safeAreaRegions = []
+      let window = UIWindow(frame: bounds)
+      window.rootViewController = host
+      window.isHidden = false
+      defer { window.isHidden = true }
+      window.layoutIfNeeded()
+      try await Task.sleep(for: .milliseconds(250))
+      func lists(_ view: UIView) -> [CGRect] {
+        if view is UICollectionView { return [view.convert(view.bounds, to: host.view)] }
+        return view.subviews.flatMap(lists)
+      }
+      let frames = lists(host.view)
+      #expect(frames.contains { $0.maxX == book.minX })
+      #expect(frames.contains { $0.minX == book.maxX })
+      #expect(session.refresher.manager === manager)
+      metrics.update(divisionFrame: .some(nil), divisionActive: false)
+      try await Task.sleep(for: .milliseconds(250))
+      #expect(lists(host.view).contains { $0.width == bounds.width })
+      #expect(session.refresher.manager === manager)
+      #expect(session.selectedSection == .submitted)
+    }
+
     private struct Marker: UIViewRepresentable {
       let view: UIView
       func makeUIView(context: Context) -> UIView { view }
@@ -99,16 +143,75 @@ struct DuoReadingTests {
     }
   }
 
+  @Test func communityOpenedFromMyActivityStaysBesideTheProfile() {
+    let router = Router(id: "test")
+    router.pairedTab = .me
+    let community = NavEntry.feed(Subreddit(name: "example"))
+    router.open(community, from: .post)
+    router.open(post, from: .post)
+    #expect(router.tabPrimaryPath.isEmpty)
+    #expect(router.profileDetails == [community, post])
+    router.open(.friends, from: .feed)
+    #expect(router.tabPrimaryPath == [.friends])
+  }
+
   @Test func modQueueRemainsOnThePrimarySide() {
     let router = Router(id: "test")
     router.pairedTab = .me
     router.open(.modQueue, from: .feed)
+    router.open(feed, from: .feed)
+    #expect(router.tabPrimaryPath == [.modQueue])
+    #expect(router.tabSelection == feed)
     router.open(post, from: .feed)
     router.open(other, from: .feed)
     #expect(router.tabPrimaryPath == [.modQueue])
     #expect(router.tabSelection == other)
     router.tabPrimaryPath = []
     #expect(router.fullPath.isEmpty)
+  }
+
+  @Test func openingAProfileFromEitherPaneKeepsTheOriginalDiscussionForBack() throws {
+    let profile = NavEntry.user(User(name: "Placeholder_User"))
+    for column in [Router.Column.feed, .post] {
+      let router = Router(id: "test")
+      router.usesDuoPanes = true
+      router.showsPostBesideFeed = true
+      router.fullPath = [feed, post]
+      let discussion = post.state(in: router)
+      router.open(profile, from: column)
+      #expect(router.profilePath == [feed, post, profile])
+      #expect(router.profileDetails.isEmpty)
+      router.open(other, from: .post)
+      #expect(router.profileDetails == [other])
+      router.profileDetails = []
+      #expect(router.fullPath.last == profile)
+      router.profilePath.removeLast()
+      #expect(router.feedPanePath == [feed])
+      let restored = try #require(router.postColumn.first)
+      #expect(restored.state(in: router) === discussion)
+    }
+  }
+
+  @Test func pairedProfileSelectionSurvivesNestedProfilesAndFolding() throws {
+    let router = Router(id: "test")
+    router.pairedTab = .search
+    let entry = NavEntry.user(User(name: "Placeholder_User"))
+    let nested = NavEntry.user(User(name: "Other_Placeholder"))
+    router.open(entry, from: .feed)
+    let details = entry.state(in: router).keep { UserViewSession() }.model
+    details.selectedSection = .comments
+    let profile = try #require(DuoProfile(entry: entry, stack: router))
+    #expect(profile.state.keep { UserViewSession() }.model === details)
+    router.open(post, from: .post)
+    router.open(nested, from: .post)
+    #expect(router.tabPrimaryPath == [entry, post, nested])
+    #expect(router.profileDetails.isEmpty)
+    router.tabPrimaryPath.removeLast()
+    #expect(router.tabPrimaryPath == [entry])
+    #expect(router.profileDetails == [post])
+    router.pairedTab = nil
+    #expect(router.fullPath == [entry, post])
+    #expect(router.fullPath.first?.state(in: router).keep { UserViewSession() }.model.selectedSection == .comments)
   }
 
   @Test func pinnedPostSurvivesFeedChangesAndCanBeReturnedTo() {
