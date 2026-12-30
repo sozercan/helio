@@ -165,8 +165,10 @@ class Nav: Identifiable {
   }
 
   private func observeFeedNavigation(on router: Router, tab: TabIdentifier) {
-    router.onPathChanged = { [weak self] in
+    router.onPathChanged = { [weak self, weak router] in
       self?.cancelPendingShareLinkResolution()
+      guard Thread.isMainThread, let router else { return }
+      MainActor.assumeIsolated { FeedPrefetch.shared.pathChanged(of: router) }
     }
     router.onFeedVisit = { [weak self] feedName, isExplicitSelection in
       self?.recordVisitedFeed(feedName, for: tab, isExplicitSelection: isExplicitSelection)
@@ -174,9 +176,12 @@ class Nav: Identifiable {
     router.onFeedCleared = { [weak self] in
       self?.lastVisitedFeedByTab.removeValue(forKey: tab)
     }
-    router.onOpen = { dest in
-      guard Thread.isMainThread else { return }
-      MainActor.assumeIsolated { PostCommentsPrefetch.shared.start(for: dest) }
+    router.onOpen = { [weak router] dest in
+      guard Thread.isMainThread, let router else { return }
+      MainActor.assumeIsolated {
+        PostCommentsPrefetch.shared.start(for: dest)
+        FeedPrefetch.shared.start(for: dest, from: router)
+      }
     }
   }
 

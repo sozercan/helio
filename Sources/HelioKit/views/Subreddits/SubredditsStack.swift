@@ -218,14 +218,14 @@ struct SubredditsStack: View {
       nil
     }
     if router.firstSelected == nil, let restoredDestination {
-      router.firstSelected = Self.supportedFeed(restoredDestination, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential))
+      router.launch(into: Self.supportedFeed(restoredDestination, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)))
       if let openPost = savedSnapshot?.openPost,
          let postDestination = ReadingSessionStore.postDestination(for: openPost)
       {
         router.fullPath.append(postDestination)
       }
     } else if let feed = Self.launchFeed(defaultFeed: behaviorDefSettings.preferenceDefaultFeed, showsColumns: layout.showsColumns, current: router.firstSelected, forYouAvailable: RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential)) {
-      router.firstSelected = feed
+      router.launch(into: feed)
     }
     withAnimation {
       loaded = true

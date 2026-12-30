@@ -112,11 +112,21 @@ class Router {
         fullPath = []
         return
       }
+      reportOpen(newValue)
       setPath(newValue == fullPath.first ? [newValue] + path : [newValue], choosing: newValue)
     }
   }
 
+  func launch(into dest: NavEntry?) {
+    if let dest {
+      setPath([dest], choosing: dest)
+    }
+  }
+
   func showFeedRoot(_ dest: NavEntry, then next: NavEntry? = nil) {
+    if next == nil {
+      reportOpen(dest)
+    }
     setPath([dest] + [next].compactMap(\.self), choosing: dest)
   }
 
