@@ -21,6 +21,10 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     return saved
   }
 
+  func showsHidden(in feed: Feed) -> Bool {
+    showHiddenPerSubreddit[feed] ?? false
+  }
+
   enum CodingKeys: String, CodingKey {
     case preferredSort
     case preferredSearchSort

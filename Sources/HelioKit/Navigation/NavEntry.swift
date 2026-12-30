@@ -118,6 +118,10 @@ struct NavEntry: Hashable {
     mine.data = mine.data.map { $0.takingAccountState(from: data) } ?? data
   }
 
+  var hasScreenState: Bool {
+    screen.state != nil
+  }
+
   @MainActor
   func state(in stack: AnyObject) -> ScreenState {
     if screen.stack === stack, let state = screen.state {

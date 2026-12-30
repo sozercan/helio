@@ -10,6 +10,7 @@ final class FeedItemsManager {
     let credential: RedditCredential
     let surface: PostSurface
     var visibility = PostVisibility()
+    var opensFeed = false
   }
 
   typealias ItemsFetchFn = @MainActor (_ lastElementId: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FetchContext) async -> PageResult<RedditEntityType>
@@ -72,6 +73,7 @@ final class FeedItemsManager {
     let query: Query
     let chunkSize: Int
     let credential: RedditCredential
+    let opensFeed: Bool
     var authorization: RedditCredential.AuthorizationID? {
       credential.authorizationID
     }
@@ -100,6 +102,7 @@ final class FeedItemsManager {
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
+  private let hasEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool
   private let sleepUntil: @Sendable (Date) async -> Void
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
@@ -133,6 +136,7 @@ final class FeedItemsManager {
     rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String) -> Date? = { credential, host in
       RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
     },
+    hasEarlyPage: @escaping @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool = { _, _, _ in false },
     sleepUntil: @escaping @Sendable (Date) async -> Void = { date in
       let delay = date.timeIntervalSinceNow
       guard delay > 0 else { return }
@@ -155,6 +159,7 @@ final class FeedItemsManager {
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
     self.rateLimitedUntil = rateLimitedUntil
+    self.hasEarlyPage = hasEarlyPage
     self.sleepUntil = sleepUntil
     self.chunkSize = Defaults[.SubredditFeedDefSettings].chunkLoadSize
   }
@@ -186,8 +191,8 @@ final class FeedItemsManager {
   }
 
   func loadIfNeeded() async {
-    guard !initialLoadStarted else { return }
-    await reload()
+    guard !initialLoadStarted, !Task.isCancelled else { return }
+    await startFetch(.reload, opensFeed: true)?.value
   }
 
   func reload(clearItems: Bool = false) async {
@@ -209,7 +214,14 @@ final class FeedItemsManager {
     await startFetch(load)?.value
   }
 
-  private func startFetch(_ requested: Load, clearItems: Bool = false) -> Task<Void, Never>? {
+  private func heldUntil(_ credential: RedditCredential, opensFeed: Bool) -> Date? {
+    if opensFeed, query.search == nil, hasEarlyPage(query.sorting, chunkSize, credential) {
+      return nil
+    }
+    return rateLimitedUntil(credential, RedditRateLimit.apiHost)
+  }
+
+  private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
     let accountChanged = initialLoadStarted && account?.authorization != currentAuthorization
@@ -243,7 +255,7 @@ final class FeedItemsManager {
     if account != ScreenAccount(credential) {
       account = ScreenAccount(credential)
     }
-    let resetAt = credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) }
+    let resetAt = credential.flatMap { heldUntil($0, opensFeed: opensFeed) }
     guard let credential, resetAt == nil else {
       isLoadingMore = false
       withAnimation { displayMode = .error(load, resetAt.map { .rateLimited(until: $0) } ?? .notSignedIn) }
@@ -257,7 +269,7 @@ final class FeedItemsManager {
     isLoadingMore = paging
     withAnimation { displayMode = paging || !entities.isEmpty ? .items : .loading }
     let requestID = UUID()
-    let request = Request(query: paging ? listQuery ?? query : query, chunkSize: chunkSize, credential: credential)
+    let request = Request(query: paging ? listQuery ?? query : query, chunkSize: chunkSize, credential: credential, opensFeed: opensFeed)
     let after = paging ? lastElementId : nil
     let task = Task {
       await fetchPage(after: after, hiddenPagesInARow: 0, request: request, requestID: requestID)
@@ -285,7 +297,7 @@ final class FeedItemsManager {
     guard isCurrent() else { return }
     let visibility = currentVisibility()
     let query = request.query
-    let context = FetchContext(limit: request.chunkSize, credential: request.credential, surface: surface, visibility: visibility)
+    let context = FetchContext(limit: request.chunkSize, credential: request.credential, surface: surface, visibility: visibility, opensFeed: request.opensFeed && cursor == nil)
     let result = await fetchFn(cursor, query.sorting, query.search, query.searchSort, context)
     guard isCurrent() else { return }
     let page: Page<RedditEntityType>

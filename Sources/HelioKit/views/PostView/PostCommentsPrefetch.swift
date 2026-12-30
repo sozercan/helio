@@ -16,16 +16,9 @@ final class PostCommentsPrefetch {
 
   static let lifetime: TimeInterval = 10
 
-  private struct Pending {
-    let task: Task<Response, Never>
-    let started: Date
-  }
-
-  private var pending: [Request: Pending] = [:]
+  private let early: EarlyRequests<Request, Response>
   private let fetch: Fetch
-  private let now: () -> Date
   private let credential: @MainActor () -> RedditCredential?
-  private let sleep: @Sendable (TimeInterval) async -> Void
 
   init(
     fetch: @escaping Fetch = { subreddit, request, credential in
@@ -37,8 +30,7 @@ final class PostCommentsPrefetch {
   ) {
     self.fetch = fetch
     self.credential = credential
-    self.now = now
-    self.sleep = sleep
+    early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep)
   }
 
   func request(account: RedditCredential.AuthorizationID?, postID: String, commentID: ThingID?, sort: CommentSortOption) -> Request {
@@ -55,32 +47,11 @@ final class PostCommentsPrefetch {
   }
 
   func start(_ request: Request, subreddit: String?, credential: RedditCredential) {
-    let time = now()
-    for (key, entry) in pending where time.timeIntervalSince(entry.started) >= Self.lifetime {
-      entry.task.cancel()
-      pending[key] = nil
-    }
-    guard pending[request] == nil else { return }
-    let fetch = fetch, sleep = sleep
-    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch(subreddit, request, credential) }, started: time)
-    Task { [weak self] in
-      await sleep(Self.lifetime)
-      self?.expire(request, startedAt: time)
-    }
-  }
-
-  private func expire(_ request: Request, startedAt time: Date) {
-    guard let entry = pending[request], entry.started == time else { return }
-    entry.task.cancel()
-    pending[request] = nil
+    let fetch = fetch
+    early.start(request) { await fetch(subreddit, request, credential) }
   }
 
   func take(_ request: Request) -> Task<Response, Never>? {
-    guard let entry = pending.removeValue(forKey: request) else { return nil }
-    guard now().timeIntervalSince(entry.started) < Self.lifetime else {
-      entry.task.cancel()
-      return nil
-    }
-    return entry.task
+    early.take(request)
   }
 }

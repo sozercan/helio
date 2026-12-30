@@ -92,16 +92,20 @@ final class AppCoordinator {
     }
   }
 
+  static func needsOnboarding() -> Bool {
+    switch Defaults[.GeneralDefSettings].onboardingState {
+    case .active: true
+    case .unknown: RedditCredentialsManager.shared.credentials.isEmpty
+    case .dismissed: false
+    }
+  }
+
   func start() {
     guard !started else { return }
     started = true
     ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: imageDataCacheName, sizeLimit: 1024 * 1024 * 300), delegate: OriginalImageDataCaching())
     let accounts = RedditCredentialsManager.shared
-    showsOnboarding = switch Defaults[.GeneralDefSettings].onboardingState {
-    case .active: true
-    case .unknown: accounts.credentials.isEmpty
-    case .dismissed: false
-    }
+    showsOnboarding = Self.needsOnboarding()
     selectedAccount = Defaults[.GeneralDefSettings].redditCredentialSelectedID
     if accounts.selectedCredential != nil {
       accounts.updateMe()

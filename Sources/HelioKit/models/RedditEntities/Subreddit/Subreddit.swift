@@ -155,17 +155,19 @@ extension Subreddit {
     await context.perform { CachedFilter.storeFlairs(of: posts, for: name, in: context) }
   }
 
-  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), surface: PostSurface, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil) async -> PageResult<RedditEntityType> {
+  func fetchPosts(sort: SubListingSortOption = .best, after: String? = nil, search: FeedQuery? = nil, searchSort: SearchSort = .relevance(.all), surface: PostSurface, limit: Int = Defaults[.SubredditFeedDefSettings].chunkLoadSize, account: RedditCredential, visibility: PostVisibility = PostVisibility(), layoutScope: PostLayoutScope? = nil, prefetched: Task<FeedPrefetch.Response, Never>? = nil) async -> PageResult<RedditEntityType> {
     if feed == .discover {
       return await RedditAPI.shared.fetchPopularSubreddits(after: after, limit: limit, account: account).map { page in
         page.compactMap { Self.discoverEntities([$0]).first }
       }
     }
-    let showAll = Defaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[feed] ?? false
+    let showAll = Defaults[.SubredditFeedDefSettings].showsHidden(in: feed)
     let result = if feed == .forYou {
       await RedditAPI.shared.fetchForYouPosts(after: after, account: account)
     } else if let search {
       await RedditAPI.shared.searchInSubreddit(feed, RedditAPI.AdvancedPostsSearch(after: after, query: search, sort: searchSort, limit: limit), account: account)
+    } else if let prefetched {
+      await withTaskCancellationHandler { await prefetched.value } onCancel: { prefetched.cancel() }
     } else {
       await RedditAPI.shared.fetchSubPosts(feed, limit: limit, sort: sort, after: after, showAll: showAll, account: account)
     }
