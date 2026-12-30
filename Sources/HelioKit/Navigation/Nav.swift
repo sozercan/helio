@@ -283,10 +283,6 @@ class Nav: Identifiable {
     return router
   }
 
-  enum CodingKeys: String, CodingKey {
-    case id, activeTab, routers
-  }
-
   @ObservationIgnored private var shareLinkTask: Task<Void, Never>?
   @ObservationIgnored private var shareLinkGeneration: UInt64 = 0
 

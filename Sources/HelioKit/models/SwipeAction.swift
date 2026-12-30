@@ -131,7 +131,7 @@ enum PostSwipe: String, SwipeAction {
         post.data.map { UserCollectionsStore.shared.isSubredditFiltered($0.subreddit) } ?? false
       }, run: { post, _ in
         if let subreddit = post.data?.subreddit {
-          await post.toggleFilterSubreddit(subreddit)
+          UserCollectionsStore.shared.toggleFilteredSubreddit(subreddit)
         }
       })
     case .hide: .init(.init("Hide", "eye.slash.fill", "eye.fill", color: "FFFFFF", background: "8E8E93"), active: { post, account in post.isHidden(for: account?.authorization) }, run: { post, context in

@@ -1,10 +1,5 @@
-import CoreData
 import Foundation
 import SwiftUI
-
-private struct SheetHeightKey: EnvironmentKey {
-  static let defaultValue: Double = 0
-}
 
 private struct EnableSwipeAnywhereKey: EnvironmentKey {
   static let defaultValue = false
@@ -18,10 +13,6 @@ private struct ThemeSurfaceKey: EnvironmentKey {
   static let defaultValue = ThemeSurface.window
 }
 
-private struct PrimaryBGContextKey: EnvironmentKey {
-  static let defaultValue: NSManagedObjectContext = PersistenceController.shared.primaryBGContext
-}
-
 private struct CurrentThemeKey: EnvironmentKey {
   static let defaultValue = defaultTheme
 }
@@ -31,11 +22,6 @@ private struct ContentWidthKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var sheetHeight: Double {
-    get { self[SheetHeightKey.self] }
-    set { self[SheetHeightKey.self] = newValue }
-  }
-
   var enableSwipeAnywhere: Bool {
     get { self[EnableSwipeAnywhereKey.self] }
     set { self[EnableSwipeAnywhereKey.self] = newValue }
@@ -49,11 +35,6 @@ extension EnvironmentValues {
   var isInSidebar: Bool {
     get { self[IsInSidebarKey.self] }
     set { self[IsInSidebarKey.self] = newValue }
-  }
-
-  var primaryBGContext: NSManagedObjectContext {
-    get { self[PrimaryBGContextKey.self] }
-    set { self[PrimaryBGContextKey.self] = newValue }
   }
 
   var contentWidth: Double {

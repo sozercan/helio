@@ -286,10 +286,6 @@ struct VideoPlayerPost: View, Equatable {
         .fixedSize()
         .mask(RR(cornerRadius, Color.black))
         .allowsHitTesting(false)
-        .contentShape(Rectangle())
-        .highPriorityGesture(TapGesture().onEnded { _ in open(sharedVideo) })
-        .allowsHitTesting(false)
-        .mask(RR(cornerRadius, Color.black))
         .overlay(
           Color.clear
             .contentShape(Rectangle())

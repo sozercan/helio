@@ -1,17 +1,6 @@
-import SwiftUI
-
 @propertyWrapper
 class SilentState<Value> {
-  var wrappedValue: Value {
-    didSet {}
-  }
-
-  var projectedValue: Binding<Value> {
-    Binding<Value>(
-      get: { self.wrappedValue },
-      set: { newValue in self.wrappedValue = newValue },
-    )
-  }
+  var wrappedValue: Value
 
   init(wrappedValue: Value) {
     self.wrappedValue = wrappedValue

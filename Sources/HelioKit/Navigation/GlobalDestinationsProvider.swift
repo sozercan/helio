@@ -10,27 +10,24 @@ struct GlobalDestinationsProvider<C: View>: View {
     content()
       .replyModalPresenter()
       .sheet(item: $nav.presentingSheet) { data in
-        GeometryReader { geo in
-          Group {
-            switch data {
-            case let .editingCredential(draft): CredentialEditStack(draft: draft).id("editing-credential-view-\(draft.id)")
-            case .onboarding: Onboarding().interactiveDismissDisabled(true)
-            case .whatsNew:
-              if let release = getCurrentChangelog().first {
-                WhatsNewView(whatsNew: release)
-              }
-            case let .redditSignIn(cred): NavigationStack { RedditWebLoginView(credential: cred ?? RedditCredential(), showsCancel: true) }
-            case let .selectText(text): SelectableTextSheet(markdown: text)
-            case let .translateText(text): TranslationSheet(sourceText: text)
-            case let .report(post, account): ReportPostSheet(post: post, account: account)
-            case let .crosspost(post, account, place): CrosspostSheet(post: post, account: account).environment(\.navPlace, place)
-            case let .userTag(name): UserTagSheet(username: name)
-            case let .composeMessage(name, account): ComposeMessageSheet(mode: .new(recipient: name), account: account) { InboxRefreshSignal.shared.request() }
+        Group {
+          switch data {
+          case let .editingCredential(draft): CredentialEditStack(draft: draft).id("editing-credential-view-\(draft.id)")
+          case .onboarding: Onboarding().interactiveDismissDisabled(true)
+          case .whatsNew:
+            if let release = getCurrentChangelog().first {
+              WhatsNewView(whatsNew: release)
             }
+          case let .redditSignIn(cred): NavigationStack { RedditWebLoginView(credential: cred ?? RedditCredential(), showsCancel: true) }
+          case let .selectText(text): SelectableTextSheet(markdown: text)
+          case let .translateText(text): TranslationSheet(sourceText: text)
+          case let .report(post, account): ReportPostSheet(post: post, account: account)
+          case let .crosspost(post, account, place): CrosspostSheet(post: post, account: account).environment(\.navPlace, place)
+          case let .userTag(name): UserTagSheet(username: name)
+          case let .composeMessage(name, account): ComposeMessageSheet(mode: .new(recipient: name), account: account) { InboxRefreshSignal.shared.request() }
           }
-          .environment(\.sheetHeight, geo.size.height)
         }
-        .coordinateSpace(name: "sheet")
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.themeSurface, .sheet)
         .environment(\.navPlace, nav.frontPlace)
       }
