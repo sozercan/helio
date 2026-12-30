@@ -67,6 +67,7 @@ struct BadgeView: View, Equatable {
   var score: Score?
   var likes: Bool?
   var openSub: (() -> Void)?
+  var onOpenAuthor: (() -> Void)?
   var subName: String?
   var onTapStats: (() -> Void)?
   var upvoteRatio: Double?
@@ -75,6 +76,7 @@ struct BadgeView: View, Equatable {
 
   private func openUser() {
     if let profile = author.profile {
+      onOpenAuthor?()
       nav.to(profile, from: navPlace)
     }
   }
@@ -113,7 +115,7 @@ struct BadgeView: View, Equatable {
                 Text("·").foregroundStyle(theme.authorText.color().opacity(0.6))
                   .accessibilityHidden(true)
               }
-              AuthorLink(author: author, color: usernameColor ?? theme.authorText.color())
+              AuthorLink(author: author, color: usernameColor ?? theme.authorText.color(), onOpen: onOpenAuthor)
                 .contentFont(theme.authorText.size, showSubName ? .regular : theme.authorText.weight.t, relativeTo: .meta)
 
               if let tag = UserTags.shared.tag(for: author.label) {
@@ -213,7 +215,7 @@ private extension BadgeView {
       .buttonStyle(.plain)
       .accessibilityLabel("r/\(subName)")
       Text("by").foregroundStyle(theme.authorText.color())
-      AuthorLink(author: author, color: linkColor)
+      AuthorLink(author: author, color: linkColor, onOpen: onOpenAuthor)
         .fontWeight(.medium)
       if let tag = UserTags.shared.tag(for: author.label) {
         UserTagChip(tag: tag, fontSize: theme.authorText.size)
@@ -238,11 +240,15 @@ struct AuthorLink: View {
   let author: Author
   let color: Color
   var isOP = false
+  var onOpen: (() -> Void)?
 
   var body: some View {
     Group {
       if let profile = author.profile {
-        Button { nav.to(profile, from: navPlace) } label: {
+        Button {
+          onOpen?()
+          nav.to(profile, from: navPlace)
+        } label: {
           Text(author.label).foregroundStyle(color)
         }
         .buttonStyle(.plain)

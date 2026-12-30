@@ -142,7 +142,8 @@ struct LightBoxOverlay: View {
       }
       .buttonStyle(.plain)
       .accessibilityValue("Expanded")
-      BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, theme: theme)
+      BadgeView(avatarRequest: avatarImageRequest, saved: false, usernameColor: nil, author: badgeKit.author, userFlair: badgeKit.userFlair, created: badgeKit.created, theme: theme, onOpenAuthor: { dismiss() })
+        .environment(\.navPlace, navPlace)
         .id(postKey)
       if isSpoiler || count > 1 {
         HStack(spacing: 8) {
