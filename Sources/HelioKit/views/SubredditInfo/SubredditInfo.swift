@@ -98,9 +98,14 @@ struct SubredditInfo: View {
 }
 
 private struct FavoriteButton: View {
-  @FetchRequest(sortDescriptors: [], animation: .default) private var subs: FetchedResults<CachedSub>
+  @FetchRequest private var subs: FetchedResults<CachedSub>
   @Environment(\.screenAccount) private var account
   var subreddit: Subreddit
+
+  init(subreddit: Subreddit) {
+    self.subreddit = subreddit
+    _subs = CachedSub.rows(fullname: subreddit.data?.name)
+  }
 
   var body: some View {
     let favorite = UserCollectionsStore.shared.isLocallyFavorited(subreddit)
