@@ -25,6 +25,7 @@ enum CommentSkipperMode: String, CaseIterable, Equatable, Hashable, Codable, Def
 struct CommentsSectionDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
   var collapseAutoModerator: Bool = false
   var preferredSort: CommentSortOption = .confidence
+  var usesSuggestedSort: Bool = true
   var commentSkipper: Bool = true
   var commentSkipperMode: CommentSkipperMode = .threads
 
@@ -41,6 +42,7 @@ struct CommentsSectionDefSettings: Equatable, Hashable, Codable, Defaults.Serial
   enum CodingKeys: String, CodingKey {
     case collapseAutoModerator
     case preferredSort
+    case usesSuggestedSort
     case commentSkipper
     case commentSkipperMode
   }
@@ -48,11 +50,13 @@ struct CommentsSectionDefSettings: Equatable, Hashable, Codable, Defaults.Serial
   init(
     collapseAutoModerator: Bool = false,
     preferredSort: CommentSortOption = .confidence,
+    usesSuggestedSort: Bool = true,
     commentSkipper: Bool = true,
     commentSkipperMode: CommentSkipperMode = .threads,
   ) {
     self.collapseAutoModerator = collapseAutoModerator
     self.preferredSort = preferredSort
+    self.usesSuggestedSort = usesSuggestedSort
     self.commentSkipper = commentSkipper
     self.commentSkipperMode = commentSkipperMode
   }
@@ -61,6 +65,7 @@ struct CommentsSectionDefSettings: Equatable, Hashable, Codable, Defaults.Serial
     let container = try decoder.container(keyedBy: CodingKeys.self)
     collapseAutoModerator = try container.decodeIfPresent(Bool.self, forKey: .collapseAutoModerator) ?? false
     preferredSort = try container.decodeIfPresent(CommentSortOption.self, forKey: .preferredSort) ?? .confidence
+    usesSuggestedSort = try container.decodeIfPresent(Bool.self, forKey: .usesSuggestedSort) ?? true
     commentSkipper = try container.decodeIfPresent(Bool.self, forKey: .commentSkipper) ?? true
     commentSkipperMode = try container.decodeIfPresent(CommentSkipperMode.self, forKey: .commentSkipperMode) ?? .threads
   }

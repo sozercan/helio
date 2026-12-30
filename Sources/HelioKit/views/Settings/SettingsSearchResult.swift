@@ -24,6 +24,7 @@ enum SettingID: Hashable {
   case floatingPostActions
   case postsPerLoad
   case defaultCommentSort
+  case suggestedCommentSort
   case collapseAutoModerator
   case jumpButton
   case saveSortPerPost
@@ -125,6 +126,7 @@ struct SettingsSearchResult: Identifiable {
     .init(.feeds, .floatingPostActions, "Floating post actions"),
     .init(.feeds, .postsPerLoad, "Posts per load", aliases: ["Loading limit"]),
     .init(.comments, .defaultCommentSort, "Default comment sort", aliases: ["Comments Sorting"]),
+    .init(.comments, .suggestedCommentSort, "Use suggested sort", aliases: ["Suggested comment sort"]),
     .init(.comments, .collapseAutoModerator, "Collapse AutoModerator", aliases: ["Collapse AutoModerator comments"]),
     .init(.comments, .jumpButton, "Jump button", aliases: ["Comment skipper button", "Jump button mode", "Threads", "New Comments", "Original Poster"]),
     .init(.comments, .saveSortPerPost, "Save sort per post", aliases: ["Save comment sort per post"]),

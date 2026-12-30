@@ -45,6 +45,11 @@ struct PostData: GenericRedditEntityDataType {
   var link_flair_background_color: String?
   var preview: Preview?
   var poll_data: PollData?
+  var suggested_sort: String?
+
+  var suggestedSort: CommentSortOption? {
+    suggested_sort.flatMap { suggested in CommentSortOption.allCases.first { $0.rawVal.value == suggested.lowercased() } }
+  }
 
   var identity: ThingID {
     ThingID(.post, id)
