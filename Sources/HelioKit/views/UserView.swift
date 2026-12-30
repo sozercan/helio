@@ -226,6 +226,8 @@ struct UserView: View {
                   .onTapGesture {
                     toggleSection(.submitted)
                   }
+                  .accessibleButton { toggleSection(.submitted) }
+                  .accessibilityAddTraits(selectedSection == .submitted ? .isSelected : [])
                   .overlay(selectedSection == .submitted ?
                     accentColor.opacity(0.2)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -246,6 +248,8 @@ struct UserView: View {
                   .onTapGesture {
                     toggleSection(.comments)
                   }
+                  .accessibleButton { toggleSection(.comments) }
+                  .accessibilityAddTraits(selectedSection == .comments ? .isSelected : [])
                   .overlay(selectedSection == .comments ?
                     accentColor.opacity(0.2)
                     .clipShape(RoundedRectangle(cornerRadius: 20))

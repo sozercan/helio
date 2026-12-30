@@ -114,9 +114,11 @@ struct ReportPostSheet: View {
         Spacer()
         if selected == rule {
           Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+            .accessibilityHidden(true)
         }
       }
     }
+    .accessibilityAddTraits(selected == rule ? .isSelected : [])
   }
 
   private func send() async {

@@ -28,6 +28,7 @@ struct GlobalLoaderView: View {
     .compositingGroup()
     .scaleEffect(1)
     .offset(y: !(loader?.showing ?? false) ? 75 : -62)
+    .accessibilityHidden(loader?.showing != true)
   }
 }
 

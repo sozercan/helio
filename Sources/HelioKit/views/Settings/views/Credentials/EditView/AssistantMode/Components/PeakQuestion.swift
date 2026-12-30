@@ -70,6 +70,7 @@ struct PeakQuestionView: View, Equatable {
           .matchedGeometryEffect(id: "question-\(peakQuestion.id)-details", in: ns, anchor: .top)
           .compositingGroup()
           .opacity(showAnswer ? 1 : 0.01)
+          .accessibilityHidden(!isAnswer)
         }
       }
       .matchedGeometryEffect(id: "question-\(peakQuestion.id)-frame", in: ns, anchor: .top)
@@ -90,6 +91,7 @@ struct PeakQuestionView: View, Equatable {
       .onLongPressGesture(minimumDuration: 0.3, maximumDistance: .infinity, perform: {}, onPressingChanged: { val in
         withAnimation(.spring(duration: 0.25)) { pressed = val }
       })
+      .accessibleButton(toggle)
       .allowsHitTesting(!(isAnswer && !isSelected))
       .onAppear { withAnimation(.spring) {
         showAnswer = isAnswer

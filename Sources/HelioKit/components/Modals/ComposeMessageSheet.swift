@@ -74,6 +74,7 @@ struct ComposeMessageSheet: View {
         Section {
           TextEditor(text: $text)
             .frame(minHeight: 180)
+            .accessibilityLabel("Message")
         }
         if let error {
           Section {

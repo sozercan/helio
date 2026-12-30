@@ -62,6 +62,7 @@ struct PeakQuestionsOverlay: View {
           .offset(y: open ? 0 : 72)
           .opacity(open ? 1 : 0)
           .allowsHitTesting(open)
+          .accessibilityHidden(!open || selectedQuestion != nil)
       }
 
       HStack(spacing: open ? -3 : 1) {
@@ -85,6 +86,7 @@ struct PeakQuestionsOverlay: View {
         Hap.shared.play(intensity: val ? 0.5 : 0.65, sharpness: 0)
         withAnimation(.smooth(duration: 0.2)) { pressed = val }
       }
+      .accessibleButton { withAnimation(.bouncy) { open.toggle() } }
       .multilineTextAlignment(.center)
     }
     .frame(width: open ? .screenW - 16 : closedSize?.width, height: open ? nil : 48, alignment: .bottom)

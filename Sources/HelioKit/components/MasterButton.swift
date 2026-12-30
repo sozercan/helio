@@ -63,6 +63,7 @@ struct MasterButton: View {
     .mask(RR(btnCornerRadius, .black))
     .contentShape(RoundedRectangle(cornerRadius: btnCornerRadius, style: .continuous))
     .highPriorityGesture(softDisabled ? nil : TapGesture().onEnded { action() })
+    .accessibleButton { if !softDisabled { action() } }
     .disabled(disabled)
     .saturation(disabled ? 0 : 1)
     .opacity(disabled ? 0.65 : 1)

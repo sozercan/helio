@@ -118,6 +118,7 @@ struct ImageMediaPost: View, Equatable {
                   .frame(width: width, height: height)
                   .onTapGesture { open(0) }
                   .accessibilityLabel("\(images.count - 3) more images")
+                  .accessibilityAddTraits(.isButton)
               }
             }
           }
@@ -134,8 +135,8 @@ struct ImageMediaPost: View, Equatable {
 extension View {
   func mediaImageAccessibility(_ title: String, index: Int, count: Int) -> some View {
     accessibilityElement(children: .ignore)
-      .accessibilityLabel(count > 1 ? "\(title), image \(index + 1) of \(count)" : title)
-      .accessibilityAddTraits(.isImage)
+      .accessibilityLabel(count > 1 ? Text("\(title), image \(index + 1) of \(count)") : Text(verbatim: title))
+      .accessibilityAddTraits([.isImage, .isButton])
   }
 }
 

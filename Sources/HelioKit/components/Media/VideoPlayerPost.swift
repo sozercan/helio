@@ -293,7 +293,11 @@ struct VideoPlayerPost: View, Equatable {
         .overlay(
           Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { open(sharedVideo) },
+            .onTapGesture { open(sharedVideo) }
+            .accessibilityElement()
+            .accessibilityLabel(lightboxPost.title.map { Text("\($0), video") } ?? Text("Video"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open(sharedVideo) },
         )
 
         Image(systemName: "play.fill").foregroundStyle(.white.opacity(0.75)).fontSize(32).shadow(color: .black.opacity(0.45), radius: 12, y: 8).opacity(autoPlayVideos || holder.gaveUp ? 0 : 1).allowsHitTesting(false)

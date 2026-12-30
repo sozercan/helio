@@ -61,6 +61,7 @@ struct GuidedTutorialScene: View {
                       player.play()
                       withAnimation(.spring) { seeingPlayer = true }
                     }
+                    .accessibilityAddTraits(.isButton)
                     .transition(.scaleAndBlur)
                 }
               }
