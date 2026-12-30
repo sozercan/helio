@@ -17,7 +17,6 @@ public struct HelioScene: Scene {
       WindowRoot(route: route)
         .trackContentTextScale()
         .environment(\.managedObjectContext, persistenceController.container.viewContext)
-        .environment(\.primaryBGContext, persistenceController.primaryBGContext)
     }
     .commands { NavCommands() }
   }

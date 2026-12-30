@@ -15,30 +15,29 @@
 		65E45A6E2AFD3C1D007DBBFC /* changelog.json in Resources */ = {isa = PBXBuildFile; fileRef = 65E45A6D2AFD3C1D007DBBFC /* changelog.json */; };
 		93CC68DA4C8E17458DCB81E8 /* HelioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D6A0F8510E59A6EE7607767 /* HelioApp.swift */; };
 		EC051C472ACAF2DC00E9D9ED /* themeFileIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */; };
-		EC1AC99A2B1FEB0200674B31 /* openInHelio.92b5b04e.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */; };
-		EC1AC99B2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css */; };
-		EC1AC99C2B1FEB0200674B31 /* HelioApiHelper.eb60403a.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9802B1FEB0200674B31 /* HelioApiHelper.eb60403a.js */; };
-		EC1AC99D2B1FEB0200674B31 /* side-helio.3141c099.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9812B1FEB0200674B31 /* side-helio.3141c099.png */; };
-		EC1AC99F2B1FEB0200674B31 /* openHelioEverywhere.de8ff9a0.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.de8ff9a0.js */; };
-		EC1AC9A02B1FEB0200674B31 /* popup.dc9af302.html in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9842B1FEB0200674B31 /* popup.dc9af302.html */; };
-		EC1AC9A12B1FEB0200674B31 /* toolbar-icon-38.f748fbf5.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.f748fbf5.png */; };
-		EC1AC9A22B1FEB0200674B31 /* toolbar-icon-16.9cddc2a3.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.9cddc2a3.png */; };
-		EC1AC9A32B1FEB0200674B31 /* icon-128.06d7293e.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9872B1FEB0200674B31 /* icon-128.06d7293e.png */; };
-		EC1AC9A42B1FEB0200674B31 /* icon-512.fa271110.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9882B1FEB0200674B31 /* icon-512.fa271110.png */; };
-		EC1AC9A52B1FEB0200674B31 /* common.9c015fef.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9892B1FEB0200674B31 /* common.9c015fef.js */; };
-		EC1AC9A62B1FEB0200674B31 /* toolbar-icon-19.ab3fc3de.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.ab3fc3de.png */; };
-		EC1AC9A72B1FEB0200674B31 /* icon-48.71058295.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98B2B1FEB0200674B31 /* icon-48.71058295.png */; };
-		EC1AC9A82B1FEB0200674B31 /* icon-256.cad47425.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98C2B1FEB0200674B31 /* icon-256.cad47425.png */; };
-		EC1AC9A92B1FEB0200674B31 /* toolbar-icon-32.1cbb4524.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.1cbb4524.png */; };
-		EC1AC9AA2B1FEB0200674B31 /* toolbar-icon-72.89c57b78.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.89c57b78.png */; };
+		EC1AC99A2B1FEB0200674B31 /* openInHelio.e651bb0e.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97E2B1FEB0200674B31 /* openInHelio.e651bb0e.js */; };
+		EC1AC99B2B1FEB0200674B31 /* HelioApiHelper.bb1425fb.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.bb1425fb.css */; };
+		EC1AC99C2B1FEB0200674B31 /* HelioApiHelper.6f53b3d1.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9802B1FEB0200674B31 /* HelioApiHelper.6f53b3d1.js */; };
+		EC1AC99D2B1FEB0200674B31 /* side-helio.7316842d.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9812B1FEB0200674B31 /* side-helio.7316842d.png */; };
+		EC1AC99F2B1FEB0200674B31 /* openHelioEverywhere.27ae8e91.js in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.27ae8e91.js */; };
+		EC1AC9A02B1FEB0200674B31 /* popup.c2063160.html in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9842B1FEB0200674B31 /* popup.c2063160.html */; };
+		EC1AC9A12B1FEB0200674B31 /* toolbar-icon-38.79820be2.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.79820be2.png */; };
+		EC1AC9A22B1FEB0200674B31 /* toolbar-icon-16.a3703423.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.a3703423.png */; };
+		EC1AC9A32B1FEB0200674B31 /* icon-128.966b0342.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9872B1FEB0200674B31 /* icon-128.966b0342.png */; };
+		EC1AC9A42B1FEB0200674B31 /* icon-512.53a44761.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9882B1FEB0200674B31 /* icon-512.53a44761.png */; };
+		EC1AC9A62B1FEB0200674B31 /* toolbar-icon-19.b515a770.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.b515a770.png */; };
+		EC1AC9A72B1FEB0200674B31 /* icon-48.ad68a2d2.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98B2B1FEB0200674B31 /* icon-48.ad68a2d2.png */; };
+		EC1AC9A82B1FEB0200674B31 /* icon-256.b626fd52.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98C2B1FEB0200674B31 /* icon-256.b626fd52.png */; };
+		EC1AC9A92B1FEB0200674B31 /* toolbar-icon-32.34945596.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.34945596.png */; };
+		EC1AC9AA2B1FEB0200674B31 /* toolbar-icon-72.59006b07.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.59006b07.png */; };
 		EC1AC9AB2B1FEB0200674B31 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC98F2B1FEB0200674B31 /* manifest.json */; };
-		EC1AC9AC2B1FEB0200674B31 /* toolbar-icon-48.7ad754b6.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.7ad754b6.png */; };
-		EC1AC9AD2B1FEB0200674B31 /* icon-96.b672d854.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9912B1FEB0200674B31 /* icon-96.b672d854.png */; };
-		EC1AC9AF2B1FEB0200674B31 /* openInHelioBannerStyles.edbecfad.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.edbecfad.css */; };
-		EC1AC9B02B1FEB0200674B31 /* icon-banner.334f83c4.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9962B1FEB0200674B31 /* icon-banner.334f83c4.svg */; };
-		EC1AC9B12B1FEB0200674B31 /* icon-link.ea5c3354.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */; };
-		EC1AC9B22B1FEB0200674B31 /* icon-assistant.12d68324.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */; };
-		EC1AC9B32B1FEB0200674B31 /* popup.4386a3af.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */; };
+		EC1AC9AC2B1FEB0200674B31 /* toolbar-icon-48.06787176.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.06787176.png */; };
+		EC1AC9AD2B1FEB0200674B31 /* icon-96.b4e36db9.png in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9912B1FEB0200674B31 /* icon-96.b4e36db9.png */; };
+		EC1AC9AF2B1FEB0200674B31 /* openInHelioBannerStyles.513d2a6f.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.513d2a6f.css */; };
+		EC1AC9B02B1FEB0200674B31 /* icon-banner.d1bc0120.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9962B1FEB0200674B31 /* icon-banner.d1bc0120.svg */; };
+		EC1AC9B12B1FEB0200674B31 /* icon-link.f03b615d.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9972B1FEB0200674B31 /* icon-link.f03b615d.svg */; };
+		EC1AC9B22B1FEB0200674B31 /* icon-assistant.c20a347a.svg in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9982B1FEB0200674B31 /* icon-assistant.c20a347a.svg */; };
+		EC1AC9B32B1FEB0200674B31 /* popup.e4edefab.css in Resources */ = {isa = PBXBuildFile; fileRef = EC1AC9992B1FEB0200674B31 /* popup.e4edefab.css */; };
 		EC421D4B2B4B82DD0038C27A /* error-appear.json in Resources */ = {isa = PBXBuildFile; fileRef = EC421D4A2B4B82DD0038C27A /* error-appear.json */; };
 		EC4792E92B453F1C00487AEE /* error.json in Resources */ = {isa = PBXBuildFile; fileRef = EC4792E82B453F1C00487AEE /* error.json */; };
 		EC49A8E52B49D07B00000EBD /* owl.json in Resources */ = {isa = PBXBuildFile; fileRef = EC49A8E42B49D07B00000EBD /* owl.json */; };
@@ -136,6 +135,7 @@
 		5A22E1780AA90B99053F6B14 /* HelioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5292F74B257C9DE07E7CA6DE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1C62B136430004609CA /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		65C3A1CB2B136470004609CA /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1CA2B136460004609CA /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65DC42D62B12696000E78C27 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		65E45A6D2AFD3C1D007DBBFC /* changelog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = changelog.json; sourceTree = "<group>"; };
@@ -144,30 +144,29 @@
 		7448FB6DD4714375AB558491 /* SmokeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SmokeUITests.swift; sourceTree = "<group>"; };
 		EC051C462ACAF2DC00E9D9ED /* themeFileIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = themeFileIcon.png; sourceTree = "<group>"; };
 		EC1AC8962B1B6DA600674B31 /* src */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = src; path = "helio-everywhere/src"; sourceTree = SOURCE_ROOT; };
-		EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openInHelio.92b5b04e.js; sourceTree = "<group>"; };
-		EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = HelioApiHelper.7dea448f.css; sourceTree = "<group>"; };
-		EC1AC9802B1FEB0200674B31 /* HelioApiHelper.eb60403a.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = HelioApiHelper.eb60403a.js; sourceTree = "<group>"; };
-		EC1AC9812B1FEB0200674B31 /* side-helio.3141c099.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "side-helio.3141c099.png"; sourceTree = "<group>"; };
-		EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.de8ff9a0.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openHelioEverywhere.de8ff9a0.js; sourceTree = "<group>"; };
-		EC1AC9842B1FEB0200674B31 /* popup.dc9af302.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = popup.dc9af302.html; sourceTree = "<group>"; };
-		EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.f748fbf5.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-38.f748fbf5.png"; sourceTree = "<group>"; };
-		EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.9cddc2a3.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-16.9cddc2a3.png"; sourceTree = "<group>"; };
-		EC1AC9872B1FEB0200674B31 /* icon-128.06d7293e.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-128.06d7293e.png"; sourceTree = "<group>"; };
-		EC1AC9882B1FEB0200674B31 /* icon-512.fa271110.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-512.fa271110.png"; sourceTree = "<group>"; };
-		EC1AC9892B1FEB0200674B31 /* common.9c015fef.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = common.9c015fef.js; sourceTree = "<group>"; };
-		EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.ab3fc3de.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-19.ab3fc3de.png"; sourceTree = "<group>"; };
-		EC1AC98B2B1FEB0200674B31 /* icon-48.71058295.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-48.71058295.png"; sourceTree = "<group>"; };
-		EC1AC98C2B1FEB0200674B31 /* icon-256.cad47425.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-256.cad47425.png"; sourceTree = "<group>"; };
-		EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.1cbb4524.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-32.1cbb4524.png"; sourceTree = "<group>"; };
-		EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.89c57b78.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-72.89c57b78.png"; sourceTree = "<group>"; };
+		EC1AC97E2B1FEB0200674B31 /* openInHelio.e651bb0e.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openInHelio.e651bb0e.js; sourceTree = "<group>"; };
+		EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.bb1425fb.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = HelioApiHelper.bb1425fb.css; sourceTree = "<group>"; };
+		EC1AC9802B1FEB0200674B31 /* HelioApiHelper.6f53b3d1.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = HelioApiHelper.6f53b3d1.js; sourceTree = "<group>"; };
+		EC1AC9812B1FEB0200674B31 /* side-helio.7316842d.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "side-helio.7316842d.png"; sourceTree = "<group>"; };
+		EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.27ae8e91.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = openHelioEverywhere.27ae8e91.js; sourceTree = "<group>"; };
+		EC1AC9842B1FEB0200674B31 /* popup.c2063160.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = popup.c2063160.html; sourceTree = "<group>"; };
+		EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.79820be2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-38.79820be2.png"; sourceTree = "<group>"; };
+		EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.a3703423.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-16.a3703423.png"; sourceTree = "<group>"; };
+		EC1AC9872B1FEB0200674B31 /* icon-128.966b0342.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-128.966b0342.png"; sourceTree = "<group>"; };
+		EC1AC9882B1FEB0200674B31 /* icon-512.53a44761.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-512.53a44761.png"; sourceTree = "<group>"; };
+		EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.b515a770.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-19.b515a770.png"; sourceTree = "<group>"; };
+		EC1AC98B2B1FEB0200674B31 /* icon-48.ad68a2d2.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-48.ad68a2d2.png"; sourceTree = "<group>"; };
+		EC1AC98C2B1FEB0200674B31 /* icon-256.b626fd52.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-256.b626fd52.png"; sourceTree = "<group>"; };
+		EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.34945596.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-32.34945596.png"; sourceTree = "<group>"; };
+		EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.59006b07.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-72.59006b07.png"; sourceTree = "<group>"; };
 		EC1AC98F2B1FEB0200674B31 /* manifest.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
-		EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.7ad754b6.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-48.7ad754b6.png"; sourceTree = "<group>"; };
-		EC1AC9912B1FEB0200674B31 /* icon-96.b672d854.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-96.b672d854.png"; sourceTree = "<group>"; };
-		EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.edbecfad.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = openInHelioBannerStyles.edbecfad.css; sourceTree = "<group>"; };
-		EC1AC9962B1FEB0200674B31 /* icon-banner.334f83c4.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-banner.334f83c4.svg"; sourceTree = "<group>"; };
-		EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-link.ea5c3354.svg"; sourceTree = "<group>"; };
-		EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-assistant.12d68324.svg"; sourceTree = "<group>"; };
-		EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = popup.4386a3af.css; sourceTree = "<group>"; };
+		EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.06787176.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "toolbar-icon-48.06787176.png"; sourceTree = "<group>"; };
+		EC1AC9912B1FEB0200674B31 /* icon-96.b4e36db9.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon-96.b4e36db9.png"; sourceTree = "<group>"; };
+		EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.513d2a6f.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = openInHelioBannerStyles.513d2a6f.css; sourceTree = "<group>"; };
+		EC1AC9962B1FEB0200674B31 /* icon-banner.d1bc0120.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-banner.d1bc0120.svg"; sourceTree = "<group>"; };
+		EC1AC9972B1FEB0200674B31 /* icon-link.f03b615d.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-link.f03b615d.svg"; sourceTree = "<group>"; };
+		EC1AC9982B1FEB0200674B31 /* icon-assistant.c20a347a.svg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "icon-assistant.c20a347a.svg"; sourceTree = "<group>"; };
+		EC1AC9992B1FEB0200674B31 /* popup.e4edefab.css */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.css; path = popup.e4edefab.css; sourceTree = "<group>"; };
 		EC2CD94F2B1B3D770040EF85 /* package-lock.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = "package-lock.json"; sourceTree = "<group>"; };
 		EC2CD9502B1B3D770040EF85 /* package.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = package.json; sourceTree = "<group>"; };
 		EC2CD9512B1B3D770040EF85 /* .parcelrc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = .parcelrc; sourceTree = "<group>"; };
@@ -266,31 +265,30 @@
 		EC1AC97D2B1FEB0200674B31 /* dist */ = {
 			isa = PBXGroup;
 			children = (
-				EC1AC97E2B1FEB0200674B31 /* openInHelio.92b5b04e.js */,
-				EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css */,
-				EC1AC9802B1FEB0200674B31 /* HelioApiHelper.eb60403a.js */,
-				EC1AC9812B1FEB0200674B31 /* side-helio.3141c099.png */,
-				EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.de8ff9a0.js */,
-				EC1AC9842B1FEB0200674B31 /* popup.dc9af302.html */,
-				EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.f748fbf5.png */,
-				EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.9cddc2a3.png */,
-				EC1AC9872B1FEB0200674B31 /* icon-128.06d7293e.png */,
-				EC1AC9882B1FEB0200674B31 /* icon-512.fa271110.png */,
-				EC1AC9892B1FEB0200674B31 /* common.9c015fef.js */,
-				EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.ab3fc3de.png */,
-				EC1AC98B2B1FEB0200674B31 /* icon-48.71058295.png */,
-				EC1AC98C2B1FEB0200674B31 /* icon-256.cad47425.png */,
-				EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.1cbb4524.png */,
-				EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.89c57b78.png */,
+				EC1AC97E2B1FEB0200674B31 /* openInHelio.e651bb0e.js */,
+				EC1AC97F2B1FEB0200674B31 /* HelioApiHelper.bb1425fb.css */,
+				EC1AC9802B1FEB0200674B31 /* HelioApiHelper.6f53b3d1.js */,
+				EC1AC9812B1FEB0200674B31 /* side-helio.7316842d.png */,
+				EC1AC9832B1FEB0200674B31 /* openHelioEverywhere.27ae8e91.js */,
+				EC1AC9842B1FEB0200674B31 /* popup.c2063160.html */,
+				EC1AC9852B1FEB0200674B31 /* toolbar-icon-38.79820be2.png */,
+				EC1AC9862B1FEB0200674B31 /* toolbar-icon-16.a3703423.png */,
+				EC1AC9872B1FEB0200674B31 /* icon-128.966b0342.png */,
+				EC1AC9882B1FEB0200674B31 /* icon-512.53a44761.png */,
+				EC1AC98A2B1FEB0200674B31 /* toolbar-icon-19.b515a770.png */,
+				EC1AC98B2B1FEB0200674B31 /* icon-48.ad68a2d2.png */,
+				EC1AC98C2B1FEB0200674B31 /* icon-256.b626fd52.png */,
+				EC1AC98D2B1FEB0200674B31 /* toolbar-icon-32.34945596.png */,
+				EC1AC98E2B1FEB0200674B31 /* toolbar-icon-72.59006b07.png */,
 				EC1AC98F2B1FEB0200674B31 /* manifest.json */,
-				EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.7ad754b6.png */,
+				EC1AC9902B1FEB0200674B31 /* toolbar-icon-48.06787176.png */,
 				ECF72AE62B267CE20078AD0B /* _locales */,
-				EC1AC9912B1FEB0200674B31 /* icon-96.b672d854.png */,
-				EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.edbecfad.css */,
-				EC1AC9962B1FEB0200674B31 /* icon-banner.334f83c4.svg */,
-				EC1AC9972B1FEB0200674B31 /* icon-link.ea5c3354.svg */,
-				EC1AC9982B1FEB0200674B31 /* icon-assistant.12d68324.svg */,
-				EC1AC9992B1FEB0200674B31 /* popup.4386a3af.css */,
+				EC1AC9912B1FEB0200674B31 /* icon-96.b4e36db9.png */,
+				EC1AC9952B1FEB0200674B31 /* openInHelioBannerStyles.513d2a6f.css */,
+				EC1AC9962B1FEB0200674B31 /* icon-banner.d1bc0120.svg */,
+				EC1AC9972B1FEB0200674B31 /* icon-link.f03b615d.svg */,
+				EC1AC9982B1FEB0200674B31 /* icon-assistant.c20a347a.svg */,
+				EC1AC9992B1FEB0200674B31 /* popup.e4edefab.css */,
 			);
 			path = dist;
 			sourceTree = "<group>";
@@ -583,31 +581,30 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EC1AC9A22B1FEB0200674B31 /* toolbar-icon-16.9cddc2a3.png in Resources */,
-				EC1AC9B32B1FEB0200674B31 /* popup.4386a3af.css in Resources */,
-				EC1AC99D2B1FEB0200674B31 /* side-helio.3141c099.png in Resources */,
-				EC1AC9B02B1FEB0200674B31 /* icon-banner.334f83c4.svg in Resources */,
-				EC1AC99B2B1FEB0200674B31 /* HelioApiHelper.7dea448f.css in Resources */,
-				EC1AC9AA2B1FEB0200674B31 /* toolbar-icon-72.89c57b78.png in Resources */,
+				EC1AC9A22B1FEB0200674B31 /* toolbar-icon-16.a3703423.png in Resources */,
+				EC1AC9B32B1FEB0200674B31 /* popup.e4edefab.css in Resources */,
+				EC1AC99D2B1FEB0200674B31 /* side-helio.7316842d.png in Resources */,
+				EC1AC9B02B1FEB0200674B31 /* icon-banner.d1bc0120.svg in Resources */,
+				EC1AC99B2B1FEB0200674B31 /* HelioApiHelper.bb1425fb.css in Resources */,
+				EC1AC9AA2B1FEB0200674B31 /* toolbar-icon-72.59006b07.png in Resources */,
 				EC1AC9AB2B1FEB0200674B31 /* manifest.json in Resources */,
-				EC1AC9A62B1FEB0200674B31 /* toolbar-icon-19.ab3fc3de.png in Resources */,
-				EC1AC9A32B1FEB0200674B31 /* icon-128.06d7293e.png in Resources */,
-				EC1AC9A12B1FEB0200674B31 /* toolbar-icon-38.f748fbf5.png in Resources */,
-				EC1AC9A82B1FEB0200674B31 /* icon-256.cad47425.png in Resources */,
-				EC1AC9A72B1FEB0200674B31 /* icon-48.71058295.png in Resources */,
-				EC1AC99C2B1FEB0200674B31 /* HelioApiHelper.eb60403a.js in Resources */,
-				EC1AC9A02B1FEB0200674B31 /* popup.dc9af302.html in Resources */,
-				EC1AC9AD2B1FEB0200674B31 /* icon-96.b672d854.png in Resources */,
-				EC1AC9A52B1FEB0200674B31 /* common.9c015fef.js in Resources */,
-				EC1AC9AF2B1FEB0200674B31 /* openInHelioBannerStyles.edbecfad.css in Resources */,
-				EC1AC9AC2B1FEB0200674B31 /* toolbar-icon-48.7ad754b6.png in Resources */,
-				EC1AC9B22B1FEB0200674B31 /* icon-assistant.12d68324.svg in Resources */,
-				EC1AC99A2B1FEB0200674B31 /* openInHelio.92b5b04e.js in Resources */,
-				EC1AC9B12B1FEB0200674B31 /* icon-link.ea5c3354.svg in Resources */,
-				EC1AC9A42B1FEB0200674B31 /* icon-512.fa271110.png in Resources */,
-				EC1AC99F2B1FEB0200674B31 /* openHelioEverywhere.de8ff9a0.js in Resources */,
+				EC1AC9A62B1FEB0200674B31 /* toolbar-icon-19.b515a770.png in Resources */,
+				EC1AC9A32B1FEB0200674B31 /* icon-128.966b0342.png in Resources */,
+				EC1AC9A12B1FEB0200674B31 /* toolbar-icon-38.79820be2.png in Resources */,
+				EC1AC9A82B1FEB0200674B31 /* icon-256.b626fd52.png in Resources */,
+				EC1AC9A72B1FEB0200674B31 /* icon-48.ad68a2d2.png in Resources */,
+				EC1AC99C2B1FEB0200674B31 /* HelioApiHelper.6f53b3d1.js in Resources */,
+				EC1AC9A02B1FEB0200674B31 /* popup.c2063160.html in Resources */,
+				EC1AC9AD2B1FEB0200674B31 /* icon-96.b4e36db9.png in Resources */,
+				EC1AC9AF2B1FEB0200674B31 /* openInHelioBannerStyles.513d2a6f.css in Resources */,
+				EC1AC9AC2B1FEB0200674B31 /* toolbar-icon-48.06787176.png in Resources */,
+				EC1AC9B22B1FEB0200674B31 /* icon-assistant.c20a347a.svg in Resources */,
+				EC1AC99A2B1FEB0200674B31 /* openInHelio.e651bb0e.js in Resources */,
+				EC1AC9B12B1FEB0200674B31 /* icon-link.f03b615d.svg in Resources */,
+				EC1AC9A42B1FEB0200674B31 /* icon-512.53a44761.png in Resources */,
+				EC1AC99F2B1FEB0200674B31 /* openHelioEverywhere.27ae8e91.js in Resources */,
 				ECF72AE72B267CE20078AD0B /* _locales in Resources */,
-				EC1AC9A92B1FEB0200674B31 /* toolbar-icon-32.1cbb4524.png in Resources */,
+				EC1AC9A92B1FEB0200674B31 /* toolbar-icon-32.34945596.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -711,6 +708,7 @@
 				5292F74B257C9DE07E7CA6DE /* en */,
 				65C3A1C62B136430004609CA /* de */,
 				65C3A1CA2B136460004609CA /* it */,
+				65C3A1CB2B136470004609CA /* fr */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

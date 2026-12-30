@@ -8,7 +8,5 @@ struct GeneralDefSettings: Equatable, Hashable, Codable, Defaults.Serializable {
 
   var redditCredentialSelectedID: UUID? = nil
   var onboardingState: OnboardingState = .unknown
-  var iCloudSyncUserDefaults = true
   var useAuth: Bool = false
-  var showingUpsellDict: [String: Bool] = .init()
 }

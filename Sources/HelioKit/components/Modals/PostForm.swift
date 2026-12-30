@@ -28,7 +28,7 @@ struct PostForm: Equatable {
       body = .text(text)
     case .link:
       let link = url.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard let scheme = URL(string: link)?.scheme, ["https", "http"].contains(scheme) else { return nil }
+      guard let scheme = URL(string: link)?.scheme?.lowercased(), ["https", "http"].contains(scheme) else { return nil }
       body = .link(link)
     case .image:
       guard let image else { return nil }

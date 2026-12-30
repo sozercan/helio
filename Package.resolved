@@ -1,5 +1,5 @@
 {
-  "originHash" : "752926523b6ac142b79875d0eaf6f22a751c6500bd5209d56a9e78e856c559f7",
+  "originHash" : "6e95a2deb254c1c84e1b36c2da0c515d1038024deb02a8f59894193d5a819937",
   "pins" : [
     {
       "identity" : "alamofire",
@@ -33,7 +33,6 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kishikawakatsumi/KeychainAccess.git",
       "state" : {
-        "branch" : "master",
         "revision" : "e0c7eebc5a4465a3c4680764f26b7a61f567cdaf"
       }
     },

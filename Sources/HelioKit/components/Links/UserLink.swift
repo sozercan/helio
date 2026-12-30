@@ -37,9 +37,12 @@ struct UserLink: View {
       .themedListRowLikeBG()
       .if(noHPad) { $0.mask(RR(20, .black)) }
       .if(!noHPad) { $0.hairlineRowSeparator() }
-      .onTapGesture {
-        nav.to(.user(user), from: navPlace)
-      }
+      .onTapGesture { openUser() }
+      .accessibleButton(openUser)
     }
+  }
+
+  private func openUser() {
+    nav.to(.user(user), from: navPlace)
   }
 }

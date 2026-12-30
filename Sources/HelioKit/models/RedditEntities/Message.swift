@@ -8,26 +8,33 @@ extension Message {
     self.init(identity: data.identity, data: data)
   }
 
-  func markReadIfNew(account: RedditCredential?) {
-    guard data?.new == true else { return }
-    Task { await toggleRead(account: account) }
+  @discardableResult
+  func markReadIfNew(account: RedditCredential?, api: RedditAPI = .shared, profile: SelectedAccountProfile? = nil) -> Task<Void, Never>? {
+    guard data?.new == true else { return nil }
+    return Task { await setRead(true, account: account, api: api, profile: profile) }
   }
 
   func toggleRead(account: RedditCredential?) async {
+    await setRead(data?.new == true, account: account)
+  }
+
+  private func setRead(_ read: Bool, account: RedditCredential?, api: RedditAPI = .shared, profile: SelectedAccountProfile? = nil) async {
     if let account, let fullname = data?.name {
-      let old = data?.new ?? false
-      await MainActor.run {
+      let changed = await MainActor.run {
+        guard (data?.new ?? false) == read else { return false }
         withAnimation {
-          data?.new = !old
+          data?.new = !read
         }
+        return true
       }
-      let result = await old ? RedditAPI.shared.readMessage(fullname, account: account) : RedditAPI.shared.unreadMessage(fullname, account: account)
+      guard changed else { return }
+      let result = await read ? api.readMessage(fullname, account: account) : api.unreadMessage(fullname, account: account)
       await MainActor.run {
         if result {
-          RedditCredentialsManager.profile.adjustUnread(by: old ? -1 : 1, for: account.authorizationID)
+          (profile ?? RedditCredentialsManager.profile).adjustUnread(by: read ? -1 : 1, for: account.authorizationID)
         } else {
           withAnimation {
-            data?.new = old
+            data?.new = read
           }
         }
       }

@@ -334,13 +334,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           SubredditInfoToolbarItem(subreddit: sub, community: community, place: navPlace)
         }
       }
-      .relayoutPosts({ itemsManager.entities.compactMap {
-        if case let .post(post) = $0 {
-          post
-        } else {
-          nil
-        }
-      } }, contentWidth: contentWidth, theme: selectedTheme)
+      .relayoutPosts({ itemsManager.feedPosts }, contentWidth: contentWidth, theme: selectedTheme)
       .refreshable { await refetch() }
       .feedCommandTarget(CommandTargets.Target(
         kind: .feed,
@@ -350,13 +344,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           searchPresented = true
           searchFocused = true
         },
-        posts: { itemsManager.entities.compactMap {
-          if case let .post(post) = $0 {
-            post
-          } else {
-            nil
-          }
-        } },
+        posts: { itemsManager.feedPosts },
         canLoadMore: { itemsManager.canLoadMore },
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactByDefault: compactByDefault),
@@ -393,7 +381,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           itemsManager.replaceFetch(fetch, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden)
           if let anchor = itemsManager.scrollAnchorID {
             if canvas {
-              let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+              let rowID: String?? = canvasGrid(minX: feedMinX).rows(itemsManager.feedPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
               if let rowID {
                 doThisAfter(0.1) { proxy.scrollTo(rowID, anchor: .top) }
               }
@@ -495,7 +483,7 @@ extension RedditListingFeed {
           RedditCredentialsManager.selectedAccountID == accountID,
           itemsManager.entities.contains(where: { $0.id == anchor }) else { return }
     if canvas {
-      let rowID: String?? = canvasGrid(minX: feedMinX).rows(canvasPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
+      let rowID: String?? = canvasGrid(minX: feedMinX).rows(itemsManager.feedPosts).first { $0.contains { $0.id == anchor } }.map(\.first?.id)
       if let rowID {
         doThisAfter(0.1) {
           guard restoreAnchorGeneration == generation,
@@ -522,18 +510,8 @@ extension RedditListingFeed {
     return CanvasGrid(width: contentWidth, division: division)
   }
 
-  private var canvasPosts: [Post] {
-    itemsManager.entities.compactMap { entity -> Post? in
-      if case let .post(post) = entity {
-        post
-      } else {
-        nil
-      }
-    }
-  }
-
   private func canvasRows(grid: CanvasGrid, feedSnapshot: SubredditFeedDefSettings, settings: PostLinkDefSettings) -> some View {
-    ForEach(grid.rows(canvasPosts), id: \.first?.id) { row in
+    ForEach(grid.rows(itemsManager.feedPosts), id: \.first?.id) { row in
       CanvasRow(posts: row, grid: grid) { post in
         if let sub = post.helioData?.subreddit {
           CanvasTile(post: post, sub: sub, size: grid.tileSize, theme: selectedTheme.postLinks.theme, showSub: showSubInPosts, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: settings), readOnScroll: settings.readOnScroll)

@@ -1,4 +1,4 @@
-name: 'Close stale issues and PRs'
+name: 'Close stale issues'
 
 on:
   schedule:
@@ -6,18 +6,20 @@ on:
   workflow_dispatch:
 
 permissions:
+    actions: write
     issues: write
-    pull-requests: write
 
 jobs:
     stale:
         runs-on: ubuntu-latest
         steps:
-          - uses: actions/stale@v6
+          - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
             with:
                 exempt-all-milestones: true
-                any-of-labels: 'need info'
+                any-of-labels: 'question'
                 days-before-stale: 30
                 days-before-close: 7
+                days-before-pr-stale: -1
+                days-before-pr-close: -1
                 stale-issue-message: "This issue has been automatically marked as stale as there has been no recent activity in response to our request for more information. Please respond so that we can proceed with this issue."
                 close-issue-message: "This issue has been automatically closed as sufficient information hasn't been provided on the issue for further actions to be taken. Feel free to add more information."

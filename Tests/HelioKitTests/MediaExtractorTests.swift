@@ -27,6 +27,15 @@ struct MediaExtractorTests {
     #expect(result == nil)
   }
 
+  @Test(arguments: ["https://example.com/clip.mp4", "https://example.com/clip.MP4", "https://example.com/clip.mp4?x=1"])
+  func aLinkToAVideoFilePlays(link: String) throws {
+    guard case let .video(video)? = try extract(["url": link, "preview": NSNull(), "media": NSNull()]) else {
+      Issue.record("expected a video")
+      return
+    }
+    #expect(video.url.absoluteString == link)
+  }
+
   @Test func sizesASingleImageToItsWidthAndOneOfUnknownSizeToFillItsSquare() throws {
     func resize(_ preview: Any?) throws -> String? {
       var overrides: [String: Any] = ["url": "https://i.redd.it/abc.jpg", "domain": "i.redd.it"]

@@ -18,5 +18,4 @@ www.redgifs.com  # Referer for RedGIFs playback
 # Links the user opens, and the OAuth redirect page
 github.com
 raw.githubusercontent.com
-discord.gg
 sozercan.github.io

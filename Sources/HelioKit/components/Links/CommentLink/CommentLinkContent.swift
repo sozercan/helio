@@ -197,6 +197,9 @@ struct CommentLinkContent: View {
                 .contentFont(14, .medium, relativeTo: .meta)
                 .foregroundStyle(Color.secondaryText)
                 .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Hidden replies: \(hiddenReplyCount)")
+                .accessibilityHidden(hiddenReplyCount == 0)
               }
             }
           }

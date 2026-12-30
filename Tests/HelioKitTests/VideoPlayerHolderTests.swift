@@ -87,6 +87,25 @@ struct VideoPlayerHolderTests {
     #expect(manifest.contains("https://v.redd.it/silent1/CMAF_270.m3u8"))
   }
 
+  @Test func audioWithoutAPlaylistIsLeftOutOfTheManifest() throws {
+    func manifest(audio: [String]) throws -> String {
+      let tracks = audio.enumerated().map { "<Representation bandwidth=\"\(128_000 - $0)\" codecs=\"mp4a.40.2\" id=\"a\($0)\"><BaseURL>\($1)</BaseURL></Representation>" }.joined()
+      let dash = """
+      <MPD xmlns="urn:mpeg:dash:schema:mpd:2011"><Period id="0">
+        <AdaptationSet contentType="video" id="1"><Representation bandwidth="500000" codecs="avc1.4d401e" height="480" id="1" width="270"><BaseURL>CMAF_270.mp4</BaseURL></Representation></AdaptationSet>
+        <AdaptationSet contentType="audio" id="2">\(tracks)</AdaptationSet>
+      </Period></MPD>
+      """
+      let baseURL = try #require(URL(string: "https://v.redd.it/abc123/"))
+      return try #require(RedditVideoPlaylistRecovery.buildMultivariantPlaylist(fromDASHData: Data(dash.utf8), baseURL: baseURL))
+    }
+    #expect(try !manifest(audio: ["audio"]).contains("AUDIO"))
+    #expect(try !manifest(audio: ["audio"]).contains("mp4a"))
+    let second = try manifest(audio: ["audio", "CMAF_AUDIO_64.mp4"])
+    #expect(second.contains("DEFAULT=YES,AUTOSELECT=YES,URI=\"https://v.redd.it/abc123/CMAF_AUDIO_64.m3u8\""))
+    #expect(second.contains("AUDIO=\"audio\""))
+  }
+
   @Test func fallsBackToMP4WhenDASHRecoveryFails() async throws {
     let hls = try #require(URL(string: "https://v.redd.it/abc123/HLSPlaylist.m3u8"))
     let dash = try #require(URL(string: "https://v.redd.it/abc123/DASHPlaylist.mpd?a=sig"))

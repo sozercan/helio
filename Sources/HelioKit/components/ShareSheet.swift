@@ -19,7 +19,7 @@ final class ShareImage: UIActivityItemProvider, @unchecked Sendable {
 
   override func activityViewControllerLinkMetadata(_ activityViewController: UIActivityViewController) -> LPLinkMetadata? {
     let metadata = LPLinkMetadata()
-    metadata.title = "Image"
+    metadata.title = String(localized: "Image")
 
     var thumbnail: NSSecureCoding = NSNull()
     if let imageData = self.image.pngData() {

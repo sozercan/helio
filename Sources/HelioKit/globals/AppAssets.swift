@@ -1,7 +1,6 @@
 import SwiftUI
 
 extension ImageResource {
-  static let discordLogo = ImageResource(name: "discordLogo", bundle: .main)
   static let loader = ImageResource(name: "loader", bundle: .main)
   static let redditLogo = ImageResource(name: "redditLogo", bundle: .main)
 }

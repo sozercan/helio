@@ -3,10 +3,6 @@ import SwiftUI
 import UIKit
 
 func getTagsFromTitle(_ data: PostData, uncoloredFlair: PostLinkTheme.TitleFlair? = nil) -> [PrependTag] {
-  getTagsFromTitleRaw(data, uncoloredFlair: uncoloredFlair)
-}
-
-func getTagsFromTitleRaw(_ data: PostData, uncoloredFlair: PostLinkTheme.TitleFlair? = nil) -> [PrependTag] {
   var tags = data.sensitivity.map { kind in
     switch kind {
     case .nsfw:

@@ -126,25 +126,25 @@ struct Subreddits: View, Equatable {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
           if RedditAPI.supportsForYou(RedditCredentialsManager.shared.selectedCredential(id: currentCredentialID)) {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
+              feedTile(String(localized: "Home"), icon: "house.fill", color: .blue, feed: .home)
               feedTile(String(localized: "For You"), icon: "sparkles", color: .purple, feed: .forYou)
             }
             GridRow {
-              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
-              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
+              feedTile(String(localized: "Popular"), icon: "flame.fill", color: .red, feed: .popular)
+              feedTile(String(localized: "All"), icon: "globe.americas.fill", color: .orange, feed: .all)
             }
             GridRow {
-              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
+              feedTile(String(localized: "Saved"), icon: "bookmark.fill", color: .green, feed: .saved)
               feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
             }
           } else {
             GridRow {
-              feedTile("Home", icon: "house.fill", color: .blue, feed: .home)
-              feedTile("Popular", icon: "flame.fill", color: .red, feed: .popular)
+              feedTile(String(localized: "Home"), icon: "house.fill", color: .blue, feed: .home)
+              feedTile(String(localized: "Popular"), icon: "flame.fill", color: .red, feed: .popular)
             }
             GridRow {
-              feedTile("All", icon: "globe.americas.fill", color: .orange, feed: .all)
-              feedTile("Saved", icon: "bookmark.fill", color: .green, feed: .saved)
+              feedTile(String(localized: "All"), icon: "globe.americas.fill", color: .orange, feed: .all)
+              feedTile(String(localized: "Saved"), icon: "bookmark.fill", color: .green, feed: .saved)
             }
             GridRow {
               feedTile(String(localized: "Discover"), icon: "binoculars.fill", color: .teal, feed: .discover)
@@ -178,8 +178,8 @@ struct Subreddits: View, Equatable {
       Group {
         if !searchText.isEmpty {
           Section("Found subs") {
-            let foundSubs = Array(Array(subreddits.filter { ($0.display_name ?? "").lowercased().contains(searchText.lowercased()) }).enumerated())
-            ForEach(foundSubs, id: \.self.element.uuid) { _, cachedSub in
+            let foundSubs = subreddits.filter { ($0.display_name ?? "").lowercased().contains(searchText.lowercased()) }
+            ForEach(foundSubs, id: \.uuid) { cachedSub in
               subItem(cachedSub, selected: selectedRow)
             }
           }
@@ -201,8 +201,7 @@ struct Subreddits: View, Equatable {
 
           if appearanceDefSettings.disableAlphabetLettersSectionsInSubsList {
             Section("Subs") {
-              let subs = Array(subreddits.sorted(by: { x, y in (x.display_name?.lowercased() ?? "a") < (y.display_name?.lowercased() ?? "a") }).enumerated())
-              ForEach(subs, id: \.self.element) { _, cachedSub in
+              ForEach(Self.sortByDisplayName(Array(subreddits)), id: \.self) { cachedSub in
                 subItem(cachedSub, selected: selectedRow)
               }
             }

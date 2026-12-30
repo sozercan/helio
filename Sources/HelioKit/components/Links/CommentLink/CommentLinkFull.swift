@@ -42,12 +42,15 @@ struct CommentLinkFull: View {
     .commentDepthBar(bars ? depth : nil, theme: theme, top: 8, bottom: 8, separator: true)
     .background(bars ? theme.bg() : curveColor)
     .contentShape(Rectangle())
-    .onTapGesture {
-      if let parent, parent.kind == .comment {
-        nav.to(.post(post, comment: parent), from: navPlace)
-      } else {
-        nav.to(.post(post), from: navPlace)
-      }
+    .onTapGesture { openPost() }
+    .accessibleButton(openPost)
+  }
+
+  private func openPost() {
+    if let parent, parent.kind == .comment {
+      nav.to(.post(post, comment: parent), from: navPlace)
+    } else {
+      nav.to(.post(post), from: navPlace)
     }
   }
 }

@@ -35,12 +35,21 @@ struct Search: View {
 
   func historyRow(_ item: SearchHistoryItem) -> some View {
     HStack(spacing: 12) {
-      Image(systemName: item.type.historyIcon)
-        .foregroundStyle(.secondary)
-        .frame(width: 24)
-      Text(item.query)
-        .lineLimit(1)
-      Spacer()
+      Button {
+        repeatSearch(item)
+      } label: {
+        HStack(spacing: 12) {
+          Image(systemName: item.type.historyIcon)
+            .foregroundStyle(.secondary)
+            .frame(width: 24)
+            .accessibilityLabel(item.type.title)
+          Text(item.query)
+            .lineLimit(1)
+          Spacer()
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
       Button {
         if let i = searchHistory.firstIndex(of: item) {
           searchHistory[i].isFavorite.toggle()
@@ -50,9 +59,8 @@ struct Search: View {
           .foregroundStyle(item.isFavorite ? Color.yellow : Color.secondary)
       }
       .buttonStyle(.plain)
+      .accessibilityLabel(item.isFavorite ? "Remove from Favorites" : "Add to Favorites")
     }
-    .contentShape(Rectangle())
-    .onTapGesture { repeatSearch(item) }
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       Button(role: .destructive) {
         withAnimation { searchHistory.removeAll { $0.id == item.id } }

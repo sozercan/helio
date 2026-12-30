@@ -283,10 +283,6 @@ class Nav: Identifiable {
     return router
   }
 
-  enum CodingKeys: String, CodingKey {
-    case id, activeTab, routers
-  }
-
   @ObservationIgnored private var shareLinkTask: Task<Void, Never>?
   @ObservationIgnored private var shareLinkGeneration: UInt64 = 0
 
@@ -333,7 +329,7 @@ class Nav: Identifiable {
 
   @MainActor
   private func openWeb(_ url: URL, from place: NavPlace, source: WebLinkSource = .link) {
-    if isImageUrl(url.absoluteString) {
+    if isImageUrl(url) {
       let viewer = UIHostingController(rootView: ImageView(url: url))
       viewer.overrideUserInterfaceStyle = .dark
       (window ?? UIApplication.shared.firstKeyWindow)?.rootViewController?.present(viewer, animated: true)

@@ -272,7 +272,7 @@ struct LightBoxImage: View {
             let finalXPos = -(CGFloat(newActiveIndex) * (pageWidth + SPACING))
             let distance = abs(finalXPos - xPos)
             activeIndex = newActiveIndex
-            var initialVel = abs(predictedEnd / distance)
+            var initialVel = distance > 0 ? abs(predictedEnd / distance) : 0
             initialVel = initialVel < 3.75 ? 0 : initialVel * 2
             withAnimation(motionAware(.interpolatingSpring(stiffness: 150, damping: 17, initialVelocity: initialVel))) {
               xPos = finalXPos

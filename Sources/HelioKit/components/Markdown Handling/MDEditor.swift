@@ -77,11 +77,13 @@ struct MDEditor: View {
               .padding(.top, 8)
               .padding(.leading, 5)
               .allowsHitTesting(false)
+              .accessibilityHidden(true)
           }
           TextEditor(text: $text, selection: $selection)
             .scrollContentBackground(.hidden)
             .background(.clear)
             .frame(minHeight: 120)
+            .accessibilityLabel("Text")
         }
         .animation(nil, value: text.isEmpty)
       }

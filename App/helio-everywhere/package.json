@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "Helio app Safari extension companion",
   "scripts": {
-    "build": "parcel build src/manifest.json --no-content-hash --no-cache",
+    "build": "parcel build src/manifest.json --no-content-hash --no-cache --no-source-maps",
     "build-report": "parcel build src/manifest.json --no-cache --reporter @parcel/reporter-bundle-analyzer",
-    "dev": "parcel serve src/manifest.json"
+    "dev": "parcel serve src/manifest.json",
+    "test": "node --test"
   },
   "type": "module",
   "repository": {
@@ -13,7 +14,7 @@
     "url": "git+https://github.com/sozercan/helio.git"
   },
   "author": "Sertac Ozercan",
-  "license": "ISC",
+  "license": "GPL-3.0-only",
   "bugs": {
     "url": "https://github.com/sozercan/helio/issues"
   },

@@ -51,5 +51,6 @@ struct HelioButton<C: View>: View {
     .onLongPressGesture(minimumDuration: 0.3, maximumDistance: 20, perform: {}) { val in
       withAnimation(config.animation) { pressed = val }
     }
+    .accessibleButton(action)
   }
 }

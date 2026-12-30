@@ -19,7 +19,7 @@ let package = Package(
     .package(url: "https://github.com/Alamofire/Alamofire.git", from: "5.0.0"),
     .package(url: "https://github.com/sindresorhus/Defaults", from: "8.2.0"),
     .package(url: "https://github.com/kaishin/Gifu.git", exact: "3.2.2"),
-    .package(url: "https://github.com/kishikawakatsumi/KeychainAccess.git", branch: "master"),
+    .package(url: "https://github.com/kishikawakatsumi/KeychainAccess.git", revision: "e0c7eebc5a4465a3c4680764f26b7a61f567cdaf"),
     .package(url: "https://github.com/airbnb/lottie-spm.git", from: "4.3.4"),
     .package(url: "https://github.com/kean/Nuke.git", from: "12.0.0"),
     .package(url: "https://github.com/EmergeTools/Pow", from: "1.0.3"),

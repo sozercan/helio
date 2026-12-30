@@ -4,22 +4,20 @@ struct ThemedForegroundBG: View, Equatable {
   let theme: ThemeForegroundBG
   var active = false
   var pressed = false
-  var shiny: Gradient?
   var body: some View {
-    ThemedForegroundRawBG(shape: Rectangle(), theme: theme, active: active, pressed: pressed, shiny: shiny)
+    ThemedForegroundRawBG(shape: Rectangle(), theme: theme, active: active, pressed: pressed)
   }
 }
 
 struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
   static func == (lhs: ThemedForegroundRawBG, rhs: ThemedForegroundRawBG) -> Bool {
-    lhs.theme == rhs.theme && lhs.active == rhs.active && lhs.pressed == rhs.pressed && lhs.shiny == rhs.shiny
+    lhs.theme == rhs.theme && lhs.active == rhs.active && lhs.pressed == rhs.pressed
   }
 
   var shape: S
   let theme: ThemeForegroundBG
   var active = false
   var pressed = false
-  var shiny: Gradient?
   @Environment(\.themeSurface) private var surface
   @Environment(\.isInSidebar) private var isInSidebar
   @Environment(\.windowMetrics) private var windowMetrics
@@ -27,12 +25,8 @@ struct ThemedForegroundRawBG<S: Shape>: View, Equatable {
     let isWideLayout = windowMetrics.isWide
     let marksActive = active && (!isWideLayout || isInSidebar)
     ZStack {
-      if let shiny {
-        shape.helioShiny(shiny)
-      } else {
-        if theme.blurry {
-          shape.fill(.bar)
-        }
+      if theme.blurry {
+        shape.fill(.bar)
       }
       shape.fill(isWideLayout && isInSidebar && surface == .window ? .clear : theme.color(theme.blurry ? .base : surface.row))
       shape.fill(Color.primary.opacity(pressed || marksActive ? 0.1 : 0))

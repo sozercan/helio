@@ -92,7 +92,6 @@ struct PostLinkDefSettings: Equatable, Hashable, Codable, Defaults.Serializable 
   var blurNSFW: Bool = true
   var isMediaTappable: Bool = true
   var showSelfText: Bool = true
-  var enableVotesPopover: Bool = false
   var maxMediaHeightScreenPercentage = MediaHeightLimit.percent(100)
   var readOnScroll: Bool = false
   var lightboxReadsPost: Bool = false

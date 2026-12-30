@@ -18,7 +18,7 @@ struct LightBoxElementView: View {
         .environment(\.lightBoxLiveText, liveText)
         .scaledToFit()
     }
-    .modifier(LightBoxImageAccessibility(label: label ?? "Image", keepsLiveText: doLiveText))
+    .modifier(LightBoxImageAccessibility(label: label ?? String(localized: "Image"), keepsLiveText: doLiveText))
     .id(el.id)
     .frame(width: width)
     .preferredColorScheme(.dark)

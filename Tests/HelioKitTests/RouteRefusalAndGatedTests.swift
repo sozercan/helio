@@ -409,6 +409,15 @@ struct RouteRefusalAndGatedTests {
     }
   }
 
+  @Test(.timeLimit(.minutes(1))) func aSubscriptionListThatRepeatsAPageFails() async {
+    let session = makeSession { _ in
+      .init(statusCode: 200, contentType: "application/json", body: Data(#"{"kind":"Listing","data":{"after":"t5_a","children":[]}}"#.utf8))
+    }
+    let api = RedditAPI(session: session, routeHealth: WebSessionRouteHealth())
+    #expect(await api.fetchAllSubs(account: webAccount()).failure == .unreadable)
+    #expect(RouteRefusalProtocol.requests.withLock(\.count) == 2)
+  }
+
   @MainActor
   @Test func aPostPageKeepsTheReasonItsCommentsFailed() async throws {
     let warning = try #require(GatedSubredditWarning(answer: Data(#"{"reason":"gated"}"#.utf8), requestURL: "https://www.reddit.com/r/example/comments/abc.json"))

@@ -231,10 +231,6 @@ extension Post {
     ThingMarks.shared.showRead(id)
   }
 
-  func toggleFilterSubreddit(_ subreddit: String) async {
-    UserCollectionsStore.shared.toggleFilteredSubreddit(subreddit)
-  }
-
   @MainActor
   func saveCommentsCount() {
     guard let count = data?.num_comments else { return }

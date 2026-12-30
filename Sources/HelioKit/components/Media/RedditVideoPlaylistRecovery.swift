@@ -96,11 +96,12 @@ enum RedditVideoPlaylistRecovery {
 
     var lines = ["#EXTM3U", "#EXT-X-VERSION:4"]
     let audioGroupID = "audio"
-    let hasAudio = !parsed.audios.isEmpty
+    let audios = parsed.audios
+      .sorted { ($0.bandwidth ?? 0) > ($1.bandwidth ?? 0) }
+      .compactMap { audio in variantPlaylistURL(from: audio.baseURL, baseURL: baseURL).map { (audio, $0) } }
+    let hasAudio = !audios.isEmpty
 
-    let sortedAudios = parsed.audios.sorted { ($0.bandwidth ?? 0) > ($1.bandwidth ?? 0) }
-    for (index, audio) in sortedAudios.enumerated() {
-      guard let playlistURI = variantPlaylistURL(from: audio.baseURL, baseURL: baseURL) else { continue }
+    for (index, (audio, playlistURI)) in audios.enumerated() {
       let isDefault = index == 0 ? "YES" : "NO"
       let name = audio.bandwidth.map { "audio \($0 / 1000)k" } ?? "audio \(index)"
       lines.append(
@@ -108,8 +109,8 @@ enum RedditVideoPlaylistRecovery {
       )
     }
 
-    let audioCodec = sortedAudios.first?.codecs
-    let audioBandwidth = sortedAudios.first?.bandwidth ?? 0
+    let audioCodec = audios.first?.0.codecs
+    let audioBandwidth = audios.first?.0.bandwidth ?? 0
     var addedVideo = false
 
     for video in parsed.videos {

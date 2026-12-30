@@ -80,6 +80,32 @@ struct UserView: View {
     }
   }
 
+  private func navigationRow(_ title: LocalizedStringKey, icon: String, destination: NavEntry) -> some View {
+    Button {
+      nav.to(destination, from: navPlace)
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: icon)
+          .fontSize(18, .semibold)
+          .foregroundStyle(selectedTheme.general.accentColor())
+        Text(title)
+          .fontSize(16, .semibold)
+          .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.tertiary)
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .themedListRowLikeBG()
+      .mask(RR(16, Color.black))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 8)
+  }
+
   private func toggleFriend() {
     guard !updatingFriend, !refreshingUser, let currentFriend = user.data?.is_friend, let account, let credential = account.credential else { return }
     updatingFriend = true
@@ -127,13 +153,13 @@ struct UserView: View {
         if let data = user.data {
           Group {
             ZStack {
-              if let bannerImgFull = data.subreddit?.banner_img, !bannerImgFull.isEmpty, let bannerImg = URL(string: String(bannerImgFull.split(separator: "?")[0])) {
+              if let bannerImgFull = data.subreddit?.banner_img, !bannerImgFull.isEmpty, let bannerImg = rootURL(bannerImgFull) {
                 URLImage(url: bannerImg)
                   .scaledToFill()
                   .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 160)
                   .mask(RR(16, Color.black))
               }
-              if let iconFull = data.subreddit?.icon_img, iconFull != "", let icon = URL(string: String(iconFull.split(separator: "?")[0])) {
+              if let iconFull = data.subreddit?.icon_img, !iconFull.isEmpty, let icon = rootURL(iconFull) {
                 URLImage(url: icon)
                   .scaledToFill()
                   .frame(width: 125, height: 125)
@@ -226,6 +252,8 @@ struct UserView: View {
                   .onTapGesture {
                     toggleSection(.submitted)
                   }
+                  .accessibleButton { toggleSection(.submitted) }
+                  .accessibilityAddTraits(selectedSection == .submitted ? .isSelected : [])
                   .overlay(selectedSection == .submitted ?
                     accentColor.opacity(0.2)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -246,6 +274,8 @@ struct UserView: View {
                   .onTapGesture {
                     toggleSection(.comments)
                   }
+                  .accessibleButton { toggleSection(.comments) }
+                  .accessibilityAddTraits(selectedSection == .comments ? .isSelected : [])
                   .overlay(selectedSection == .comments ?
                     accentColor.opacity(0.2)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -271,79 +301,13 @@ struct UserView: View {
           }
 
           if isCurrentUser, user.data?.is_mod == true {
-            Button {
-              nav.to(.modQueue, from: navPlace)
-            } label: {
-              HStack(spacing: 12) {
-                Image(systemName: "shield.lefthalf.filled")
-                  .fontSize(18, .semibold)
-                  .foregroundStyle(selectedTheme.general.accentColor())
-                Text("Mod Queue")
-                  .fontSize(16, .semibold)
-                  .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
-                Spacer()
-                Image(systemName: "chevron.right")
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(.tertiary)
-              }
-              .padding(.horizontal, 16)
-              .padding(.vertical, 12)
-              .themedListRowLikeBG()
-              .mask(RR(16, Color.black))
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
+            navigationRow("Mod Queue", icon: "shield.lefthalf.filled", destination: .modQueue)
           }
 
           if isCurrentUser {
-            Button {
-              nav.to(.recentlyRead, from: navPlace)
-            } label: {
-              HStack(spacing: 12) {
-                Image(systemName: "clock.arrow.circlepath")
-                  .fontSize(18, .semibold)
-                  .foregroundStyle(selectedTheme.general.accentColor())
-                Text("Recently Read")
-                  .fontSize(16, .semibold)
-                  .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
-                Spacer()
-                Image(systemName: "chevron.right")
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(.tertiary)
-              }
-              .padding(.horizontal, 16)
-              .padding(.vertical, 12)
-              .themedListRowLikeBG()
-              .mask(RR(16, Color.black))
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
+            navigationRow("Recently Read", icon: "clock.arrow.circlepath", destination: .recentlyRead)
 
-            Button {
-              nav.to(.friends, from: navPlace)
-            } label: {
-              HStack(spacing: 12) {
-                Image(systemName: "person.2.fill")
-                  .fontSize(18, .semibold)
-                  .foregroundStyle(selectedTheme.general.accentColor())
-                Text("Friends")
-                  .fontSize(16, .semibold)
-                  .foregroundStyle(selectedTheme.postLinks.theme.titleText.color())
-                Spacer()
-                Image(systemName: "chevron.right")
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(.tertiary)
-              }
-              .padding(.horizontal, 16)
-              .padding(.vertical, 12)
-              .themedListRowLikeBG()
-              .mask(RR(16, Color.black))
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
+            navigationRow("Friends", icon: "person.2.fill", destination: .friends)
           }
 
           ScrollView(.horizontal, showsIndicators: false) {

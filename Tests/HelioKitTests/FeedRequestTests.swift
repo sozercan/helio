@@ -105,15 +105,20 @@ struct FeedRequestTests {
     #expect(requests.map(\.url?.path) == [path])
   }
 
-  @Test func everyFeedEndpointAsksForUnescapedText() async throws {
+  @Test func readEndpointsAskForUnescapedTextOnce() async throws {
     let credential = account(nil)
     let api = RedditAPI(session: session())
     _ = await api.fetchSubPosts(.home, limit: 15, account: credential)
     _ = await api.fetchMultiPosts(path: "/user/placeholder/m/example", limit: 15, account: credential)
     _ = await api.fetchUserOverview("placeholder", limit: 15, account: credential)
     _ = await api.searchInSubreddit(.subreddit("example"), RedditAPI.AdvancedPostsSearch(query: FeedQuery(text: "cats & dogs", flair: "A & B"), sort: .relevance(.all), limit: 15), account: credential)
+    let name = try #require(SubredditName("example"))
+    _ = await api.fetchSub(name, account: credential)
+    _ = await api.fetchSubRules(name, account: credential)
+    _ = await api.getFlairs("example", account: credential)
+    _ = await api.fetchWikiPage("example", account: credential)
     let requests = FeedRequestProtocol.requests.withLock { $0 }
-    #expect(requests.count == 4)
+    #expect(requests.count == 8)
     for request in requests {
       let url = try #require(request.url)
       let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems

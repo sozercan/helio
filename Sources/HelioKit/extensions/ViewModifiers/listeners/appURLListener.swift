@@ -25,7 +25,7 @@ private struct AppURLListener: ViewModifier {
         nav.cancelPendingShareLinkResolution()
         guard let link = AppURL(url) else { return }
         if case let .themeFile(file) = link {
-          globalLoaderStart("Importing...")
+          globalLoaderStart(String(localized: "Importing…"))
           importedTheme = importTheme(at: file)
           globalLoaderDismiss()
         } else {

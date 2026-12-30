@@ -202,7 +202,7 @@ struct ReplyModal<Content: View>: View {
         .padding(.bottom, 68)
       }
       .overlay(
-        MasterButton(icon: "paperplane.fill", label: submitBtnLabel, height: 48, fullWidth: true, cornerRadius: 16) {
+        MasterButton(icon: "paperplane.fill", label: submitBtnLabel) {
           submit()
         }
         .disabled(account?.credential == nil || loading || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
