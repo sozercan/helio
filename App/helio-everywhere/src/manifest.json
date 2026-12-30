@@ -21,7 +21,7 @@
       "matches": [ "https://*.reddit.com/prefs/apps" ]
     },
     {
-      "js": [ "common.js", "OpenInHelioBanner/openInHelio.js" ],
+      "js": [ "OpenInHelioBanner/openInHelio.js" ],
       "css": [ "OpenInHelioBanner/openInHelioBannerStyles.css" ],
       "matches": [ "*://*.reddit.com/*" ],
       "exclude_matches": [ "*://*.reddit.com/prefs/apps*", "*://*.reddit.com/api/v1/authorize" ]
