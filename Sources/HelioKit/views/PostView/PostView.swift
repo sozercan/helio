@@ -236,10 +236,10 @@ struct PostView: View, Equatable {
         awaitsHighlight = false
         doThisAfter(0.1) { scrollToHighlight(proxy) }
       }
-      .onScrollPhaseChange { _, phase, context in
+      .onScrollPhaseChange { oldPhase, phase, context in
         if phase == .interacting {
           session.readerScrolled()
-        } else if phase == .idle {
+        } else if phase == .idle, oldPhase != .idle {
           let geometry = context.geometry
           session.saveScrollAnchor(atTop: geometry.contentOffset.y + geometry.contentInsets.top <= 1)
         }
