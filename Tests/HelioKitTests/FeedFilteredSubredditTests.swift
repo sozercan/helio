@@ -58,6 +58,24 @@ struct FeedFilteredSubredditTests {
     #expect(manager.displayMode == .items)
   }
 
+  @Test func tellsAnEmptyListingFromOneHelioEmptied() async {
+    func reload(_ pages: [String: PageResult<RedditEntityType>]) async -> FeedItemsManager {
+      let manager = FeedItemsManager(
+        sorting: nil,
+        hideFilteredSubreddits: true,
+        filteredSubreddits: { ["pics"] },
+        currentCredential: { Self.testCredential },
+        fetchFn: { after, _, _, _, _ in pages[after ?? "first"] ?? .page([], nil) },
+      )
+      await manager.reload()
+      #expect(manager.displayMode == .empty)
+      return manager
+    }
+    #expect(await reload(["first": .page([], nil)]).redditSentNothing)
+    #expect(await !reload(["first": .page([post("a", subreddit: "pics")], "p2"), "p2": .page([], nil)]).redditSentNothing)
+    #expect(await !reload(["first": .success(Page(items: [], after: nil, skipped: 1))]).redditSentNothing)
+  }
+
   @Test func keepsFilteredSubredditsInFeedsThatDontHideThem() async {
     let manager = FeedItemsManager(
       sorting: nil,

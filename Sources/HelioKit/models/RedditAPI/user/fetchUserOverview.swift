@@ -60,6 +60,15 @@ enum UserListingSection: String, CaseIterable, Hashable, Identifiable {
     }
   }
 
+  func nothingSentText(for userName: String) -> String? {
+    switch self {
+    case .overview: String(localized: "Nothing to show. u/\(userName) may be hiding their posts and comments.")
+    case .submitted: String(localized: "No posts to show. u/\(userName) may be hiding them.")
+    case .comments: String(localized: "No comments to show. u/\(userName) may be hiding them.")
+    case .upvoted, .downvoted, .saved, .hidden, .friends: nil
+    }
+  }
+
   var endpointSegment: String {
     rawValue
   }

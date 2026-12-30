@@ -19,9 +19,10 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   private let fetch: FeedItemsManager.ItemsFetchFn
   private let source: AnyHashable?
   private let refresher: FeedRefresher?
+  private let nothingSentText: String?
   @Environment(\.screenAccount) private var account
 
-  init(showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), onRefresh: (() async -> Void)? = nil) {
+  init(showSubInPosts: Bool = false, title: String, theme: ThemeBG, fetch: @escaping FeedItemsManager.ItemsFetchFn, @ViewBuilder header: @escaping () -> Header = { EmptyView() }, @ViewBuilder footer: @escaping () -> Footer = { EmptyView() }, initialSorting: SubListingSortOption? = nil, disableSearch: Bool = true, subreddit: Subreddit? = nil, sessionFeedName: String? = nil, source: AnyHashable? = nil, refresher: FeedRefresher? = nil, hideReadPosts: Bool = false, hideFilteredSubreddits: Bool = false, hideFilteredContent: Bool = false, moderationApplies: @escaping @MainActor () -> Bool = { true }, hidesUnhidden: @escaping @MainActor () -> Bool = { false }, extraActions: [ScreenAction] = [], state: ScreenState = ScreenState(), nothingSentText: String? = nil, onRefresh: (() async -> Void)? = nil) {
     self.extraActions = extraActions
     self.onRefresh = onRefresh
     self.moderationApplies = moderationApplies
@@ -36,6 +37,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     self.disableSearch = disableSearch
     self.source = source
     self.refresher = refresher
+    self.nothingSentText = nothingSentText
     self.fetch = fetch
     let includesHiddenPosts: @MainActor () -> Bool = { [subreddit] in
       guard let subreddit,
@@ -48,6 +50,10 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, fetchFn: fetch) }
     self._kept = .init(initialValue: state.keep(make))
     self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit?.feed.community), animation: .default)
+  }
+
+  private static var emptyText: String {
+    String(localized: "Nothing around here :(")
   }
 
   @FetchRequest private var filters: FetchedResults<CachedFilter>
@@ -165,7 +171,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                 .id("initial-loading-indicator")
             }
           case .empty:
-            Text("Nothing around here :(")
+            Text(itemsManager.redditSentNothing ? nothingSentText ?? Self.emptyText : Self.emptyText)
+              .multilineTextAlignment(.center)
               .frame(maxWidth: .infinity)
           case .error, .endOfFeed, .items, .onlyHiddenPosts:
             if canvas {

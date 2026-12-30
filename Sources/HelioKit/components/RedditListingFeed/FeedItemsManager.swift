@@ -80,6 +80,7 @@ final class FeedItemsManager {
   @ObservationIgnored private(set) var initialLoadStarted = false
   private(set) var displayMode: DisplayMode = .loading
   private(set) var isLoadingMore = false
+  private(set) var redditSentNothing = false
   private(set) var entities: [RedditEntityType] = [] {
     didSet { indexByID = Dictionary(entities.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first }) }
   }
@@ -180,6 +181,7 @@ final class FeedItemsManager {
     entities = []
     loadedEntitiesIds = []
     lastElementId = nil
+    redditSentNothing = false
     displayMode = .loading
   }
 
@@ -314,6 +316,7 @@ final class FeedItemsManager {
     let unique = shownEntities.filter { loadedEntitiesIds.insert($0.id).inserted }
     entities = cursor == nil ? unique : entities + unique
     lastElementId = after
+    redditSentNothing = fetchedEntities.isEmpty && leftOut == 0 && (cursor == nil || redditSentNothing)
     if reachedEnd {
       displayMode = entities.isEmpty ? .empty : .endOfFeed
     } else {

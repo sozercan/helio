@@ -29,6 +29,7 @@ Implemented in `Sources/HelioKit/components/RedditListingFeed/FeedItemsManager.s
 - **End-of-feed and hidden-read pagination**:
   - End-of-feed checks `after == nil`, or an empty page with nothing left out or skipped, rather than comparing against page size: Reddit can return short pages and lossy listing decoding can skip individual children, so a nonempty page with a cursor remains pageable (while fetching without a cursor would restart from page 1).
   - `canLoadMore` includes `.onlyHiddenPosts` so Next Post navigation can continue past consecutive hidden-read pages, matching the feed's "keep looking" action.
+  - Reddit answers someone else's profile listing with an ordinary empty page when they hide their posts or comments, and nothing in the answer says so. An empty public section of another user's profile therefore says they may be hiding it, but only when Reddit sent nothing at all (`redditSentNothing`). A list emptied by Helio's own filters, such as a user blocked in the app, keeps the plain text.
 - **Scroll performance and anchor preservation**:
   - `indexByID` mirrors `entities` for O(1) lookup as rows appear, avoiding quadratic scroll-time scans.
   - Appending fetched rows intentionally omits `withAnimation`, which causes scroll jumps and eagerly builds every new row in one frame.

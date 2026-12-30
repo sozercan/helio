@@ -397,6 +397,72 @@
         }
       }
     },
+    "No comments to show. u/%@ may be hiding them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Kommentare anzuzeigen. u/%@ blendet sie möglicherweise aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun commentaire à afficher. u/%@ les masque peut-être."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun commento da mostrare. u/%@ potrebbe nasconderli."
+          }
+        }
+      }
+    },
+    "No posts to show. u/%@ may be hiding them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Beiträge anzuzeigen. u/%@ blendet sie möglicherweise aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune publication à afficher. u/%@ les masque peut-être."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun post da mostrare. u/%@ potrebbe nasconderli."
+          }
+        }
+      }
+    },
+    "Nothing to show. u/%@ may be hiding their posts and comments." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts anzuzeigen. u/%@ blendet Beiträge und Kommentare möglicherweise aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à afficher. u/%@ masque peut-être ses publications et commentaires."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niente da mostrare. u/%@ potrebbe nascondere i propri post e commenti."
+          }
+        }
+      }
+    },
     "Only filtered results so far" : {
       "localizations" : {
         "de" : {
