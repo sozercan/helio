@@ -134,6 +134,7 @@ struct CanvasTile: View, Equatable {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
+      .onAppear { post.helioData?.rowAppeared(showingMedia: false) }
       .contextMenu {
         PostMenuItems(post: post)
       } preview: {
