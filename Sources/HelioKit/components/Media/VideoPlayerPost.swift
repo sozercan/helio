@@ -225,6 +225,7 @@ struct VideoPlayerPost: View, Equatable {
   @Environment(\.lightBoxPresenter) private var presenter
   @Environment(\.screenAccount) private var account
   @Environment(\.lightBoxPostEntity) private var entity
+  @Environment(\.discussionState) private var discussionState
   @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
 
@@ -255,6 +256,7 @@ struct VideoPlayerPost: View, Equatable {
     var timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: 0)
     timeline.place = navPlace
     timeline.account = account
+    timeline.discussionState = discussionState
     if let presenter {
       presenter.timeline = timeline
     } else {
@@ -362,7 +364,7 @@ struct VideoPlayerPost: View, Equatable {
       .onDisappear {
         isVisible = false
         removeObserver()
-        guard !PictureInPicture.shared.isPlaying(player) else { return }
+        guard !inLightbox, !PictureInPicture.shared.isPlaying(player) else { return }
         player.pause()
         player.seek(to: .zero)
       }
@@ -405,7 +407,7 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   private func autoplay(_ player: AVPlayer) {
-    guard autoPlayVideos, !inBackground || isWatchedElsewhere(player) else { return }
+    guard !inLightbox, autoPlayVideos, !inBackground || isWatchedElsewhere(player) else { return }
     player.play()
   }
 

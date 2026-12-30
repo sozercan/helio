@@ -97,6 +97,7 @@ final class ModerationFeedback {
 }
 
 struct ModQueueView: View {
+  var state = ScreenState()
   @Environment(\.useTheme) private var selectedTheme
 
   func fetcher(_ after: String?, _ sorting: SubListingSortOption?, _ search: FeedQuery?, _ searchSort: SearchSort, _ context: FeedItemsManager.FetchContext) async -> PageResult<RedditEntityType> {
@@ -106,6 +107,6 @@ struct ModQueueView: View {
   }
 
   var body: some View {
-    RedditListingFeed(showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, moderationApplies: { false })
+    RedditListingFeed(showSubInPosts: true, title: String(localized: "Mod Queue"), theme: selectedTheme.lists.bg, fetch: fetcher, disableSearch: true, moderationApplies: { false }, state: state)
   }
 }

@@ -7,6 +7,7 @@ struct PostSurface: Equatable, Sendable {
   var capsMediaHeight = CachedDefaults[.PostLinkDefSettings].maxMediaHeightScreenPercentage.isCap
   var secondary = false
   var alwaysLarge = false
+  var posture: DuoPosture?
 
   var mediaHeightLimit: Double {
     capsMediaHeight && windowHeight > 0 ? windowHeight : .infinity

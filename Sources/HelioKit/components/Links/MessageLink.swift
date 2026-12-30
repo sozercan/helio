@@ -5,6 +5,7 @@ struct MessageLink: View {
   @Environment(\.navPlace) private var navPlace
   var message: Message
   @Environment(\.composeMessage) private var composeMessage
+  @Environment(\.inspectMessage) private var inspectMessage
   @Environment(\.inboxReadAll) private var readAll
   @Environment(\.screenAccount) private var account
 
@@ -54,6 +55,9 @@ struct MessageLink: View {
           message.markReadIfNew(account: account?.credential)
           if let destination {
             nav.to(destination, from: navPlace)
+          } else if let inspectMessage {
+            nav[.inbox].fullPath = []
+            inspectMessage.wrappedValue = message
           } else {
             reply?()
           }

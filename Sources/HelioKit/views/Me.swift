@@ -11,7 +11,7 @@ struct Me: View {
   }
 
   var body: some View {
-    NavigationStack(path: $router.fullPath) {
+    DuoTabStack(tab: .me, router: router) {
       Group {
         if let user = RedditCredentialsManager.profile.user {
           VStack(spacing: 0) {
@@ -53,7 +53,6 @@ struct Me: View {
       }
       .commandTarget(CommandTargets.Target(kind: .profile, place: .tab(.me), actions: [ScreenAction.switchAccount(addAccount: { [weak nav] in nav?.present(.editingCredential(.init())) }, logOut: { [weak logOut] in logOut?.ask($0) })].compactMap(\.self)))
       .attachViewControllerToRouter(tabID: .me)
-      .injectInTabDestinations(.tab(.me))
     }
   }
 }

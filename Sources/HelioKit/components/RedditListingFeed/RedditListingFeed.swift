@@ -82,6 +82,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
   @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.paneHingeEdges) private var paneHingeEdges
+  @Environment(\.duoExpand) private var expand
+  @Environment(\.duoSource) private var duoSource
 
   @Default(.PostLinkDefSettings) private var postLinkDefSettings
   @Default(.SubredditFeedDefSettings) private var feedDefSettings
@@ -151,7 +153,8 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
     let paddingH = selectedTheme.postLinks.theme.outerHPadding
     let paddingV = selectedTheme.postLinks.spacing / (isThereDivider ? 4 : 2)
     let compactByDefault = postLinkSettings.compactMode.enabled
-    let canvas = subreddit.map { feedSnapshot.layout(for: .feed($0.feed), compactByDefault: compactByDefault) } == .canvas
+    let posture = windowMetrics.duoPosture
+    let canvas = subreddit.map { feedSnapshot.layout(for: .feed($0.feed), compactByDefault: compactByDefault, posture: posture) } == .canvas
     let switcherFeed = FeedSwitcherMenu.feed(for: subreddit)
     let switcherInBar = switcherFeed != nil && windowMetrics.usesVerticalBar && paneHingeEdges.isEmpty
     let switcherRow = switcherFeed != nil && !switcherInBar
@@ -191,7 +194,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
                   switch el {
                   case let .post(post):
                     if let helioData = post.helioData {
-                      let compact = feedSnapshot.layout(for: helioData.layoutScope, compactByDefault: compactByDefault) == .compact
+                      let compact = feedSnapshot.layout(for: helioData.layoutScope, compactByDefault: compactByDefault, posture: posture) == .compact
                       PostLink(post: post, helioData: helioData, theme: selectedTheme.postLinks, showSub: showSubInPosts, compact: compact, contentWidth: contentWidth, defSettings: postLinkSettings, veil: veil(for: post, feedSnapshot: feedSnapshot, settings: postLinkSettings))
                         .modifier(lifecycle)
                         .padding(EdgeInsets(top: paddingV, leading: paddingH, bottom: paddingV, trailing: paddingH))
@@ -305,6 +308,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       .environment(\.feedPostsSource, itemsManager)
       .environment(\.screenAccount, itemsManager.account ?? account)
       .toolbar {
+        if let expand, navPlace == .posts(.feed) {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(duoSource == nil ? "Restore Panes" : "Expand Feed", systemImage: duoSource == nil ? "rectangle.split.2x1" : "arrow.up.left.and.arrow.down.right") { expand.wrappedValue = duoSource == nil ? nil : .feed }
+          }
+        }
         if ScreenAction.showsInNavigationBar {
           ForEach(extraActions) { action in
             ToolbarItem(placement: .topBarTrailing) {
@@ -340,7 +348,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       }
       .relayoutPosts({ itemsManager.feedPosts }, contentWidth: contentWidth, theme: selectedTheme)
       .refreshable { await refetch() }
-      .feedCommandTarget(CommandTargets.Target(
+      .commandTarget(CommandTargets.Target(
         kind: .feed,
         place: navPlace,
         refresh: { Task { await refetch() } },
@@ -349,6 +357,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
           searchFocused = true
         },
         posts: { itemsManager.feedPosts },
+        reveal: { itemsManager.reveal($0.id) },
         canLoadMore: { itemsManager.canLoadMore },
         loadMore: { await itemsManager.loadMore() },
         actions: actions(filters: shallowCachedFilters, compactByDefault: compactByDefault),
@@ -408,7 +417,13 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
         }
       }
       .onChange(of: itemsManager.revealRequest) { _, request in
-        if let request, !canvas {
+        guard let request else { return }
+        if canvas {
+          let rows = canvasGrid(minX: feedMinX).rows(itemsManager.feedPosts)
+          if let row = rows.first(where: { $0.contains(where: { $0.id == request.postID }) }) {
+            withAnimation { proxy.scrollTo(row.first?.id, anchor: .top) }
+          }
+        } else {
           proxy.scrollTo(request.postID, anchor: .top)
         }
       }
@@ -432,7 +447,7 @@ private struct FeedSurfaceSync: View {
   @Environment(\.windowMetrics) private var windowMetrics
 
   var body: some View {
-    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap)
+    let _ = manager.surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap, posture: windowMetrics.duoPosture)
     Color.clear
       .allowsHitTesting(false)
       .accessibilityHidden(true)
@@ -553,9 +568,9 @@ extension RedditListingFeed {
       let currentShowHidden = feedDefSettings.showHiddenPerSubreddit[feed] ?? false
       if offersFeedOptions(subreddit, filters: filters) {
         actions.append(.feedOptions(
-          layout: feedDefSettings.layout(for: .feed(feed), compactByDefault: compactByDefault),
+          layout: feedDefSettings.layout(for: .feed(feed), compactByDefault: compactByDefault, posture: windowMetrics.duoPosture),
           layouts: PostLayout.available(for: feed),
-          setLayout: { Defaults[.SubredditFeedDefSettings].layouts[feed] = $0 },
+          setLayout: { [windowMetrics] in Defaults[.SubredditFeedDefSettings].setLayout($0, for: feed, posture: windowMetrics.duoPosture) },
           filters: filters,
           selected: manager.selectedFilter,
           select: { manager.selectedFilter = $0 },
@@ -613,6 +628,7 @@ struct FeedSortMenu: View {
 }
 
 private struct FeedOptionsMenu: View {
+  @Environment(\.windowMetrics) private var metrics
   @Environment(\.duoSingleView) private var duoSingleView
   @Environment(\.nav) private var nav
   @Environment(\.navPlace) private var navPlace
@@ -631,9 +647,9 @@ private struct FeedOptionsMenu: View {
 
   private var layout: Binding<PostLayout> {
     Binding {
-      subredditFeedDefSettings.layout(for: .feed(feed), compactByDefault: postLinkDefSettings.compactMode.enabled)
-    } set: {
-      subredditFeedDefSettings.layouts[feed] = $0
+      subredditFeedDefSettings.layout(for: .feed(feed), compactByDefault: postLinkDefSettings.compactMode.enabled, posture: metrics.duoPosture)
+    } set: { value in
+      subredditFeedDefSettings.setLayout(value, for: feed, posture: metrics.duoPosture)
     }
   }
 
@@ -663,6 +679,18 @@ private struct FeedOptionsMenu: View {
         }
       }
       .pickerStyle(.inline)
+      if metrics.duoPosture != nil {
+        Menu("Layouts by Posture", systemImage: "rectangle.split.2x1") {
+          ForEach(DuoPosture.allCases, id: \.self) { posture in
+            Picker(posture.title, selection: $subredditFeedDefSettings.duoLayouts[posture.rawValue]) {
+              Text("Use Feed Layout").tag(PostLayout?.none)
+              ForEach(PostLayout.allCases) { choice in
+                Label(choice.title, systemImage: choice.systemImage).tag(Optional(choice))
+              }
+            }.pickerStyle(.menu)
+          }
+        }
+      }
       if let duoSingleView {
         Section {
           Toggle("Single View", systemImage: "rectangle", isOn: duoSingleView)

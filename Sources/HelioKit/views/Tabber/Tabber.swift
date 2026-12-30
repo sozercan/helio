@@ -96,8 +96,10 @@ struct Tabber: View {
 
       Tab("Search", systemImage: "magnifyingglass", value: Nav.TabIdentifier.search, role: .search) {
         WithCredentialOnly(credential: redditCredentialsManager.selectedCredential) {
-          Search(router: nav[.search])
-            .id(redditCredentialsManager.selectedCredential?.authorizationID)
+          DuoTabStack(tab: .search, router: nav[.search]) {
+            Search(router: nav[.search])
+          }
+          .id(redditCredentialsManager.selectedCredential?.authorizationID)
         }
         .environment(\.navPlace, .tab(.search))
         .columnContentWidth()

@@ -7,7 +7,7 @@ struct PostFloatingPill: View {
 
   var inline = false
 
-  @State private var showReplyModal = false
+  @Environment(\.replyModal) private var replies
   @State private var hapticTrigger = 0
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.screenAccount) private var account
@@ -36,7 +36,7 @@ struct PostFloatingPill: View {
         InlineActionButton(icon: "arrow.down", label: "Downvote", selected: data.likes == false, selectedFill: selectedTheme.posts.badge.voteColor(false, neutral: .downvoteText)) { vote(.down) }
         InlineActionButton(icon: saveIcon(data), label: saveLabel(data), selected: data.saved) { toggleSave() }
         InlineActionButton(icon: "arrowshape.turn.up.left", label: "Reply") {
-          withAnimation(spring) { showReplyModal = true }
+          replies.subject = .init(target: .post(post), account: account)
         }
         InlineActionButton(icon: "square.and.arrow.up", label: "Share") {
           ShareUtils.shareItem(item: permalink)
@@ -62,7 +62,7 @@ struct PostFloatingPill: View {
                 Button(saveLabel(data), systemImage: saveIcon(data)) { toggleSave() }
                 Button("Reply", systemImage: "arrowshape.turn.up.left") {
                   withAnimation(spring) {
-                    showReplyModal = true
+                    replies.subject = .init(target: .post(post), account: account)
                   }
                 }
               } label: {
@@ -84,7 +84,7 @@ struct PostFloatingPill: View {
 
                 LightBoxButton(icon: "arrowshape.turn.up.left", label: "Reply") {
                   withAnimation(spring) {
-                    showReplyModal = true
+                    replies.subject = .init(target: .post(post), account: account)
                   }
                 }
               }
@@ -102,9 +102,6 @@ struct PostFloatingPill: View {
       }
     }
     .fontSize(20, .semibold)
-    .sheet(isPresented: $showReplyModal) {
-      ReplyModalPost(post: post, account: account)
-    }
   }
 }
 

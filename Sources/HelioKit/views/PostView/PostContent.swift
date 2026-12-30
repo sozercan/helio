@@ -2,6 +2,18 @@ import Defaults
 import MarkdownUI
 import SwiftUI
 
+extension ScreenState {
+  var postPresentation: PostPresentation { keep { PostPresentation() }.model }
+}
+
+@Observable
+final class PostPresentation {
+  var collapsed = false
+  var mediaExpanded = false
+  var showSpoiler = false
+  let translation = InlineTranslationState()
+}
+
 struct PostContent: View, Equatable {
   @Environment(\.nav) private var nav
   static func == (lhs: PostContent, rhs: PostContent) -> Bool {
@@ -12,9 +24,7 @@ struct PostContent: View, Equatable {
   var helioData: PostHelioData
   var forceCollapse: Bool = false
   var recordReadHistory: Bool = true
-  @State private var collapsed = false
-  @State private var mediaExpanded = false
-  @State private var showSpoiler = false
+  @Bindable var presentation = PostPresentation()
   @State private var shouldOfferInlineTranslation = false
   @State private var youTubePlayer = PageYouTubePlayer()
   @Default(.PostPageDefSettings) private var defSettings
@@ -25,6 +35,7 @@ struct PostContent: View, Equatable {
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.contentTypeSize) private var contentTypeSize
   @Environment(\.isBesideFeedPane) private var isBesideFeedPane
+  @Environment(\.duoShowsMedia) private var mediaInViewer
 
   @Environment(\.navPlace) private var navPlace
 
@@ -49,11 +60,11 @@ struct PostContent: View, Equatable {
             .accessibilityAddTraits(.isHeader)
             .foregroundColor(postsTheme.titleText.color())
             .fixedSize(horizontal: false, vertical: true)
-            .collapsesOnTap($collapsed)
+            .collapsesOnTap($presentation.collapsed)
 
           if data.selftext?.hasSpoiler == true {
             Spacer()
-            SpoilerToggle(showSpoiler: $showSpoiler)
+            SpoilerToggle(showSpoiler: $presentation.showSpoiler)
           }
         } else {
           ProgressView()
@@ -79,16 +90,16 @@ struct PostContent: View, Equatable {
   }
 
   private var mediaStrip: PostMediaStrip.Summary? {
-    isBesideFeedPane && helioData.rowShowsMedia && !mediaExpanded ? PostMediaStrip.Summary(helioData.extractedMedia) : nil
+    isBesideFeedPane && helioData.rowShowsMedia && !presentation.mediaExpanded ? PostMediaStrip.Summary(helioData.extractedMedia) : nil
   }
 
   @ViewBuilder
   private func details(_ data: PostData) -> some View {
     let postsTheme = selectedTheme.posts
-    let isCollapsed = forceCollapse || collapsed
+    let isCollapsed = forceCollapse || presentation.collapsed
     let veil = feedDefSettings.veil(for: data, blurNSFW: defSettings.blurNSFW, blurSpoilers: postLinkDefSettings.blurNSFW)
     let mediaVeil = veil == .nsfw ? nil : veil
-    let hasHiddenSpoiler = !showSpoiler && data.selftext?.hasSpoiler == true
+    let hasHiddenSpoiler = !presentation.showSpoiler && data.selftext?.hasSpoiler == true
     let translationSource = OnDeviceTranslation.postTranslationText(title: data.title, selftext: data.selftext)
     Group {
       Group {
@@ -106,9 +117,11 @@ struct PostContent: View, Equatable {
           if !isCollapsed {
             VStack(spacing: 0) {
               VStack(spacing: selectedTheme.posts.spacing) {
-                if let mediaStrip, mediaVeil == nil {
+                if mediaInViewer {
+                  EmptyView()
+                } else if let mediaStrip, mediaVeil == nil {
                   PostMediaStrip(summary: mediaStrip) {
-                    withAnimation(.smooth) { mediaExpanded = true }
+                    withAnimation(.smooth) { presentation.mediaExpanded = true }
                   }
                   .frame(width: getPostContentWidth(contentWidth: contentWidth, theme: selectedTheme))
                 } else if let layout = post.pageLayout(on: surface, theme: selectedTheme) {
@@ -133,7 +146,7 @@ struct PostContent: View, Equatable {
 
                 if let selftext = data.selftext, !selftext.isEmpty {
                   HStack {
-                    Markdown(selftext.content(showSpoiler: showSpoiler, mediaMetadata: data.media_metadata))
+                    Markdown(selftext.content(showSpoiler: presentation.showSpoiler, mediaMetadata: data.media_metadata))
                       .markdownImageProvider(.helio)
                       .opensLinksInItsColumn()
                       .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(selectedTheme.posts.bodyText.size, dynamicTypeSize: contentTypeSize), lineSpacing: selectedTheme.posts.linespacing, textSelection: true, quoteText: selectedTheme.posts.quoteText, linkText: selectedTheme.posts.linkText))
@@ -141,11 +154,11 @@ struct PostContent: View, Equatable {
 
                     Spacer()
                   }
-                  .collapsesOnTap($collapsed)
+                  .collapsesOnTap($presentation.collapsed)
                 }
 
                 if !hasHiddenSpoiler, shouldOfferInlineTranslation {
-                  InlineTranslationView(sourceText: translationSource)
+                  InlineTranslationView(sourceText: translationSource, saved: presentation.translation)
                     .id(translationSource)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -155,7 +168,7 @@ struct PostContent: View, Equatable {
           } else {
             Text("*Collapsed...*").foregroundStyle(.secondary).font(.caption)
               .frame(maxWidth: .infinity, alignment: .leading)
-              .collapsesOnTap($collapsed)
+              .collapsesOnTap($presentation.collapsed)
               .accessibilityAddTraits(.isButton)
           }
         }

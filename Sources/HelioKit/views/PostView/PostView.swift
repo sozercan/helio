@@ -20,6 +20,10 @@ struct PostView: View, Equatable {
   @Environment(\.windowMetrics) private var windowMetrics
   @Environment(\.navPlace) private var navPlace
   @Environment(\.nav) private var nav
+  @Environment(\.duoShowsSource) private var showsSource
+  @Environment(\.duoSource) private var source
+  @Environment(\.duoExpand) private var expand
+  private let screenState: ScreenState
   @State private var kept: KeptModel<PostSession>
   private var session: PostSession {
     kept.model
@@ -60,16 +64,13 @@ struct PostView: View, Equatable {
     session.thread
   }
 
-  @State private var showReplyModal = false
+  @Environment(\.replyModal) private var replies
   @State private var commentRevealer = CommentRevealer()
   @State private var awaitsHighlight = false
-  @State private var findingInComments = false
-  @State private var findQuery = ""
-  @State private var findFocusID: String?
-  @State private var findMatches: [String] = []
 
   init(post: Post, subreddit: Subreddit, forceCollapse: Bool = false, isPreview: Bool = false, highlightID: ThingID? = nil, state: ScreenState = ScreenState()) {
     self.post = post
+    self.screenState = state
     self.subreddit = subreddit
     self.forceCollapse = forceCollapse
     self.isPreview = isPreview
@@ -174,8 +175,9 @@ struct PostView: View, Equatable {
       List {
         Group {
           Section {
-            if let helioData = post.helioData {
-              PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse)
+            if !showsSource, let helioData = post.helioData {
+              PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse, presentation: screenState.postPresentation)
+                .environment(\.discussionState, screenState)
             }
 
             if !defSettings.floatingActions, !isPreview {
@@ -227,13 +229,13 @@ struct PostView: View, Equatable {
       .refreshable {
         await asyncFetch(refreshing: true)
       }
-      .environment(\.commentSearchFocusID, findingInComments ? findFocusID : nil)
+      .environment(\.commentSearchFocusID, session.findingInComments ? session.findFocusID : nil)
       .environment(\.revealComment, commentRevealer)
       .environment(\.commentSort, sort)
       .onAppear { commentRevealer.proxy = proxy }
       .safeAreaBar(edge: .bottom) {
         if !isPreview {
-          if findingInComments {
+          if session.findingInComments {
             findBar(proxy: proxy)
           } else {
             bottomBar(proxy: proxy)
@@ -243,7 +245,12 @@ struct PostView: View, Equatable {
       .navigationTitle(navTitle)
       .navigationSubtitle(navSubtitle)
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar { Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), place: navPlace, findInComments: startFinding, setCollapsed: setCollapsed) }
+      .toolbar {
+        if navPlace == .posts(.post), source != nil || expand != nil, nav[.posts].postPath.isEmpty {
+          ToolbarItem(placement: .topBarLeading) { DuoPostMenu(post: post, state: screenState) }
+        }
+        Toolbar(hideElements: hideElements, subreddit: subreddit, sort: Binding(get: { sort }, set: selectSort), place: navPlace, findInComments: startFinding, setCollapsed: setCollapsed)
+      }
       .onChange(of: commentsLoad.loaded) { _, loaded in
         guard loaded, awaitsHighlight, !hideElements else { return }
         awaitsHighlight = false
@@ -304,10 +311,7 @@ struct PostView: View, Equatable {
           }
         }
       }
-      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, place: navPlace, refresh: refresh, focusSearch: hideElements ? nil : startFinding, post: post, reply: { showReplyModal = true }, vote: { [session] action in await post.vote(action, account: session.account?.credential) }, actions: actions), updatingWith: ObjectIdentifier(post))
-      .sheet(isPresented: $showReplyModal) {
-        ReplyModalPost(post: post, account: session.account)
-      }
+      .commandTarget(isPreview ? nil : CommandTargets.Target(kind: .post, place: navPlace, refresh: refresh, focusSearch: hideElements ? nil : startFinding, post: post, reply: { replies.subject = .init(target: .post(post), account: session.account) }, vote: { [session] action in await post.vote(action, account: session.account?.credential) }, actions: actions), updatingWith: ObjectIdentifier(post))
       .overlayPreferenceValue(CommentUtils.AnchorsKey.self) { anchors in
         GeometryReader { geometryReader in
           let top = CommentUtils.shared.topCommentRow(of: anchors, in: geometryReader)
@@ -343,7 +347,7 @@ struct PostView: View, Equatable {
   }
 
   private func startFinding() {
-    withAnimation { findingInComments = true }
+    withAnimation { session.findingInComments = true }
   }
 
   private struct FindKey: Equatable {
@@ -352,31 +356,31 @@ struct PostView: View, Equatable {
   }
 
   private func findBar(proxy: ScrollViewProxy) -> some View {
-    let matches = findMatches
+    let matches = session.findMatches
     return CommentSearchBar(
-      query: $findQuery,
-      position: findFocusID.flatMap { matches.firstIndex(of: $0) },
+      query: Bindable(session).findQuery,
+      position: session.findFocusID.flatMap { matches.firstIndex(of: $0) },
       matchCount: matches.count,
       step: { direction in stepFind(matches: matches, direction: direction, proxy: proxy) },
       done: {
         withAnimation {
-          findingInComments = false
-          findFocusID = nil
-          findQuery = ""
-          findMatches = []
+          session.findingInComments = false
+          session.findFocusID = nil
+          session.findQuery = ""
+          session.findMatches = []
         }
       },
     )
     .padding(.horizontal, 12)
     .padding(.bottom, 8)
-    .onChange(of: findQuery) {
-      findFocusID = nil
-      findMatches = []
+    .onChange(of: session.findQuery) {
+      session.findFocusID = nil
+      session.findMatches = []
     }
-    .task(id: FindKey(query: findQuery, version: CommentSearch.contentVersion(of: thread))) {
-      let query = findQuery
+    .task(id: FindKey(query: session.findQuery, version: CommentSearch.contentVersion(of: thread))) {
+      let query = session.findQuery
       guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-        findMatches = []
+        session.findMatches = []
         return
       }
       try? await Task.sleep(for: .milliseconds(150))
@@ -384,16 +388,16 @@ struct PostView: View, Equatable {
       let entries = CommentSearch.snapshot(of: thread)
       let matches = await Task.detached(priority: .userInitiated) { CommentSearch.matches(in: entries, query: query) }.value
       guard !Task.isCancelled else { return }
-      findMatches = matches
+      session.findMatches = matches
     }
   }
 
   private func stepFind(matches: [String], direction: Int, proxy: ScrollViewProxy) {
-    guard let next = CommentJumpNavigator.step(targets: matches, orderedIDs: matches, currentID: findFocusID, direction: direction) else { return }
+    guard let next = CommentJumpNavigator.step(targets: matches, orderedIDs: matches, currentID: session.findFocusID, direction: direction) else { return }
     for collapsed in CommentSearch.collapsedComments(revealing: next, in: thread) {
       collapsed.helioData?.userCollapse = false
     }
-    findFocusID = next
+    session.findFocusID = next
     doThisAfter(0.05) {
       withAnimation(spring) { proxy.scrollTo(next, anchor: .center) }
     }
@@ -460,6 +464,10 @@ struct PostView: View, Equatable {
 @MainActor
 @Observable
 final class PostSession {
+  var findingInComments = false
+  var findQuery = ""
+  var findFocusID: String?
+  var findMatches: [String] = []
   var account: ScreenAccount?
   var sort: CommentSortOption
   let commentsLoad = CommentsLoad()

@@ -2,6 +2,45 @@ import Foundation
 import SwiftUI
 import UIKit
 
+struct ZoomAnchor {
+  let center: CGPoint
+
+  init(viewport: CGRect, content: CGSize) {
+    center = CGPoint(x: viewport.midX / max(1, content.width), y: viewport.midY / max(1, content.height))
+  }
+
+  func offset(viewport: CGSize, content: CGSize) -> CGPoint {
+    func axis(_ value: CGFloat, _ length: CGFloat, _ visible: CGFloat) -> CGFloat {
+      max(0, min(length - visible, value * length - visible / 2))
+    }
+    return CGPoint(x: axis(center.x, content.width, viewport.width), y: axis(center.y, content.height, viewport.height))
+  }
+}
+
+private final class ResizingZoomView: UIScrollView {
+  weak var hosted: UIView?
+  private var lastBounds = CGRect.zero
+  private var lastContent = CGSize.zero
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard let hosted, !bounds.isEmpty else { return }
+    if bounds.size != lastBounds.size {
+      let anchor = ZoomAnchor(viewport: lastBounds, content: lastContent)
+      let scale = zoomScale
+      let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+      hosted.bounds.size = bounds.size
+      hosted.center = CGPoint(x: size.width / 2, y: size.height / 2)
+      contentSize = size
+      if scale > minimumZoomScale, !lastBounds.isEmpty {
+        contentOffset = anchor.offset(viewport: bounds.size, content: size)
+      }
+    }
+    lastBounds = bounds
+    lastContent = contentSize
+  }
+}
+
 struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   static var doubleTapZoomScale: CGFloat {
     2.5
@@ -42,7 +81,7 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   }
 
   func makeUIView(context: Context) -> UIScrollView {
-    let scrollView = UIScrollView()
+    let scrollView = ResizingZoomView()
     scrollView.contentInsetAdjustmentBehavior = .never
     scrollView.delegate = context.coordinator
     scrollView.maximumZoomScale = 20
@@ -55,7 +94,7 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
     context.coordinator.hostingController.safeAreaRegions = []
     let hostedView = context.coordinator.hostingController.view!
     hostedView.translatesAutoresizingMaskIntoConstraints = true
-    hostedView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    scrollView.hosted = hostedView
     hostedView.frame = scrollView.bounds
     scrollView.addSubview(hostedView)
     scrollView.contentSize = hostedView.frame.size

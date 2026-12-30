@@ -84,8 +84,17 @@ enum OnDeviceTranslation {
   }
 }
 
+final class InlineTranslationState {
+  var source: String?
+  var target: String?
+  var expanded = false
+  var text: String?
+  var detected: String?
+}
+
 struct InlineTranslationView: View {
   let sourceText: String
+  var saved: InlineTranslationState?
   @State private var isExpanded = false
   @State private var translatedText: String?
   @State private var errorMessage: String?
@@ -143,6 +152,20 @@ struct InlineTranslationView: View {
             .foregroundStyle(.secondary)
         }
       }
+    }
+    .onAppear {
+      guard let saved, saved.source == sourceText, saved.target == targetCode else { return }
+      translatedText = saved.text
+      detectedCode = saved.detected
+      isExpanded = saved.expanded && saved.text != nil
+    }
+    .onChange(of: isExpanded) { saved?.expanded = isExpanded }
+    .onChange(of: translatedText) {
+      saved?.source = sourceText
+      saved?.target = targetCode
+      saved?.text = translatedText
+      saved?.detected = detectedCode
+      saved?.expanded = isExpanded
     }
     #if canImport(Translation)
     .translationTask(configuration) { session in
