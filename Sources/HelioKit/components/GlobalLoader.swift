@@ -14,7 +14,7 @@ struct GlobalLoaderView: View {
           .transition(.scaleAndBlur)
       }
 
-      Text(loader?.loadingText ?? "Done!")
+      Text(loader?.loadingText ?? String(localized: "Done!"))
         .foregroundColor(loader?.loadingText == nil ? .green : .teal)
         .fontSize(15, .semibold)
         .transition(.asymmetric(insertion: .move(edge: .bottom), removal: .move(edge: .top)).combined(with: .opacity))

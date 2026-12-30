@@ -28,7 +28,7 @@ struct NavCommands: Commands {
       .disabled(window?.read(available) != true)
   }
 
-  private func actionMenu(_ action: ScreenAction?, title: String, placeholder: ScreenAction? = nil) -> some View {
+  private func actionMenu(_ action: ScreenAction?, title: LocalizedStringKey, placeholder: ScreenAction? = nil) -> some View {
     Menu(title) {
       if case let .menu(entries) = (action ?? placeholder)?.content {
         ScreenActionMenuItems(entries: entries)
@@ -86,7 +86,7 @@ struct NavCommands: Commands {
         .keyboardShortcut("[")
 
       let info = screenAction(.subredditInfo)
-      Button(info?.title ?? "About Subreddit", systemImage: "info.circle") { info?.perform() }
+      Button(info?.title ?? String(localized: "About Subreddit"), systemImage: "info.circle") { info?.perform() }
         .disabled(info == nil)
     }
 

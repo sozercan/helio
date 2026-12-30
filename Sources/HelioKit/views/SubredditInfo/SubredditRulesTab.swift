@@ -33,7 +33,7 @@ struct SubredditRulesTab: View {
                 .foregroundStyle(Color.onAccent)
 
               VStack(alignment: .leading) {
-                Text(rule.short_name ?? "Unamed rule")
+                Text(rule.short_name ?? String(localized: "Unnamed rule"))
                   .fontSize(22, .bold)
 
                 let text = MarkdownUtil.formatForMarkdown(rule.description ?? "")

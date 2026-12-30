@@ -11,9 +11,9 @@ enum PostLayout: String, Codable, CaseIterable, Identifiable {
 
   var title: String {
     switch self {
-    case .large: "Large Posts"
-    case .compact: "Compact Posts"
-    case .canvas: "Canvas"
+    case .large: String(localized: "Large Posts")
+    case .compact: String(localized: "Compact Posts")
+    case .canvas: String(localized: "Canvas")
     }
   }
 

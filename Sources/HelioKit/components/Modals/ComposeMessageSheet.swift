@@ -62,7 +62,7 @@ struct ComposeMessageSheet: View {
         case let .reply(message):
           Section("Replying to") {
             VStack(alignment: .leading, spacing: 4) {
-              Text(message.data?.subject ?? "Message").fontWeight(.semibold)
+              Text(message.data?.subject ?? String(localized: "Message")).fontWeight(.semibold)
               if let author = message.data?.author {
                 Text("u/\(author)").font(.caption)
               }

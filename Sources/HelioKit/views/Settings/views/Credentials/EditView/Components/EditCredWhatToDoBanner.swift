@@ -29,7 +29,7 @@ struct EditCredWhatToDoBannerBody: View, Equatable {
         Text("Reddit signed this account out. Tap \"**Sign in again**\" below to keep using it.").opacity(0.8)
       case .maybeValid, .valid:
         VStack(alignment: .leading, spacing: 12) {
-          Text("The credentials seem to be valid, but we need you to authorize the credentials to access your account *(yeah, it sounds redundand, sorry)*.").opacity(0.8)
+          Text("The credentials seem to be valid, but we need you to authorize the credentials to access your account *(yeah, it sounds redundant, sorry)*.").opacity(0.8)
           PressableButton(animation: .easeOut(duration: 0.2)) {
             switch completionStatus {
             case .fetchError, .wrongUrl, .waitingForCallback: withAnimation(.spring) { completionStatus = .onHold }
@@ -74,7 +74,7 @@ struct EditCredWhatToDoBannerBody: View, Equatable {
         switch completionStatus {
         case .onHold, .success: EmptyView()
         case .waitingForCallback: Text("If it's taking too long, tap cancel and try again.")
-        case .wrongUrl: Text("Something wrong with the information we received from Reddit. Please tap the error button and try again.")
+        case .wrongUrl: Text("Something's wrong with the information we received from Reddit. Please tap the error button and try again.")
         case .fetchError: Text("The authorization flow didn't work. Please tap the error button and try again or use another credential.")
         }
       }

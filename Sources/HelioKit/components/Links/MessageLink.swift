@@ -30,7 +30,7 @@ struct MessageLink: View {
           if destination != nil, let subreddit = data.subreddit {
             Text("**u/\(data.author ?? Author.deleted.label)** \(Self.action(item)) in **r/\(subreddit)**")
           } else {
-            Text(data.subject ?? "Message").fontWeight(.semibold)
+            Text(data.subject ?? String(localized: "Message")).fontWeight(.semibold)
             if isOwn, let dest = data.dest {
               Text("to **\(dest.hasPrefix("#") ? dest : "u/\(dest)")**").fontSize(14).opacity(0.75)
             } else if let sender = sender(data) {
@@ -82,7 +82,7 @@ struct MessageLink: View {
     }
   }
 
-  private func readToggleTitle(_ data: MessageData) -> String {
+  private func readToggleTitle(_ data: MessageData) -> LocalizedStringKey {
     (data.new ?? false) ? "Mark as Read" : "Mark as Unread"
   }
 

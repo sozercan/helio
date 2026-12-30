@@ -12,7 +12,7 @@ struct PostFloatingPill: View {
   @Environment(\.useTheme) private var selectedTheme
   @Environment(\.screenAccount) private var account
 
-  private func saveLabel(_ data: PostData) -> String {
+  private func saveLabel(_ data: PostData) -> LocalizedStringKey {
     data.saved ? "Unsave" : "Save"
   }
 
@@ -110,7 +110,7 @@ struct PostFloatingPill: View {
 
 private struct InlineActionButton: View {
   var icon: String
-  var label: String
+  var label: LocalizedStringKey
   var selected = false
   var selectedFill: Color?
   var action: () -> Void

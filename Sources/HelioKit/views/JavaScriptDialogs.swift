@@ -4,16 +4,16 @@ import WebKit
 @MainActor
 enum JavaScriptDialogs {
   static func alert(_ message: String, by frame: WKFrameInfo, from webView: WKWebView) async {
-    _ = await present(message, by: frame, from: webView, buttons: [Button("OK", .cancel, ())])
+    _ = await present(message, by: frame, from: webView, buttons: [Button(String(localized: "OK"), .cancel, ())])
   }
 
   static func confirm(_ message: String, by frame: WKFrameInfo, from webView: WKWebView) async -> Bool {
-    await present(message, by: frame, from: webView, buttons: [Button("Cancel", .cancel, false), Button("OK", .default, true)]) ?? false
+    await present(message, by: frame, from: webView, buttons: [Button(String(localized: "Cancel"), .cancel, false), Button(String(localized: "OK"), .default, true)]) ?? false
   }
 
   static func prompt(_ message: String, defaultText: String?, by frame: WKFrameInfo, from webView: WKWebView) async -> String? {
     var field: UITextField?
-    let confirmed = await present(message, by: frame, from: webView, buttons: [Button("Cancel", .cancel, false), Button("OK", .default, true)]) { alert in
+    let confirmed = await present(message, by: frame, from: webView, buttons: [Button(String(localized: "Cancel"), .cancel, false), Button(String(localized: "OK"), .default, true)]) { alert in
       alert.addTextField { $0.text = defaultText }
       field = alert.textFields?.first
     }

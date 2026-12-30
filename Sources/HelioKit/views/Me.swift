@@ -75,7 +75,7 @@ struct AccountSwitcherMenu: View {
           },
         )) {
           ForEach(manager.validCredentials) { cred in
-            Text(cred.userName ?? "Account").tag(Optional(cred.id))
+            Text(cred.userName ?? String(localized: "Account")).tag(Optional(cred.id))
           }
         }
       }
