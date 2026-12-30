@@ -34,7 +34,7 @@ final class GIFAutoplayPolicy {
 
 struct URLImage: View, Equatable {
   static func == (lhs: URLImage, rhs: URLImage) -> Bool {
-    lhs.url == rhs.url && lhs.imgRequest?.url == rhs.imgRequest?.url && lhs.showOverlay == rhs.showOverlay && lhs.gifScrubber === rhs.gifScrubber && lhs.posterURL == rhs.posterURL && lhs.videoURL == rhs.videoURL && lhs.mediaSize == rhs.mediaSize && lhs.previewURLs == rhs.previewURLs
+    lhs.url == rhs.url && lhs.imgRequest?.url == rhs.imgRequest?.url && lhs.size == rhs.size && lhs.showOverlay == rhs.showOverlay && lhs.gifScrubber === rhs.gifScrubber && lhs.posterURL == rhs.posterURL && lhs.videoURL == rhs.videoURL && lhs.mediaSize == rhs.mediaSize && lhs.previewURLs == rhs.previewURLs
   }
 
   let url: URL

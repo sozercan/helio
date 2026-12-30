@@ -187,6 +187,7 @@ struct Search: View {
       .themedListBG(theme.lists.bg)
       .listStyle(.plain)
       .modifier(DropsFilteredPosts(manager: search.manager))
+      .tracksRowsScrolledPast()
       .attachViewControllerToRouter(tabID: .search)
       .injectInTabDestinations(.tab(.search))
       .scrollDismissesKeyboard(.automatic)

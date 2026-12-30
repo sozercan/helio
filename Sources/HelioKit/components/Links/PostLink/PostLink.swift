@@ -87,8 +87,8 @@ struct ReadOnScrollModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     if enabled {
-      content.onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY <= 0 } action: { scrolledPast in
-        guard scrolledPast, !post.isRead else { return }
+      content.onScrolledPast {
+        guard !post.isRead else { return }
         withAnimation { post.markRead() }
       }
     } else {

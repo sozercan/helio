@@ -29,6 +29,15 @@ struct FeedImagePrefetchTests {
     }
   }
 
+  @Test func anImageAtTheSameURLRedrawsWhenItsSizeChanges() throws {
+    let image = try #require(gallery(1).first)
+    func row(_ width: CGFloat) -> URLImage {
+      URLImage(url: image.url, imgRequest: image.request, size: CGSize(width: width, height: width))
+    }
+    #expect(row(55) == row(55))
+    #expect(row(55) != row(390))
+  }
+
   @Test func missingPosterDoesNotPullInAHiddenImage() throws {
     var images = try gallery(5)
     images[0].videoURL = URL(string: "https://example.com/video.mp4")

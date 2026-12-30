@@ -2,6 +2,8 @@ import SwiftUI
 
 struct NiceDivider: View {
   var divider: LineTheme
+  @Environment(\.displayScale) private var displayScale
+
   var body: some View {
     if divider.style == .fancy {
       VStack(spacing: 0) {
@@ -12,7 +14,7 @@ struct NiceDivider: View {
       }
     } else if divider.style != .no {
       divider.color()
-        .frame(maxWidth: .infinity, minHeight: 0.5, maxHeight: 0.5)
+        .frame(maxWidth: .infinity, minHeight: 1 / displayScale, maxHeight: 1 / displayScale)
     }
   }
 }
