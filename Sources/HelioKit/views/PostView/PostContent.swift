@@ -145,6 +145,7 @@ struct PostContent: View, Equatable {
             Text("*Collapsed...*").foregroundStyle(.secondary).font(.caption)
               .frame(maxWidth: .infinity, alignment: .leading)
               .collapsesOnTap($collapsed)
+              .accessibilityAddTraits(.isButton)
           }
         }
         .id("post-content")

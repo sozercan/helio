@@ -14,6 +14,7 @@ struct DataBlock: View {
       Image(systemName: icon)
         .fontSize(20, .semibold)
         .foregroundStyle(iconColor ?? theme.general.accentColor())
+        .accessibilityHidden(true)
       VStack(spacing: 0) {
         Text(label)
           .fontSize(14)
@@ -27,5 +28,6 @@ struct DataBlock: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .themedListRowLikeBG()
     .mask(RR(20, Color.black))
+    .accessibilityElement(children: .combine)
   }
 }

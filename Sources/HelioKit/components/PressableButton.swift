@@ -17,5 +17,6 @@ struct PressableButton<T: View>: View {
           pressed = val
         }
       })
+      .accessibleButton(action)
   }
 }

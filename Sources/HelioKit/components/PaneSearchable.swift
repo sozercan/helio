@@ -74,6 +74,7 @@ private struct PaneSearchField: View {
     HStack(spacing: 8) {
       HStack(spacing: 8) {
         Image(systemName: "magnifyingglass")
+          .accessibilityHidden(true)
         TextField(prompt, text: $text)
           .focused(focused)
           .submitLabel(.search)
