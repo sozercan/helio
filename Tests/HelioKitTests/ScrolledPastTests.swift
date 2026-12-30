@@ -63,7 +63,9 @@ struct ScrolledPastTests {
   private func list() async throws -> UICollectionView {
     let deadline = ContinuousClock.now + .seconds(5)
     while ContinuousClock.now < deadline {
-      if let list = find(in: window), !list.visibleCells.isEmpty { return list }
+      if let list = find(in: window), !list.visibleCells.isEmpty {
+        return list
+      }
       try await settle()
     }
     return try #require(find(in: window))

@@ -22,7 +22,9 @@ final class ListScrollState {
   func moved(to offset: CGFloat) {
     isMovingDown = isUserScrolling && offset > position.offset
     position.offset = offset
-    if !isUserScrolling { position.jumps += 1 }
+    if !isUserScrolling {
+      position.jumps += 1
+    }
     removed = []
   }
 
@@ -67,11 +69,15 @@ private struct ScrolledPastModifier: ViewModifier {
     content
       .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottom in
         guard let scroll else { return }
-        if let row { scroll.move(row, to: bottom) }
+        if let row {
+          scroll.move(row, to: bottom)
+        }
         row = .init(bottom: bottom, position: scroll.position, action: action)
       }
       .onDisappear {
-        if let row { scroll?.remove(row) }
+        if let row {
+          scroll?.remove(row)
+        }
         row = nil
       }
   }
