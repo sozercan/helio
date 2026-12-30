@@ -135,6 +135,7 @@ struct VideoPlayerHolderTests {
     let recoveredAsset = holder.player?.currentItem?.asset as? AVURLAsset
     #expect(recoveredAsset?.url.scheme == RedditVideoPlaylistRecovery.customScheme)
     #expect(recoveredAsset?.resourceLoader.delegate != nil)
+    #expect(holder.player?.currentItem?.preferredForwardBufferDuration == 20)
 
     #expect(holder.reload())
     let fallbackAsset = holder.player?.currentItem?.asset as? AVURLAsset
@@ -224,5 +225,34 @@ struct VideoPlayerHolderTests {
     await waitUntil { (video.player?.currentItem?.asset as? AVURLAsset)?.url.scheme == RedditVideoPlaylistRecovery.customScheme }
     #expect(video.player?.timeControlStatus == .paused)
     video.release()
+  }
+
+  @Test func viewerLiftsTheRowsBufferLimitAndPutsItBack() throws {
+    let url = try #require(URL(string: "file:///placeholder.mp4"))
+    let holder = VideoPlayerHolder(url: url)
+    let player = try #require(holder.player)
+    #expect(player.currentItem?.preferredForwardBufferDuration == 20)
+
+    let viewer = LightBoxVideo(video: SharedVideo(url: url, size: .square), holder: holder)
+    viewer.activate()
+    #expect(player.currentItem?.preferredForwardBufferDuration == 0)
+    let first = player.currentItem
+    #expect(holder.reload())
+    #expect(player.currentItem !== first)
+    #expect(player.currentItem?.preferredForwardBufferDuration == 0)
+
+    viewer.release()
+    #expect(player.currentItem?.preferredForwardBufferDuration == 20)
+    holder.retry()
+    #expect(player.currentItem?.preferredForwardBufferDuration == 20)
+  }
+
+  @Test func neighboringViewerPageKeepsTheLimitUntilShown() throws {
+    let url = try #require(URL(string: "file:///placeholder.mp4"))
+    let page = LightBoxVideo(video: SharedVideo(url: url, size: .square), holder: nil)
+    #expect(page.player?.currentItem?.preferredForwardBufferDuration == 20)
+    page.activate()
+    #expect(page.player?.currentItem?.preferredForwardBufferDuration == 0)
+    page.release()
   }
 }

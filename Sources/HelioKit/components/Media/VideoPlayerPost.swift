@@ -16,6 +16,9 @@ final class VideoPlayerHolder {
     created.volume = 0.0
     created.preventsDisplaySleepDuringVideoPlayback = false
     _player = created
+    externalPlaybackObservation = created.observe(\.isExternalPlaybackActive) { [weak self] _, _ in
+      Task { @MainActor in self?.applyBufferLimit() }
+    }
     observeCurrentItem()
     return created
   }
@@ -35,6 +38,7 @@ final class VideoPlayerHolder {
   @ObservationIgnored private var reloads = 0
   @ObservationIgnored private let maxReloads = 2
   @ObservationIgnored private weak var viewer: AnyObject?
+  @ObservationIgnored private var externalPlaybackObservation: NSKeyValueObservation?
 
   init(
     url: URL?,
@@ -132,12 +136,19 @@ final class VideoPlayerHolder {
   func beginViewing(_ viewer: AnyObject) {
     self.viewer = viewer
     player?.preventsDisplaySleepDuringVideoPlayback = true
+    applyBufferLimit()
   }
 
   func endViewing(_ viewer: AnyObject) {
     guard self.viewer === viewer else { return }
     self.viewer = nil
     player?.preventsDisplaySleepDuringVideoPlayback = false
+    applyBufferLimit()
+  }
+
+  private func applyBufferLimit() {
+    guard let player = _player else { return }
+    player.currentItem?.preferredForwardBufferDuration = viewer != nil || player.isExternalPlaybackActive ? 0 : 20
   }
 
   var hasFailed: Bool {
@@ -149,6 +160,7 @@ final class VideoPlayerHolder {
   }
 
   private func observeCurrentItem() {
+    applyBufferLimit()
     statusObservation = _player?.currentItem?.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
       let ready = item.status == .readyToPlay
       let failed = item.status == .failed
@@ -162,6 +174,7 @@ final class VideoPlayerHolder {
   deinit {
     recoveryTask?.cancel()
     statusObservation?.invalidate()
+    externalPlaybackObservation?.invalidate()
     _player?.pause()
     _player?.replaceCurrentItem(with: nil)
   }
