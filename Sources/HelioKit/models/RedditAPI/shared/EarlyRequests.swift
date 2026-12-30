@@ -5,7 +5,7 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
   private struct Pending {
     let task: Task<Response, Never>
     let started: Date
-    var opener: String?
+    var openers: Set<String>
   }
 
   private var pending: [Request: Pending] = [:]
@@ -23,10 +23,12 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
     let time = now()
     cancel { _, entry in time.timeIntervalSince(entry.started) >= lifetime }
     guard pending[request] == nil else {
-      pending[request]?.opener = opener
+      if let opener {
+        pending[request]?.openers.insert(opener)
+      }
       return
     }
-    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch() }, started: time, opener: opener)
+    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch() }, started: time, openers: opener.map { [$0] } ?? [])
     let sleep = sleep, lifetime = lifetime
     Task { [weak self] in
       await sleep(lifetime)
@@ -44,13 +46,15 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
   }
 
   func adopt(by opener: String) {
-    for request in pending.keys where pending[request]?.opener == nil {
-      pending[request]?.opener = opener
+    for (request, entry) in pending where entry.openers.isEmpty {
+      pending[request]?.openers = [opener]
     }
   }
 
   func cancel(openedBy opener: String, unless isStillOpen: (Request) -> Bool) {
-    cancel { $1.opener == opener && !isStillOpen($0) }
+    let closed = Set(pending.filter { $1.openers.contains(opener) && !isStillOpen($0) }.keys)
+    closed.forEach { pending[$0]?.openers.remove(opener) }
+    cancel { closed.contains($0) && $1.openers.isEmpty }
   }
 
   private func cancel(where isUnwanted: (Request, Pending) -> Bool) {

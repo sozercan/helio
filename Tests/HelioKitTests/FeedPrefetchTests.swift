@@ -197,6 +197,26 @@ struct FeedPrefetchTests {
     kept?.cancel()
   }
 
+  @Test func leavingAFeedInOneWindowKeepsTheRequestAnotherWindowWaitsFor() {
+    let requests = Requests()
+    let prefetch = hanging(requests)
+    let other = Router(id: "second")
+    observe(router, with: prefetch)
+    observe(other, with: prefetch)
+    router.firstSelected = feed("apple")
+    other.firstSelected = feed("apple")
+    other.fullPath = []
+    let kept = prefetch.take(request(.subreddit("apple")))
+    #expect(kept != nil && kept?.isCancelled == false)
+    kept?.cancel()
+
+    router.firstSelected = feed("pics")
+    other.firstSelected = feed("pics")
+    other.fullPath = []
+    router.fullPath = []
+    #expect(prefetch.take(request(.subreddit("pics"))) == nil)
+  }
+
   @Test func aFeedThatKeptItsPostsIsNotRequestedAgain() {
     let prefetch = prefetch(Requests())
     let shown = feed("apple")
