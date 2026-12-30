@@ -30,6 +30,24 @@ final class LightBoxLiveText: ImageAnalysisInteractionDelegate {
   }
 }
 
+@MainActor
+final class LiveTextAnalyses {
+  static let shared = LiveTextAnalyses()
+  static let limit = 4
+
+  private var unanswered = 0
+
+  func run<Result>(_ analyze: @MainActor () async throws -> Result) async throws -> Result {
+    try Task.checkCancellation()
+    while unanswered >= Self.limit {
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    unanswered += 1
+    defer { unanswered -= 1 }
+    return try await analyze()
+  }
+}
+
 extension EnvironmentValues {
   @Entry var lightBoxLiveText: LightBoxLiveText?
 }
@@ -52,9 +70,9 @@ struct LiveTextInteraction: UIViewRepresentable {
     imageView.addInteraction(interaction)
     imageView.contentMode = .scaleAspectFit
 
-    Task {
+    imageView.analysis = Task {
       let configuration = ImageAnalyzer.Configuration([.text, .machineReadableCode])
-      guard let analysis = try? await ImageAnalyzer().analyze(image, configuration: configuration), interaction.view != nil else { return }
+      guard let analysis = try? await LiveTextAnalyses.shared.run({ try await ImageAnalyzer().analyze(image, configuration: configuration) }), interaction.view != nil else { return }
       interaction.preferredInteractionTypes = .automatic
       interaction.analysis = analysis
       if analysis.hasResults(for: .text) || analysis.hasResults(for: .machineReadableCode) {
@@ -72,6 +90,11 @@ struct LiveTextInteraction: UIViewRepresentable {
 
 class LiveTextImageView: UIImageView {
   let analysisInteraction = ImageAnalysisInteraction()
+  var analysis: Task<Void, Never>?
+
+  deinit {
+    analysis?.cancel()
+  }
 
   func updateSupplementaryInterface(showOverlay: Bool, liveText: LightBoxLiveText?, animated: Bool) {
     let hidden = !(liveText?.highlighted ?? showOverlay)

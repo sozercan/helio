@@ -137,6 +137,31 @@ struct OriginalImageDataCachingTests {
     #expect(disk.loader.requests == [url, url])
   }
 
+  @MainActor @Test func aFullscreenPhotoIsReadFromDiskAgainInsteadOfStayingInMemory() async throws {
+    let disk = try Disk()
+    defer { disk.delete() }
+    let pipeline = disk.launch()
+    let feedPhoto = sized(200)
+    _ = try await pipeline.image(for: feedPhoto)
+
+    let fullscreen = URLImage(url: url, keepsInMemory: false).originalRequest
+    for _ in 1 ... 2 {
+      #expect(try await pipeline.image(for: fullscreen).cgImage?.width == 400)
+      #expect(pipeline.cache[fullscreen] == nil)
+    }
+    #expect(pipeline.cache[feedPhoto] != nil)
+    #expect(disk.loader.requests == [url])
+  }
+
+  @MainActor @Test func otherImagesStayInMemory() async throws {
+    let disk = try Disk()
+    defer { disk.delete() }
+    let pipeline = disk.launch()
+    let request = URLImage(url: url).originalRequest
+    _ = try await pipeline.image(for: request)
+    #expect(pipeline.cache[request] != nil)
+  }
+
   private func sized(_ width: Int, of url: URL? = nil) -> ImageRequest {
     let size = CGSize(width: width, height: 1_000_000)
     return ImageRequest(

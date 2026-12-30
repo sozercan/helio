@@ -49,10 +49,15 @@ struct URLImage: View, Equatable {
   var previewURLs: [URL] = []
   var gifScrubber: GIFScrubber?
   var hideErrorOverlay: Bool = false
+  var keepsInMemory: Bool = true
   @State private var failedVideoURL: URL?
 
   var body: some View {
     image.accessibilityIgnoresInvertColors()
+  }
+
+  var originalRequest: ImageRequest {
+    ImageRequest(url: url, options: keepsInMemory ? [] : .disableMemoryCacheWrites)
   }
 
   private var shouldAutoplayGIF: Bool {
@@ -156,7 +161,7 @@ struct URLImage: View, Equatable {
           }
         }
       } else {
-        LazyImageOpt(url: url) { state in
+        LazyImageOpt(request: originalRequest) { state in
           if let image = state.image {
             if doLiveText, ImageAnalyzer.isSupported {
               LiveTextInteraction(image: image, showOverlay: showOverlay)
