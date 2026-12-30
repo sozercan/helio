@@ -38,15 +38,12 @@ struct BetterLottieView: View {
   let initialDelay: Double
   let skipInitialProgress: Double
   let color: Color?
-  let animationSupportsSwitching: Bool
-  let contentMode: ContentMode
 
   @State private var playbackMode: LottiePlaybackMode
   @State private var actualAnimationName: String
-  @State private var waitingForSwitching = false
   @State private var id = UUID().uuidString
 
-  init(_ animationName: String, size: Double, loopDelay: Double? = nil, initialDelay: Double = 0, skipInitialProgress: Double = 0, color: Color? = .accentColor, animationSupportsSwitching: Bool = false, contentMode: ContentMode = .fit) {
+  init(_ animationName: String, size: Double, loopDelay: Double? = nil, initialDelay: Double = 0, skipInitialProgress: Double = 0, color: Color? = .accentColor) {
     self.animationName = animationName
     self.size = .init(width: size, height: size)
     self._playbackMode = .init(initialValue: .paused(at: .progress(skipInitialProgress)))
@@ -55,8 +52,6 @@ struct BetterLottieView: View {
     self.skipInitialProgress = skipInitialProgress
     self.initialDelay = initialDelay
     self.color = color
-    self.animationSupportsSwitching = animationSupportsSwitching
-    self.contentMode = contentMode
   }
 
   var body: some View {
@@ -74,35 +69,21 @@ struct BetterLottieView: View {
         }
       }
       .animationDidFinish { completed in
-        guard completed else { return }
-        if waitingForSwitching {
-          waitingForSwitching = false
-          playbackMode = .paused
-          withAnimation(.spring) {
-            actualAnimationName = animationName
-          }
-          doThisAfter(0.2) { playbackMode = .playing(.toProgress(1, loopMode: .playOnce)) }
-        } else if let loopDelay {
-          playbackMode = .paused(at: .time(0))
-          doThisAfter(loopDelay) { playbackMode = .playing(.fromProgress(0, toProgress: 1, loopMode: .playOnce)) }
-        }
+        guard completed, let loopDelay else { return }
+        playbackMode = .paused(at: .time(0))
+        doThisAfter(loopDelay) { playbackMode = .playing(.fromProgress(0, toProgress: 1, loopMode: .playOnce)) }
       }
-      .aspectRatio(contentMode: contentMode)
+      .scaledToFit()
       .frame(size)
-      .transition(animationSupportsSwitching ? .identity : .scaleAndBlur)
+      .transition(.scaleAndBlur)
       .id("\(id)-\(actualAnimationName)")
       .onChange(of: animationName) { newAnimName in
-        if animationSupportsSwitching {
-          waitingForSwitching = true
-          playbackMode = .playing(.toProgress(0, loopMode: .playOnce))
-        } else {
-          playbackMode = .paused(at: .time(0))
-          withAnimation(.spring) {
-            actualAnimationName = newAnimName
-          }
-          doThisAfter(0.4) {
-            playbackMode = .playing(.toProgress(1, loopMode: .playOnce))
-          }
+        playbackMode = .paused(at: .time(0))
+        withAnimation(.spring) {
+          actualAnimationName = newAnimName
+        }
+        doThisAfter(0.4) {
+          playbackMode = .playing(.toProgress(1, loopMode: .playOnce))
         }
       }
       .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) { _ in

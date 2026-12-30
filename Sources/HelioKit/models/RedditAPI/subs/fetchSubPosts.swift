@@ -31,20 +31,8 @@ extension RedditAPI {
   struct FetchSubPostsPayload: Codable {
     var limit: Int
     var after: String?
-    var count: Int
-    var f: String?
+    var count = 0
     var show: String?
-    var raw_json: Int
-
-    init(limit: Int, after: String? = nil, count: Int = 0, flair: String? = nil, show: String? = nil, raw_json: Int = 1) {
-      self.limit = limit
-      self.after = after
-      self.count = count
-      if let flair {
-        self.f = "flair_name:\"\(flair)\""
-      }
-      self.show = show
-      self.raw_json = raw_json
-    }
+    var raw_json = 1
   }
 }
