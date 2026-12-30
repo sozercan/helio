@@ -14,7 +14,11 @@ struct SubredditRowTests {
     }
   }
 
-  @Test(arguments: [false, true])
+  #if targetEnvironment(macCatalyst)
+    @Test(.enabled(if: Bundle.main.bundleURL.pathExtension == "app", "Catalyst needs an application host to create a UIWindow"), arguments: [false, true])
+  #else
+    @Test(arguments: [false, true])
+  #endif
   func `a long subscription list builds only the rows near the screen`(inSidebar: Bool) async throws {
     let built = BuiltRows()
     let withoutData = Subreddit(name: "missing")
