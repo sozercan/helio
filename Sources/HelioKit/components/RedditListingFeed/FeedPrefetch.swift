@@ -11,6 +11,14 @@ final class FeedPrefetch {
     let sort: SubListingSortOption
     let limit: Int
     let showAll: Bool
+
+    init(account: RedditCredential.AuthorizationID?, feed: Feed, sort: SubListingSortOption, limit: Int, showAll: Bool? = nil) {
+      self.account = account
+      self.feed = feed
+      self.sort = sort
+      self.limit = limit
+      self.showAll = showAll ?? Defaults[.SubredditFeedDefSettings].showsHidden(in: feed)
+    }
   }
 
   typealias Response = PageResult<Either<PostData, CommentData>>
@@ -44,7 +52,7 @@ final class FeedPrefetch {
   func start(for dest: NavEntry, from router: Router? = nil) {
     guard case let .feed(feed) = dest.route, !dest.hasScreenState, isUnlocked(), let credential = credential(), let authorization = credential.authorizationID, feed.path(userName: credential.userName) != nil, !isInBackground() else { return }
     let settings = Defaults[.SubredditFeedDefSettings]
-    let request = Request(account: authorization, feed: feed, sort: settings.initialSort(for: feed), limit: settings.chunkLoadSize, showAll: settings.showsHidden(in: feed))
+    let request = Request(account: authorization, feed: feed, sort: settings.initialSort(for: feed), limit: settings.chunkLoadSize)
     let fetch = fetch
     early.start(request, from: router?.id) { await fetch(request, credential) }
   }
@@ -58,6 +66,10 @@ final class FeedPrefetch {
     early.cancel(openedBy: router.id) { request in
       router.fullPath.contains { $0.route == .feed(request.feed) }
     }
+  }
+
+  func isPending(_ request: Request) -> Bool {
+    early.isPending(request)
   }
 
   func take(_ request: Request) -> Task<Response, Never>? {

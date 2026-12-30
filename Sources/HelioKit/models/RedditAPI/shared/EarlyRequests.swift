@@ -36,6 +36,10 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
     }
   }
 
+  func isPending(_ request: Request) -> Bool {
+    pending[request].map { now().timeIntervalSince($0.started) < lifetime } ?? false
+  }
+
   func take(_ request: Request) -> Task<Response, Never>? {
     guard let entry = pending.removeValue(forKey: request) else { return nil }
     guard now().timeIntervalSince(entry.started) < lifetime else {

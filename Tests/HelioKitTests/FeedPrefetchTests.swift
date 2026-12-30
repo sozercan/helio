@@ -275,4 +275,34 @@ struct FeedPrefetchTests {
     await manager.reload(clearItems: true)
     #expect(opens == [true, false, false, false, false])
   }
+
+  @Test func aFeedShowsTheEarlyPageThatUsedUpTheRateLimit() async {
+    let requests = Requests()
+    let prefetch = prefetch(requests)
+    prefetch.start(for: feed("apple"), from: router)
+    let account = account
+    let resetAt = Date(timeIntervalSinceNow: 600)
+    func manager() -> FeedItemsManager {
+      FeedItemsManager(
+        sorting: request(.subreddit("apple")).sort,
+        currentCredential: { account },
+        rateLimitedUntil: { _, _ in resetAt },
+        hasEarlyPage: { prefetch.isPending(.init(account: $2.authorizationID, feed: .subreddit("apple"), sort: $0 ?? .best, limit: $1)) },
+        sleepUntil: { _ in try? await Task.sleep(for: .seconds(60)) },
+        fetchFn: { _, sorting, _, _, context in
+          let early = prefetch.take(.init(account: context.credential.authorizationID, feed: .subreddit("apple"), sort: sorting ?? .best, limit: context.limit))
+          return await early?.value.map { _ in Page(items: [.post(Post(id: "a", subreddit: "apple"))], after: "p2") } ?? .failure(.status(500))
+        },
+      )
+    }
+    let opened = manager()
+    await opened.loadIfNeeded()
+    #expect(opened.displayMode == .items)
+    #expect(opened.entities.count == 1)
+    #expect(requests.feeds == [.subreddit("apple")])
+
+    let later = manager()
+    await later.loadIfNeeded()
+    #expect(later.displayMode == .error(.reload, .rateLimited(until: resetAt)))
+  }
 }
