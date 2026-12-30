@@ -17,14 +17,18 @@ final class ListScrollState {
   var isUserScrolling = false
   private(set) var position = Position()
   private var removed: [Row] = []
-  private var aheadOfOffset: [Row] = []
+  private var aheadOfOffset: [(row: Row, exactScroll: CGFloat?)] = []
 
   func moved(to offset: CGFloat) {
     position.offset = offset
     if !isUserScrolling {
       position.jumps += 1
     }
-    for row in aheadOfOffset where row.distanceBelowTop <= scrolled(since: row.position) {
+    for (row, exactScroll) in aheadOfOffset {
+      guard let scrolled = scrolled(since: row.position), row.distanceBelowTop <= scrolled else { continue }
+      if let exactScroll, abs(scrolled - exactScroll) >= 1 {
+        continue
+      }
       row.action()
     }
     aheadOfOffset = []
@@ -36,22 +40,25 @@ final class ListScrollState {
   }
 
   func move(_ row: Row, to distanceBelowTop: CGFloat) {
-    let scrolled = scrolled(since: row.position)
-    guard scrolled > 0 else { return }
+    guard let scrolled = scrolled(since: row.position) else { return }
     let moved = row.distanceBelowTop - distanceBelowTop
+    if scrolled == 0, isUserScrolling, row.distanceBelowTop > 0, distanceBelowTop <= 0 {
+      aheadOfOffset.append((row, moved))
+    }
+    guard scrolled > 0 else { return }
     for other in removed + [row] where other.position == row.position {
       guard other.distanceBelowTop > 0, other.distanceBelowTop <= moved else { continue }
       if other.distanceBelowTop <= scrolled {
         other.action()
       } else {
-        aheadOfOffset.append(other)
+        aheadOfOffset.append((other, nil))
       }
     }
     removed.removeAll { $0.position == row.position }
   }
 
-  private func scrolled(since position: Position) -> CGFloat {
-    position.jumps == self.position.jumps ? self.position.offset - position.offset : 0
+  private func scrolled(since position: Position) -> CGFloat? {
+    position.jumps == self.position.jumps ? self.position.offset - position.offset : nil
   }
 }
 
