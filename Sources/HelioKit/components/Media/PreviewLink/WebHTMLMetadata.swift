@@ -253,8 +253,7 @@ enum WebHTMLMetadata {
   private static func parseAllMetaAttributes(in html: String) -> [[String: String]] {
     var results: [[String: String]] = []
     guard let tagRegex = try? NSRegularExpression(pattern: #"(?is)<(?:[^>"']|"[^"]*"|'[^']*')*>"#),
-          let metaNameRegex = try? NSRegularExpression(pattern: #"(?i)^<meta(?:\s|/|>)"#),
-          let attrRegex = try? NSRegularExpression(pattern: #"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
+          let metaNameRegex = try? NSRegularExpression(pattern: #"(?i)^<meta(?:\s|/|>)"#)
     else {
       return results
     }
@@ -264,18 +263,23 @@ enum WebHTMLMetadata {
       let tag = String(html[tagRange])
       let tagNSRange = NSRange(tag.startIndex..., in: tag)
       guard metaNameRegex.firstMatch(in: tag, range: tagNSRange) != nil else { continue }
-      var attrs: [String: String] = [:]
-      for attrMatch in attrRegex.matches(in: tag, range: tagNSRange) {
-        guard let nameRange = Range(attrMatch.range(at: 1), in: tag) else { continue }
-        let name = tag[nameRange].lowercased()
-        let valueRange = [2, 3, 4].compactMap { Range(attrMatch.range(at: $0), in: tag) }.first
-        if let valueRange {
-          attrs[name] = String(tag[valueRange])
-        }
-      }
-      results.append(attrs)
+      results.append(attributes(ofTag: tag))
     }
     return results
+  }
+
+  private static let attribute = try? NSRegularExpression(pattern: #"(?is)([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"#)
+
+  static func attributes(ofTag tag: String) -> [String: String] {
+    var attributes: [String: String] = [:]
+    for match in attribute?.matches(in: tag, range: NSRange(tag.startIndex..., in: tag)) ?? [] {
+      guard let nameRange = Range(match.range(at: 1), in: tag) else { continue }
+      let valueRange = [2, 3, 4].compactMap { Range(match.range(at: $0), in: tag) }.first
+      if let valueRange {
+        attributes[tag[nameRange].lowercased()] = String(tag[valueRange])
+      }
+    }
+    return attributes
   }
 
   private static func parseMetaTags(in html: String) -> [String: String] {
