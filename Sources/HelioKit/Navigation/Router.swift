@@ -326,8 +326,12 @@ class Router {
       }
     }
     set {
-      if newValue != compactPath {
-        fullPath = newValue.map(\.dest)
+      guard newValue != compactPath else { return }
+      let path = newValue.map(\.dest)
+      if entries.isEmpty, !parkedPost.isEmpty, !path.isEmpty {
+        parkedPost = path
+      } else {
+        fullPath = path
       }
     }
   }

@@ -12,6 +12,31 @@ struct DuoReadingTests {
   private let other = NavEntry.post(Post(id: "def", subreddit: "example"))
 
   #if !targetEnvironment(macCatalyst)
+    @Test func quotationFollowsTheAppTextSizeWhileOpen() async throws {
+      func passage(_ size: DynamicTypeSize) -> some View {
+        VStack { Quotation(text: "A passage to quote", quote: .constant(nil)) }
+          .environment(\.contentTypeSize, size)
+      }
+      func findPassage(_ view: UIView) -> UITextView? {
+        view as? UITextView ?? view.subviews.lazy.compactMap(findPassage).first
+      }
+      let host = UIHostingController(rootView: passage(.large))
+      let window = UIWindow(frame: frame)
+      window.rootViewController = host
+      window.isHidden = false
+      defer { window.isHidden = true }
+      window.layoutIfNeeded()
+      try await Task.sleep(for: .milliseconds(100))
+      let text = try #require(findPassage(host.view))
+      let before = try #require(text.font?.pointSize)
+      host.rootView = passage(.accessibility1)
+      window.layoutIfNeeded()
+      try await Task.sleep(for: .milliseconds(100))
+      let after = try #require(findPassage(host.view)?.font?.pointSize)
+      #expect(after > before)
+      #expect(after == ContentTextScale.size(17, dynamicTypeSize: .accessibility1))
+    }
+
     @Test func profileAndActivityUseOppositePanesAndOneFeed() async throws {
       let user = try User(data: JSONDecoder().decode(UserData.self, from: Data(#"{"name":"Placeholder_User","id":"abc","link_karma":12,"comment_karma":34}"#.utf8)))
       let nav = Nav(activeTab: .me)
@@ -238,6 +263,30 @@ struct DuoReadingTests {
     #expect(router.postColumn.isEmpty)
   }
 
+  @Test func backKeepsThePinBesideCommunitiesUntilTheLastPop() {
+    let router = Router(id: "test")
+    router.usesDuoPanes = true
+    router.showsPostBesideFeed = true
+    router.fullPath = [feed, post]
+    router.pinsPost = true
+    let state = post.state(in: router)
+    router.feedPanePath = []
+    router.open(other, from: .post)
+    router.goBack()
+    #expect(router.feedPanePath.isEmpty)
+    #expect(router.postColumn == [post])
+    #expect(router.pinsPost)
+    #expect(router.postColumn.first?.state(in: router) === state)
+    router.open(other, from: .post)
+    router.compactPath.removeLast()
+    #expect(router.compactPath.map(\.column) == [.post])
+    #expect(router.pinsPost)
+    router.goBack()
+    #expect(router.postColumn.isEmpty)
+    #expect(!router.pinsPost)
+    #expect(!router.canGoBack)
+  }
+
   @Test func foldingIntoTheActiveFeedRestoresTheSameThreadWhenReopened() throws {
     let router = Router(id: "test")
     let open = SplitLayout(sizeClass: .regular, frame: frame, division: book)
@@ -265,10 +314,22 @@ struct DuoReadingTests {
     #expect(discussion.state(for: first).postPresentation.showSpoiler)
   }
 
-  @Test func zoomStaysOnTheSamePartOfThePhoto() {
+  @Test func zoomKeepsTheCanvasAnchorWithoutImageDimensions() {
     let anchor = ZoomAnchor(viewport: CGRect(x: 400, y: 100, width: 400, height: 600), content: CGSize(width: 800, height: 1200))
     let offset = anchor.offset(viewport: CGSize(width: 800, height: 300), content: CGSize(width: 1600, height: 600))
     #expect(offset == CGPoint(x: 800, y: 50))
+  }
+
+  @Test func zoomFollowsThePhotoWhenLetterboxingChangesSides() {
+    let portrait = CGRect(x: 400, y: 100, width: 400, height: 600)
+    let landscape = CGRect(x: 550, y: 0, width: 800, height: 300)
+    let tallCanvas = CGSize(width: 800, height: 1200)
+    let wideCanvas = CGSize(width: 1600, height: 600)
+    let anchor = ZoomAnchor(viewport: portrait, content: tallCanvas, imageSize: .square)
+    #expect(anchor.center == CGPoint(x: 0.75, y: 0.25))
+    #expect(anchor.offset(viewport: landscape.size, content: wideCanvas) == landscape.origin)
+    let reversed = ZoomAnchor(viewport: landscape, content: wideCanvas, imageSize: .square)
+    #expect(reversed.offset(viewport: portrait.size, content: tallCanvas) == portrait.origin)
   }
 
   @Test func quoteReplacesSelectedCharactersAndLeavesTheCursorOutsideTheQuote() {

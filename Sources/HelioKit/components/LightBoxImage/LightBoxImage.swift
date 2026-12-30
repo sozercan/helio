@@ -205,7 +205,7 @@ struct LightBoxImage: View {
     DuoPair(enabled: paired) { split in
       viewer
         .clipped()
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: closeEdge == .leading ? .topTrailing : .topLeading) {
           if canSplit, showOverlay {
             Button(split == nil ? "Post and Comments" : "Full Screen", systemImage: split == nil ? "rectangle.split.2x1" : "arrow.up.left.and.arrow.down.right") {
               prefersDiscussion = split == nil

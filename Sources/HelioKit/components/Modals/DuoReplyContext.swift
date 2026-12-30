@@ -120,6 +120,7 @@ struct Quotation: View {
 private struct SelectablePassage: UIViewRepresentable {
   let text: String
   @Binding var selection: String
+  @Environment(\.contentTypeSize) private var contentTypeSize
 
   func makeCoordinator() -> Coordinator {
     Coordinator(selection: $selection)
@@ -132,13 +133,15 @@ private struct SelectablePassage: UIViewRepresentable {
     view.backgroundColor = .clear
     view.textContainerInset = .zero
     view.textContainer.lineFragmentPadding = 0
-    view.font = .preferredFont(forTextStyle: .body)
-    view.adjustsFontForContentSizeCategory = true
     view.delegate = context.coordinator
     return view
   }
 
   func updateUIView(_ view: UITextView, context: Context) {
+    let font = ContentTextScale.font(ofSize: 17, dynamicTypeSize: contentTypeSize)
+    if view.font != font {
+      view.font = font
+    }
     if view.text != text {
       view.text = text
     }

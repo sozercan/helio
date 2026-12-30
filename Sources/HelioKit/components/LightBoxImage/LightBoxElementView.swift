@@ -12,11 +12,13 @@ struct LightBoxElementView: View {
   var liveText: LightBoxLiveText?
   var gifScrubber: GIFScrubber?
   @Binding var isZoomed: Bool
+  @State private var measuredSize: MediaSize?
   var body: some View {
-    ZoomableScrollView(onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {
+    ZoomableScrollView(imageSize: el.size ?? measuredSize, onTap: onTap, onSwipe: onSwipe, onHold: onHold, isZoomed: $isZoomed) {
       URLImage(url: el.url, doLiveText: doLiveText, showOverlay: showOverlay, posterURL: el.posterURL, videoURL: el.videoURL, mediaSize: el.size, previewURLs: el.previewURLs, gifScrubber: gifScrubber, keepsInMemory: false)
         .environment(\.lightBoxLiveText, liveText)
         .scaledToFit()
+        .onGeometryChange(for: MediaSize?.self) { el.size == nil ? MediaSize($0.size) : nil } action: { measuredSize = $0 }
     }
     .modifier(LightBoxImageAccessibility(label: label ?? String(localized: "Image"), keepsLiveText: doLiveText))
     .id(el.id)
