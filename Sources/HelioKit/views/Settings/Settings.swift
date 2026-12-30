@@ -13,36 +13,41 @@ struct Settings: View {
   @FocusState private var searchFocused: Bool
   @State private var selected: SettingsSearchResult?
 
-  private var hinge: CGRect? {
-    guard let divider = metrics.divisionFrame, divider.height > divider.width,
-          divider.minX > metrics.contentFrame.minX, divider.maxX < metrics.contentFrame.maxX else { return nil }
-    return divider
+  private var paired: Bool {
+    DuoDivision(frame: metrics.contentFrame, division: metrics.divisionFrame, active: metrics.divisionActive) != nil
   }
 
   private var wide: Bool {
-    hinge != nil || (metrics.isWide && metrics.contentFrame.width >= 700)
+    paired || (metrics.isWide && metrics.contentFrame.width >= 700)
+  }
+
+  private var categories: some View {
+    NavigationStack {
+      directory
+        .listStyle(.sidebar)
+        .paneSearchable(text: $query, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
+        .ignoresPaneHingeInsets()
+    }
+  }
+
+  private var panel: some View {
+    NavigationStack(path: $router.settingsDetailPath) {
+      destination(router.settingsCategory)
+        .id(router.settingsCategory)
+        .navigationDestination(for: NavEntry.self, destination: destination)
+    }
+    .columnContentWidth()
   }
 
   var body: some View {
     Group {
-      if wide {
+      if paired {
+        DuoPair { _ in categories } second: { _ in panel }
+      } else if wide {
         HStack(spacing: 0) {
-          NavigationStack {
-            directory
-              .listStyle(.sidebar)
-              .paneSearchable(text: $query, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search settings")
-              .ignoresPaneHingeInsets()
-          }
-          .environment(\.paneHingeEdges, hinge == nil ? [] : .trailing)
-          .frame(width: hinge.map { $0.minX - metrics.contentFrame.minX } ?? min(320, max(250, metrics.contentFrame.width * 0.32)))
-          Divider().frame(width: hinge?.width ?? 1)
-          NavigationStack(path: $router.settingsDetailPath) {
-            destination(router.settingsCategory)
-              .id(router.settingsCategory)
-              .navigationDestination(for: NavEntry.self, destination: destination)
-          }
-          .environment(\.paneHingeEdges, hinge == nil ? [] : .leading)
-          .columnContentWidth()
+          categories.frame(width: min(320, max(250, metrics.contentFrame.width * 0.32)))
+          Divider()
+          panel
         }
       } else {
         NavigationStack(path: $router.fullPath) {

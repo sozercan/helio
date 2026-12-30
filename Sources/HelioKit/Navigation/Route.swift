@@ -95,6 +95,13 @@ enum Route: Hashable, Sendable {
     }
   }
 
+  var ownsDuoPanes: Bool {
+    switch self {
+    case .user, .subredditInfo, .multiInfo: true
+    default: false
+    }
+  }
+
   var post: PostRef? {
     guard case let .post(ref) = self else { return nil }
     return ref

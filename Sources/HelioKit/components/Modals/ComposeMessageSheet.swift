@@ -13,6 +13,8 @@ struct ComposeMessageSheet: View {
   @State private var recipient = ""
   @State private var subject = ""
   @State private var text = ""
+  @State private var quote: String?
+  @State private var preview = false
   @State private var sending = false
   @State private var account: ScreenAccount?
   @State private var error: String?
@@ -48,6 +50,48 @@ struct ComposeMessageSheet: View {
   }
 
   var body: some View {
+    DuoComposer { paired in
+      editor(paired: paired)
+    } companion: {
+      VStack(spacing: 12) {
+        if isReply {
+          Picker("Show", selection: $preview) {
+            Text("Original").tag(false)
+            Text("Live Preview").tag(true)
+          }.pickerStyle(.segmented)
+        } else {
+          Text("Live Preview").font(.headline)
+        }
+        ScrollView {
+          VStack(alignment: .leading, spacing: 12) {
+            if case let .reply(message) = mode, !preview {
+              Text(message.data?.subject ?? String(localized: "Message")).font(.headline)
+              if let author = message.data?.author {
+                Text("u/\(author)").foregroundStyle(.secondary)
+              }
+              Quotation(text: message.data?.body?.quotationText ?? "", quote: $quote)
+            } else {
+              if !subject.isEmpty {
+                Text(subject).font(.headline)
+              }
+              DraftPreview(text: text)
+            }
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+      .padding()
+      .disabled(sending)
+    }
+    .interactiveDismissDisabled(sending || !text.isEmpty)
+    .coversWindow()
+    .onAppear {
+      if case let .new(initial) = mode, recipient.isEmpty {
+        recipient = initial
+      }
+    }
+  }
+
+  private func editor(paired: Bool) -> some View {
     NavigationStack {
       Form {
         account?.label
@@ -60,21 +104,22 @@ struct ComposeMessageSheet: View {
             TextField("Subject", text: $subject)
           }
         case let .reply(message):
-          Section("Replying to") {
-            VStack(alignment: .leading, spacing: 4) {
-              Text(message.data?.subject ?? String(localized: "Message")).fontWeight(.semibold)
-              if let author = message.data?.author {
-                Text("u/\(author)").font(.caption)
+          if !paired {
+            Section("Replying to") {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(message.data?.subject ?? String(localized: "Message")).fontWeight(.semibold)
+                if let author = message.data?.author {
+                  Text("u/\(author)").font(.caption)
+                }
+                Text((message.data?.body ?? "").inline)
+                  .foregroundStyle(.secondary)
               }
-              Text((message.data?.body ?? "").inline)
-                .foregroundStyle(.secondary)
             }
           }
         }
         Section {
-          TextEditor(text: $text)
+          MDEditor(text: $text, quote: $quote)
             .frame(minHeight: 180)
-            .accessibilityLabel("Message")
         }
         if let error {
           Section {
@@ -102,13 +147,6 @@ struct ComposeMessageSheet: View {
             .disabled(account?.credential == nil || !canSend)
           }
         }
-      }
-      .interactiveDismissDisabled(sending || !text.isEmpty)
-    }
-    .coversWindow()
-    .onAppear {
-      if case let .new(initial) = mode, recipient.isEmpty {
-        recipient = initial
       }
     }
   }

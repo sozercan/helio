@@ -17,12 +17,6 @@ final class CommandTargets {
     var reply: (() -> Void)?
     var vote: ((RedditAPI.VoteAction) async -> Bool)?
     var actions: [ScreenAction] = []
-
-    func revealing(with proxy: ScrollViewProxy) -> Target {
-      var target = self
-      target.reveal = { post in withAnimation { proxy.scrollTo(post.id) } }
-      return target
-    }
   }
 
   private(set) var targets: [(id: UUID, target: Target)] = []
@@ -30,6 +24,12 @@ final class CommandTargets {
   @ObservationIgnored var searchFocusPending = false
 
   private var postsFeed: (id: UUID, target: Target)?
+
+  func revealAction(for post: Post) -> (() -> Void)? {
+    guard let feed = postsFeed, targets.contains(where: { $0.id == feed.id }),
+          let reveal = feed.target.reveal, feed.target.posts?().contains(where: { $0.identity == post.identity }) == true else { return nil }
+    return { reveal(post) }
+  }
 
   func register(_ target: Target) -> UUID {
     let id = UUID()
@@ -172,7 +172,11 @@ final class CommandTargets {
   }
 
   static func feedPostID(in router: Router) -> String? {
-    guard let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop.route), let post = router.postColumn.first?.route.post,
+    if router.usesDuoPanes, router.paneRootIndex != nil {
+      return nil
+    }
+    guard !router.foldedIntoFeed, !router.pinsPost,
+          let feedTop = router.feedPath.last ?? router.fullPath.first, listsPosts(feedTop.route), let post = router.postColumn.first?.route.post,
           router.showsPostBesideFeed || router.postPath.isEmpty else { return nil }
     return post.id.bareID
   }
@@ -242,11 +246,5 @@ extension View {
 
   func commandTarget(_ target: CommandTargets.Target?, updatingWith key: some Equatable) -> some View {
     modifier(CommandTargetModifier(target: target, key: key))
-  }
-
-  func feedCommandTarget(_ target: CommandTargets.Target) -> some View {
-    ScrollViewReader { proxy in
-      commandTarget(target.revealing(with: proxy))
-    }
   }
 }

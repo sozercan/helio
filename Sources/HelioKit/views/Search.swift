@@ -136,102 +136,99 @@ struct Search: View {
   }
 
   var body: some View {
-    NavigationStack(path: $router.fullPath) {
-      List {
-        Group {
-          Section {
-            Picker("Search for", selection: $query.type.animation(.interactiveSpring())) {
-              ForEach(SearchType.allCases, id: \.self) { type in
-                Text(type.title).tag(type)
-              }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .id("options")
-            if query.type == .post {
-              SearchSortMenu(sorting: $query.sorting)
+    List {
+      PaneSearchRow(text: $query.text, isPresented: $searchPresented, focused: $searchFocused, prompt: "Search Reddit")
+      Group {
+        Section {
+          Picker("Search for", selection: $query.type.animation(.interactiveSpring())) {
+            ForEach(SearchType.allCases, id: \.self) { type in
+              Text(type.title).tag(type)
             }
           }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+          .id("options")
+          if query.type == .post {
+            SearchSortMenu(sorting: $query.sorting)
+          }
+        }
 
-          if query.trimmed.isEmpty {
-            let favorites = searchHistory.filter(\.isFavorite)
-            let recents = searchHistory.filter { !$0.isFavorite }
-            if !favorites.isEmpty {
-              Section("Favorite searches") {
-                ForEach(favorites) { historyRow($0) }
-              }
+        if query.trimmed.isEmpty {
+          let favorites = searchHistory.filter(\.isFavorite)
+          let recents = searchHistory.filter { !$0.isFavorite }
+          if !favorites.isEmpty {
+            Section("Favorite searches") {
+              ForEach(favorites) { historyRow($0) }
             }
-            if !recents.isEmpty {
-              Section {
-                ForEach(recents) { historyRow($0) }
-              } header: {
-                HStack {
-                  Text("Recent searches")
-                  Spacer()
-                  Button("Clear") {
-                    withAnimation { searchHistory.removeAll { !$0.isFavorite } }
-                  }
-                  .font(.subheadline)
+          }
+          if !recents.isEmpty {
+            Section {
+              ForEach(recents) { historyRow($0) }
+            } header: {
+              HStack {
+                Text("Recent searches")
+                Spacer()
+                Button("Clear") {
+                  withAnimation { searchHistory.removeAll { !$0.isFavorite } }
                 }
-              }
-            }
-          } else {
-            let suggestions = SearchHistory.suggestions(for: query.text, in: searchHistory)
-            if !suggestions.isEmpty {
-              Section {
-                ForEach(suggestions) { historyRow($0) }
+                .font(.subheadline)
               }
             }
           }
+        } else {
+          let suggestions = SearchHistory.suggestions(for: query.text, in: searchHistory)
+          if !suggestions.isEmpty {
+            Section {
+              ForEach(suggestions) { historyRow($0) }
+            }
+          }
+        }
 
-          if !query.trimmed.isEmpty {
-            Section { results }
-          }
-        }
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-      }
-      .themedListBG(theme.lists.bg)
-      .listStyle(.plain)
-      .modifier(DropsFilteredPosts(manager: search.manager))
-      .tracksRowsScrolledPast()
-      .attachViewControllerToRouter(tabID: .search)
-      .injectInTabDestinations(.tab(.search))
-      .scrollDismissesKeyboard(.automatic)
-      .searchable(text: $query.text, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
-      .searchFocused($searchFocused)
-      .autocorrectionDisabled(true)
-      .textInputAutocapitalization(.none)
-      .refreshable { await search.run(query, trigger: .refresh)?.value }
-      .onSubmit(of: .search) {
-        rememberSearch()
-        search.run(query, trigger: .submit)
-      }
-      .navigationTitle("Search")
-      .readableWidth()
-      .relayoutPosts({ search.posts }, contentWidth: contentWidth, theme: theme)
-      .onChange(of: PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap), initial: true) { search.manager.surface = $1 }
-      .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
-      .onChange(of: feedDefSettings.preferredSearchSort) { _, value in query.sorting = value }
-      .onChange(of: query) { search.run(query) }
-      .onAppear {
-        if !searchViewLoaded {
-          searchViewLoaded = true
-          presentSearchField()
-        }
-        if commandTargets.takeSearchFocusRequest() {
-          presentSearchField()
+        if !query.trimmed.isEmpty {
+          Section { results }
         }
       }
-      .commandTarget(CommandTargets.Target(kind: .search, place: .tab(.search), refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
-      .onChange(of: nav.searchFocusRequest) {
+      .listRowSeparator(.hidden)
+      .listRowBackground(Color.clear)
+      .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+    }
+    .themedListBG(theme.lists.bg)
+    .listStyle(.plain)
+    .modifier(DropsFilteredPosts(manager: search.manager))
+    .tracksRowsScrolledPast()
+    .attachViewControllerToRouter(tabID: .search)
+    .scrollDismissesKeyboard(.automatic)
+    .paneSearchable(text: $query.text, isPresented: $searchPresented, focused: $searchFocused, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Reddit")
+    .autocorrectionDisabled(true)
+    .textInputAutocapitalization(.none)
+    .refreshable { await search.run(query, trigger: .refresh)?.value }
+    .onSubmit(of: .search) {
+      rememberSearch()
+      search.run(query, trigger: .submit)
+    }
+    .navigationTitle("Search")
+    .readableWidth()
+    .relayoutPosts({ search.posts }, contentWidth: contentWidth, theme: theme)
+    .onChange(of: PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap), initial: true) { search.manager.surface = $1 }
+    .onChange(of: feedDefSettings.chunkLoadSize, initial: true) { search.manager.chunkSize = feedDefSettings.chunkLoadSize }
+    .onChange(of: feedDefSettings.preferredSearchSort) { _, value in query.sorting = value }
+    .onChange(of: query) { search.run(query) }
+    .onAppear {
+      if !searchViewLoaded {
+        searchViewLoaded = true
         presentSearchField()
       }
-      .onChange(of: nav.activeTab) { _, tab in
-        if tab == .search, query.trimmed.isEmpty, router.fullPath.isEmpty {
-          presentSearchField()
-        }
+      if commandTargets.takeSearchFocusRequest() {
+        presentSearchField()
+      }
+    }
+    .commandTarget(CommandTargets.Target(kind: .search, place: .tab(.search), refresh: query.trimmed.isEmpty ? nil : { search.run(query, trigger: .refresh) }, focusSearch: { presentSearchField() }), updatingWith: query.trimmed.isEmpty)
+    .onChange(of: nav.searchFocusRequest) {
+      presentSearchField()
+    }
+    .onChange(of: nav.activeTab) { _, tab in
+      if tab == .search, query.trimmed.isEmpty, router.fullPath.isEmpty {
+        presentSearchField()
       }
     }
   }

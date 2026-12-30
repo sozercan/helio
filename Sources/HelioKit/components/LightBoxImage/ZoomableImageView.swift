@@ -1,6 +1,56 @@
+import AVFoundation
 import Foundation
 import SwiftUI
 import UIKit
+
+struct ZoomAnchor {
+  let center: CGPoint
+  let imageSize: MediaSize?
+
+  private static func imageFrame(_ image: MediaSize?, in content: CGSize) -> CGRect {
+    let canvas = CGRect(origin: .zero, size: content)
+    guard let image, !canvas.isEmpty else { return canvas }
+    return AVMakeRect(aspectRatio: image.cgSize, insideRect: canvas)
+  }
+
+  init(viewport: CGRect, content: CGSize, imageSize: MediaSize? = nil) {
+    self.imageSize = imageSize
+    let frame = Self.imageFrame(imageSize, in: content)
+    center = CGPoint(x: (viewport.midX - frame.minX) / max(1, frame.width), y: (viewport.midY - frame.minY) / max(1, frame.height))
+  }
+
+  func offset(viewport: CGSize, content: CGSize) -> CGPoint {
+    let frame = Self.imageFrame(imageSize, in: content)
+    let x = frame.minX + center.x * frame.width - viewport.width / 2
+    let y = frame.minY + center.y * frame.height - viewport.height / 2
+    return CGPoint(x: max(0, min(content.width - viewport.width, x)), y: max(0, min(content.height - viewport.height, y)))
+  }
+}
+
+private final class ResizingZoomView: UIScrollView {
+  weak var hosted: UIView?
+  var imageSize: MediaSize?
+  private var lastBounds = CGRect.zero
+  private var lastContent = CGSize.zero
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard let hosted, !bounds.isEmpty else { return }
+    if bounds.size != lastBounds.size {
+      let anchor = ZoomAnchor(viewport: lastBounds, content: lastContent, imageSize: imageSize)
+      let scale = zoomScale
+      let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+      hosted.bounds.size = bounds.size
+      hosted.center = CGPoint(x: size.width / 2, y: size.height / 2)
+      contentSize = size
+      if scale > minimumZoomScale, !lastBounds.isEmpty {
+        contentOffset = anchor.offset(viewport: bounds.size, content: size)
+      }
+    }
+    lastBounds = bounds
+    lastContent = contentSize
+  }
+}
 
 struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   static var doubleTapZoomScale: CGFloat {
@@ -28,12 +78,14 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   }
 
   private var content: Content
+  private let imageSize: MediaSize?
   private var onTap: (() -> Void)?
   private var onSwipe: ((Int) -> Void)?
   private var onHold: ((LightBoxScrub) -> Void)?
   @Binding var isZoomed: Bool
 
-  init(onTap: (() -> Void)? = nil, onSwipe: ((Int) -> Void)? = nil, onHold: ((LightBoxScrub) -> Void)? = nil, isZoomed: Binding<Bool>, @ViewBuilder content: () -> Content) {
+  init(imageSize: MediaSize? = nil, onTap: (() -> Void)? = nil, onSwipe: ((Int) -> Void)? = nil, onHold: ((LightBoxScrub) -> Void)? = nil, isZoomed: Binding<Bool>, @ViewBuilder content: () -> Content) {
+    self.imageSize = imageSize
     self.content = content()
     self.onTap = onTap
     self.onSwipe = onSwipe
@@ -42,7 +94,7 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   }
 
   func makeUIView(context: Context) -> UIScrollView {
-    let scrollView = UIScrollView()
+    let scrollView = ResizingZoomView()
     scrollView.contentInsetAdjustmentBehavior = .never
     scrollView.delegate = context.coordinator
     scrollView.maximumZoomScale = 20
@@ -55,7 +107,7 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
     context.coordinator.hostingController.safeAreaRegions = []
     let hostedView = context.coordinator.hostingController.view!
     hostedView.translatesAutoresizingMaskIntoConstraints = true
-    hostedView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    scrollView.hosted = hostedView
     hostedView.frame = scrollView.bounds
     scrollView.addSubview(hostedView)
     scrollView.contentSize = hostedView.frame.size
@@ -82,6 +134,7 @@ struct ZoomableScrollView<Content: View>: UIViewRepresentable {
   }
 
   func updateUIView(_ uiView: UIScrollView, context: Context) {
+    (uiView as? ResizingZoomView)?.imageSize = imageSize
     context.coordinator.hostingController.rootView = self.content
     context.coordinator.gestures.onSwipe = onSwipe
     context.coordinator.gestures.onHold = onHold

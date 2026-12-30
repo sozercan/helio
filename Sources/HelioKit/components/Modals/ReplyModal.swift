@@ -26,7 +26,7 @@ struct ReplyModalComment: View {
   }
 
   var body: some View {
-    ReplyModal(draftKey: comment.fullname, account: account, action: action) {
+    ReplyModal(draftKey: comment.fullname, account: account, action: action, context: .comment(comment)) {
       VStack {
         if let commentHelioData = comment.helioData {
           CommentLink(indentLines: 0, comment: comment, commentHelioData: commentHelioData, hasReplies: commentHelioData.thread?.replies(to: comment).isEmpty == false)
@@ -45,7 +45,7 @@ struct ReplyModalPost: View {
   }
 
   var body: some View {
-    ReplyModal(draftKey: post.data?.name ?? "", account: account, action: action) {
+    ReplyModal(draftKey: post.data?.name ?? "", account: account, action: action, context: .post(post)) {
       EmptyView()
     }
   }
@@ -72,8 +72,11 @@ struct ReplyModal<Content: View>: View {
   @Environment(\.useTheme) private var selectedTheme
   @State private var account: ScreenAccount?
   @State private var offerRecovery = false
+  @State private var quote: String?
+  private let context: ReplyModalInstance.Target?
 
-  init(title: String = String(localized: "Replying"), loadingLabel: String = String(localized: "Commenting..."), submitBtnLabel: String = String(localized: "Send"), draftKey: String, account: ScreenAccount?, action: @escaping (String, RedditCredential) async -> RedditAPI.CommentWriteResult, text: String? = nil, content: (() -> Content)?) {
+  init(title: String = String(localized: "Replying"), loadingLabel: String = String(localized: "Commenting..."), submitBtnLabel: String = String(localized: "Send"), draftKey: String, account: ScreenAccount?, action: @escaping (String, RedditCredential) async -> RedditAPI.CommentWriteResult, text: String? = nil, context: ReplyModalInstance.Target? = nil, content: (() -> Content)?) {
+    self.context = context
     self.title = title
     self.loadingLabel = loadingLabel
     self.submitBtnLabel = submitBtnLabel
@@ -152,6 +155,46 @@ struct ReplyModal<Content: View>: View {
   }
 
   var body: some View {
+    DuoComposer(enabled: context != nil, editor: editor) {
+      if let context {
+        DuoReplyContext(target: context, text: replyText, quote: $quote)
+          .disabled(loading)
+      }
+    }
+    .interactiveDismissDisabled(loading)
+    .coversWindow()
+    .if(!selectedTheme.general.modalsBG.blurry) { $0.presentationBackground(selectedTheme.general.modalsBG.color()) }
+    .presentationDetents([.large, .fraction(0.75), .medium, collapsedPresentation], selection: $selection)
+    .presentationBackgroundInteraction(.enabled)
+    .presentationDragIndicator(.hidden)
+    .task(id: replyText) {
+      try? await Task.sleep(for: .milliseconds(500))
+      guard !Task.isCancelled, !discardDraft, let currentDraft, !currentDraft.isDeleted else { return }
+      currentDraft.replyText = replyText
+      await viewContext.perform(schedule: .enqueued) {
+        try? viewContext.save()
+      }
+    }
+    .onDisappear {
+      guard !discardDraft, let currentDraft, !currentDraft.isDeleted else { return }
+      let text = replyText
+      Task {
+        await viewContext.perform(schedule: .enqueued) {
+          guard !currentDraft.isDeleted else { return }
+          if text.isEmpty || text == initialText {
+            viewContext.delete(currentDraft)
+          } else {
+            currentDraft.replyText = text
+          }
+          try? viewContext.save()
+        }
+      }
+    }
+    .onAppear { loadDraft() }
+    .recoverLegacyDraft(isPresented: $offerRecovery) { recoverDraft() }
+  }
+
+  private func editor(paired: Bool) -> some View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 12) {
@@ -173,7 +216,7 @@ struct ReplyModal<Content: View>: View {
           }
           VStack(alignment: .leading) {
             account?.label
-            MDEditor(text: $replyText)
+            MDEditor(text: $replyText, quote: $quote)
           }
           .padding(.horizontal, 12)
           .padding(.vertical, 8)
@@ -194,7 +237,7 @@ struct ReplyModal<Content: View>: View {
               },
           )
 
-          if let content {
+          if !paired, let content {
             content()
           }
         }
@@ -213,31 +256,6 @@ struct ReplyModal<Content: View>: View {
         .padding(.bottom, 8),
         alignment: .bottom,
       )
-      .task(id: replyText) {
-        try? await Task.sleep(for: .milliseconds(500))
-        guard !Task.isCancelled, !discardDraft, let currentDraft, !currentDraft.isDeleted else { return }
-        currentDraft.replyText = replyText
-        await viewContext.perform(schedule: .enqueued) {
-          try? viewContext.save()
-        }
-      }
-      .onDisappear {
-        guard !discardDraft, let currentDraft, !currentDraft.isDeleted else { return }
-        let text = replyText
-        Task {
-          await viewContext.perform(schedule: .enqueued) {
-            guard !currentDraft.isDeleted else { return }
-            if text.isEmpty || text == initialText {
-              viewContext.delete(currentDraft)
-            } else {
-              currentDraft.replyText = text
-            }
-            try? viewContext.save()
-          }
-        }
-      }
-      .onAppear { loadDraft() }
-      .recoverLegacyDraft(isPresented: $offerRecovery) { recoverDraft() }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(role: .close) {
@@ -274,11 +292,5 @@ struct ReplyModal<Content: View>: View {
       .navigationBarTitleDisplayMode(.inline)
       .navigationTitle(title)
     }
-    .interactiveDismissDisabled(loading)
-    .coversWindow()
-    .if(!selectedTheme.general.modalsBG.blurry) { $0.presentationBackground(selectedTheme.general.modalsBG.color()) }
-    .presentationDetents([.large, .fraction(0.75), .medium, collapsedPresentation], selection: $selection)
-    .presentationBackgroundInteraction(.enabled)
-    .presentationDragIndicator(.hidden)
   }
 }

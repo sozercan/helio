@@ -13,7 +13,7 @@ struct WebPageScreen: View {
   }
 
   private var showsBesideFeed: Bool {
-    navPlace == .posts(.post) && nav[.posts].showsPostBesideFeed
+    nav[navPlace.tab].pairedTab != nil || (navPlace == .posts(.post) && nav[.posts].showsPostBesideFeed)
   }
 
   init(url: URL, state: ScreenState) {

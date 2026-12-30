@@ -152,6 +152,7 @@ struct CrosspostSheet: View {
   @State private var title = ""
   @State private var nsfw = false
   @State private var spoiler = false
+  @State private var rulesFor: String?
   @State private var sending = false
   @State private var error: String?
 
@@ -160,6 +161,39 @@ struct CrosspostSheet: View {
   }
 
   var body: some View {
+    DuoComposer { _ in
+      editor
+    } companion: {
+      PostCompanion(subreddit: target, account: account, rulesFor: $rulesFor, original: true) {
+        List {
+          if let data = post.helioData {
+            PostContent(post: post, helioData: data, recordReadHistory: false, presentation: originalPresentation)
+              .listRowSeparator(.hidden)
+          } else {
+            Text(post.data?.title ?? title)
+          }
+        }
+        .listStyle(.plain)
+        .environment(\.screenAccount, account)
+        .columnContentWidth()
+      }
+    }
+    .interactiveDismissDisabled(sending)
+    .coversWindow()
+    .onChange(of: target) { rulesFor = nil }
+    .onAppear {
+      if title.isEmpty {
+        title = post.data?.title ?? ""
+        let sensitivity = post.data?.sensitivity ?? []
+        nsfw = sensitivity.contains(.nsfw)
+        spoiler = sensitivity.contains(.spoiler)
+      }
+    }
+  }
+
+  @State private var originalPresentation = PostPresentation()
+
+  private var editor: some View {
     NavigationStack {
       Form {
         Section {
@@ -179,7 +213,6 @@ struct CrosspostSheet: View {
         }
       }
       .disabled(sending)
-      .interactiveDismissDisabled(sending)
       .navigationTitle("Crosspost")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -195,15 +228,6 @@ struct CrosspostSheet: View {
               .disabled(target.isEmpty || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
           }
         }
-      }
-    }
-    .coversWindow()
-    .onAppear {
-      if title.isEmpty {
-        title = post.data?.title ?? ""
-        let sensitivity = post.data?.sensitivity ?? []
-        nsfw = sensitivity.contains(.nsfw)
-        spoiler = sensitivity.contains(.spoiler)
       }
     }
   }

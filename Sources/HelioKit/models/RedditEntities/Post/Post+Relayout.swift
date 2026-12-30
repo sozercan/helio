@@ -148,7 +148,7 @@ private struct RelayoutPostsModifier: ViewModifier {
   @Environment(\.windowMetrics) private var windowMetrics
 
   func body(content: Content) -> some View {
-    let surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap, secondary: secondary)
+    let surface = PostSurface(width: contentWidth, windowHeight: windowMetrics.size.height, displayScale: windowMetrics.displayScale, capsMediaHeight: postLinkDefSettings.maxMediaHeightScreenPercentage.isCap, secondary: secondary, posture: windowMetrics.duoPosture)
     return content
       .onChange(of: dynamicTypeSize) { _, size in
         ContentTextScale.dynamicTypeSize = size
@@ -161,6 +161,9 @@ private struct RelayoutPostsModifier: ViewModifier {
       }
       .onChange(of: feedDefSettings.layouts) {
         withAnimation { posts().forEach { $0.relayout(on: surface, theme: theme) } }
+      }
+      .onChange(of: feedDefSettings.duoLayouts) {
+        posts().forEach { $0.relayout(on: surface, theme: theme) }
       }
       .onChange(of: postLinkDefSettings.compactMode.enabled) {
         withAnimation { posts().forEach { $0.relayout(on: surface, theme: theme) } }

@@ -66,6 +66,75 @@ class Router {
   var firstIsSidebarSelection = false
 
   var showsPostBesideFeed = false
+  var usesDuoPanes = false
+  var pinsPost = false
+  var activePane: Column = .post
+  private var parkedPost: [NavEntry] = []
+  private(set) var foldedIntoFeed = false
+
+  func transitionPanes(from old: SplitLayout, to new: SplitLayout) {
+    if new.showsColumns {
+      foldedIntoFeed = false
+    } else if old.usesPanes {
+      foldedIntoFeed = !new.supportsDuoSingleView && paneRootIndex == nil && activePane == .feed && !postColumn.isEmpty && !feedStack.isEmpty
+    }
+  }
+
+  private var pinnedColumn: [NavEntry] {
+    pinsPost && showsPostBesideFeed ? postColumn : []
+  }
+
+  var pairedTab: Nav.TabIdentifier?
+
+  var paneRootIndex: Int? {
+    entries.lastIndex { $0.route.ownsDuoPanes }
+  }
+
+  var paneRootPath: [NavEntry] {
+    get { paneRootIndex.map { Array(entries.prefix($0 + 1)) } ?? [] }
+    set { fullPath = newValue }
+  }
+
+  var paneDetails: [NavEntry] {
+    get { Array(entries.dropFirst(paneRootIndex.map { $0 + 1 } ?? 0)) }
+    set {
+      if newValue != paneDetails {
+        fullPath = paneRootPath + newValue
+      }
+    }
+  }
+
+  var canBrowseDirectory: Bool {
+    postColumn.isEmpty && (entries.isEmpty || (entries.count == 1 && entries.first?.route.isFeed == true))
+  }
+
+  var showsProfileShortcut: Bool {
+    switch entries.first?.route {
+    case .modQueue, .recentlyRead, .friends: true
+    default: false
+    }
+  }
+
+  private var primaryCount: Int {
+    if pairedTab != nil, let paneRootIndex {
+      return paneRootIndex + 1
+    }
+    return pairedTab == .me && showsProfileShortcut ? 1 : 0
+  }
+
+  var tabPrimaryPath: [NavEntry] {
+    get { Array(entries.prefix(primaryCount)) }
+    set { fullPath = newValue }
+  }
+
+  var tabSelection: NavEntry? {
+    entries.dropFirst(primaryCount).first
+  }
+
+  var tabDetailPath: [NavEntry] {
+    get { Array(entries.dropFirst(primaryCount + 1)) }
+    set { fullPath = entries.prefix(primaryCount + 1) + newValue }
+  }
 
   @ObservationIgnored var onFeedVisit: ((String, Bool) -> Void)?
   @ObservationIgnored var onFeedCleared: (() -> Void)?
@@ -88,8 +157,15 @@ class Router {
   }
 
   private func setPath(_ path: [NavEntry], choosing chosen: NavEntry? = nil) {
+    let oldPost = postColumn.first
+    foldedIntoFeed = false
+    parkedPost = []
     entries = path.enumerated().map { index, entry in
       entries.indices.contains(index) ? entry.keeping(entries[index]) : entry
+    }
+    if postColumn.first != oldPost {
+      pinsPost = false
+      activePane = .post
     }
     onPathChanged?()
     if entries.isEmpty != isAtRoot {
@@ -113,7 +189,7 @@ class Router {
         return
       }
       reportOpen(newValue)
-      setPath(newValue == fullPath.first ? [newValue] + path : [newValue], choosing: newValue)
+      setPath(newValue == fullPath.first ? [newValue] + path : [newValue] + pinnedColumn, choosing: newValue)
     }
   }
 
@@ -127,7 +203,7 @@ class Router {
     if next == nil {
       reportOpen(dest)
     }
-    setPath([dest] + [next].compactMap(\.self), choosing: dest)
+    setPath([dest] + (next.map { [$0] } ?? pinnedColumn), choosing: dest)
   }
 
   var path: [NavEntry] {
@@ -136,6 +212,9 @@ class Router {
   }
 
   var canGoBack: Bool {
+    if !parkedPost.isEmpty {
+      return true
+    }
     guard firstIsSidebarSelection, let first = fullPath.first else { return !fullPath.isEmpty }
     if case .setting = first.route {
       return fullPath.count > 1
@@ -144,6 +223,10 @@ class Router {
   }
 
   func goBack() {
+    if foldedIntoFeed || !parkedPost.isEmpty {
+      withAnimation { compactPath.removeLast() }
+      return
+    }
     if canGoBack {
       _ = withAnimation { self.fullPath.removeLast() }
     }
@@ -154,6 +237,10 @@ class Router {
   }
 
   func openAdjacentPost(_ dest: NavEntry) {
+    if pinsPost, showsPostBesideFeed {
+      open(dest, from: .feed)
+      return
+    }
     guard !fullPath.isEmpty else {
       navigateTo(dest)
       return
@@ -169,12 +256,43 @@ class Router {
   }
 
   func open(_ dest: NavEntry, from column: Column) {
+    if usesDuoPanes, dest.route.ownsDuoPanes {
+      activePane = .post
+      navigateTo(dest)
+      return
+    }
+    if usesDuoPanes, column == .feed, paneRootIndex != nil {
+      reportOpen(dest)
+      setPath(paneRootPath + [dest], choosing: dest)
+      return
+    }
+    if foldedIntoFeed {
+      reportOpen(dest)
+      setPath(feedStack + [dest], choosing: dest)
+      return
+    }
+    if column == .post, entries.isEmpty, !parkedPost.isEmpty {
+      reportOpen(dest)
+      parkedPost.append(dest)
+      return
+    }
+    if column == .feed, pairedTab != nil {
+      reportOpen(dest)
+      setPath(tabPrimaryPath + [dest], choosing: dest)
+      return
+    }
     guard column == .feed, showsPostBesideFeed, !fullPath.isEmpty else {
       navigateTo(dest)
       return
     }
     reportOpen(dest)
-    setPath(feedStack + [dest] + (dest.route.opensInPostColumn ? [] : postColumn), choosing: dest)
+    if dest.route.opensInPostColumn {
+      activePane = .post
+      let pinned = pinnedColumn.prefix(1).filter { $0 != dest }
+      setPath(feedStack + pinned + [dest], choosing: dest)
+    } else {
+      setPath(feedStack + [dest] + postColumn, choosing: dest)
+    }
   }
 
   func navigateTo(_ dest: NavEntry, _ reset: Bool = false) {
@@ -196,18 +314,25 @@ class Router {
   }
 
   var postColumn: [NavEntry] {
-    postColumnStart.map { Array(fullPath[$0...]) } ?? []
+    postColumnStart.map { Array(fullPath[$0...]) } ?? (entries.isEmpty ? parkedPost : [])
   }
 
   var compactPath: [CompactPathEntry] {
     get {
-      let postStart = postColumnStart
-      return fullPath.enumerated().map { index, dest in
+      let postStart = entries.isEmpty && !parkedPost.isEmpty ? 0 : postColumnStart
+      let shown = foldedIntoFeed ? feedStack : entries.isEmpty ? parkedPost : fullPath
+      return shown.enumerated().map { index, dest in
         CompactPathEntry(dest: dest, column: postStart.map { index >= $0 } == true ? .post : .feed)
       }
     }
     set {
-      fullPath = newValue.map(\.dest)
+      guard newValue != compactPath else { return }
+      let path = newValue.map(\.dest)
+      if entries.isEmpty, !parkedPost.isEmpty, !path.isEmpty {
+        parkedPost = path
+      } else {
+        fullPath = path
+      }
     }
   }
 
@@ -222,6 +347,10 @@ class Router {
   var postPath: [NavEntry] {
     get { Array(postColumn.dropFirst()) }
     set {
+      if entries.isEmpty, let first = parkedPost.first {
+        parkedPost = [first] + newValue
+        return
+      }
       guard let start = postColumnStart else { return }
       fullPath = Array(fullPath[...start]) + newValue
     }
@@ -229,10 +358,19 @@ class Router {
 
   var feedPanePath: [NavEntry] {
     get { feedStack }
-    set { fullPath = newValue.isEmpty ? [] : newValue + postColumn }
+    set {
+      let held = pinnedColumn
+      fullPath = newValue.isEmpty ? [] : newValue + postColumn
+      if newValue.isEmpty, !held.isEmpty {
+        parkedPost = held
+        pinsPost = true
+      }
+    }
   }
 
   func closePost() {
+    parkedPost = []
+    pinsPost = false
     if postColumnStart != nil {
       fullPath = feedStack
     }

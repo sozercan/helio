@@ -78,7 +78,7 @@ extension Post {
     let textSize = ContentTextScale.dynamicTypeSize
     if let data = data ?? self.data {
       joinCommunity(of: data)
-      let layout = self.helioData?.layout ?? .large
+      let layout = self.helioData?.layout(on: surface) ?? .large
       let compact = helioData?.isCompact(on: surface) ?? false
       let fetchLinkMetadata = fetchLinkMetadata ?? (self.helioData?.deferredMediaShown == true || layout != .canvas)
       self.helioData?.fetchesLinkMetadata = fetchLinkMetadata

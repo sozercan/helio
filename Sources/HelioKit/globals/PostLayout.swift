@@ -48,7 +48,24 @@ enum PostLayoutScope: Hashable, Sendable {
 }
 
 extension SubredditFeedDefSettings {
-  func layout(for scope: PostLayoutScope, compactByDefault: Bool) -> PostLayout {
+  private func override(for feed: Feed, posture: DuoPosture) -> PostLayout? {
+    guard let layout = duoLayouts[posture.rawValue], PostLayout.available(for: feed).contains(layout) else { return nil }
+    return layout
+  }
+
+  mutating func setLayout(_ layout: PostLayout, for feed: Feed, posture: DuoPosture?) {
+    guard PostLayout.available(for: feed).contains(layout) else { return }
+    if let posture, override(for: feed, posture: posture) != nil {
+      duoLayouts[posture.rawValue] = layout
+    } else {
+      layouts[feed] = layout
+    }
+  }
+
+  func layout(for scope: PostLayoutScope, compactByDefault: Bool, posture: DuoPosture? = nil) -> PostLayout {
+    if let posture, let feed = scope.feed, let layout = override(for: feed, posture: posture) {
+      return layout
+    }
     if case let .feed(feed) = scope, let saved = layouts[feed], PostLayout.available(for: feed).contains(saved) {
       return saved
     }

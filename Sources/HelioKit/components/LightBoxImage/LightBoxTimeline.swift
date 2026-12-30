@@ -59,6 +59,8 @@ struct LightBoxTimeline: Identifiable {
   var reveal: ((String) -> Void)?
   var place = NavPlace.posts(.feed)
   var account: ScreenAccount?
+  var discussionState: ScreenState?
+  var showsDiscussion = false
 
   @MainActor
   static func around(_ helioData: PostHelioData?, in feed: (any FeedPostsSource)?, own: [LightBoxPage], start: Int) -> LightBoxTimeline {
@@ -147,7 +149,7 @@ private struct LightBoxPresenting: ViewModifier {
     content
       .environment(\.lightBoxPresenter, presenter)
       .fullScreenCover(item: $presenter.timeline) { timeline in
-        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, place: timeline.place)
+        LightBoxImage(pages: timeline.pages, i: timeline.start, reveal: timeline.reveal, place: timeline.place, discussionState: timeline.discussionState, showsDiscussion: timeline.showsDiscussion)
           .environment(\.screenAccount, timeline.account)
       }
   }

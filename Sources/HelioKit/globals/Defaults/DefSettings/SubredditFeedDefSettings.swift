@@ -5,6 +5,7 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
   var preferredSort: SubListingSortOption = .best
   var preferredSearchSort: SearchSort = .relevance(.all)
   var layouts = PerFeed<PostLayout>()
+  var duoLayouts: [String: PostLayout] = [:]
   var blurNSFWPerSubreddit = PerFeed<Bool>()
   var showHiddenPerSubreddit = PerFeed<Bool>()
   var chunkLoadSize: Int = 25
@@ -29,6 +30,7 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     case preferredSort
     case preferredSearchSort
     case layouts
+    case duoLayouts
     case blurNSFWPerSubreddit
     case showHiddenPerSubreddit
     case chunkLoadSize
@@ -51,6 +53,7 @@ struct SubredditFeedDefSettings: Equatable, Hashable, Codable, Defaults.Serializ
     let storedLayouts = try container.decodeIfPresent([String: PostLayout].self, forKey: .layouts)
       ?? old.decodeIfPresent([String: Bool].self, forKey: .compactPerSubreddit)?.mapValues { $0 ? .compact : .large }
     layouts = PerFeed(stored: storedLayouts ?? [:], keepsBuiltInFeeds: true)
+    duoLayouts = try container.decodeIfPresent([String: PostLayout].self, forKey: .duoLayouts) ?? [:]
     blurNSFWPerSubreddit = try PerFeed(stored: container.decodeIfPresent([String: Bool].self, forKey: .blurNSFWPerSubreddit) ?? [:])
     showHiddenPerSubreddit = try PerFeed(stored: container.decodeIfPresent([String: Bool].self, forKey: .showHiddenPerSubreddit) ?? [:])
     chunkLoadSize = try container.decodeIfPresent(Int.self, forKey: .chunkLoadSize) ?? 25

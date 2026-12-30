@@ -1,4 +1,3 @@
-import MarkdownUI
 import SwiftUI
 
 private let placeholders: [String] = [
@@ -20,10 +19,10 @@ private let placeholders: [String] = [
 
 struct MDEditor: View {
   @Binding var text: String
+  var quote: Binding<String?>?
   @State var placeholder: String = placeholders.randomElement()!
   @State private var selection: TextSelection?
   @State private var previewing = false
-  @Environment(\.contentTypeSize) private var dynamicTypeSize
 
   private static let toolbarFormats: [MarkdownFormat] = [.bold, .italic, .strikethrough, .link, .quote, .spoiler, .code, .bulletList, .numberedList, .heading, .superscript, .codeBlock]
 
@@ -40,18 +39,9 @@ struct MDEditor: View {
       }
 
       if previewing {
-        Group {
-          if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            Text("Nothing to preview")
-              .foregroundStyle(.secondary)
-          } else {
-            Markdown(MarkdownUtil.formatForMarkdown(text, showSpoiler: true))
-              .markdownTheme(.helioMarkdown(fontSize: ContentTextScale.size(16, dynamicTypeSize: dynamicTypeSize), textSelection: true))
-              .environment(\.openURL, OpenURLAction { _ in .discarded })
-          }
-        }
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-        .padding(.top, 4)
+        DraftPreview(text: text)
+          .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+          .padding(.top, 4)
       } else {
         ScrollView(.horizontal) {
           HStack(spacing: 4) {
@@ -88,6 +78,39 @@ struct MDEditor: View {
         .animation(nil, value: text.isEmpty)
       }
     }
+    .onChange(of: quote?.wrappedValue) { _, requested in
+      guard let requested else { return }
+      let result = Self.insertingQuote(requested, into: text, selection: selectedOffsets())
+      text = result.text
+      selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: result.cursor))
+      previewing = false
+      quote?.wrappedValue = nil
+    }
+  }
+
+  static func insertingQuote(_ source: String, into text: String, selection: Range<Int>) -> (text: String, cursor: Int) {
+    let prefix = String(text.prefix(selection.lowerBound))
+    let suffix = text.dropFirst(selection.upperBound)
+    let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line in
+      var quoted = "> "
+      var leading = true
+      var number = false
+      for character in line {
+        if let ascii = character.asciiValue, "&<>".contains(character) || (leading && character.isWhitespace) {
+          quoted += "&#\(ascii);"
+        } else {
+          if "\\`*_[]~|^".contains(character) || (leading && "#-+=".contains(character)) || (number && ".)".contains(character)) {
+            quoted.append("\\")
+          }
+          quoted.append(character)
+        }
+        number = (leading || number) && character.isNumber
+        leading = leading && character.isWhitespace
+      }
+      return quoted
+    }.joined(separator: "\n")
+    let beforeCursor = prefix + (prefix.isEmpty || prefix.hasSuffix("\n") ? "" : "\n") + lines + "\n\n"
+    return (beforeCursor + suffix, beforeCursor.count)
   }
 
   private func selectedOffsets() -> Range<Int> {

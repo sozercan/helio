@@ -56,7 +56,10 @@ struct Inbox: View {
 
   private var actions: [ScreenAction] {
     [
-      .inboxFolder(folder) { nav.inboxRoute = InboxRoute(folder: $0) },
+      .inboxFolder(folder) {
+        nav[.inbox].fullPath = []
+        nav.inboxRoute = InboxRoute(folder: $0)
+      },
       .markAllRead { markAllRead() },
       .composeMessage { composing = ComposeSheetItem(mode: .new(recipient: ""), account: account) },
     ]
@@ -73,23 +76,21 @@ struct Inbox: View {
   }
 
   var body: some View {
-    @Bindable var router = nav[.inbox]
-    NavigationStack(path: $router.fullPath) {
+    DuoTabStack(tab: .inbox, router: nav[.inbox]) {
       RedditListingFeed(title: folder == .all ? String(localized: "Inbox") : folder.title, theme: selectedTheme.lists.bg, fetch: fetcher(nav.inboxRoute.id), disableSearch: true, refresher: refresher, extraActions: actions)
         .id(nav.inboxRoute.id)
         .onChange(of: InboxRefreshSignal.shared.generation) { refresher.refresh() }
-        .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: account) }
         .environment(\.inboxReadAll, readAll)
         .readableWidth()
-        .injectInTabDestinations(.tab(.inbox))
         .attachViewControllerToRouter(tabID: .inbox)
     }
+    .environment(\.composeMessage) { composing = ComposeSheetItem(mode: $0, account: account) }
     .onChange(of: window.isInboxReplyBlocked, initial: true) { _, blocked in
       if !blocked {
         presentPendingReply()
       }
     }
-    .sheet(item: $composing, onDismiss: presentPendingReply) { item in
+    .duoSheet(item: $composing, onDismiss: presentPendingReply) { item in
       ComposeMessageSheet(mode: item.mode, account: item.account) {
         if folder == .sent || folder == .messages {
           refresher.refresh()

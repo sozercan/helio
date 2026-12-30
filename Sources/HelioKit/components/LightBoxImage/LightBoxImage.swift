@@ -14,6 +14,10 @@ struct LightBoxImage: View {
   @State private var revealedFeedID: String?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.windowMetrics) private var windowMetrics
+  @Environment(\.nav) private var nav
+  @State private var discussion: ViewerDiscussion
+  @State private var prefersDiscussion: Bool?
+  @State private var replies = ReplyModalInstance()
   @State private var appearBlack = false
   @State private var appearContent = false
   @State private var dragOffset: CGSize?
@@ -33,11 +37,13 @@ struct LightBoxImage: View {
   @State private var seenPosts: Set<String> = []
   @GestureState private var dragging = false
 
-  init(pages: [LightBoxPage], i: Int, reveal: ((String) -> Void)? = nil, place: NavPlace) {
+  init(pages: [LightBoxPage], i: Int, reveal: ((String) -> Void)? = nil, place: NavPlace, discussionState: ScreenState? = nil, showsDiscussion: Bool = false) {
     self.pages = pages
     self.i = i
     self.reveal = reveal
     self.place = place
+    _discussion = State(initialValue: ViewerDiscussion(post: pages.indices.contains(i) ? pages[i].post.entity?.identity : nil, state: discussionState))
+    _prefersDiscussion = State(initialValue: showsDiscussion ? true : nil)
     _revealedFeedID = State(initialValue: pages.indices.contains(i) ? pages[i].post.feedID : nil)
     _media = State(initialValue: LightBoxMediaStore(pages: pages))
     _activeIndex = State(initialValue: i)
@@ -188,7 +194,97 @@ struct LightBoxImage: View {
     .allowsHitTesting(opacity != 0)
   }
 
+  private var selectedPost: Post? {
+    pages.indices.contains(activeIndex) ? pages[activeIndex].post.entity : nil
+  }
+
   var body: some View {
+    let laptop = windowMetrics.duoPosture == .laptop
+    let canSplit = selectedPost != nil && DuoDivision(frame: windowMetrics.contentFrame, division: windowMetrics.divisionFrame, active: windowMetrics.divisionActive) != nil
+    let paired = canSplit && (prefersDiscussion ?? laptop)
+    DuoPair(enabled: paired) { split in
+      viewer
+        .clipped()
+        .overlay(alignment: closeEdge == .leading ? .topTrailing : .topLeading) {
+          if canSplit, showOverlay {
+            Button(split == nil ? "Post and Comments" : "Full Screen", systemImage: split == nil ? "rectangle.split.2x1" : "arrow.up.left.and.arrow.down.right") {
+              prefersDiscussion = split == nil
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.glass)
+            .foregroundStyle(.white)
+            .padding()
+          }
+        }
+    } second: { split in
+      if let post = selectedPost {
+        VStack(spacing: 0) {
+          if split.stacked {
+            laptopControls
+          }
+          NavigationStack {
+            PostView(post: post, subreddit: post.subreddit, state: discussion.state(for: post.identity))
+              .environment(\.duoShowsSource, post.data?.selftext?.isEmpty != false && post.data?.poll_data == nil)
+              .environment(\.duoShowsMedia, true)
+              .environment(\.navPlace, place)
+              .ignoresPaneHingeInsets()
+              .id(post.identity)
+          }
+          .columnContentWidth()
+        }
+        .onChange(of: nav.activeRouter.fullPath) { dismiss() }
+        .onChange(of: nav.activeTab) { dismiss() }
+      }
+    }
+    .background(.black)
+    .replyModalPresenter()
+    .environment(\.replyModal, replies)
+  }
+
+  @ViewBuilder
+  private var laptopControls: some View {
+    if let video = media.video(activeIndex) {
+      HStack {
+        LightBoxButton(icon: video.isPlaying ? "pause.fill" : "play.fill", label: video.isPlaying ? "Pause" : "Play") { video.togglePlayback() }
+        MediaProgressBar(scrubber: video)
+        LightBoxButton(icon: video.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: video.isMuted ? "Unmute Video" : "Mute Video") { video.isMuted.toggle() }
+      }
+      .foregroundStyle(.white)
+      .padding(.horizontal)
+      .padding(.vertical, 6)
+    } else if pages[activeIndex].count > 1 {
+      let key = pages[activeIndex].post.key
+      ScrollViewReader { proxy in
+        ScrollView(.horizontal) {
+          LazyHStack(spacing: 8) {
+            ForEach(pages.indices.filter { pages[$0].post.key == key }, id: \.self) { index in
+              if let image = pages[index].media.image {
+                Button { page(to: index) } label: {
+                  LazyImageOpt(request: image.request) { result in
+                    result.image?.resizable().scaledToFill()
+                  }
+                  .frame(width: 48, height: 48)
+                  .clipShape(.rect(cornerRadius: 8))
+                  .overlay {
+                    if activeIndex == index {
+                      RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2)
+                    }
+                  }
+                }
+                .id(index)
+                .accessibilityLabel("Image \(pages[index].index + 1) of \(pages[index].count)")
+                .accessibilityAddTraits(activeIndex == index ? .isSelected : [])
+              }
+            }
+          }.padding(.horizontal)
+        }
+        .frame(height: 60)
+        .onChange(of: activeIndex, initial: true) { proxy.scrollTo(activeIndex, anchor: .center) }
+      }
+    }
+  }
+
+  private var viewer: some View {
     GeometryReader { geometry in
       let frame = geometry.frame(in: .global)
       lightbox
@@ -355,8 +451,8 @@ struct LightBoxImage: View {
       xPos = -CGFloat(activeIndex) * (pageWidth + SPACING)
     }
     .onAppear {
-      xPos = -CGFloat(i) * (pageWidth + SPACING)
-      markSeen(i)
+      xPos = -CGFloat(activeIndex) * (pageWidth + SPACING)
+      markSeen(activeIndex)
       doThisAfter(0.0) {
         withAnimation(.easeOut) {
           appearContent = true
@@ -366,6 +462,25 @@ struct LightBoxImage: View {
     }
     .coversWindow(.viewer)
     .transition(.opacity)
+  }
+}
+
+final class ViewerDiscussion {
+  private var screens: [ThingID: ScreenState] = [:]
+
+  init(post: ThingID?, state: ScreenState?) {
+    if let post, let state {
+      screens[post] = state
+    }
+  }
+
+  func state(for id: ThingID) -> ScreenState {
+    if let screen = screens[id] {
+      return screen
+    }
+    let screen = ScreenState()
+    screens[id] = screen
+    return screen
   }
 }
 

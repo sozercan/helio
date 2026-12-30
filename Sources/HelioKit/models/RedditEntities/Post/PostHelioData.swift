@@ -46,11 +46,15 @@ class PostHelioData: Equatable {
   }
 
   var layout: PostLayout {
-    CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled)
+    layout(on: surface)
+  }
+
+  func layout(on surface: PostSurface?) -> PostLayout {
+    CachedDefaults[.SubredditFeedDefSettings].layout(for: layoutScope, compactByDefault: CachedDefaults[.PostLinkDefSettings].compactMode.enabled, posture: surface?.posture)
   }
 
   func isCompact(on surface: PostSurface) -> Bool {
-    !surface.alwaysLarge && layout == .compact
+    !surface.alwaysLarge && layout(on: surface) == .compact
   }
 
   func rowAppeared(showingMedia: Bool) {

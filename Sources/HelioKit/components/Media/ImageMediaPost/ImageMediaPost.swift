@@ -43,6 +43,7 @@ struct ImageMediaPost: View, Equatable {
   @Environment(\.lightBoxPresenter) private var presenter
   @Environment(\.screenAccount) private var account
   @Environment(\.lightBoxPostEntity) private var entity
+  @Environment(\.discussionState) private var discussionState
   @Environment(\.navPlace) private var navPlace
   @Environment(\.windowMetrics) private var windowMetrics
   @State private var lightbox: LightBoxTimeline?
@@ -52,6 +53,7 @@ struct ImageMediaPost: View, Equatable {
     var timeline = LightBoxTimeline.around(feedPost, in: feed, own: own, start: index)
     timeline.place = navPlace
     timeline.account = account
+    timeline.discussionState = discussionState
     if let presenter {
       presenter.timeline = timeline
     } else {
