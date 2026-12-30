@@ -22,8 +22,8 @@ struct CredentialEditView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 8)
 
-      BigCredBtn(nav: $navPath, img: { Image(systemName: "key.fill").fontSize(40, .semibold).foregroundStyle(Color.accentColor) }, title: !creating ? "Guided replace" : "Guided mode", description: "A guided walkthrough to \(!creating ? "replace this credential by another" : "generate or select a credential").", page: .assistant)
-      BigCredBtn(nav: $navPath, img: { Image(systemName: "gear").fontSize(44, .semibold).foregroundStyle(Color.accentColor) }, title: !creating ? "Advanced settings" : "Advanced mode", description: "Manually \(creating ? "enter" : "edit") your credentials and get nerd info.", page: .advanced)
+      BigCredBtn(nav: $navPath, img: { Image(systemName: "key.fill").fontSize(40, .semibold).foregroundStyle(Color.accentColor) }, title: !creating ? "Guided replace" : "Guided mode", description: creating ? "A guided walkthrough to generate or select a credential." : "A guided walkthrough to replace this credential by another.", page: .assistant)
+      BigCredBtn(nav: $navPath, img: { Image(systemName: "gear").fontSize(44, .semibold).foregroundStyle(Color.accentColor) }, title: !creating ? "Advanced settings" : "Advanced mode", description: creating ? "Manually enter your credentials and get nerd info." : "Manually edit your credentials and get nerd info.", page: .advanced)
     }
     .frame(maxWidth: .infinity)
   }

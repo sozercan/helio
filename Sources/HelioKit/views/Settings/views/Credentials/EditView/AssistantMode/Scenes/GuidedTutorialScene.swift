@@ -16,7 +16,7 @@ struct GuidedTutorialScene: View {
 
           VStack(alignment: .center, spacing: 4) {
             Text("Enabling the extension").fontSize(32, .bold)
-            Text("We built a Safari extension to help you generating the credentials. Let's enable it!")
+            Text("We built a Safari extension to help you generate the credentials. Let's enable it!")
           }
           .padding(.horizontal, 24)
         }

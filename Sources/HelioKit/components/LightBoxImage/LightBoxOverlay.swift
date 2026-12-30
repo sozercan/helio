@@ -159,7 +159,7 @@ struct LightBoxOverlay: View {
       }
     } else if let img {
       if let liveText, liveText.available {
-        LightBoxButton(icon: "text.viewfinder", label: String(localized: "Live Text")) {
+        LightBoxButton(icon: "text.viewfinder", label: "Live Text") {
           liveText.highlight()
         }
       }
@@ -180,7 +180,7 @@ struct LightBoxOverlay: View {
         }
       }
       if gallery.count > 1 {
-        LightBoxButton(icon: "square.and.arrow.down.on.square", label: String(localized: "Save All \(gallery.count) Images")) {
+        LightBoxButton(icon: "square.and.arrow.down.on.square", label: "Save All \(gallery.count) Images") {
           withAnimation(spring) {
             loading = true
           }

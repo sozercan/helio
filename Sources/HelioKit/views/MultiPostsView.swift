@@ -15,6 +15,6 @@ struct MultiPostsView: View {
   }
 
   var body: some View {
-    RedditListingFeed(showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "m/" : "")\(multi.data?.name ?? "Multi")", theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: multi), initialSorting: subFeedSettings.preferredSort, disableSearch: true, sessionFeedName: ReadingSessionStore.feedIdentifier(for: .multi(multi)), hideReadPosts: true, hideFilteredSubreddits: true, hideFilteredContent: true, state: state)
+    RedditListingFeed(showSubInPosts: true, title: "\(subFeedSettings.showPrefixOnFeedTitle ? "m/" : "")\(multi.data?.name ?? String(localized: "Multi"))", theme: selectedTheme.postLinks.bg, fetch: Self.fetcher(for: multi), initialSorting: subFeedSettings.preferredSort, disableSearch: true, sessionFeedName: ReadingSessionStore.feedIdentifier(for: .multi(multi)), hideReadPosts: true, hideFilteredSubreddits: true, hideFilteredContent: true, state: state)
   }
 }

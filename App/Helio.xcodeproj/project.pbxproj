@@ -136,6 +136,7 @@
 		5A22E1780AA90B99053F6B14 /* HelioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5292F74B257C9DE07E7CA6DE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1C62B136430004609CA /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		65C3A1CB2B136470004609CA /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65C3A1CA2B136460004609CA /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		65DC42D62B12696000E78C27 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		65E45A6D2AFD3C1D007DBBFC /* changelog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = changelog.json; sourceTree = "<group>"; };
@@ -711,6 +712,7 @@
 				5292F74B257C9DE07E7CA6DE /* en */,
 				65C3A1C62B136430004609CA /* de */,
 				65C3A1CA2B136460004609CA /* it */,
+				65C3A1CB2B136470004609CA /* fr */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

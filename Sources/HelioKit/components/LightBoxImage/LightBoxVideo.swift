@@ -315,6 +315,10 @@ struct LightBoxVideoPage: View {
   var onHold: (LightBoxScrub) -> Void
   @Environment(\.scenePhase) private var scenePhase
 
+  private var name: String {
+    label ?? String(localized: "Video")
+  }
+
   var body: some View {
     LightBoxPlayerView(video: video, onTap: onTap, onSwipe: onSwipe, onHold: onHold)
       .onChange(of: scenePhase) { _, phase in
@@ -344,7 +348,7 @@ struct LightBoxVideoPage: View {
       }
       .accessibilityIgnoresInvertColors()
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(video.failed && selected ? "\(label ?? "Video"), couldn't play this video" : label ?? "Video")
+      .accessibilityLabel(video.failed && selected ? String(localized: "\(name), couldn't play this video") : name)
       .accessibilityActions {
         if video.failed, selected {
           Button("Try Again") { video.retry() }

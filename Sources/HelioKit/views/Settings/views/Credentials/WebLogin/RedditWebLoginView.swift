@@ -56,7 +56,7 @@ struct RedditWebLoginView: View {
         .background(.background)
       }
     }
-    .navigationTitle(expectedUser.map { "Sign in as u/\($0.name)" } ?? "Sign in to Reddit")
+    .navigationTitle(expectedUser.map { String(localized: "Sign in as u/\($0.name)") } ?? String(localized: "Sign in to Reddit"))
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(phase == .finishing)
     .interactiveDismissDisabled(phase == .finishing)

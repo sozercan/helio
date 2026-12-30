@@ -4,7 +4,7 @@ struct LightBoxButton: View {
   @Environment(\.controlSize) private var controlSize
   @State private var pressed = false
   var icon: String
-  var label: String
+  var label: LocalizedStringKey
   var action: (() -> Void)?
   var disabled = false
   var body: some View {
