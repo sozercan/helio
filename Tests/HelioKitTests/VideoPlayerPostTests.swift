@@ -54,6 +54,9 @@ private func makeVideo(seconds: Int) async throws -> URL {
 }
 
 @MainActor
+#if targetEnvironment(macCatalyst)
+  @Suite(.enabled(if: Bundle.main.bundleURL.pathExtension == "app", "Catalyst needs an application host to create a UIWindow"))
+#endif
 struct VideoPlayerPostTests {
   private let scene = Scene()
   private let window: UIWindow
