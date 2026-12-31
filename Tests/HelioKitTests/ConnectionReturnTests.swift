@@ -104,7 +104,7 @@ struct ConnectionReturnTests {
     for expected in 2 ... 4 {
       returns += 1
       #expect(manager.canRetryByItself)
-      await manager.retry()
+      await manager.retryByItself()
       #expect(requests == expected)
       #expect(!manager.canRetryByItself)
     }
@@ -122,7 +122,7 @@ struct ConnectionReturnTests {
     #expect(manager.canRetryByItself)
   }
 
-  @Test(arguments: [RequestFailure.notSignedIn, .cancelled, .rateLimited(until: nil), .refused, .status(403), .status(404), .status(503), .unreadable, .network(nil)])
+  @Test(arguments: [RequestFailure.notSignedIn, .cancelled, .rateLimited(until: nil), .refused, .status(403), .status(404), .status(503), .unreadable, .network(nil), .network(.cancelled), .network(.userAuthenticationRequired), .network(.cannotDecodeContentData)])
   func otherFailuresWaitForATap(failure: RequestFailure) async {
     var returns = 0
     let credential = Self.credential()
@@ -154,7 +154,7 @@ struct ConnectionReturnTests {
     online = true
     returns = 1
     #expect(manager.canRetryByItself)
-    await manager.retry()
+    await manager.retryByItself()
     #expect(requested == [nil, "p2", "p2"])
     #expect(manager.entities.map(\.id) == ["a", "b"])
   }
@@ -174,22 +174,26 @@ struct ConnectionReturnTests {
     #expect(!manager.canRetryByItself)
   }
 
-  @Test func aRateLimitHoldsTheRetryWithoutARequest() async {
+  @Test(arguments: [false, true]) func aRateLimitEndsTheRetryAndSchedulesNothing(answeredByReddit: Bool) async {
     var returns = 0
     var requests = 0
+    var sleeps = 0
     var limitedUntil: Date?
+    let resetAt = Date(timeIntervalSinceNow: 60)
     let credential = Self.credential()
-    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in limitedUntil }, sleepUntil: { _ in }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in limitedUntil }, sleepUntil: { _ in sleeps += 1 }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
       requests += 1
-      return .failure(.network(.notConnectedToInternet))
+      return .failure(requests == 1 ? .network(.notConnectedToInternet) : .rateLimited(until: resetAt))
     })
     await manager.reload()
-    limitedUntil = Date(timeIntervalSinceNow: 60)
+    limitedUntil = answeredByReddit ? nil : resetAt
     returns = 1
-    await manager.retry()
-    #expect(requests == 1)
-    #expect(manager.displayMode == .error(.reload, .rateLimited(until: limitedUntil)))
+    await manager.retryByItself()
+    #expect(requests == (answeredByReddit ? 2 : 1))
+    #expect(manager.displayMode == .error(.reload, .rateLimited(until: resetAt)))
     #expect(!manager.canRetryByItself)
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(sleeps == 0)
     manager.discardResults()
   }
 

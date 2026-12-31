@@ -38,8 +38,8 @@ enum RequestFailure: Error, Equatable, Sendable {
   }
 
   var isLostConnection: Bool {
-    if case .network(.some) = self {
-      true
+    if case let .network(code) = self {
+      isTransient || code == .dataNotAllowed || code == .internationalRoamingOff
     } else {
       false
     }

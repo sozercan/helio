@@ -218,6 +218,11 @@ final class FeedItemsManager {
     await startFetch(load)?.value
   }
 
+  func retryByItself() async {
+    guard !Task.isCancelled, canRetryByItself, let load = displayMode.failedLoad else { return }
+    await startFetch(load, byItself: true)?.value
+  }
+
   var canRetryByItself: Bool {
     guard case let .error(load, failure) = displayMode, failure.isLostConnection, load == .page || entities.isEmpty,
           connectionReturns() > returnsBeforeLoad,
@@ -232,7 +237,7 @@ final class FeedItemsManager {
     return rateLimitedUntil(credential, RedditRateLimit.apiHost)
   }
 
-  private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false) -> Task<Void, Never>? {
+  private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false, byItself: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
     let accountChanged = initialLoadStarted && account?.authorization != currentAuthorization
@@ -272,7 +277,7 @@ final class FeedItemsManager {
       isLoadingMore = false
       withAnimation { displayMode = .error(load, resetAt.map { .rateLimited(until: $0) } ?? .notSignedIn) }
       if let resetAt {
-        scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization)
+        scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization, byItself: byItself)
       }
       return nil
     }
@@ -289,12 +294,12 @@ final class FeedItemsManager {
       current = nil
       isLoadingMore = false
       if case let .error(_, .rateLimited(until: resetAt?)) = displayMode {
-        scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
+        scheduleRateLimitRetry(until: resetAt, authorization: request.authorization, byItself: byItself)
       } else if !paging, !displayMode.isError {
         let resumePaging = loadMoreHeldBack
         loadMoreHeldBack = false
         if resumePaging, displayMode == .items, currentCredential()?.authorizationID == request.authorization, !Task.isCancelled {
-          await startFetch(.page)?.value
+          await startFetch(.page, byItself: byItself)?.value
         }
       }
     }
@@ -353,8 +358,9 @@ final class FeedItemsManager {
     }
   }
 
-  private func scheduleRateLimitRetry(until resetAt: Date, authorization: RedditCredential.AuthorizationID?) {
+  private func scheduleRateLimitRetry(until resetAt: Date, authorization: RedditCredential.AuthorizationID?, byItself: Bool) {
     rateLimitRetryTask?.cancel()
+    guard !byItself else { return }
     let sleepUntil = sleepUntil
     rateLimitRetryTask = Task { @MainActor [weak self] in
       await sleepUntil(resetAt)

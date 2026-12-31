@@ -374,7 +374,7 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       }
       .onChange(of: feedDefSettings.chunkLoadSize) { itemsManager.chunkSize = $1 }
       .modifier(DropsFilteredPosts(manager: itemsManager))
-      .retriesWhenConnectionReturns(if: { itemsManager.canRetryByItself }, retry: { await itemsManager.retry() })
+      .retriesWhenConnectionReturns(if: { itemsManager.canRetryByItself }, retry: { await itemsManager.retryByItself() })
       .tracksRowsScrolledPast()
       .onScrollPhaseChange { oldPhase, phase in
         if phase == .interacting || phase == .decelerating {
