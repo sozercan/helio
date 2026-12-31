@@ -1,4 +1,5 @@
 import Foundation
+import HelioCore
 
 struct SizedMedia: Equatable {
   static let acceptableSharpness = 0.8

@@ -1,4 +1,5 @@
 import Foundation
+import HelioCore
 import MarkdownUI
 
 struct RedditMarkdown: Hashable, Codable, ExpressibleByStringLiteral {
@@ -31,8 +32,7 @@ struct RedditMarkdown: Hashable, Codable, ExpressibleByStringLiteral {
 
   var excerpt: String {
     guard hasSpoiler else { return source }
-    let masked = MarkdownCodeMask.mask(source)
-    return masked.mask.restore(MarkdownUtil.replaceSpoilers(in: masked.text, showSpoiler: false))
+    return MarkdownText.hidingSpoilers(in: source)
   }
 
   var inlineExcerpt: AttributedString {

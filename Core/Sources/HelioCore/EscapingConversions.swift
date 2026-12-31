@@ -257,7 +257,7 @@ private let characterEntities: [String: Character] = [
   "&diams;": "\u{2666}",
 ]
 
-extension String {
+package extension String {
   var escape: String {
     func decodeNumeric(_ string: String, base: Int) -> Character? {
       guard let code = UInt32(string, radix: base),

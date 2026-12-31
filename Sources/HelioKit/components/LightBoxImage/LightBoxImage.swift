@@ -1,4 +1,5 @@
 import Defaults
+import HelioCore
 import NukeUI
 import SwiftUI
 import VisionKit

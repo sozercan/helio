@@ -1,5 +1,5 @@
+import HelioCore
 import Testing
-@testable import HelioKit
 
 struct EntityDecodingTests {
   @Test func decodesNamedEntities() {

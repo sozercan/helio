@@ -47,7 +47,7 @@ jobs:
 
   swiftlint:
     name: SwiftLint
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -57,13 +57,16 @@ jobs:
       - name: Install SwiftLint
         run: |
           curl -fsSL -o swiftlint.zip \
-            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/portable_swiftlint.zip"
-          unzip -q swiftlint.zip -d "$RUNNER_TEMP/swiftlint"
+            "https://github.com/realm/SwiftLint/releases/download/${SWIFTLINT_VERSION}/swiftlint_linux_amd64.zip"
+          unzip -q swiftlint.zip swiftlint -d "$RUNNER_TEMP/swiftlint"
           rm swiftlint.zip
           echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
 
       - name: Lint
         run: |
+          swift_resources=$(swiftc -print-target-info | jq -er '.paths.runtimeResourcePath')
+          export LINUX_SOURCEKIT_LIB_PATH="${swift_resources%/swift}"
+          test -f "$LINUX_SOURCEKIT_LIB_PATH/libsourcekitdInProc.so"
           swiftlint version
           swiftlint lint --strict --reporter github-actions-logging
 

@@ -1,4 +1,5 @@
 import Foundation
+import HelioCore
 
 struct RedditLink: Equatable {
   let url: URL

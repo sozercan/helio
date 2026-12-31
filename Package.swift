@@ -31,9 +31,12 @@ let package = Package(
     .package(url: "https://github.com/marmelroy/Zip.git", from: "2.0.0"),
   ],
   targets: [
+    .target(name: "HelioCore", path: "Core/Sources/HelioCore"),
+    .testTarget(name: "HelioCoreTests", dependencies: ["HelioCore"], path: "Core/Tests/HelioCoreTests"),
     .target(
       name: "HelioKit",
       dependencies: [
+        "HelioCore",
         .product(name: "Alamofire", package: "Alamofire"),
         .product(name: "Defaults", package: "Defaults"),
         .product(name: "Gifu", package: "Gifu"),
@@ -67,6 +70,7 @@ let package = Package(
       name: "HelioKitTests",
       dependencies: [
         "HelioKit",
+        "HelioCore",
         .product(name: "Alamofire", package: "Alamofire"),
         .product(name: "Defaults", package: "Defaults"),
         .product(name: "Zip", package: "Zip"),

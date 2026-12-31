@@ -18,8 +18,45 @@ env:
   XCODE_VERSION: "27.2"
 
 jobs:
+  core:
+    name: Linux core tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      test: ${{ steps.changes.outputs.test }}
+      build: ${{ steps.changes.outputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Select Apple checks
+        id: changes
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          # Manual runs and pushes without a locally available base run both checks.
+          test=true
+          build=true
+          if [[ -n "$BASE" ]] && git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null && git diff --quiet "$BASE" HEAD -- Sources Core/Sources 'Package*.swift' Package.resolved .github/workflows/build.yml; then
+            if git diff --quiet "$BASE" HEAD -- Tests Core/Tests .swiftpm .github/simslim.json .github/scripts/{simulator-destination,coverage-summary}.sh; then
+              test=false
+            fi
+            if git diff --quiet "$BASE" HEAD -- App .github/scripts/{build-app,check-no-coverage}.sh; then
+              build=false
+            fi
+          fi
+          echo "test=$test" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - name: Test HelioCore
+        run: swift test --package-path Core
+
   test:
     name: Unit tests
+    needs: core
+    if: needs.core.outputs.test == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
 
@@ -84,17 +121,11 @@ jobs:
           if-no-files-found: ignore
 
   build:
-    name: Build (${{ matrix.name }})
+    name: Build iOS and Mac Catalyst
+    needs: core
+    if: needs.core.outputs.build == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS
-            destination: generic/platform=iOS
-          - name: Mac Catalyst
-            destination: generic/platform=macOS,variant=Mac Catalyst
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -116,18 +147,10 @@ jobs:
           key: spm-app-${{ env.XCODE_VERSION }}-${{ hashFiles('App/Helio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-app-${{ env.XCODE_VERSION }}-
 
-      - name: Build
-        run: |
-          xcodebuild \
-            -project App/Helio.xcodeproj \
-            -scheme Helio \
-            -destination '${{ matrix.destination }}' \
-            -derivedDataPath "$RUNNER_TEMP/build" \
-            -clonedSourcePackagesDirPath .spm \
-            -disableAutomaticPackageResolution \
-            -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+      - name: Build iOS and check coverage is off
+        id: ios
+        run: .github/scripts/build-app.sh ios 'generic/platform=iOS'
 
-      - name: Check the build has no code coverage
-        run: .github/scripts/check-no-coverage.sh "$RUNNER_TEMP"/build/Build/Products/Debug-*/Helio.app
+      - name: Build Mac Catalyst and check coverage is off
+        if: ${{ !cancelled() && steps.ios.outcome != 'skipped' }}
+        run: .github/scripts/build-app.sh catalyst 'generic/platform=macOS,variant=Mac Catalyst'

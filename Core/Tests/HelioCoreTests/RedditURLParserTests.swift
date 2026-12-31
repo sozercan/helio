@@ -1,8 +1,12 @@
 import Foundation
+import HelioCore
 import Testing
-@testable import HelioKit
 
 struct RedditURLParserTests {
+  @Test func mapsProfilePostsToTheirSubreddit() {
+    #expect(parseRedditURL("https://www.reddit.com/user/Example/comments/abc/title/") == .post(id: "abc", subreddit: "u_Example"))
+  }
+
   @Test func parsesShareLinksInsteadOfSubreddits() throws {
     let parsed = parseRedditURL("https://de.reddit.com/r/swift/s/abcXYZ123?utm_source=share")
     #expect(try parsed == .shareLink(url: #require(URL(string: "https://www.reddit.com/r/swift/s/abcXYZ123?utm_source=share"))))

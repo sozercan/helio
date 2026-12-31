@@ -1,5 +1,6 @@
 import CoreFoundation
 import Foundation
+import HelioCore
 
 enum WebHTMLMetadata {
   static let maxReadBytes = 262_144

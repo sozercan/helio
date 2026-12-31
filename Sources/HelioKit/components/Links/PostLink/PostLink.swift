@@ -1,4 +1,5 @@
 import Defaults
+import HelioCore
 import SwiftUI
 
 struct PostLink: View, Equatable {
