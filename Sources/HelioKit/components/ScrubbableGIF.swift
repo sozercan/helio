@@ -53,7 +53,8 @@ final class ScrubbableGIFView: UIView {
   private var shownFrame = -1
   private var wantedFrame = 0
   private var decoding = false
-  private var displayLink: CADisplayLink?
+  private(set) var displayLink: CADisplayLink?
+  private var backgroundObserver: BackgroundObserver?
   private var lastTick: CFTimeInterval?
   private var reportedFrame = -1
   var onPlayhead: ((Double) -> Void)?
@@ -66,6 +67,7 @@ final class ScrubbableGIFView: UIView {
     super.init(frame: .zero)
     layer.contentsGravity = .resizeAspect
     clipsToBounds = true
+    backgroundObserver = BackgroundObserver(self) { [weak self] in self?.pause($0) }
     if !timeline.starts.isEmpty {
       show(frame: 0)
     }
@@ -88,8 +90,14 @@ final class ScrubbableGIFView: UIView {
     guard window != nil, timeline.starts.count > 1 else { return }
     let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
     link.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 60, preferred: 60)
+    link.isPaused = isInBackground
     link.add(to: .main, forMode: .common)
     displayLink = link
+  }
+
+  private func pause(_ paused: Bool) {
+    displayLink?.isPaused = paused
+    lastTick = nil
   }
 
   @objc private func tick(_ link: CADisplayLink) {
