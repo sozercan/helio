@@ -106,24 +106,39 @@ struct PostLinkNormal: View, Equatable, Identifiable {
           SubsNStuffLine()
         }
 
-        HStack(alignment: .center) {
-          let newCommentsCount = post.newCommentsCount
-          BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: newCommentsCount, score: data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
-
-          Spacer(minLength: 8)
-
-          if !secondary {
-            HStack(spacing: 0) {
-              PostLinkMoreMenu(post: post)
-              if defSettings.showVotesCluster {
-                VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, showScore: false, showUpVoteRatio: false)
-              }
-            }
-          }
-        }
+        footer(data)
       }
       .postLinkStyle(post: post, sub: helioData.subreddit, theme: theme.theme, secondary: secondary, readPostOnScroll: defSettings.readOnScroll)
       .swipyUI(onTap: openPost, actionsSet: defSettings.swipeActions, entity: post)
+    }
+  }
+
+  @ViewBuilder
+  func footer(_ data: PostData) -> some View {
+    let showsVotes = !secondary && defSettings.showVotesCluster
+    let badge = BadgeView(avatarRequest: helioData.avatarImageRequest, showAuthorOnPostLinks: defSettings.showAuthor, saved: data.badgeKit.saved, usernameColor: nil, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: theme.theme.badge, commentsCount: formatBigNumber(data.num_comments), newCommentsCount: post.newCommentsCount, score: showsVotes ? nil : data.displayedScore, likes: data.likes, openSub: showSub ? openSubreddit : nil, subName: data.subreddit, onTapStats: openPost, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil)
+    if showsVotes {
+      let actions = HStack(spacing: 0) {
+        PostLinkMoreMenu(post: post)
+        VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, feedStyle: true, showUpVoteRatio: false)
+      }
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 0) {
+          badge
+          Spacer(minLength: 8)
+          actions
+        }
+        VStack(alignment: .trailing, spacing: 4) {
+          badge.frame(maxWidth: .infinity, alignment: .leading)
+          actions
+        }
+      }
+    } else {
+      HStack {
+        badge
+        Spacer(minLength: 8)
+        if !secondary { PostLinkMoreMenu(post: post) }
+      }
     }
   }
 }

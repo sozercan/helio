@@ -18,13 +18,14 @@ struct VoteButton: View, Equatable {
   static let hitSize: CGFloat = 44
 
   static func == (lhs: VoteButton, rhs: VoteButton) -> Bool {
-    lhs.active == rhs.active && lhs.color == rhs.color && lhs.image == rhs.image && lhs.label == rhs.label
+    lhs.active == rhs.active && lhs.color == rhs.color && lhs.image == rhs.image && lhs.label == rhs.label && lhs.inCapsule == rhs.inCapsule
   }
 
   var active: Bool
   var color: Color
   var image: String
   var label: LocalizedStringKey
+  var inCapsule = false
   var action: () -> Void
   @Environment(\.glassVoteButtons) private var glass
   @Environment(\.votesOverMedia) private var overMedia
@@ -37,7 +38,7 @@ struct VoteButton: View, Equatable {
         .symbolEffect(active ? .bounce.up : .bounce.down, options: .speed(2.75), value: active)
         .foregroundStyle(active ? color.readableSymbolColor(in: colorScheme) : overMedia ? Color.white : Color.secondary)
         .frame(width: glass ? VoteButton.glassSize : VoteButton.size, height: glass ? VoteButton.glassSize : VoteButton.size)
-        .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: inCapsule ? VoteButton.size / 2 : 8, style: .continuous))
         .modifier(VoteGlass(enabled: glass, tint: active ? color : nil))
         .frame(width: VoteButton.hitSize, height: VoteButton.hitSize)
         .contentShape(Rectangle())
