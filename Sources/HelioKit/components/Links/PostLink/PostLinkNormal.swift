@@ -137,7 +137,9 @@ struct PostLinkNormal: View, Equatable, Identifiable {
       HStack {
         badge
         Spacer(minLength: 8)
-        if !secondary { PostLinkMoreMenu(post: post) }
+        if !secondary {
+          PostLinkMoreMenu(post: post)
+        }
       }
     }
   }
