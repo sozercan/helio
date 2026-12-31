@@ -2,12 +2,18 @@ import SwiftUI
 
 struct SubscribeButton: View {
   @Environment(\.colorScheme) var colorScheme: ColorScheme
-  @FetchRequest(sortDescriptors: [], animation: .default) var subs: FetchedResults<CachedSub>
+  @FetchRequest private var subs: FetchedResults<CachedSub>
   var subreddit: Subreddit
   var isSmall: Bool = false
   @State var loading = false
   @GestureState var pressing = false
   @Environment(\.screenAccount) private var account
+
+  init(subreddit: Subreddit, isSmall: Bool = false) {
+    self.subreddit = subreddit
+    self.isSmall = isSmall
+    _subs = CachedSub.rows(fullname: subreddit.data?.name)
+  }
 
   var body: some View {
     let subscribed = subs.membership(fullname: subreddit.data?.name, credentialID: account?.id).subscribed

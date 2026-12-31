@@ -1,4 +1,5 @@
 import CoreData
+import SwiftUI
 
 struct Membership: Hashable, Sendable {
   var subscribed = false
@@ -8,6 +9,10 @@ struct Membership: Hashable, Sendable {
 extension CachedSub {
   var membership: Membership {
     Membership(subscribed: user_is_subscriber, favorite: user_is_subscriber && user_has_favorited)
+  }
+
+  @MainActor static func rows(fullname: String?) -> FetchRequest<CachedSub> {
+    FetchRequest(sortDescriptors: [], predicate: fullname.map { NSPredicate(format: "uuid == %@", $0) } ?? NSPredicate(value: false), animation: .default)
   }
 
   static func joinedCommunities(credentialID: UUID, favoritesOnly: Bool = false) -> NSPredicate {
