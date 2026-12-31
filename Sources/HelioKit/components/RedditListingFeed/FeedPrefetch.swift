@@ -41,12 +41,13 @@ final class FeedPrefetch {
     isInBackground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .background },
     now: @escaping () -> Date = { .now },
     sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
+    connectionReturns: @escaping @MainActor () -> Int = { ConnectionWatch.shared.returns },
   ) {
     self.fetch = fetch
     self.credential = credential
     self.isUnlocked = isUnlocked
     self.isInBackground = isInBackground
-    early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep)
+    early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep, connectionReturns: connectionReturns)
   }
 
   func start(for dest: NavEntry, from router: Router? = nil) {
@@ -68,8 +69,8 @@ final class FeedPrefetch {
     }
   }
 
-  func isPending(_ request: Request) -> Bool {
-    early.isPending(request)
+  func returnsBefore(_ request: Request) -> Int? {
+    early.returnsBefore(request)
   }
 
   func take(_ request: Request) -> Task<Response, Never>? {

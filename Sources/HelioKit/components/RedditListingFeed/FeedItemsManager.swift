@@ -103,7 +103,7 @@ final class FeedItemsManager {
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
-  private let hasEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool
+  private let returnsBeforeEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Int?
   private let sleepUntil: @Sendable (Date) async -> Void
   private let connectionReturns: @MainActor () -> Int
   private(set) var account: ScreenAccount?
@@ -138,7 +138,7 @@ final class FeedItemsManager {
     rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String) -> Date? = { credential, host in
       RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
     },
-    hasEarlyPage: @escaping @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool = { _, _, _ in false },
+    returnsBeforeEarlyPage: @escaping @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Int? = { _, _, _ in nil },
     sleepUntil: @escaping @Sendable (Date) async -> Void = { date in
       let delay = date.timeIntervalSinceNow
       guard delay > 0 else { return }
@@ -162,7 +162,7 @@ final class FeedItemsManager {
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
     self.rateLimitedUntil = rateLimitedUntil
-    self.hasEarlyPage = hasEarlyPage
+    self.returnsBeforeEarlyPage = returnsBeforeEarlyPage
     self.sleepUntil = sleepUntil
     self.connectionReturns = connectionReturns
     self.chunkSize = Defaults[.SubredditFeedDefSettings].chunkLoadSize
@@ -230,13 +230,6 @@ final class FeedItemsManager {
     return credential.hasUsableToken
   }
 
-  private func heldUntil(_ credential: RedditCredential, opensFeed: Bool) -> Date? {
-    if opensFeed, query.search == nil, hasEarlyPage(query.sorting, chunkSize, credential) {
-      return nil
-    }
-    return rateLimitedUntil(credential, RedditRateLimit.apiHost)
-  }
-
   private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false, byItself: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
@@ -268,11 +261,13 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
     initialLoadStarted = true
-    returnsBeforeLoad = connectionReturns()
+    let opened = opensFeed && query.search == nil ? credential : nil
+    let earlyReturns = opened.flatMap { returnsBeforeEarlyPage(query.sorting, chunkSize, $0) }
+    returnsBeforeLoad = earlyReturns ?? connectionReturns()
     if account != ScreenAccount(credential) {
       account = ScreenAccount(credential)
     }
-    let resetAt = credential.flatMap { heldUntil($0, opensFeed: opensFeed) }
+    let resetAt = earlyReturns == nil ? credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) } : nil
     guard let credential, resetAt == nil else {
       isLoadingMore = false
       withAnimation { displayMode = .error(load, resetAt.map { .rateLimited(until: $0) } ?? .notSignedIn) }

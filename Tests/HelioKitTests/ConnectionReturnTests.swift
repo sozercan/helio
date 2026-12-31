@@ -1,4 +1,6 @@
-import Foundation
+import Defaults
+import SwiftUI
+import Synchronization
 import Testing
 @testable import HelioKit
 
@@ -177,11 +179,11 @@ struct ConnectionReturnTests {
   @Test(arguments: [false, true]) func aRateLimitEndsTheRetryAndSchedulesNothing(answeredByReddit: Bool) async {
     var returns = 0
     var requests = 0
-    var sleeps = 0
+    let sleeps = Mutex(0)
     var limitedUntil: Date?
     let resetAt = Date(timeIntervalSinceNow: 60)
     let credential = Self.credential()
-    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in limitedUntil }, sleepUntil: { _ in sleeps += 1 }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
+    let manager = FeedItemsManager(sorting: nil, currentCredential: { credential }, rateLimitedUntil: { _, _ in limitedUntil }, sleepUntil: { _ in sleeps.withLock { $0 += 1 } }, connectionReturns: { returns }, fetchFn: { _, _, _, _, _ in
       requests += 1
       return .failure(requests == 1 ? .network(.notConnectedToInternet) : .rateLimited(until: resetAt))
     })
@@ -193,7 +195,7 @@ struct ConnectionReturnTests {
     #expect(manager.displayMode == .error(.reload, .rateLimited(until: resetAt)))
     #expect(!manager.canRetryByItself)
     try? await Task.sleep(for: .milliseconds(100))
-    #expect(sleeps == 0)
+    #expect(sleeps.withLock { $0 } == 0)
     manager.discardResults()
   }
 
@@ -238,5 +240,71 @@ struct ConnectionReturnTests {
     #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
     session.finishLoading(.network(.networkConnectionLost), showsAtOnce: true)
     #expect(!session.canRetryByItself(as: credential, connectionReturns: 1))
+  }
+
+  @Test func aReturnBeforeAFeedTakesOverItsEarlyRequestIsNotLost() async {
+    var returns = 0
+    let credential = Self.credential()
+    let opened = Date()
+    let prefetch = FeedPrefetch(fetch: { _, _ in .failure(.network(.notConnectedToInternet)) }, credential: { credential }, isUnlocked: { true }, isInBackground: { false }, now: { opened }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) }, connectionReturns: { returns })
+    let feed = Feed.subreddit("apple"), settings = Defaults[.SubredditFeedDefSettings]
+    let request = FeedPrefetch.Request(account: credential.authorizationID, feed: feed, sort: settings.initialSort(for: feed), limit: settings.chunkLoadSize)
+    prefetch.start(for: .feed(Subreddit(name: "apple")))
+    returns = 1
+    var own = 0
+    let manager = FeedItemsManager(sorting: request.sort, currentCredential: { credential }, rateLimitedUntil: { _, _ in nil }, returnsBeforeEarlyPage: { _, _, _ in prefetch.returnsBefore(request) }, connectionReturns: { returns }, fetchFn: { _, _, _, _, context in
+      if context.opensFeed, let early = prefetch.take(request) {
+        return await early.value.map { _ in Page(items: [], after: nil) }
+      }
+      own += 1
+      return .failure(.network(.notConnectedToInternet))
+    })
+    await manager.loadIfNeeded()
+    #expect(own == 0)
+    #expect(manager.canRetryByItself)
+    await manager.retryByItself()
+    #expect(own == 1)
+    #expect(!manager.canRetryByItself)
+  }
+
+  @Test func aReturnBeforeAPostTakesOverItsEarlyRequestIsNotLost() async {
+    var returns = 0
+    let credential = Self.credential()
+    let opened = Date()
+    let prefetch = PostCommentsPrefetch(fetch: { _, _, _ in .failure(.network(.notConnectedToInternet)) }, credential: { credential }, now: { opened }, sleep: { _ in try? await Task.sleep(for: .seconds(60)) }, connectionReturns: { returns })
+    let request = prefetch.request(account: credential.authorizationID, postID: "abc", commentID: nil, sort: .confidence)
+    prefetch.start(request, subreddit: "apple", credential: credential)
+    returns = 1
+    let session = PostSession(account: nil, sort: .confidence)
+    _ = session.commentsLoad.begin(connectionReturns: returns)
+    let result = await prefetch.take(request, for: session.commentsLoad)?.value
+    session.finishLoading(result?.failure, showsAtOnce: true)
+    #expect(session.canRetryByItself(as: credential, connectionReturns: returns))
+  }
+
+  #if targetEnvironment(macCatalyst)
+    nonisolated static let hasWindows = Bundle.main.bundleURL.pathExtension == "app"
+  #else
+    nonisolated static let hasWindows = true
+  #endif
+
+  @Test(.enabled(if: hasWindows, "Catalyst needs an application host to create a UIWindow"), arguments: [ScenePhase.active, .inactive, .background])
+  func onlyAnActiveScreenRetries(phase: ScenePhase) async throws {
+    #if targetEnvironment(macCatalyst)
+      let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+      let window = UIWindow(windowScene: scene)
+    #else
+      let window = UIWindow()
+    #endif
+    defer { window.isHidden = true }
+    try #require(!ConnectionWatch.shared.isOffline && AppLock.shared.state == .unlocked)
+    var retries = 0
+    let screen = Color.red.retriesWhenConnectionReturns(if: { retries == 0 }, retry: { retries += 1 }).environment(\.scenePhase, phase)
+    window.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+    window.rootViewController = UIHostingController(rootView: screen)
+    window.isHidden = false
+    window.layoutIfNeeded()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(retries == (phase == .active ? 1 : 0))
   }
 }

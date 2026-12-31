@@ -47,11 +47,11 @@ struct RedditListingFeed<Header: View, Footer: View>: View {
       else { return false }
       return CachedDefaults[.SubredditFeedDefSettings].showHiddenPerSubreddit[subreddit.feed] ?? false
     }
-    let hasEarlyPage: @MainActor (SubListingSortOption?, Int, RedditCredential) -> Bool = { [subreddit] sorting, limit, credential in
-      guard let subreddit else { return false }
-      return FeedPrefetch.shared.isPending(.init(account: credential.authorizationID, feed: subreddit.feed, sort: sorting ?? .best, limit: limit))
+    let returnsBeforeEarlyPage: @MainActor (SubListingSortOption?, Int, RedditCredential) -> Int? = { [subreddit] sorting, limit, credential in
+      guard let subreddit else { return nil }
+      return FeedPrefetch.shared.returnsBefore(.init(account: credential.authorizationID, feed: subreddit.feed, sort: sorting ?? .best, limit: limit))
     }
-    let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, hasEarlyPage: hasEarlyPage, fetchFn: fetch) }
+    let make = { FeedItemsManager(sorting: initialSorting, hideReadPosts: hideReadPosts, hideFilteredSubreddits: hideFilteredSubreddits, hideFilteredContent: hideFilteredContent, moderationApplies: moderationApplies, hidesUnhidden: hidesUnhidden, includesHiddenPosts: includesHiddenPosts, returnsBeforeEarlyPage: returnsBeforeEarlyPage, fetchFn: fetch) }
     self._kept = .init(initialValue: state.keep(make))
     self._filters = FetchRequest<CachedFilter>(sortDescriptors: [NSSortDescriptor(key: "text", ascending: true)], predicate: CachedFilter.predicate(for: subreddit?.feed.community), animation: .default)
   }

@@ -115,7 +115,7 @@ struct PostView: View, Equatable {
     }
     let prefetch = PostCommentsPrefetch.shared
     let result = await session.loadThread(commentID: commentID, data: { post.data }, isCurrent: { commentsLoad.isCurrent(request) }, fetch: { sort, again in
-      let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
+      let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort), for: commentsLoad) : nil
       return await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full && !again, surface: surface, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     })
     guard commentsLoad.isCurrent(request) else { return }
@@ -584,7 +584,7 @@ final class CommentsLoad {
   private(set) var started = false
   private(set) var loaded = false
   private(set) var failure: RequestFailure?
-  @ObservationIgnored private(set) var returnsBefore = 0
+  @ObservationIgnored var returnsBefore = 0
   @ObservationIgnored private var generation = 0
 
   func begin(connectionReturns: Int? = nil) -> Int {

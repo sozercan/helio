@@ -8,9 +8,8 @@ private struct RetriesWhenConnectionReturns: ViewModifier {
   func body(content: Content) -> some View {
     let isDue = canRetry() && !ConnectionWatch.shared.isOffline && scenePhase == .active && AppLock.shared.state == .unlocked
     content.task(id: isDue) {
-      if isDue, canRetry() {
-        await retry()
-      }
+      guard isDue, !Task.isCancelled, !ConnectionWatch.shared.isOffline, AppLock.shared.state == .unlocked, canRetry() else { return }
+      await retry()
     }
   }
 }
