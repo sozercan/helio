@@ -98,9 +98,14 @@ class RedditAPI {
     return "\(scheme)://\(host)/"
   }
 
-  private let reqModifier: Session.RequestModifier = { urlReq in
-    urlReq.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-    urlReq.httpShouldHandleCookies = false
+  private func reqModifier(timeout: TimeInterval? = nil) -> Session.RequestModifier {
+    { urlReq in
+      urlReq.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+      urlReq.httpShouldHandleCookies = false
+      if let timeout {
+        urlReq.timeoutInterval = timeout
+      }
+    }
   }
 
   private struct AttemptOutcome<D> {
@@ -155,8 +160,8 @@ class RedditAPI {
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
       var lastRefusal = false
-      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
-        let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
+      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL, retriesOnceAfterTimeout: Self.retriesOnceAfterTimeout(method, saveToken: saveToken)) { headers, timeout in
+        let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier(timeout: timeout)).validate()
         let outcome = await routeOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, routeAuth: routeAuth)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
@@ -181,8 +186,8 @@ class RedditAPI {
       defaultAuth: webSessionAuth,
     ) { resolvedURL, routeAuth in
       var lastRefusal = false
-      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL) { headers in
-        let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier).validate()
+      let result = await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: routeAuth, requestURL: resolvedURL, retriesOnceAfterTimeout: Self.retriesOnceAfterTimeout(method, saveToken: saveToken)) { headers, timeout in
+        let req = session.request(resolvedURL, method: method, parameters: ["raw_json": 1], headers: headers, requestModifier: reqModifier(timeout: timeout)).validate()
         let outcome = await routeOutcome(req.serializingDecodable(decodable).response, requestURL: resolvedURL, account: account, routeAuth: routeAuth)
         lastRefusal = outcome.isRouteRefusal
         return outcome.result
@@ -268,8 +273,8 @@ class RedditAPI {
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<String, RequestFailure> {
     let resolvedURL = Self.resolveURL(url, for: account, webSessionAuth: webSessionAuth)
-    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
-      let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier).validate()
+    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL, retriesOnceAfterTimeout: Self.retriesOnceAfterTimeout(method, saveToken: saveToken)) { headers, timeout in
+      let req = session.request(resolvedURL, method: method, parameters: params, encoder: URLEncodedFormParameterEncoder(destination: paramsLocation), headers: headers, requestModifier: reqModifier(timeout: timeout)).validate()
       return await answer(req.serializingString(emptyResponseCodes: Set(200 ..< 300)).response, requestURL: resolvedURL, account: account)
     }
   }
@@ -284,13 +289,17 @@ class RedditAPI {
     webSessionAuth: WebSessionAuth = .bearer,
   ) async -> Result<String, RequestFailure> {
     let resolvedURL = Self.resolveURL(url, for: account, webSessionAuth: webSessionAuth)
-    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL) { headers in
-      let req = session.request(resolvedURL, method: method, parameters: body, encoder: JSONParameterEncoder.default, headers: headers, requestModifier: reqModifier).validate()
+    return await self._doRequest(attempt: attempt, account: account, saveToken: saveToken, webSessionAuth: webSessionAuth, requestURL: resolvedURL, retriesOnceAfterTimeout: false) { headers, _ in
+      let req = session.request(resolvedURL, method: method, parameters: body, encoder: JSONParameterEncoder.default, headers: headers, requestModifier: reqModifier()).validate()
       return await answer(req.serializingString(emptyResponseCodes: Set(200 ..< 300)).response, requestURL: resolvedURL, account: account)
     }
   }
 
-  func _doRequest<D: Decodable>(
+  func _doRequest<D: Decodable>(account: RedditCredential?, req: (HTTPHeaders) async -> Result<D, RequestFailure>) async -> Result<D, RequestFailure> {
+    await _doRequest(account: account, retriesOnceAfterTimeout: false) { headers, _ in await req(headers) }
+  }
+
+  private func _doRequest<D: Decodable>(
     attempt: Int = 0,
     forceAuth: Bool = false,
     account: RedditCredential?,
@@ -299,7 +308,9 @@ class RedditAPI {
     renewedToken: Bool = false,
     webSessionAuth: WebSessionAuth = .bearer,
     requestURL: String? = nil,
-    req: (HTTPHeaders) async -> Result<D, RequestFailure>,
+    retriesOnceAfterTimeout: Bool,
+    timeout: TimeInterval? = nil,
+    req: (HTTPHeaders, _ timeout: TimeInterval?) async -> Result<D, RequestFailure>,
   ) async -> Result<D, RequestFailure> {
     guard !Task.isCancelled else { return .failure(.cancelled) }
     if let account, let until = RedditRateLimit.shared.limitedUntil(account: account.id, authorization: account.authorizationID, host: RedditRateLimit.host(of: requestURL)) {
@@ -310,22 +321,31 @@ class RedditAPI {
     }
     guard !Task.isCancelled else { return .failure(.cancelled) }
 
-    let result = await req(headers)
+    let result = await req(headers, timeout)
     guard case let .failure(error) = result, !Task.isCancelled else { return result }
     if account != nil, !renewedToken, error == .status(401), let auth = headers["Authorization"] {
       let rejected = String(auth.dropFirst("Bearer ".count))
       return await self._doRequest(attempt: attempt, forceAuth: true, account: account, saveToken: saveToken,
-                                   rejectedToken: rejected, renewedToken: true, webSessionAuth: webSessionAuth, requestURL: requestURL, req: req)
+                                   rejectedToken: rejected, renewedToken: true, webSessionAuth: webSessionAuth, requestURL: requestURL,
+                                   retriesOnceAfterTimeout: retriesOnceAfterTimeout, req: req)
     }
     if attempt < Self.maxRetries, error.isTransient {
       try? await Task.sleep(for: .milliseconds(300 * (attempt + 1)))
-      return await self._doRequest(attempt: attempt + 1, account: account, saveToken: saveToken,
-                                   rejectedToken: rejectedToken, renewedToken: renewedToken, webSessionAuth: webSessionAuth, requestURL: requestURL, req: req)
+      let isLastTry = retriesOnceAfterTimeout && error == .network(.timedOut)
+      return await self._doRequest(attempt: isLastTry ? Self.maxRetries : attempt + 1, account: account, saveToken: saveToken,
+                                   rejectedToken: rejectedToken, renewedToken: renewedToken, webSessionAuth: webSessionAuth, requestURL: requestURL,
+                                   retriesOnceAfterTimeout: retriesOnceAfterTimeout, timeout: isLastTry ? Self.lastTryTimeout : nil, req: req)
     }
     return result
   }
 
+  private static func retriesOnceAfterTimeout(_ method: HTTPMethod, saveToken: Bool) -> Bool {
+    let isSigningIn = !saveToken
+    return method == .get && !isSigningIn
+  }
+
   static let maxRetries = 2
+  static let lastTryTimeout: TimeInterval = 15
   static let withoutTransientRetries = maxRetries
 
   func signIn(app: RedditCredential.APIApp, id: UUID, authCode: String) async -> RedditCredential? {
