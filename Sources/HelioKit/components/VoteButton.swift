@@ -9,6 +9,7 @@ extension Color {
 
 extension EnvironmentValues {
   @Entry var glassVoteButtons = false
+  @Entry var votesOverMedia = false
 }
 
 struct VoteButton: View, Equatable {
@@ -26,6 +27,7 @@ struct VoteButton: View, Equatable {
   var label: LocalizedStringKey
   var action: () -> Void
   @Environment(\.glassVoteButtons) private var glass
+  @Environment(\.votesOverMedia) private var overMedia
   @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
@@ -33,7 +35,7 @@ struct VoteButton: View, Equatable {
       Image(systemName: image)
         .font(.system(size: 17, weight: .medium))
         .symbolEffect(active ? .bounce.up : .bounce.down, options: .speed(2.75), value: active)
-        .foregroundStyle(active ? color.readableSymbolColor(in: colorScheme) : Color.secondary)
+        .foregroundStyle(active ? color.readableSymbolColor(in: colorScheme) : overMedia ? Color.white : Color.secondary)
         .frame(width: glass ? VoteButton.glassSize : VoteButton.size, height: glass ? VoteButton.glassSize : VoteButton.size)
         .background(color.opacity(active && !glass ? 1 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .modifier(VoteGlass(enabled: glass, tint: active ? color : nil))

@@ -115,6 +115,7 @@ struct VotesClusterInfo: View {
   var showUpVoteRatio: Bool
 
   @State var flyingNumber: FlyingNumberInfo
+  @Environment(\.votesOverMedia) private var overMedia
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.useTheme) private var theme
 
@@ -130,7 +131,7 @@ struct VotesClusterInfo: View {
     VStack(spacing: 0) {
       Text(score.text ?? " ")
         .contentTransition(.numericText())
-        .foregroundStyle(theme.posts.badge.voteColor(likes, neutral: theme.posts.badge.neutralScoreColor))
+        .foregroundStyle(theme.posts.badge.voteColor(overMedia ? nil : likes, neutral: theme.posts.badge.neutralScoreColor))
         .fontSize(16, .semibold)
         .accessibilityLabel(score.spokenText)
         .changeEffect(
