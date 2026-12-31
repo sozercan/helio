@@ -43,6 +43,11 @@ struct LoopingVideo: View {
   @State private var playback: LoopingVideoPlayback?
   @State private var isVisible = false
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.lightBoxPresenter) private var presenter
+
+  private var isCovered: Bool {
+    presenter?.timeline != nil
+  }
 
   var body: some View {
     Color.clear
@@ -65,7 +70,7 @@ struct LoopingVideo: View {
         isVisible = true
         let playback = playback ?? LoopingVideoPlayback(url: url)
         self.playback = playback
-        if scenePhase != .background {
+        if scenePhase != .background, !isCovered {
           playback.player.play()
         }
       }
@@ -76,7 +81,14 @@ struct LoopingVideo: View {
       .onChange(of: scenePhase) { oldPhase, phase in
         if phase == .background {
           playback?.player.pause()
-        } else if phase == .active || oldPhase == .background, isVisible {
+        } else if phase == .active || oldPhase == .background, isVisible, !isCovered {
+          playback?.player.play()
+        }
+      }
+      .onChange(of: isCovered) { _, covered in
+        if covered {
+          playback?.player.pause()
+        } else if isVisible, scenePhase != .background {
           playback?.player.play()
         }
       }

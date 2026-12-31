@@ -251,8 +251,19 @@ struct VideoPlayerPost: View, Equatable {
   @State private var observerBag = VideoObserverBag()
   @State private var isVisible = false
   @State private var inBackground = false
+  @State private var isSettling = false
   @State private var systemAutoplay = UIAccessibility.isVideoAutoplayEnabled
   @State private var holder: VideoPlayerHolder
+
+  static let settlingTime = Duration.seconds(5)
+
+  private var isCovered: Bool {
+    presenter?.timeline != nil && !isSettling
+  }
+
+  private var isHidden: Bool {
+    inBackground || isCovered
+  }
 
   private var autoPlayVideos: Bool {
     videoDefSettings.autoPlay && systemAutoplay
@@ -344,6 +355,7 @@ struct VideoPlayerPost: View, Equatable {
       .onAppear {
         isVisible = true
         inBackground = scenePhase == .background
+        isSettling = presenter?.timeline != nil
         observePlayback(player)
         if holder.hasFailed {
           reload(player)
@@ -367,8 +379,19 @@ struct VideoPlayerPost: View, Equatable {
         }
       }
       .onChange(of: PictureInPicture.shared.isPlaying(player)) { _, playing in
-        if !playing, inBackground {
+        if !playing, isHidden {
           pauseUnlessWatched(player)
+        }
+      }
+      .task(id: isSettling) {
+        guard isSettling, await (try? Task.sleep(for: Self.settlingTime)) != nil else { return }
+        isSettling = false
+      }
+      .onChange(of: isCovered) { _, covered in
+        if covered {
+          pauseUnlessWatched(player)
+        } else if isVisible, !PictureInPicture.shared.isPlaying(player) {
+          autoplay(player)
         }
       }
       .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
@@ -420,7 +443,7 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   private func autoplay(_ player: AVPlayer) {
-    guard !inLightbox, autoPlayVideos, !inBackground || isWatchedElsewhere(player) else { return }
+    guard !inLightbox, autoPlayVideos, !isHidden || isWatchedElsewhere(player) else { return }
     player.play()
   }
 
@@ -434,7 +457,7 @@ struct VideoPlayerPost: View, Equatable {
     guard isVisible else { return }
     observePlayback(player)
     guard !inLightbox else { return }
-    if inBackground {
+    if isHidden {
       pauseUnlessWatched(player)
     }
     autoplay(player)
