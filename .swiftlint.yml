@@ -3,6 +3,8 @@
 
 included:
   - Sources
+  - Core/Sources
+  - Core/Tests
   - Tests
   - App
 
@@ -125,6 +127,7 @@ custom_rules:
     severity: error
     included:
       - "Tests/HelioKitTests/"
+      - "Core/Tests/HelioCoreTests/"
 
   no_shared_web_state:
     name: "No shared cookie or website data store"

@@ -1,3 +1,4 @@
+import HelioCore
 import SwiftUI
 
 struct PostLinkCompactThumbPlaceholder: View, Equatable {

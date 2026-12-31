@@ -1,4 +1,5 @@
 import Foundation
+import HelioCore
 import Nuke
 import Testing
 import UIKit

@@ -1,4 +1,5 @@
 import Foundation
+import HelioCore
 
 enum AppURL: Equatable {
   case reddit(RedditURLType)

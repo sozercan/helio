@@ -90,13 +90,13 @@ public struct Repo {
     ("dependencies", { repo in
       checkDependencies(
         resolved: repo.files(["Package.resolved", "App/Helio.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"]),
-        manifest: repo.tracked("Package.swift", "Package@*.swift").map(repo.text).joined(separator: "\n"),
+        manifest: repo.tracked("Package.swift", "Package@*.swift", "Core/Package.swift", "Core/Package@*.swift").map(repo.text).joined(separator: "\n"),
         pbxproj: repo.text(pbxproj),
         allowed: parseList(repo.text("Tools/repo-check/allowed-dependencies.txt")),
       )
     }),
     ("hosts", { repo in
-      checkHosts(sources: repo.files(repo.tracked("Sources/*.swift")), allowed: parseList(repo.text("Tools/repo-check/allowed-hosts.txt")))
+      checkHosts(sources: repo.files(repo.tracked("Sources/*.swift", "Core/Sources/*.swift")), allowed: parseList(repo.text("Tools/repo-check/allowed-hosts.txt")))
     }),
     ("ui-tests", { repo in
       checkUITestsInProject(testFiles: repo.tracked("App/HelioUITests/*.swift"), pbxproj: repo.text(pbxproj))
@@ -126,7 +126,7 @@ public struct Repo {
       checkBackgroundTasks(infoPlist: repo.data("App/Helio/Info.plist"), notifierSource: repo.text("Sources/HelioKit/models/Notifications/InboxNotifier.swift"))
     }),
     ("secrets", { repo in
-      let paths = repo.tracked("Sources", "Tests", "Tools", "App", ".github", "*.md")
+      let paths = repo.tracked("Sources", "Tests", "Core", "Tools", "App", ".github", "*.md")
         .filter { !skipped.contains(($0 as NSString).pathExtension.lowercased()) }
       return checkSecrets(files: repo.files(paths))
     }),

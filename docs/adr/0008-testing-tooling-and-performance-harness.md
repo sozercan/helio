@@ -10,6 +10,8 @@ Helio ships as a Swift package (`HelioKit`) wrapped by a thin Xcode app shell (`
 
 ### 1. Package Layout, Resources, and Mac Catalyst Plugin Boundary
 
+- **Portable Swift tests**: The root package builds `HelioCore` and `HelioCoreTests` from `Core/Sources/HelioCore` and `Core/Tests/HelioCoreTests`. The shared HelioKit scheme runs both test suites on iOS. The standalone `Core/Package.swift` runs those same core files on Linux without resolving Apple dependencies or modifying the app’s lockfile. Keep it dependency-free. UI, network access and media lookups stay in HelioKit.
+- **Runner allocation**: Build runs portable tests on Ubuntu first. For PRs it compares the merge result with the base parent. App shell changes need the app builds, test changes need simulator tests, and shared code changes need both. iOS and Catalyst share one runner and package checkout but have separate build products and coverage checks.
 - **App-bundle resource ownership** (`Package.swift`): `HelioKit` contains all application code except the `@main` entry point, while all resources (asset catalog, localization strings, Core Data model, Lottie animations, media) live in the Xcode app bundle and are resolved via `Bundle.main`.
 - **Sparkle AppKit plugin isolation** (`Package.swift`): `Package.swift` declares `.macOS("26.0")` exclusively for `HelioMacUpdater` because Sparkle depends on AppKit and cannot build for Mac Catalyst. The `HelioMacUpdater` bundle target in `App/Helio.xcodeproj` builds that target into a macOS plugin bundle embedded only in the Mac app and loaded at runtime by `MacUpdater`.
 
