@@ -115,7 +115,7 @@ struct PostView: View, Equatable {
     }
     let prefetch = PostCommentsPrefetch.shared
     let result = await session.loadThread(commentID: commentID, data: { post.data }, isCurrent: { commentsLoad.isCurrent(request) }, fetch: { sort, again in
-      let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort)) : nil
+      let prefetched = takesPrefetch && !isPreview && !again ? prefetch.take(prefetch.request(account: account?.authorization, postID: post.id, commentID: commentID, sort: sort), for: commentsLoad) : nil
       return await post.refreshPost(account: credential, commentID: commentID, sort: sort, subreddit: subreddit.feed.community?.name, full: full && !again, surface: surface, prefetched: prefetched, appliesDetails: { [commentsLoad] in commentsLoad.isCurrent(request) })
     })
     guard commentsLoad.isCurrent(request) else { return }
@@ -162,6 +162,10 @@ struct PostView: View, Equatable {
     Task(priority: .userInitiated) { await asyncFetch() }
   }
 
+  private func retryComments(_ proxy: ScrollViewProxy) {
+    Task.immediate(priority: .userInitiated) { await asyncFetch(full: post.data == nil, proxy: proxy) }
+  }
+
   private func refresh() {
     Task(priority: .userInitiated) { await asyncFetch(refreshing: true) }
   }
@@ -185,11 +189,7 @@ struct PostView: View, Equatable {
           .listRowBackground(Color.clear)
 
           if !hideElements {
-            PostReplies(commentsLoad: commentsLoad, post: post, highlightID: highlightID, commentSwipeActions: commentLinkDefSettings.swipeActions, thread: thread, session: session, retry: {
-              Task(priority: .userInitiated) {
-                await asyncFetch(full: post.data == nil, proxy: proxy)
-              }
-            })
+            PostReplies(commentsLoad: commentsLoad, post: post, highlightID: highlightID, commentSwipeActions: commentLinkDefSettings.swipeActions, thread: thread, session: session, retry: { retryComments(proxy) })
           }
 
           if highlightID != nil {
@@ -230,6 +230,7 @@ struct PostView: View, Equatable {
       .environment(\.revealComment, commentRevealer)
       .environment(\.commentSort, sort)
       .onAppear { commentRevealer.proxy = proxy }
+      .retriesWhenConnectionReturns(if: { session.canRetryByItself(as: session.account?.credential) }, retry: { retryComments(proxy) })
       .safeAreaBar(edge: .bottom) {
         if !isPreview {
           if session.findingInComments {
@@ -520,6 +521,11 @@ final class PostSession {
     }
   }
 
+  func canRetryByItself(as credential: RedditCredential?, connectionReturns: Int? = nil) -> Bool {
+    commentsLoad.failure?.isLostConnection == true && commentsLoad.returnsBefore < (connectionReturns ?? ConnectionWatch.shared.returns)
+      && thread.comments.isEmpty && credential?.hasUsableToken == true
+  }
+
   func snapshotSeenComments(_ stored: String?) {
     seenCommentIDs = stored.map { value in
       let tokens = value.utf8.split(separator: UInt8(ascii: ","))
@@ -578,10 +584,12 @@ final class CommentsLoad {
   private(set) var started = false
   private(set) var loaded = false
   private(set) var failure: RequestFailure?
+  @ObservationIgnored var returnsBefore = 0
   @ObservationIgnored private var generation = 0
 
-  func begin() -> Int {
+  func begin(connectionReturns: Int? = nil) -> Int {
     started = true
+    returnsBefore = connectionReturns ?? ConnectionWatch.shared.returns
     if failure != nil {
       loaded = false
     }

@@ -215,6 +215,10 @@ struct RedditCredential: Identifiable, Hashable, Sendable {
     return accessToken
   }
 
+  var hasUsableToken: Bool {
+    reusableAccessToken(forceRenew: false, rejectedToken: nil) != nil
+  }
+
   func getUpToDateToken(forceRenew: Bool = false, saveToken: Bool = true, rejectedToken: String? = nil) async -> AccessToken? {
     guard let authorization = authorizationID else { return nil }
     let installed = await RedditCredentialsManager.installed(id)

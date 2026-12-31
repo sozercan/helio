@@ -41,6 +41,7 @@ final class FeedItemsManager {
   @ObservationIgnored private var current: Fetch?
   @ObservationIgnored private var rateLimitRetryTask: Task<Void, Never>?
   @ObservationIgnored private var loadMoreHeldBack = false
+  @ObservationIgnored private var returnsBeforeLoad = 0
   @ObservationIgnored private var listQuery: Query?
 
   struct Query: Equatable {
@@ -102,8 +103,9 @@ final class FeedItemsManager {
   @ObservationIgnored private var fetchFn: ItemsFetchFn
   private let currentCredential: @MainActor () -> RedditCredential?
   private let rateLimitedUntil: @MainActor (RedditCredential, _ host: String) -> Date?
-  private let hasEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool
+  private let returnsBeforeEarlyPage: @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Int?
   private let sleepUntil: @Sendable (Date) async -> Void
+  private let connectionReturns: @MainActor () -> Int
   private(set) var account: ScreenAccount?
   private let prefetchRange = 2
   @ObservationIgnored lazy var prefetcher = ImagePrefetcher(pipeline: ImagePipeline.shared, destination: .memoryCache, maxConcurrentRequestCount: 10)
@@ -136,12 +138,13 @@ final class FeedItemsManager {
     rateLimitedUntil: @escaping @MainActor (RedditCredential, _ host: String) -> Date? = { credential, host in
       RedditRateLimit.shared.limitedUntil(account: credential.id, authorization: credential.authorizationID, host: host)
     },
-    hasEarlyPage: @escaping @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Bool = { _, _, _ in false },
+    returnsBeforeEarlyPage: @escaping @MainActor (_ sorting: SubListingSortOption?, _ limit: Int, RedditCredential) -> Int? = { _, _, _ in nil },
     sleepUntil: @escaping @Sendable (Date) async -> Void = { date in
       let delay = date.timeIntervalSinceNow
       guard delay > 0 else { return }
       try? await Task.sleep(for: .seconds(delay))
     },
+    connectionReturns: @escaping @MainActor () -> Int = { ConnectionWatch.shared.returns },
     fetchFn: @escaping ItemsFetchFn,
   ) {
     self.sorting = sorting
@@ -159,8 +162,9 @@ final class FeedItemsManager {
     self.fetchFn = fetchFn
     self.currentCredential = currentCredential
     self.rateLimitedUntil = rateLimitedUntil
-    self.hasEarlyPage = hasEarlyPage
+    self.returnsBeforeEarlyPage = returnsBeforeEarlyPage
     self.sleepUntil = sleepUntil
+    self.connectionReturns = connectionReturns
     self.chunkSize = Defaults[.SubredditFeedDefSettings].chunkLoadSize
   }
 
@@ -214,14 +218,19 @@ final class FeedItemsManager {
     await startFetch(load)?.value
   }
 
-  private func heldUntil(_ credential: RedditCredential, opensFeed: Bool) -> Date? {
-    if opensFeed, query.search == nil, hasEarlyPage(query.sorting, chunkSize, credential) {
-      return nil
-    }
-    return rateLimitedUntil(credential, RedditRateLimit.apiHost)
+  func retryByItself() async {
+    guard !Task.isCancelled, canRetryByItself, let load = displayMode.failedLoad else { return }
+    await startFetch(load, byItself: true)?.value
   }
 
-  private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false) -> Task<Void, Never>? {
+  var canRetryByItself: Bool {
+    guard case let .error(load, failure) = displayMode, failure.isLostConnection, load == .page || entities.isEmpty,
+          connectionReturns() > returnsBeforeLoad,
+          let credential = currentCredential(), credential.authorizationID == account?.authorization else { return false }
+    return credential.hasUsableToken
+  }
+
+  private func startFetch(_ requested: Load, clearItems: Bool = false, opensFeed: Bool = false, byItself: Bool = false) -> Task<Void, Never>? {
     let credential = currentCredential()
     let currentAuthorization = credential?.authorizationID
     let accountChanged = initialLoadStarted && account?.authorization != currentAuthorization
@@ -252,15 +261,18 @@ final class FeedItemsManager {
     rateLimitRetryTask?.cancel()
     rateLimitRetryTask = nil
     initialLoadStarted = true
+    let opened = opensFeed && query.search == nil ? credential : nil
+    let earlyReturns = opened.flatMap { returnsBeforeEarlyPage(query.sorting, chunkSize, $0) }
+    returnsBeforeLoad = earlyReturns ?? connectionReturns()
     if account != ScreenAccount(credential) {
       account = ScreenAccount(credential)
     }
-    let resetAt = credential.flatMap { heldUntil($0, opensFeed: opensFeed) }
+    let resetAt = earlyReturns == nil ? credential.flatMap { rateLimitedUntil($0, RedditRateLimit.apiHost) } : nil
     guard let credential, resetAt == nil else {
       isLoadingMore = false
       withAnimation { displayMode = .error(load, resetAt.map { .rateLimited(until: $0) } ?? .notSignedIn) }
       if let resetAt {
-        scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization)
+        scheduleRateLimitRetry(until: resetAt, authorization: currentAuthorization, byItself: byItself)
       }
       return nil
     }
@@ -277,12 +289,12 @@ final class FeedItemsManager {
       current = nil
       isLoadingMore = false
       if case let .error(_, .rateLimited(until: resetAt?)) = displayMode {
-        scheduleRateLimitRetry(until: resetAt, authorization: request.authorization)
+        scheduleRateLimitRetry(until: resetAt, authorization: request.authorization, byItself: byItself)
       } else if !paging, !displayMode.isError {
         let resumePaging = loadMoreHeldBack
         loadMoreHeldBack = false
         if resumePaging, displayMode == .items, currentCredential()?.authorizationID == request.authorization, !Task.isCancelled {
-          await startFetch(.page)?.value
+          await startFetch(.page, byItself: byItself)?.value
         }
       }
     }
@@ -341,8 +353,9 @@ final class FeedItemsManager {
     }
   }
 
-  private func scheduleRateLimitRetry(until resetAt: Date, authorization: RedditCredential.AuthorizationID?) {
+  private func scheduleRateLimitRetry(until resetAt: Date, authorization: RedditCredential.AuthorizationID?, byItself: Bool) {
     rateLimitRetryTask?.cancel()
+    guard !byItself else { return }
     let sleepUntil = sleepUntil
     rateLimitRetryTask = Task { @MainActor [weak self] in
       await sleepUntil(resetAt)

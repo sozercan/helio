@@ -37,6 +37,14 @@ enum RequestFailure: Error, Equatable, Sendable {
     }
   }
 
+  var isLostConnection: Bool {
+    if case let .network(code) = self {
+      isTransient || code == .dataNotAllowed || code == .internationalRoamingOff
+    } else {
+      false
+    }
+  }
+
   var retryCanWork: Bool {
     self != .status(403) && self != .status(404)
   }

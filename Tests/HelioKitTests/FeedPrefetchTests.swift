@@ -308,7 +308,7 @@ struct FeedPrefetchTests {
         sorting: request(.subreddit("apple")).sort,
         currentCredential: { account },
         rateLimitedUntil: { _, _ in resetAt },
-        hasEarlyPage: { prefetch.isPending(.init(account: $2.authorizationID, feed: .subreddit("apple"), sort: $0 ?? .best, limit: $1)) },
+        returnsBeforeEarlyPage: { prefetch.returnsBefore(.init(account: $2.authorizationID, feed: .subreddit("apple"), sort: $0 ?? .best, limit: $1)) },
         sleepUntil: { _ in try? await Task.sleep(for: .seconds(60)) },
         fetchFn: { _, sorting, _, _, context in
           let early = prefetch.take(.init(account: context.credential.authorizationID, feed: .subreddit("apple"), sort: sorting ?? .best, limit: context.limit))

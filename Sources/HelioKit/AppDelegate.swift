@@ -18,6 +18,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate {
     AppLockCover.shared.start()
     AppCoordinator.shared.observeLifecycle()
     LaunchFeedPrefetch.shared.observeLaunch()
+    ConnectionWatch.shared.start()
 
     return true
   }

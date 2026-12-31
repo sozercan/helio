@@ -5,6 +5,7 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
   private struct Pending {
     let task: Task<Response, Never>
     let started: Date
+    let returnsBefore: Int
     var openers: Set<String>
   }
 
@@ -12,11 +13,13 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
   private let lifetime: TimeInterval
   private let now: () -> Date
   private let sleep: @Sendable (TimeInterval) async -> Void
+  private let connectionReturns: @MainActor () -> Int
 
-  init(lifetime: TimeInterval, now: @escaping () -> Date, sleep: @escaping @Sendable (TimeInterval) async -> Void) {
+  init(lifetime: TimeInterval, now: @escaping () -> Date, sleep: @escaping @Sendable (TimeInterval) async -> Void, connectionReturns: @escaping @MainActor () -> Int) {
     self.lifetime = lifetime
     self.now = now
     self.sleep = sleep
+    self.connectionReturns = connectionReturns
   }
 
   func start(_ request: Request, from opener: String? = nil, fetch: @escaping @Sendable () async -> Response) {
@@ -28,7 +31,7 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
       }
       return
     }
-    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch() }, started: time, openers: opener.map { [$0] } ?? [])
+    pending[request] = Pending(task: Task.detached(priority: .userInitiated) { await fetch() }, started: time, returnsBefore: connectionReturns(), openers: opener.map { [$0] } ?? [])
     let sleep = sleep, lifetime = lifetime
     Task { [weak self] in
       await sleep(lifetime)
@@ -36,8 +39,9 @@ final class EarlyRequests<Request: Hashable & Sendable, Response: Sendable> {
     }
   }
 
-  func isPending(_ request: Request) -> Bool {
-    pending[request].map { now().timeIntervalSince($0.started) < lifetime } ?? false
+  func returnsBefore(_ request: Request) -> Int? {
+    guard let entry = pending[request], now().timeIntervalSince(entry.started) < lifetime else { return nil }
+    return entry.returnsBefore
   }
 
   func take(_ request: Request) -> Task<Response, Never>? {

@@ -27,10 +27,11 @@ final class PostCommentsPrefetch {
     credential: @escaping @MainActor () -> RedditCredential? = { RedditCredentialsManager.shared.selectedCredential },
     now: @escaping () -> Date = { .now },
     sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
+    connectionReturns: @escaping @MainActor () -> Int = { ConnectionWatch.shared.returns },
   ) {
     self.fetch = fetch
     self.credential = credential
-    early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep)
+    early = EarlyRequests(lifetime: Self.lifetime, now: now, sleep: sleep, connectionReturns: connectionReturns)
   }
 
   func request(account: RedditCredential.AuthorizationID?, postID: String, commentID: ThingID?, sort: CommentSortOption) -> Request {
@@ -51,7 +52,10 @@ final class PostCommentsPrefetch {
     early.start(request) { await fetch(subreddit, request, credential) }
   }
 
-  func take(_ request: Request) -> Task<Response, Never>? {
-    early.take(request)
+  func take(_ request: Request, for load: CommentsLoad? = nil) -> Task<Response, Never>? {
+    if let returns = early.returnsBefore(request) {
+      load?.returnsBefore = returns
+    }
+    return early.take(request)
   }
 }
