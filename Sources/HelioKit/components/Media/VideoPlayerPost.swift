@@ -255,7 +255,7 @@ struct VideoPlayerPost: View, Equatable {
   @State private var systemAutoplay = UIAccessibility.isVideoAutoplayEnabled
   @State private var holder: VideoPlayerHolder
 
-  static let settlingTime = Duration.seconds(5)
+  static let settlingSeconds = 5
 
   private var isCovered: Bool {
     presenter?.timeline != nil && !isSettling
@@ -384,13 +384,26 @@ struct VideoPlayerPost: View, Equatable {
         }
       }
       .task(id: isSettling) {
-        guard isSettling, await (try? Task.sleep(for: Self.settlingTime)) != nil else { return }
-        isSettling = false
+        var played = 0
+        while isSettling {
+          guard await (try? Task.sleep(for: .seconds(1))) != nil else { return }
+          if player.timeControlStatus == .playing {
+            played += 1
+          }
+          if played == Self.settlingSeconds {
+            isSettling = false
+          }
+        }
+      }
+      .onChange(of: presenter?.timeline == nil) { _, closed in
+        if closed {
+          isSettling = false
+        }
       }
       .onChange(of: isCovered) { _, covered in
         if covered {
           pauseUnlessWatched(player)
-        } else if isVisible, !PictureInPicture.shared.isPlaying(player) {
+        } else if isVisible, !isWatchedElsewhere(player) {
           autoplay(player)
         }
       }
