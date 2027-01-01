@@ -17,7 +17,10 @@ final class VideoPlayerHolder {
     created.preventsDisplaySleepDuringVideoPlayback = false
     _player = created
     externalPlaybackObservation = created.observe(\.isExternalPlaybackActive) { [weak self] _, _ in
-      Task { @MainActor in self?.applyBufferLimit() }
+      Task { @MainActor in
+        self?.applyBufferLimit()
+        self?.isOnAirPlay = self?.player?.isExternalPlaybackActive == true
+      }
     }
     observeCurrentItem()
     return created
@@ -25,6 +28,7 @@ final class VideoPlayerHolder {
 
   private(set) var isReadyToPlay = false
   private(set) var itemFailed = false
+  private(set) var isOnAirPlay = false
   @ObservationIgnored private let url: URL?
   @ObservationIgnored private let dashURL: URL?
   @ObservationIgnored private let fallbackURL: URL?
@@ -378,8 +382,8 @@ struct VideoPlayerPost: View, Equatable {
           reconcileAutoplay(player)
         }
       }
-      .onChange(of: PictureInPicture.shared.isPlaying(player)) { _, playing in
-        if !playing, isHidden {
+      .onChange(of: PictureInPicture.shared.isPlaying(player) || holder.isOnAirPlay) { _, watched in
+        if !watched, isHidden {
           pauseUnlessWatched(player)
         }
       }

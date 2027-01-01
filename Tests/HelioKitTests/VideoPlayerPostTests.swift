@@ -53,6 +53,21 @@ private func makeVideo(seconds: Int) async throws -> URL {
   return url
 }
 
+private enum AirPlay {
+  nonisolated(unsafe) static let key = malloc(1)!
+  static let stub: Void = {
+    let isActive: @convention(block) (AVPlayer) -> Bool = { objc_getAssociatedObject($0, key) != nil }
+    method_setImplementation(class_getInstanceMethod(AVPlayer.self, #selector(getter: AVPlayer.isExternalPlaybackActive))!, imp_implementationWithBlock(isActive))
+  }()
+
+  static func set(_ active: Bool, on player: AVPlayer) {
+    stub
+    player.willChangeValue(for: \.isExternalPlaybackActive)
+    objc_setAssociatedObject(player, key, active ? true : nil, .OBJC_ASSOCIATION_RETAIN)
+    player.didChangeValue(for: \.isExternalPlaybackActive)
+  }
+}
+
 @MainActor
 #if targetEnvironment(macCatalyst)
   @Suite(.enabled(if: Bundle.main.bundleURL.pathExtension == "app", "Catalyst needs an application host to create a UIWindow"))
@@ -322,10 +337,7 @@ struct VideoPlayerPostTests {
     try showVideo(url)
     let player = try await player()
     await wait { player.timeControlStatus == .playing }
-    let getter = try #require(class_getInstanceMethod(AVPlayer.self, #selector(getter: AVPlayer.isExternalPlaybackActive)))
-    let onAirPlay: @convention(block) (AVPlayer) -> Bool = { $0 === player }
-    let original = method_setImplementation(getter, imp_implementationWithBlock(onAirPlay))
-    defer { method_setImplementation(getter, original) }
+    AirPlay.set(true, on: player)
 
     cover()
     try await settle()
@@ -334,6 +346,28 @@ struct VideoPlayerPostTests {
     scene.presenter.timeline = nil
     try await settle()
     #expect(player.rate == 0)
+    window.isHidden = true
+  }
+
+  @Test func videoPausesWhenAirPlayEndsBehindTheViewer() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let holder = try showVideo(url)
+    let player = try await player()
+    await wait { player.timeControlStatus == .playing }
+    AirPlay.set(true, on: player)
+    await wait { holder.isOnAirPlay }
+    #expect(holder.isOnAirPlay)
+    cover()
+    try await settle()
+    #expect(player.rate == 1)
+
+    AirPlay.set(false, on: player)
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
     window.isHidden = true
   }
 
