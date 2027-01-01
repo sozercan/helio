@@ -371,6 +371,33 @@ struct VideoPlayerPostTests {
     window.isHidden = true
   }
 
+  @Test func openedVideoPlaysOnInTheFeedAfterTheViewerCloses() async throws {
+    let url = try await makeVideo(seconds: 60)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let holder = try showVideo(url)
+    let player = try await player()
+    await wait { player.timeControlStatus == .playing }
+    let video = SharedVideo(url: url, size: .square)
+    let viewer = LightBoxVideo(video: video, holder: holder)
+    scene.presenter.timeline = LightBoxTimeline(pages: [LightBoxPage(media: .video(video, holder: holder), post: LightBoxPost(key: "opened"), index: 0, count: 1)], start: 0)
+    viewer.activate()
+    await wait { viewer.isPlaying }
+    viewer.playbackRate = 2
+    try await settle()
+    #expect(player.rate == 2)
+    let watched = player.currentTime().seconds
+
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    viewer.release()
+    try await settle()
+    #expect(player.rate == 1)
+    #expect(player.volume == 0)
+    #expect(!player.preventsDisplaySleepDuringVideoPlayback)
+    #expect(player.currentTime().seconds >= watched)
+    window.isHidden = true
+  }
+
   @Test func theViewersOwnVideoAndPictureInPictureKeepPlaying() async throws {
     let url = try await makeVideo(seconds: 30)
     defer { try? FileManager.default.removeItem(at: url) }
