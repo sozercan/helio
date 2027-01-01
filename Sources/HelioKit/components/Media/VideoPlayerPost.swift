@@ -150,6 +150,11 @@ final class VideoPlayerHolder {
     applyBufferLimit()
   }
 
+  @MainActor
+  func takeBack() {
+    (viewer as? LightBoxVideo)?.deactivate()
+  }
+
   private func applyBufferLimit() {
     guard let player = _player else { return }
     player.currentItem?.preferredForwardBufferDuration = viewer != nil || player.isExternalPlaybackActive ? 0 : 20
@@ -423,6 +428,9 @@ struct VideoPlayerPost: View, Equatable {
       }
       .onChange(of: inLightbox) { _, open in
         guard !open, !PictureInPicture.shared.isPlaying(player) else { return }
+        if !player.isExternalPlaybackActive {
+          holder.takeBack()
+        }
         player.volume = 0
         if autoPlayVideos, isVisible {
           autoplay(player)
