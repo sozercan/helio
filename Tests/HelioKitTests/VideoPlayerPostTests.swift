@@ -53,6 +53,21 @@ private func makeVideo(seconds: Int) async throws -> URL {
   return url
 }
 
+private enum AirPlay {
+  nonisolated(unsafe) static let key = malloc(1)!
+  static let stub: Void = {
+    let isActive: @convention(block) (AVPlayer) -> Bool = { objc_getAssociatedObject($0, key) != nil }
+    method_setImplementation(class_getInstanceMethod(AVPlayer.self, #selector(getter: AVPlayer.isExternalPlaybackActive))!, imp_implementationWithBlock(isActive))
+  }()
+
+  static func set(_ active: Bool, on player: AVPlayer) {
+    stub
+    player.willChangeValue(for: \.isExternalPlaybackActive)
+    objc_setAssociatedObject(player, key, active ? true : nil, .OBJC_ASSOCIATION_RETAIN)
+    player.didChangeValue(for: \.isExternalPlaybackActive)
+  }
+}
+
 @MainActor
 #if targetEnvironment(macCatalyst)
   @Suite(.enabled(if: Bundle.main.bundleURL.pathExtension == "app", "Catalyst needs an application host to create a UIWindow"))
@@ -75,9 +90,12 @@ struct VideoPlayerPostTests {
     window.isHidden = false
   }
 
-  private func showVideo(_ url: URL) throws {
+  @discardableResult
+  private func showVideo(_ url: URL) throws -> VideoPlayerHolder {
     try #require(UIAccessibility.isVideoAutoplayEnabled && Defaults[.VideoDefSettings].autoPlay)
-    show(VideoPlayerPost(cachedVideo: SharedVideo(url: url, size: .square), markAsSeen: nil, contentWidth: 300, url: url, maxMediaHeightScreenPercentage: .original))
+    let row = VideoPlayerPost(cachedVideo: SharedVideo(url: url, size: .square), markAsSeen: nil, contentWidth: 300, url: url, maxMediaHeightScreenPercentage: .original)
+    show(row)
+    return try #require(Mirror(reflecting: row).descendant("_holder", "_value") as? VideoPlayerHolder)
   }
 
   private func find(in view: UIView) -> AVPlayer? {
@@ -90,7 +108,7 @@ struct VideoPlayerPostTests {
   }
 
   private func wait(_ condition: () -> Bool) async {
-    for _ in 0 ..< 200 where !condition() {
+    for _ in 0 ..< 1200 where !condition() {
       try? await Task.sleep(for: .milliseconds(50))
     }
   }
@@ -187,6 +205,200 @@ struct VideoPlayerPostTests {
     window.isHidden = true
   }
 
+  private func cover() {
+    scene.presenter.timeline = LightBoxTimeline(pages: [], start: 0)
+  }
+
+  @Test func pausesBehindTheFullscreenViewerAndContinuesFromTheSamePlace() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.currentTime().seconds > 0.5 }
+    #expect(player.rate == 1)
+
+    cover()
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    let paused = player.currentTime().seconds
+
+    scene.phase = .background
+    try await settle()
+    scene.phase = .active
+    try await settle()
+    #expect(player.rate == 0)
+    #expect(find(in: window) === player)
+    #expect(abs(player.currentTime().seconds - paused) < 0.5)
+
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    #expect(player.currentTime().seconds > paused - 0.5)
+    window.isHidden = true
+  }
+
+  @Test func closingTheViewerInTheBackgroundWaitsForTheWindow() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.rate == 1 }
+    cover()
+    await wait { player.rate == 0 }
+    scene.phase = .background
+    try await settle()
+    scene.presenter.timeline = nil
+    try await settle()
+    #expect(player.rate == 0)
+
+    scene.phase = .active
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
+  @Test func videoShownBehindTheViewerPlaysBrieflyThenWaitsForItToClose() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    cover()
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    await wait { player.rate == 0 }
+    let first = try #require(player.currentItem)
+    #expect(player.rate == 0)
+    #expect(first.currentTime().seconds > 0.5)
+
+    player.play()
+    NotificationCenter.default.post(name: .AVPlayerItemFailedToPlayToEndTime, object: first)
+    await wait { player.currentItem !== first && player.currentItem?.status == .readyToPlay && player.rate == 0 }
+    #expect(player.currentItem !== first)
+    try await settle()
+    #expect(player.rate == 0)
+
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
+  @Test func onlyPlaybackCountsForAVideoShownBehindTheViewer() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    cover()
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.timeControlStatus == .playing }
+    scene.phase = .background
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    try await Task.sleep(for: .seconds(VideoPlayerPost.settlingSeconds + 1))
+
+    scene.phase = .active
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    window.isHidden = true
+  }
+
+  @Test func videoShownBehindTheViewerWaitsWhenTheViewerOpensAgain() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    cover()
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.rate == 1 }
+    scene.phase = .background
+    await wait { player.rate == 0 }
+
+    scene.presenter.timeline = nil
+    scene.phase = .active
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    scene.phase = .background
+    await wait { player.rate == 0 }
+
+    cover()
+    try await settle()
+    scene.phase = .active
+    try await settle()
+    #expect(player.rate == 0)
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
+  @Test func closingTheViewerDoesNotRestartAVideoPausedOverAirPlay() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    try showVideo(url)
+    let player = try await player()
+    await wait { player.timeControlStatus == .playing }
+    AirPlay.set(true, on: player)
+
+    cover()
+    try await settle()
+    #expect(player.rate == 1)
+    player.pause()
+    scene.presenter.timeline = nil
+    try await settle()
+    #expect(player.rate == 0)
+    window.isHidden = true
+  }
+
+  @Test func videoPausesWhenAirPlayEndsBehindTheViewer() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let holder = try showVideo(url)
+    let player = try await player()
+    await wait { player.timeControlStatus == .playing }
+    AirPlay.set(true, on: player)
+    await wait { holder.isOnAirPlay }
+    #expect(holder.isOnAirPlay)
+    cover()
+    try await settle()
+    #expect(player.rate == 1)
+
+    AirPlay.set(false, on: player)
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
+  @Test func theViewersOwnVideoAndPictureInPictureKeepPlaying() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let holder = try showVideo(url)
+    let player = try await player()
+    await wait { player.rate == 1 }
+    #expect(holder.player === player)
+    let page = LightBoxPage(media: .video(SharedVideo(url: url, size: .square), holder: holder), post: LightBoxPost(key: "opened"), index: 0, count: 1)
+    scene.presenter.timeline = LightBoxTimeline(pages: [page], start: 0)
+    try await settle()
+    #expect(player.rate == 1)
+
+    let owner = NSObject()
+    PictureInPicture.shared.begin(holder, owner: owner)
+    cover()
+    try await settle()
+    #expect(player.rate == 1)
+
+    PictureInPicture.shared.end(owner)
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
   @Test func onlyTheFullscreenViewerKeepsTheDisplayAwake() throws {
     let url = try #require(URL(string: "file:///placeholder.mp4"))
     let holder = VideoPlayerHolder(url: url)
@@ -242,6 +454,31 @@ struct VideoPlayerPostTests {
     scene.phase = .inactive
     await wait { player.rate == 1 }
     #expect(player.rate == 1)
+    window.isHidden = true
+  }
+
+  @Test func gifVideoPausesBehindTheFullscreenViewer() async throws {
+    let url = try await makeVideo(seconds: 30)
+    defer { try? FileManager.default.removeItem(at: url) }
+    cover()
+    show(LoopingVideo(url: url) {}.frame(width: 300, height: 300))
+    let player = try await player()
+    await wait { player.currentItem?.status == .readyToPlay }
+    try await settle()
+    #expect(player.rate == 0)
+
+    scene.presenter.timeline = nil
+    await wait { player.rate == 1 }
+    #expect(player.rate == 1)
+
+    cover()
+    await wait { player.rate == 0 }
+    #expect(player.rate == 0)
+    scene.phase = .background
+    try await settle()
+    scene.phase = .active
+    try await settle()
+    #expect(player.rate == 0)
     window.isHidden = true
   }
 }

@@ -17,7 +17,10 @@ final class VideoPlayerHolder {
     created.preventsDisplaySleepDuringVideoPlayback = false
     _player = created
     externalPlaybackObservation = created.observe(\.isExternalPlaybackActive) { [weak self] _, _ in
-      Task { @MainActor in self?.applyBufferLimit() }
+      Task { @MainActor in
+        self?.applyBufferLimit()
+        self?.isOnAirPlay = self?.player?.isExternalPlaybackActive == true
+      }
     }
     observeCurrentItem()
     return created
@@ -25,6 +28,7 @@ final class VideoPlayerHolder {
 
   private(set) var isReadyToPlay = false
   private(set) var itemFailed = false
+  private(set) var isOnAirPlay = false
   @ObservationIgnored private let url: URL?
   @ObservationIgnored private let dashURL: URL?
   @ObservationIgnored private let fallbackURL: URL?
@@ -251,8 +255,19 @@ struct VideoPlayerPost: View, Equatable {
   @State private var observerBag = VideoObserverBag()
   @State private var isVisible = false
   @State private var inBackground = false
+  @State private var isSettling = false
   @State private var systemAutoplay = UIAccessibility.isVideoAutoplayEnabled
   @State private var holder: VideoPlayerHolder
+
+  static let settlingSeconds = 5
+
+  private var isCovered: Bool {
+    presenter?.timeline != nil && !isSettling
+  }
+
+  private var isHidden: Bool {
+    inBackground || isCovered
+  }
 
   private var autoPlayVideos: Bool {
     videoDefSettings.autoPlay && systemAutoplay
@@ -344,6 +359,7 @@ struct VideoPlayerPost: View, Equatable {
       .onAppear {
         isVisible = true
         inBackground = scenePhase == .background
+        isSettling = presenter?.timeline != nil
         observePlayback(player)
         if holder.hasFailed {
           reload(player)
@@ -366,9 +382,33 @@ struct VideoPlayerPost: View, Equatable {
           reconcileAutoplay(player)
         }
       }
-      .onChange(of: PictureInPicture.shared.isPlaying(player)) { _, playing in
-        if !playing, inBackground {
+      .onChange(of: PictureInPicture.shared.isPlaying(player) || holder.isOnAirPlay) { _, watched in
+        if !watched, isHidden {
           pauseUnlessWatched(player)
+        }
+      }
+      .task(id: isSettling) {
+        var played = 0
+        while isSettling {
+          guard await (try? Task.sleep(for: .seconds(1))) != nil else { return }
+          if player.timeControlStatus == .playing {
+            played += 1
+          }
+          if played == Self.settlingSeconds {
+            isSettling = false
+          }
+        }
+      }
+      .onChange(of: presenter?.timeline == nil) { _, closed in
+        if closed {
+          isSettling = false
+        }
+      }
+      .onChange(of: isCovered) { _, covered in
+        if covered {
+          pauseUnlessWatched(player)
+        } else if isVisible, !isWatchedElsewhere(player) {
+          autoplay(player)
         }
       }
       .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.videoAutoplayStatusDidChangeNotification)) { _ in
@@ -420,7 +460,7 @@ struct VideoPlayerPost: View, Equatable {
   }
 
   private func autoplay(_ player: AVPlayer) {
-    guard !inLightbox, autoPlayVideos, !inBackground || isWatchedElsewhere(player) else { return }
+    guard !inLightbox, autoPlayVideos, !isHidden || isWatchedElsewhere(player) else { return }
     player.play()
   }
 
@@ -434,7 +474,7 @@ struct VideoPlayerPost: View, Equatable {
     guard isVisible else { return }
     observePlayback(player)
     guard !inLightbox else { return }
-    if inBackground {
+    if isHidden {
       pauseUnlessWatched(player)
     }
     autoplay(player)
