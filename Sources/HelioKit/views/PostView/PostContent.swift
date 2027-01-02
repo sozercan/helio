@@ -19,13 +19,14 @@ final class PostPresentation {
 struct PostContent: View, Equatable {
   @Environment(\.nav) private var nav
   static func == (lhs: PostContent, rhs: PostContent) -> Bool {
-    lhs.post.id == rhs.post.id
+    lhs.post.id == rhs.post.id && lhs.showsScore == rhs.showsScore
   }
 
   var post: Post
   var helioData: PostHelioData
   var forceCollapse: Bool = false
   var recordReadHistory: Bool = true
+  var showsScore = true
   @Bindable var presentation = PostPresentation()
   @State private var shouldOfferInlineTranslation = false
   @State private var youTubePlayer = PageYouTubePlayer()
@@ -111,7 +112,7 @@ struct PostContent: View, Equatable {
             .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
         }
 
-        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: postsTheme.badge, score: data.displayedScore, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
+        BadgeView(avatarRequest: helioData.avatarImageRequest, saved: data.badgeKit.saved, author: data.badgeKit.author, userFlair: data.badgeKit.userFlair, created: data.badgeKit.created, theme: postsTheme.badge, score: showsScore ? data.displayedScore : nil, likes: data.likes, openSub: openSubreddit, subName: data.subreddit, upvoteRatio: defSettings.showUpVoteRatio ? data.upvote_ratio : nil, bylineStyle: true)
           .id("post-badge")
           .listRowInsets(EdgeInsets(top: 0, leading: postsTheme.padding.horizontal, bottom: postsTheme.spacing / 2, trailing: postsTheme.padding.horizontal))
 

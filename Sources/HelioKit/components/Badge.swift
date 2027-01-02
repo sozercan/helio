@@ -49,7 +49,7 @@ struct BadgeView: View, Equatable {
   static let authorStatsSpacing: Double = 6
   static func == (lhs: BadgeView, rhs: BadgeView) -> Bool {
     lhs.author == rhs.author && lhs.saved == rhs.saved && lhs.avatarRequest?.url == rhs.avatarRequest?.url && lhs.theme == rhs.theme && lhs.commentsCount == rhs.commentsCount && lhs.newCommentsCount == rhs.newCommentsCount && lhs.score == rhs.score && lhs.likes == rhs.likes && lhs.userFlair == rhs.userFlair && lhs.subName == rhs.subName
-      && lhs.showAuthorOnPostLinks == rhs.showAuthorOnPostLinks && lhs.unseen == rhs.unseen && lhs.usernameColor == rhs.usernameColor && lhs.created == rhs.created && lhs.upvoteRatio == rhs.upvoteRatio && lhs.bylineStyle == rhs.bylineStyle
+      && lhs.showAuthorOnPostLinks == rhs.showAuthorOnPostLinks && lhs.unseen == rhs.unseen && lhs.usernameColor == rhs.usernameColor && lhs.created == rhs.created && lhs.upvoteRatio == rhs.upvoteRatio && lhs.bylineStyle == rhs.bylineStyle && lhs.namesYieldWidth == rhs.namesYieldWidth
   }
 
   var avatarRequest: ImageRequest?
@@ -72,7 +72,9 @@ struct BadgeView: View, Equatable {
   var onTapStats: (() -> Void)?
   var upvoteRatio: Double?
   var bylineStyle = false
+  var namesYieldWidth = false
   @State private var showAbsoluteTimestamp = false
+  @Environment(\.contentTypeSize) private var contentTypeSize
 
   private func openUser() {
     if let profile = author.profile {
@@ -85,6 +87,7 @@ struct BadgeView: View, Equatable {
     let showAvatar = theme.avatar.visible
     let defaultIconColor = theme.statsText.color()
     let showSubName = openSub != nil && subName != nil
+    let namesCanShrink = !contentTypeSize.isAccessibilitySize && !(showSubName && theme.forceSubsAsTags)
     let showsFirstLine = showAuthorOnPostLinks || (showSubName && !theme.forceSubsAsTags)
     HStack(spacing: theme.spacing) {
       if showAvatar {
@@ -96,49 +99,21 @@ struct BadgeView: View, Equatable {
         if bylineStyle, let openSub, let subName {
           byline(openSub: openSub, subName: subName)
         } else if showsFirstLine {
-          HStack(alignment: .center, spacing: 4) {
-            if let openSub, let subName {
-              Button(action: openSub) {
-                if theme.forceSubsAsTags {
-                  Tag(subredditIconKit: nil, text: "r/\(subName)", fontSize: theme.authorText.size, backgroundColor: theme.subColor())
-                } else {
-                  Text(subName).foregroundStyle(theme.subColor())
-                    .contentFont(theme.authorText.size, theme.authorText.weight.t, relativeTo: .meta).lineLimit(1)
+          if namesYieldWidth {
+            Group {
+              if userFlair != nil, showAuthorOnPostLinks {
+                ViewThatFits(in: .horizontal) {
+                  names()
+                  names(showsFlair: false)
                 }
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel("r/\(subName)")
-            }
-
-            if showAuthorOnPostLinks {
-              if showSubName {
-                Text("·").foregroundStyle(theme.authorText.color().opacity(0.6))
-                  .accessibilityHidden(true)
-              }
-              AuthorLink(author: author, color: usernameColor ?? theme.authorText.color(), onOpen: onOpenAuthor)
-                .contentFont(theme.authorText.size, showSubName ? .regular : theme.authorText.weight.t, relativeTo: .meta)
-
-              if let tag = UserTags.shared.tag(for: author.label) {
-                UserTagChip(tag: tag, fontSize: theme.authorText.size)
-              }
-
-              if unseen {
-                PostLinkGlowDot(unseenType: .dot(commentTheme?.unseenDot ?? ColorSchemes<ThemeColor>(light: .init(hex: "FF0000"), dark: .init(hex: "FF0000"))), seen: false, badge: true).equatable()
-              }
-
-              if let userFlair {
-                UserFlair(flair: userFlair, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+              } else {
+                names()
               }
             }
-
-            if saved, !showAvatar {
-              Image(systemName: "bookmark.fill")
-                .foregroundStyle(.green)
-                .transition(.scale.combined(with: .opacity))
-                .accessibilityLabel("Saved")
-            }
+            .frame(minWidth: 0, idealWidth: namesCanShrink ? 0 : nil, maxWidth: .infinity, alignment: .leading)
+          } else {
+            names()
           }
-          .contentFont(theme.authorText.size, relativeTo: .meta)
         }
 
         HStack(alignment: .center, spacing: theme.statsText.size * 0.62) {
@@ -205,6 +180,53 @@ struct BadgeView: View, Equatable {
 }
 
 private extension BadgeView {
+  func names(showsFlair: Bool = true) -> some View {
+    HStack(alignment: .center, spacing: 4) {
+      if let openSub, let subName {
+        Button(action: openSub) {
+          if theme.forceSubsAsTags {
+            Tag(subredditIconKit: nil, text: "r/\(subName)", fontSize: theme.authorText.size, backgroundColor: theme.subColor())
+          } else {
+            Text(subName).foregroundStyle(theme.subColor())
+              .contentFont(theme.authorText.size, theme.authorText.weight.t, relativeTo: .meta).lineLimit(1)
+          }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("r/\(subName)")
+        .layoutPriority(1)
+      }
+
+      if showAuthorOnPostLinks {
+        if openSub != nil, subName != nil {
+          Text("·").foregroundStyle(theme.authorText.color().opacity(0.6))
+            .accessibilityHidden(true)
+        }
+        AuthorLink(author: author, color: usernameColor ?? theme.authorText.color(), onOpen: onOpenAuthor)
+          .contentFont(theme.authorText.size, openSub != nil && subName != nil ? .regular : theme.authorText.weight.t, relativeTo: .meta)
+
+        if let tag = UserTags.shared.tag(for: author.label) {
+          UserTagChip(tag: tag, fontSize: theme.authorText.size)
+        }
+
+        if unseen {
+          PostLinkGlowDot(unseenType: .dot(commentTheme?.unseenDot ?? ColorSchemes<ThemeColor>(light: .init(hex: "FF0000"), dark: .init(hex: "FF0000"))), seen: false, badge: true).equatable()
+        }
+
+        if showsFlair, let userFlair {
+          UserFlair(flair: userFlair, flairText: theme.flairText, flairBackground: theme.flairBackground).equatable()
+        }
+      }
+
+      if saved, !theme.avatar.visible {
+        Image(systemName: "bookmark.fill")
+          .foregroundStyle(.green)
+          .transition(.scale.combined(with: .opacity))
+          .accessibilityLabel("Saved")
+      }
+    }
+    .contentFont(theme.authorText.size, relativeTo: .meta)
+  }
+
   func byline(openSub: @escaping () -> Void, subName: String) -> some View {
     let linkColor = theme.newCommentsText?.color() ?? Color.accentColor
     return HStack(alignment: .firstTextBaseline, spacing: 4) {

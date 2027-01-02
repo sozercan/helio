@@ -34,7 +34,7 @@ struct VoteButtonTests {
   @Test func feedVotesShowTheScoreWithoutMovingTheButtons() throws {
     func render(_ score: Score) throws -> UIImage {
       let votes = VotesKit(score: score, ratio: 0.8, likes: nil, id: "abc")
-      let cluster = VotesCluster(votesKit: votes, voteAction: { _ in true }, feedStyle: true, showUpVoteRatio: false)
+      let cluster = VotesCluster(votesKit: votes, voteAction: { _ in true }, capsule: .feed, showUpVoteRatio: false)
       return try #require(ImageRenderer(content: cluster).uiImage)
     }
 
@@ -47,6 +47,48 @@ struct VoteButtonTests {
     #expect(short.size == hidden.size)
     #expect(short.pngData() != thousands.pngData())
     #expect(short.pngData() != hidden.pngData())
+  }
+
+  @Test func longNamesKeepTheFeedFooterOnOneRow() throws {
+    func footerHeight(subreddit: String, author: String, flair: String?, textSize: DynamicTypeSize = .large, tagged: Bool = false) throws -> CGFloat {
+      var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+      json["subreddit"] = subreddit
+      json["author"] = author
+      json["author_flair_text"] = flair
+      json["author_flair_richtext"] = nil
+      let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+      let post = Post(data: data, fetchAvatar: false)
+      var theme = defaultTheme.postLinks
+      theme.theme.badge.forceSubsAsTags = tagged
+      let row = try PostLinkNormal(post: post, helioData: #require(post.helioData), theme: theme, showSub: true, contentWidth: 361, defSettings: PostLinkDefSettings())
+      let footer = VStack { row.footer(data) }.environment(\.contentTypeSize, textSize)
+      return UIHostingController(rootView: footer).sizeThatFits(in: CGSize(width: 361, height: CGFloat.greatestFiniteMagnitude)).height
+    }
+
+    let short = try footerHeight(subreddit: "pics", author: "sam", flair: nil)
+    let long = try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: "Verified contributor")
+    #expect(short == VoteButton.hitSize)
+    #expect(long == short)
+    #expect(try footerHeight(subreddit: "pics", author: "sam", flair: nil, tagged: true) == short)
+    #expect(try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: nil, tagged: true) > short + VoteButton.hitSize / 2)
+    let largeText = try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: nil, textSize: .accessibility2)
+    #expect(largeText > 2 * VoteButton.hitSize)
+  }
+
+  @Test func inlinePostActionsStackOnlyWhenTheyDoNotFit() throws {
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
+    json["ups"] = 888_888
+    json["score"] = 888_888
+    json["hide_score"] = false
+    let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
+    let post = Post(data: data, fetchAvatar: false)
+    func barHeight(width: CGFloat, textSize: DynamicTypeSize) -> CGFloat {
+      let bar = VStack { PostFloatingPill(post: post, showUpVoteRatio: false, inline: true) }.environment(\.contentTypeSize, textSize)
+      return UIHostingController(rootView: bar).sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height
+    }
+
+    #expect(barHeight(width: 361, textSize: .large) == VoteButton.hitSize + 8)
+    #expect(barHeight(width: 280, textSize: .accessibility2) > 2 * VoteButton.hitSize)
   }
 
   @Test(arguments: [true, false])
