@@ -77,6 +77,18 @@ struct PostLinkNormal: View, Equatable, Identifiable {
     }
   }
 
+  private var mediaSplitsText: Bool {
+    defSettings.titlePosition == .top && (helioData.extractedMedia != nil || helioData.crosspostOriginal?.helioData != nil)
+  }
+
+  @ViewBuilder
+  private func selftextPreview(_ data: PostData) -> some View {
+    if defSettings.showSelfText, let selftext = data.selftext, !selftext.isEmpty {
+      PostLinkNormalSelftext(selftext: selftext, theme: theme.theme.bodyText)
+        .lineSpacing(theme.theme.linespacing)
+    }
+  }
+
   var body: some View {
     if let data = post.data {
       VStack(alignment: .leading, spacing: theme.theme.verticalElementsSpacing) {
@@ -92,14 +104,17 @@ struct PostLinkNormal: View, Equatable, Identifiable {
           PostLinkTitle(attrString: helioData.titleAttr, label: data.title, theme: theme.theme.titleText, size: helioData.postDimensions.titleSize, dimmed: theme.theme.unseenType == .fade && post.isRead, dimmedColor: theme.theme.dimmedTitleColor)
             .postTitleAccessibility(post: post, data: data, secondary: secondary, open: openPost)
 
-          if !(data.selftext?.isEmpty ?? true), defSettings.showSelfText, let selftext = data.selftext {
-            PostLinkNormalSelftext(selftext: selftext, theme: theme.theme.bodyText)
-              .lineSpacing(theme.theme.linespacing)
+          if !mediaSplitsText {
+            selftextPreview(data)
           }
         }
 
         if defSettings.titlePosition == .top {
           mediaComponentCall()
+        }
+
+        if mediaSplitsText {
+          selftextPreview(data)
         }
 
         if theme.theme.showDivider, defSettings.dividerPosition == .bottom {
