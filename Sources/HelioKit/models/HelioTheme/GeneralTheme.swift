@@ -14,6 +14,14 @@ struct GeneralTheme: ThemePart {
     return .init(light: onAccent(accentColor.light), dark: onAccent(accentColor.dark))
   }
 
+  var accentFill: ColorSchemes<ThemeColor> {
+    func fill(_ accent: ThemeColor, behind label: ThemeColor) -> ThemeColor {
+      .init(hex: HexColor.readable(accent.hex, on: [label.hex], minimum: 4.5))
+    }
+    let label = onAccentColor
+    return .init(light: fill(accentColor.light, behind: label.light), dark: fill(accentColor.dark, behind: label.dark))
+  }
+
   func needsRestart(from other: GeneralTheme) -> Bool {
     navPanelBG != other.navPanelBG || tabBarBG != other.tabBarBG
   }

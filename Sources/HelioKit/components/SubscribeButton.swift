@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SubscribeButton: View {
-  @Environment(\.colorScheme) var colorScheme: ColorScheme
+  @Environment(\.useTheme) private var theme
   @FetchRequest private var subs: FetchedResults<CachedSub>
   var subreddit: Subreddit
   var isSmall: Bool = false
@@ -18,42 +18,34 @@ struct SubscribeButton: View {
   var body: some View {
     let subscribed = subs.membership(fullname: subreddit.data?.name, credentialID: account?.id).subscribed
     if let _ = subreddit.data {
-      HStack {
+      HStack(spacing: 6) {
         Group {
           if loading {
             ProgressView()
-              .padding(.trailing, isSmall ? 0 : 8)
-              .colorScheme(subscribed ? .dark : colorScheme)
-
-          } else {
-            if subscribed {
-              if isSmall {
-                Image(systemName: "checkmark").padding(.horizontal, 5).accessibilityLabel("Subscribed")
-              } else {
-                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-              }
-            } else {
-              if isSmall {
-                Text("Subscribe")
-              }
-            }
+              .controlSize(.small)
+              .tint(subscribed ? .secondary : theme.general.onAccentColor())
+          } else if subscribed {
+            Image(systemName: "checkmark")
+              .accessibilityLabel("Subscribed")
+              .accessibilityHidden(!isSmall)
           }
-          let label = subscribed ? "Subscribed" : "Not subscribed"
           if !isSmall {
+            let label: LocalizedStringKey = subscribed ? "Subscribed" : "Subscribe"
             Text(label)
-              .id(label)
+              .id(subscribed)
+          } else if !subscribed, !loading {
+            Text("Subscribe")
           }
         }
         .transition(.scaleAndBlur)
       }
       .contentTransition(.symbolEffect)
       .fontSize(isSmall ? 15 : 16, isSmall ? .medium : .semibold)
-      .foregroundColor(subscribed ? .white : isSmall ? .accentColor : .primary)
-      .padding(.horizontal, isSmall ? 10 : 16)
+      .foregroundStyle(subscribed ? Color.secondaryText : theme.general.onAccentColor())
+      .padding(.horizontal, isSmall ? 12 : 20)
       .padding(.vertical, isSmall ? 0 : 12)
       .frame(minWidth: isSmall ? 56 : nil, minHeight: isSmall ? 28 : nil)
-      .background(RR(16, subscribed ? .green : isSmall ? .clear : .secondary.opacity(0.2)))
-      .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(isSmall ? Color.accentColor.opacity(subscribed ? 0 : 1.5) : .secondary.opacity(subscribed ? 0 : 0.2), lineWidth: 2))
+      .background(subscribed ? Color(uiColor: .tertiarySystemFill) : theme.general.accentFill(), in: Capsule())
       .brightness(pressing ? -0.1 : 0)
       .contentShape(Rectangle())
       .onTapGesture { toggle() }

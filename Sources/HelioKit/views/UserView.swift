@@ -224,7 +224,7 @@ struct UserView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .foregroundStyle(isFriend ? selectedTheme.postLinks.theme.titleText.color() : selectedTheme.general.onAccentColor())
-                .background(isFriend ? Color.secondary.opacity(0.2) : selectedTheme.general.accentColor(), in: Capsule())
+                .background(isFriend ? Color.secondary.opacity(0.2) : selectedTheme.general.accentFill(), in: Capsule())
               }
               .buttonStyle(.plain)
               .disabled(session.updatingFriend)
