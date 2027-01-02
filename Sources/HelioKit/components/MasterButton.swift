@@ -6,7 +6,8 @@ struct MasterButton: View {
   let action: () -> Void
 
   private let height: CGFloat = 48
-  private let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+  private let shape = Capsule()
+  @Environment(\.useTheme) private var theme
 
   var body: some View {
     HStack {
@@ -15,10 +16,10 @@ struct MasterButton: View {
     }
     .fontSize(16, .semibold, design: .rounded)
     .padding(.horizontal, 15)
-    .foregroundStyle(.white)
+    .foregroundStyle(theme.general.onAccentColor())
     .frame(maxWidth: .infinity)
     .frame(height: height)
-    .background(Color.blue, in: shape)
+    .background(theme.general.accentColor(), in: shape)
     .clipShape(shape)
     .contentShape(shape)
     .highPriorityGesture(TapGesture().onEnded { action() })

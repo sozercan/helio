@@ -17,7 +17,7 @@ struct OnlyURL: View {
     .background(Capsule(style: .continuous).fill(Color.accentColor.opacity(0.3)))
     .fontSize(15, .medium)
     .lineLimit(1)
-    .foregroundStyle(.white)
+    .foregroundStyle(.primary)
     .highPriorityGesture(TapGesture().onEnded {
       nav.openLink(url, from: navPlace)
     })

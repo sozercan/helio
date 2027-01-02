@@ -123,11 +123,14 @@ struct VotesClusterVertical: View, Equatable {
   @Environment(\.useTheme) private var theme
   var body: some View {
     VStack(spacing: 0) {
-      VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", action: upvote)
+      VoteButton(active: likes ?? false, color: theme.posts.badge.upvoteFill, image: "arrow.up", label: "Upvote", inCapsule: true, action: upvote)
 
-      VoteButton(active: !(likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", action: downvote)
+      VoteButton(active: !(likes ?? true), color: theme.posts.badge.downvoteFill, image: "arrow.down", label: "Downvote", inCapsule: true, action: downvote)
     }
     .frame(width: VotesCluster.verticalWidth, alignment: .top)
+    .background {
+      Capsule().fill(Color(uiColor: .tertiarySystemFill)).padding(.horizontal, 4)
+    }
   }
 }
 

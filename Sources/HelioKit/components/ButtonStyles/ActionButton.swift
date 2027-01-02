@@ -14,11 +14,11 @@ struct SecondaryOutlinedActionButtonPrimitive: PrimitiveButtonStyle {
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .frame(maxWidth: fullWidth ? .infinity : nil)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.primary, lineWidth: 1))
+        .background(Capsule().stroke(.primary, lineWidth: 1))
         .foregroundStyle(.primary)
         .fontSize(17, .medium)
         .opacity(configuration.isPressed ? 0.5 : 1)
-        .contentShape(Rectangle())
+        .contentShape(Capsule())
     }
   }
 }
@@ -41,11 +41,11 @@ struct ActionButtonPrimitive: PrimitiveButtonStyle {
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .frame(maxWidth: fullWidth ? .infinity : nil)
-        .background(RR(12, color))
+        .background(color, in: Capsule())
         .foregroundStyle(textColor ?? color.antagonist())
         .fontSize(17, .medium)
         .opacity(configuration.isPressed ? 0.75 : 1)
-        .contentShape(Rectangle())
+        .contentShape(Capsule())
     }
   }
 }
