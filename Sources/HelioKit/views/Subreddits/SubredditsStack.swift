@@ -274,10 +274,8 @@ struct SubredditsStack: View {
       }
       if paired {
         router.paneRootPath = path
-      } else if duoDirectory, path.isEmpty, router.feedPanePath.count == 1, !router.pinsPost, !router.postColumn.isEmpty {
-        router.closePost()
       } else {
-        router.feedPanePath = path
+        router.feedPaneChanged(to: path, showsSource: source != nil, browsesDirectory: duoDirectory)
       }
     })
     return NavigationStack(path: path) {

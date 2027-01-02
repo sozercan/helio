@@ -368,6 +368,15 @@ class Router {
     }
   }
 
+  func feedPaneChanged(to path: [NavEntry], showsSource: Bool, browsesDirectory: Bool) {
+    guard !showsSource else { return }
+    if browsesDirectory, path.isEmpty, feedPanePath.count == 1, !pinsPost, !postColumn.isEmpty {
+      closePost()
+    } else {
+      feedPanePath = path
+    }
+  }
+
   func closePost() {
     parkedPost = []
     pinsPost = false

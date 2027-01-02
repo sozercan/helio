@@ -263,6 +263,20 @@ struct DuoReadingTests {
     #expect(router.postColumn.isEmpty)
   }
 
+  @Test(arguments: [true, false])
+  func showingThePostBesideItsCommentsKeepsTheFeedAndPostOpen(browsesDirectory: Bool) {
+    let router = Router(id: "test")
+    router.usesDuoPanes = true
+    router.showsPostBesideFeed = true
+    router.fullPath = [feed, post]
+    router.feedPaneChanged(to: [], showsSource: true, browsesDirectory: browsesDirectory)
+    #expect(router.feedPanePath == [feed])
+    #expect(router.postColumn == [post])
+    router.feedPaneChanged(to: [], showsSource: false, browsesDirectory: browsesDirectory)
+    #expect(router.postColumn.isEmpty)
+    #expect(router.feedPanePath == (browsesDirectory ? [feed] : []))
+  }
+
   @Test func backKeepsThePinBesideCommunitiesUntilTheLastPop() {
     let router = Router(id: "test")
     router.usesDuoPanes = true
