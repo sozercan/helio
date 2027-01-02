@@ -45,7 +45,7 @@ struct SubscribeButton: View {
       .padding(.horizontal, isSmall ? 12 : 20)
       .padding(.vertical, isSmall ? 0 : 12)
       .frame(minWidth: isSmall ? 56 : nil, minHeight: isSmall ? 28 : nil)
-      .background(subscribed ? Color(uiColor: .tertiarySystemFill) : theme.general.accentColor(), in: Capsule())
+      .background(subscribed ? Color(uiColor: .tertiarySystemFill) : theme.general.accentFill(), in: Capsule())
       .brightness(pressing ? -0.1 : 0)
       .contentShape(Rectangle())
       .onTapGesture { toggle() }

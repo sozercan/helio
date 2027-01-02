@@ -149,6 +149,25 @@ struct ThemePresetTests {
     }
   }
 
+  @Test func labelsOnAccentButtonsMeetAA() {
+    for preset in ThemePreset.all + ThemePreset.gallery {
+      for dark in DarkBackground.allCases {
+        let general = preset.theme(dark).general
+        for mode in [\ColorSchemes<ThemeColor>.light, \.dark] {
+          let fill = general.accentFill[keyPath: mode]
+          #expect(contrast(general.onAccentColor[keyPath: mode], fill) >= 4.5, "\(preset.id) \(dark) label on \(fill.hex)")
+        }
+      }
+    }
+  }
+
+  @Test func accentButtonsStayOpaqueUnderATranslucentAccent() {
+    var general = ThemePreset.all[0].theme(.dim).general
+    general.accentColor = .init(light: .init(hex: "767676", alpha: 0.8), dark: .init(hex: "767676", alpha: 0.8))
+    #expect(general.accentFill.light.alpha == 1)
+    #expect(general.accentFill.dark.alpha == 1)
+  }
+
   @Test func galleryThemesKeepTheirTextAndAccentReadable() {
     #expect(ThemePreset.gallery.count >= 30)
     for preset in ThemePreset.gallery {

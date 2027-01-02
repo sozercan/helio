@@ -19,7 +19,7 @@ struct MasterButton: View {
     .foregroundStyle(theme.general.onAccentColor())
     .frame(maxWidth: .infinity)
     .frame(height: height)
-    .background(theme.general.accentColor(), in: shape)
+    .background(theme.general.accentFill(), in: shape)
     .clipShape(shape)
     .contentShape(shape)
     .highPriorityGesture(TapGesture().onEnded { action() })
