@@ -86,7 +86,7 @@ struct DuoSourcePane: View {
         WebPageScreen(url: article, state: state)
       } else if let data = post.helioData {
         List {
-          PostContent(post: post, helioData: data, recordReadHistory: false, presentation: state.postPresentation)
+          PostContent(post: post, helioData: data, recordReadHistory: false, showsScore: settings.floatingActions, presentation: state.postPresentation)
             .listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
         .listStyle(.plain)

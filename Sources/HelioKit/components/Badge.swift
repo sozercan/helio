@@ -87,6 +87,7 @@ struct BadgeView: View, Equatable {
     let showAvatar = theme.avatar.visible
     let defaultIconColor = theme.statsText.color()
     let showSubName = openSub != nil && subName != nil
+    let namesCanShrink = !contentTypeSize.isAccessibilitySize && !(showSubName && theme.forceSubsAsTags)
     let showsFirstLine = showAuthorOnPostLinks || (showSubName && !theme.forceSubsAsTags)
     HStack(spacing: theme.spacing) {
       if showAvatar {
@@ -109,7 +110,7 @@ struct BadgeView: View, Equatable {
                 names()
               }
             }
-            .frame(minWidth: 0, idealWidth: contentTypeSize.isAccessibilitySize ? nil : 0, maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 0, idealWidth: namesCanShrink ? 0 : nil, maxWidth: .infinity, alignment: .leading)
           } else {
             names()
           }

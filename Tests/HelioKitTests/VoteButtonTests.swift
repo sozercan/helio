@@ -50,7 +50,7 @@ struct VoteButtonTests {
   }
 
   @Test func longNamesKeepTheFeedFooterOnOneRow() throws {
-    func footerHeight(subreddit: String, author: String, flair: String?, textSize: DynamicTypeSize = .large) throws -> CGFloat {
+    func footerHeight(subreddit: String, author: String, flair: String?, textSize: DynamicTypeSize = .large, tagged: Bool = false) throws -> CGFloat {
       var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(postSampleData)) as? [String: Any])
       json["subreddit"] = subreddit
       json["author"] = author
@@ -58,7 +58,9 @@ struct VoteButtonTests {
       json["author_flair_richtext"] = nil
       let data = try JSONDecoder().decode(PostData.self, from: JSONSerialization.data(withJSONObject: json))
       let post = Post(data: data, fetchAvatar: false)
-      let row = try PostLinkNormal(post: post, helioData: #require(post.helioData), theme: defaultTheme.postLinks, showSub: true, contentWidth: 361, defSettings: PostLinkDefSettings())
+      var theme = defaultTheme.postLinks
+      theme.theme.badge.forceSubsAsTags = tagged
+      let row = try PostLinkNormal(post: post, helioData: #require(post.helioData), theme: theme, showSub: true, contentWidth: 361, defSettings: PostLinkDefSettings())
       let footer = VStack { row.footer(data) }.environment(\.contentTypeSize, textSize)
       return UIHostingController(rootView: footer).sizeThatFits(in: CGSize(width: 361, height: CGFloat.greatestFiniteMagnitude)).height
     }
@@ -67,6 +69,8 @@ struct VoteButtonTests {
     let long = try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: "Verified contributor")
     #expect(short == VoteButton.hitSize)
     #expect(long == short)
+    #expect(try footerHeight(subreddit: "pics", author: "sam", flair: nil, tagged: true) == short)
+    #expect(try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: nil, tagged: true) > short + VoteButton.hitSize / 2)
     let largeText = try footerHeight(subreddit: "interestingasfuck", author: "a_very_long_username", flair: nil, textSize: .accessibility2)
     #expect(largeText > 2 * VoteButton.hitSize)
   }
