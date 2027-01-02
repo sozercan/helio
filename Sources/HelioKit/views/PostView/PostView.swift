@@ -172,16 +172,17 @@ struct PostView: View, Equatable {
 
   var body: some View {
     let (navTitle, navSubtitle) = Self.navigationTitles(post.data)
+    let showsInlineActions = !defSettings.floatingActions && !isPreview
     ScrollViewReader { proxy in
       List {
         Group {
           Section {
             if !showsSource, let helioData = post.helioData {
-              PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse, presentation: screenState.postPresentation)
+              PostContent(post: post, helioData: helioData, forceCollapse: forceCollapse, showsScore: !showsInlineActions, presentation: screenState.postPresentation)
                 .environment(\.discussionState, screenState)
             }
 
-            if !defSettings.floatingActions, !isPreview {
+            if showsInlineActions {
               PostFloatingPill(post: post, showUpVoteRatio: defSettings.showUpVoteRatio, inline: true)
                 .listRowInsets(EdgeInsets(top: 0, leading: selectedTheme.posts.padding.horizontal, bottom: 0, trailing: selectedTheme.posts.padding.horizontal))
             }

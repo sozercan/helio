@@ -8,8 +8,6 @@ struct PostFloatingPill: View {
   var inline = false
 
   @Environment(\.replyModal) private var replies
-  @State private var hapticTrigger = 0
-  @Environment(\.useTheme) private var selectedTheme
   @Environment(\.screenAccount) private var account
 
   private func saveLabel(_ data: PostData) -> LocalizedStringKey {
@@ -24,27 +22,21 @@ struct PostFloatingPill: View {
     Task { await post.saveToggle(account: account?.credential) }
   }
 
-  private func vote(_ action: RedditAPI.VoteAction) {
-    hapticTrigger += 1
-    Task(priority: .background) { _ = await post.vote(action, account: account?.credential) }
-  }
-
   private func inlineBar(_ data: PostData, permalink: String) -> some View {
-    VStack(spacing: 0) {
+    RowOrStack {
       HStack(spacing: 0) {
-        InlineActionButton(icon: "arrow.up", label: "Upvote", selected: data.likes == true, selectedFill: selectedTheme.posts.badge.voteColor(true, neutral: .upvoteText)) { vote(.up) }
-        InlineActionButton(icon: "arrow.down", label: "Downvote", selected: data.likes == false, selectedFill: selectedTheme.posts.badge.voteColor(false, neutral: .downvoteText)) { vote(.down) }
-        InlineActionButton(icon: saveIcon(data), label: saveLabel(data), selected: data.saved) { toggleSave() }
         InlineActionButton(icon: "arrowshape.turn.up.left", label: "Reply") {
           replies.subject = .init(target: .post(post), account: account)
         }
+        InlineActionButton(icon: saveIcon(data), label: saveLabel(data), selected: data.saved) { toggleSave() }
         InlineActionButton(icon: "square.and.arrow.up", label: "Share") {
           ShareUtils.shareItem(item: permalink)
         }
       }
-      WDivider()
+      .padding(.leading, -InlineActionButton.glyphInset)
+      VotesCluster(votesKit: data.votesKit, voteAction: { await post.vote($0, account: account?.credential) }, capsule: .postPage, showUpVoteRatio: false)
     }
-    .appSensoryFeedback(.impact(weight: .medium), trigger: hapticTrigger)
+    .padding(.vertical, 4)
   }
 
   var body: some View {
@@ -106,25 +98,22 @@ struct PostFloatingPill: View {
 }
 
 private struct InlineActionButton: View {
+  static let glyphInset: CGFloat = 12
+
   var icon: String
   var label: LocalizedStringKey
   var selected = false
-  var selectedFill: Color?
   var action: () -> Void
-  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
-    let fill = selected ? selectedFill : nil
     Button(action: action) {
       Image(systemName: icon)
-        .font(.system(size: 20, weight: .regular))
-        .foregroundStyle(fill?.readableSymbolColor(in: colorScheme) ?? Color.accentColor)
+        .font(.system(size: 17, weight: .medium))
+        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
         .contentTransition(.symbolEffect(.replace))
-        .frame(width: VoteButton.glassSize, height: VoteButton.glassSize)
-        .background(fill ?? .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .frame(maxWidth: .infinity, minHeight: VoteButton.hitSize)
+        .frame(width: VoteButton.hitSize, height: VoteButton.hitSize)
         .contentShape(Rectangle())
-        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous).inset(by: 5))
     }
     .buttonStyle(.plain)
     .hoverEffect(.highlight)

@@ -9,25 +9,28 @@ struct VotesKit: Equatable, Identifiable {
 }
 
 struct VotesCluster: View, Equatable {
+  enum CapsulePlace {
+    case feed, postPage
+  }
+
   static let verticalWidth: Double = VoteButton.hitSize
   static func == (lhs: VotesCluster, rhs: VotesCluster) -> Bool {
-    lhs.votesKit == rhs.votesKit && lhs.vertical == rhs.vertical && lhs.feedStyle == rhs.feedStyle && lhs.showUpVoteRatio == rhs.showUpVoteRatio
+    lhs.votesKit == rhs.votesKit && lhs.vertical == rhs.vertical && lhs.capsule == rhs.capsule && lhs.showUpVoteRatio == rhs.showUpVoteRatio
   }
 
   var votesKit: VotesKit
   var voteAction: (RedditAPI.VoteAction) async -> Bool
   var vertical = false
-  var feedStyle = false
+  var capsule: CapsulePlace?
   var showUpVoteRatio: Bool
   @State private var hapticTrigger = 0
   @Environment(\.useTheme) private var theme
   @Environment(\.colorScheme) private var colorScheme
 
-  private var feedScoreColor: Color {
-    let feed = theme.postLinks.theme
-    let neutral = feed.badge.scoreText?.color() ?? feed.titleText.color()
+  private func capsuleScoreColor(_ badge: BadgeTheme, title: ThemeText) -> Color {
+    let neutral = badge.scoreText?.color() ?? title.color()
     guard let likes = votesKit.likes else { return neutral }
-    let color = feed.badge.voteColor(likes, neutral: neutral)
+    let color = badge.voteColor(likes, neutral: neutral)
     return color.mix(with: .primary, by: colorScheme == .dark ? 0.32 : 0.1)
   }
 
@@ -49,19 +52,23 @@ struct VotesCluster: View, Equatable {
     Group {
       if vertical {
         VotesClusterVertical(id: votesKit.id, likes: votesKit.likes, upvote: upvote, downvote: downvote)
-      } else if feedStyle {
-        let badge = theme.postLinks.theme.badge
+      } else if let capsule {
+        let onPostPage = capsule == .postPage
+        let badge = onPostPage ? theme.posts.badge : theme.postLinks.theme.badge
+        let title = onPostPage ? theme.posts.titleText : theme.postLinks.theme.titleText
+        let upvoteFill = onPostPage ? badge.voteColor(true, neutral: .upvoteText) : badge.upvoteFill
+        let downvoteFill = onPostPage ? badge.voteColor(false, neutral: .downvoteText) : badge.downvoteFill
         let score = votesKit.score
         HStack(spacing: 0) {
-          VoteButton(active: votesKit.likes == true, color: badge.upvoteFill, image: "arrow.up", label: "Upvote", inCapsule: true, action: upvote)
+          VoteButton(active: votesKit.likes == true, color: upvoteFill, image: "arrow.up", label: "Upvote", inCapsule: true, action: upvote)
           Text(score.text ?? "–")
             .contentFont(14, .semibold, relativeTo: .meta)
             .monospacedDigit()
-            .foregroundStyle(feedScoreColor)
+            .foregroundStyle(capsuleScoreColor(badge, title: title))
             .contentTransition(.numericText())
             .frame(minWidth: VoteButton.hitSize)
             .accessibilityLabel(score.spokenText)
-          VoteButton(active: votesKit.likes == false, color: badge.downvoteFill, image: "arrow.down", label: "Downvote", inCapsule: true, action: downvote)
+          VoteButton(active: votesKit.likes == false, color: downvoteFill, image: "arrow.down", label: "Downvote", inCapsule: true, action: downvote)
         }
         .fixedSize()
         .background {
